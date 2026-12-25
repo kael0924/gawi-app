@@ -4,21 +4,53 @@ import rrule from "rrule";
 
 const { RRule } = rrule;
 
+const FREQS = new Set(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
+const WEEKDAY = /^(MO|TU|WE|TH|FR|SA|SU)$/;
+
+/**
+ * Strict allow-list. Only the shapes the app creates are accepted (FREQ, INTERVAL 1-366, BYDAY weekdays,
+ * BYMONTHDAY 1-31 or -1, BYMONTH 1-12). Anything else (BYSETPOS, BYHOUR, impossible combinations,
+ * COUNT/UNTIL, DTSTART, extra lines) is rejected, so rrule can never be asked to search forever.
+ */
+export function isValidRule(rule: string): boolean {
+  if (rule.length > 120 || /[\r\n]/.test(rule)) return false;
+  const parts = rule.split(";");
+  const seen = new Map<string, string>();
+  for (const part of parts) {
+    const [k, v, extra] = part.split("=");
+    if (!k || v === undefined || extra !== undefined || seen.has(k)) return false;
+    seen.set(k, v);
+  }
+  const freq = seen.get("FREQ");
+  if (!freq || !FREQS.has(freq)) return false;
+  for (const [k, v] of seen) {
+    if (k === "FREQ") continue;
+    if (k === "INTERVAL") {
+      if (!/^\d{1,3}$/.test(v) || Number(v) < 1 || Number(v) > 366) return false;
+    } else if (k === "BYDAY") {
+      const days = v.split(",");
+      if (freq !== "WEEKLY" || days.length > 7 || !days.every((d) => WEEKDAY.test(d))) return false;
+    } else if (k === "BYMONTHDAY") {
+      const n = Number(v);
+      if (!/^-?\d{1,2}$/.test(v) || !(n === -1 || (n >= 1 && n <= 31)) || (freq !== "MONTHLY" && freq !== "YEARLY"))
+        return false;
+      // Day 29-31 in a specific short month could never happen.
+      if (seen.has("BYMONTH") && n > 28) return false;
+    } else if (k === "BYMONTH") {
+      if (!/^\d{1,2}$/.test(v) || Number(v) < 1 || Number(v) > 12 || freq !== "YEARLY") return false;
+    } else return false;
+  }
+  return true;
+}
+
 export function nextOccurrence(rule: string, after: string): string | null {
+  // Re-checked here too, so a rule stored before this check existed can't stall the server.
+  if (!isValidRule(rule)) return null;
   const opts = RRule.parseString(rule);
   const start = new Date(`${after}T00:00:00Z`);
   const r = new RRule({ ...opts, dtstart: start });
   const next = r.after(start, false);
   return next ? next.toISOString().slice(0, 10) : null;
-}
-
-export function isValidRule(rule: string): boolean {
-  try {
-    const o = RRule.parseString(rule);
-    return o.freq !== undefined && !o.until && (o.count ?? 0) === 0;
-  } catch {
-    return false;
-  }
 }
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

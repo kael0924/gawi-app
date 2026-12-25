@@ -19,3 +19,34 @@ describe("recurrence", () => {
     expect(isValidRule("FREQ=DAILY;COUNT=3")).toBe(false);
   });
 });
+
+describe("recurrence allow-list", () => {
+  it("rejects rules that could make rrule search forever", () => {
+    for (const bad of [
+      "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
+      "FREQ=DAILY;BYHOUR=25",
+      "FREQ=MONTHLY;BYSETPOS=5;BYDAY=MO",
+      "FREQ=WEEKLY;INTERVAL=0",
+      "FREQ=WEEKLY;INTERVAL=100000",
+      "FREQ=DAILY;UNTIL=20270101",
+      "FREQ=DAILY\nDTSTART:19000101",
+      "FREQ=DAILY;BYDAY=MO",
+      "FREQ=DAILY;FREQ=WEEKLY",
+      "FREQ=SECONDLY",
+    ])
+      expect(isValidRule(bad), bad).toBe(false);
+    expect(nextOccurrence("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", "2026-01-01")).toBeNull();
+  });
+  it("accepts every rule the app creates", () => {
+    for (const ok of [
+      "FREQ=DAILY",
+      "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+      "FREQ=WEEKLY;INTERVAL=2;BYDAY=FR",
+      "FREQ=MONTHLY;BYMONTHDAY=31",
+      "FREQ=MONTHLY;BYMONTHDAY=-1",
+      "FREQ=YEARLY",
+      "FREQ=MONTHLY;INTERVAL=3",
+    ])
+      expect(isValidRule(ok), ok).toBe(true);
+  });
+});
