@@ -13,6 +13,7 @@ const E = schema.calendarEvents;
 /** Whole days from a to b. */
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const T = schema.tasks;
+export const CALENDAR_MAX_ITEMS = 3000;
 const BL = schema.moneyBills;
 
 export type CalendarItem = {
@@ -113,7 +114,10 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
         or(isNotNull(E.recurrence), gte(sql`coalesce(${E.endDate}, ${E.startDate})`, from)),
       ),
     );
-  for (const e of events) items.push(...expandEvent(e, from, to));
+  for (const e of events) {
+    if (items.length > CALENDAR_MAX_ITEMS) break;
+    items.push(...expandEvent(e, from, to));
+  }
 
   const tasks = await ctx.db
     .select()
@@ -183,6 +187,8 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   }
 
   const order = { event: 0, task: 1, bill: 2, loan: 3 };
+  // A bounded answer even for a workspace full of daily repeats.
+  const truncated = items.length > CALENDAR_MAX_ITEMS;
   items.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -191,7 +197,7 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       order[a.kind] - order[b.kind] ||
       a.title.localeCompare(b.title),
   );
-  return { from, to, items };
+  return { from, to, items: truncated ? items.slice(0, CALENDAR_MAX_ITEMS) : items, truncated };
 }
 
 async function eventRow(ctx: Ctx, id: string) {

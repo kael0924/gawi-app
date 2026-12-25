@@ -35,6 +35,39 @@ describe("recurrence expansion", () => {
       "2027-03-31",
     ]);
     expect(occurrencesBetween("FREQ=SECONDLY", "2027-01-01", "2027-01-01", "2027-01-31")).toEqual([]);
+    // Old starts jump ahead instead of walking every day, and keep the same pattern.
+    const t0 = performance.now();
+    expect(occurrencesBetween("FREQ=DAILY", "1900-01-01", "2199-12-01", "2199-12-03")).toEqual([
+      "2199-12-01",
+      "2199-12-02",
+      "2199-12-03",
+    ]);
+    // Every other week keeps its phase: the expected dates are counted by hand from the start.
+    const biweekly: string[] = [];
+    for (let t = Date.parse("1900-01-01"); t <= Date.parse("2026-12-31"); t += 14 * 86_400_000) {
+      const d = new Date(t).toISOString().slice(0, 10);
+      if (d >= "2026-12-01") biweekly.push(d);
+    }
+    expect(occurrencesBetween("FREQ=WEEKLY;INTERVAL=2", "1900-01-01", "2026-12-01", "2026-12-31")).toEqual(biweekly);
+    expect(occurrencesBetween("FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,FR", "2026-01-05", "2026-03-01", "2026-03-31")).toEqual([
+      "2026-03-09",
+      "2026-03-13",
+      "2026-03-30",
+    ]);
+    expect(occurrencesBetween("FREQ=MONTHLY", "1900-01-31", "2027-01-01", "2027-03-31")).toEqual([
+      "2027-01-31",
+      "2027-03-31",
+    ]);
+    expect(occurrencesBetween("FREQ=YEARLY;INTERVAL=4", "1904-02-29", "2027-01-01", "2028-12-31")).toEqual([
+      "2028-02-29",
+    ]);
+    expect(occurrencesBetween("FREQ=MONTHLY;INTERVAL=3", "2026-01-15", "2027-01-01", "2027-12-31")).toEqual([
+      "2027-01-15",
+      "2027-04-15",
+      "2027-07-15",
+      "2027-10-15",
+    ]);
+    expect(performance.now() - t0).toBeLessThan(500);
     expect(occurrencesBetween("FREQ=DAILY", "2027-02-01", "2027-01-01", "2027-01-31")).toEqual([]);
   });
 });
@@ -116,6 +149,13 @@ describe("calendar", () => {
     // Range limits.
     expect((await req(app, "GET", `${base}?from=2027-01-01&to=2027-06-01`, u.headers)).status).toBe(400);
     expect((await req(app, "GET", `${base}?from=2027-02-01&to=2027-01-01`, u.headers)).status).toBe(400);
+    expect((await req(app, "GET", `${base}?from=9999-01-01&to=9999-01-31`, u.headers)).status).toBe(400);
+    expect((await req(app, "POST", `${base}/events`, u.headers, { title: "x", startDate: "0001-01-01" })).status).toBe(
+      400,
+    );
+    expect((await req(app, "POST", `${base}/events`, u.headers, { title: "x", startDate: "2027-02-30" })).status).toBe(
+      400,
+    );
 
     // Someone else's workspace and events are out of reach.
     const other = await signUpWithWorkspace(app, `c1o-${uniq()}`);
