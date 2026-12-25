@@ -1,0 +1,224 @@
+import { schema } from "@gawi/db";
+import { scaleNutrition } from "@gawi/validation";
+import { describe, expect, it } from "vitest";
+import { addDays, todayIn } from "../src/lib/dates.ts";
+import { amountText } from "../src/modules/food/service.ts";
+import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
+
+const { app, db } = setupApp();
+const uniq = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+const today = todayIn("Asia/Manila");
+const json = async <T>(r: Promise<Response> | Response) => (await (await r).json()) as T;
+type Portion = { id: string; label: string; grams: number };
+type Food = {
+  id: string;
+  name: string;
+  source: string;
+  basis: string;
+  kcal: number;
+  protein: number | null;
+  mine: boolean;
+  portions: Portion[];
+};
+type Item = {
+  id: string;
+  kcal: number;
+  protein: number | null;
+  grams: number | null;
+  amountText: string;
+  meal: string;
+};
+type Day = {
+  meals: Record<string, { items: Item[]; kcal: number }>;
+  totals: { kcal: number; protein: number; macrosComplete: boolean };
+  goals: { calorieGoal: number | null };
+  count: number;
+};
+
+describe("food maths", () => {
+  it("scales per 100 g and per serving, keeping unknown macros unknown", () => {
+    expect(scaleNutrition({ basis: "per_100g", kcal: 130, protein: 2.69, carbs: 28.17, fat: 0.28 }, 158)).toEqual({
+      kcal: 205.4,
+      protein: 4.3,
+      carbs: 44.5,
+      fat: 0.4,
+    });
+    expect(scaleNutrition({ basis: "per_serving", kcal: 450, protein: null, carbs: 40, fat: null }, 1.5)).toEqual({
+      kcal: 675,
+      protein: null,
+      carbs: 60,
+      fat: null,
+    });
+    expect(amountText(120, "g")).toBe("120 g");
+    expect(amountText(1.5, "1 cup, chopped")).toBe("1.5 cup, chopped");
+    expect(amountText(2, "3 oz")).toBe("2 × 3 oz");
+  });
+});
+
+describe("food", () => {
+  it("ships the USDA dataset with a source on every food", async () => {
+    const rows = await db.select().from(schema.foodItems);
+    const usda = rows.filter((r) => r.source === "usda");
+    expect(usda.length).toBeGreaterThan(100);
+    expect(usda.every((r) => r.sourceRef && r.sourceName && r.workspaceId === null)).toBe(true);
+  });
+
+  it("searches, logs with portions, totals on the server, and caps XP", async () => {
+    const u = await signUpWithWorkspace(app, `food-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    const found = await json<{ foods: Food[] }>(req(app, "GET", `${base}/search?q=rice%20white%20cooked`, u.headers));
+    const rice = found.foods.find((f) => f.name.startsWith("Rice, white, cooked"))!;
+    expect(rice.source).toBe("usda");
+    const cup = rice.portions.find((p) => p.label === "1 cup")!;
+    expect(cup.grams).toBe(158);
+
+    const add = await json<{ item: Item; xp: number }>(
+      req(app, "POST", `${base}/logs`, u.headers, {
+        date: today,
+        meal: "lunch",
+        foodId: rice.id,
+        portionId: cup.id,
+        quantity: 1.5,
+      }),
+    );
+    expect(add.xp).toBe(5);
+    expect(add.item.grams).toBe(237);
+    expect(add.item.amountText).toBe("1.5 cup");
+    expect(add.item.kcal).toBeCloseTo((rice.kcal * 237) / 100, 1);
+
+    // Plain grams.
+    const g = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs`, u.headers, { date: today, meal: "dinner", foodId: rice.id, quantity: 100 }),
+    );
+    expect(g.item.amountText).toBe("100 g");
+    expect(g.item.kcal).toBe(rice.kcal);
+
+    // A portion from another food is refused.
+    const egg = (await json<{ foods: Food[] }>(req(app, "GET", `${base}/search?q=egg%20fried`, u.headers))).foods[0]!;
+    const bad = await req(app, "POST", `${base}/logs`, u.headers, {
+      date: today,
+      meal: "lunch",
+      foodId: rice.id,
+      portionId: egg.portions[0]!.id,
+      quantity: 1,
+    });
+    expect(bad.status).toBe(400);
+
+    // XP stops after 5 logs today.
+    for (let i = 0; i < 4; i++)
+      await req(app, "POST", `${base}/logs`, u.headers, { date: today, meal: "snack", foodId: egg.id, quantity: 50 });
+    const sixth = await json<{ xp: number }>(
+      req(app, "POST", `${base}/logs`, u.headers, { date: today, meal: "snack", foodId: egg.id, quantity: 50 }),
+    );
+    expect(sixth.xp).toBe(0);
+
+    const d = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, u.headers));
+    expect(d.count).toBe(7);
+    const sum = Object.values(d.meals)
+      .flatMap((m) => m.items)
+      .reduce((s, i) => s + i.kcal, 0);
+    expect(d.totals.kcal).toBeCloseTo(sum, 1);
+    expect(d.totals.macrosComplete).toBe(true);
+
+    // Edit scales from the snapshot; delete takes back today's XP; restore brings the entry back.
+    const upd = await json<Item>(req(app, "PATCH", `${base}/logs/${add.item.id}`, u.headers, { quantity: 1 }));
+    expect(upd.grams).toBe(158);
+    expect(upd.kcal).toBeCloseTo((rice.kcal * 158) / 100, 1);
+    expect((await req(app, "DELETE", `${base}/logs/${add.item.id}`, u.headers)).status).toBe(204);
+    const after = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, u.headers));
+    expect(after.count).toBe(6);
+    expect((await req(app, "POST", `${base}/logs/${add.item.id}/restore`, u.headers)).status).toBe(200);
+  });
+
+  it("custom foods are labelled My food, private, and logged in servings", async () => {
+    const a = await signUpWithWorkspace(app, `fa-${uniq()}`);
+    const b = await signUpWithWorkspace(app, `fb-${uniq()}`);
+    const base = `/api/w/${a.personalId}/food`;
+    const food = await json<Food>(
+      req(app, "POST", `${base}/foods`, a.headers, {
+        name: "Mama's kare-kare",
+        servingLabel: "1 bowl",
+        kcal: 450,
+        protein: 25,
+        carbs: null,
+        fat: 30,
+      }),
+    );
+    expect(food.source).toBe("user");
+    expect(food.mine).toBe(true);
+    const log = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs`, a.headers, { date: today, meal: "dinner", foodId: food.id, quantity: 2 }),
+    );
+    expect(log.item.kcal).toBe(900);
+    expect(log.item.amountText).toBe("2 serving (1 bowl)");
+    const day = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, a.headers));
+    expect(day.totals.macrosComplete).toBe(false);
+
+    // Changing the food later never rewrites the logged day.
+    await req(app, "PATCH", `${base}/foods/${food.id}`, a.headers, { kcal: 300 });
+    const again = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, a.headers));
+    expect(again.totals.kcal).toBe(900);
+
+    // Someone else can't see, log or change it.
+    const bBase = `/api/w/${b.personalId}/food`;
+    const s = await json<{ foods: Food[] }>(req(app, "GET", `${bBase}/search?q=kare-kare`, b.headers));
+    expect(s.foods.length).toBe(0);
+    const steal = await req(app, "POST", `${bBase}/logs`, b.headers, {
+      date: today,
+      meal: "dinner",
+      foodId: food.id,
+      quantity: 1,
+    });
+    expect(steal.status).toBe(400);
+    expect((await req(app, "PATCH", `${bBase}/foods/${food.id}`, b.headers, { kcal: 1 })).status).toBe(404);
+    // Nor reach A's log.
+    expect((await req(app, "GET", `${base}/day?date=${today}`, b.headers)).status).toBe(404);
+
+    // Recent foods come back for an empty search.
+    const recent = await json<{ recent: boolean; foods: Food[] }>(req(app, "GET", `${base}/search?q=`, a.headers));
+    expect(recent.recent).toBe(true);
+    expect(recent.foods[0]!.id).toBe(food.id);
+  });
+
+  it("goals, copy yesterday and undo", async () => {
+    const u = await signUpWithWorkspace(app, `fc-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    const s = await json<{ calorieGoal: number }>(
+      req(app, "PUT", `${base}/settings`, u.headers, {
+        calorieGoal: 1800,
+        proteinGoal: 90,
+        carbsGoal: 225,
+        fatGoal: 60,
+      }),
+    );
+    expect(s.calorieGoal).toBe(1800);
+    const banana = (await json<{ foods: Food[] }>(req(app, "GET", `${base}/search?q=banana`, u.headers))).foods[0]!;
+    const yesterday = addDays(today, -1);
+    const y = await json<{ xp: number }>(
+      req(app, "POST", `${base}/logs`, u.headers, {
+        date: yesterday,
+        meal: "breakfast",
+        foodId: banana.id,
+        quantity: 118,
+      }),
+    );
+    expect(y.xp).toBe(0); // only today's logs earn XP
+    const copy = await json<{ copied: number; ids: string[] }>(
+      req(app, "POST", `${base}/copy`, u.headers, { from: yesterday, to: today }),
+    );
+    expect(copy.copied).toBe(1);
+    const d = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, u.headers));
+    expect(d.count).toBe(1);
+    expect(d.goals.calorieGoal).toBe(1800);
+    await req(app, "POST", `${base}/logs/remove`, u.headers, { ids: copy.ids });
+    expect((await json<Day>(req(app, "GET", `${base}/day?date=${today}`, u.headers))).count).toBe(0);
+  });
+
+  it("is personal only", async () => {
+    const owner = await signUpWithWorkspace(app, `fs-${uniq()}`);
+    const org = await json<{ id: string }>(
+      req(app, "POST", "/api/auth/organization/create", owner.headers, { name: "Home", slug: `home-f-${Date.now()}` }),
+    );
+    expect((await req(app, "GET", `/api/w/${org.id}/food/day?date=${today}`, owner.headers)).status).toBe(403);
+  });
+});

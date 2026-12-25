@@ -39,7 +39,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     group: "Track",
     items: [
       { slug: "trackers", label: "Trackers", icon: Target, personalOnly: true, phase: "1b", built: true },
-      { slug: "food", label: "Food", icon: Utensils, personalOnly: true, phase: "1b" },
+      { slug: "food", label: "Food", icon: Utensils, personalOnly: true, phase: "1b", built: true },
     ],
   },
   {

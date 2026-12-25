@@ -1,0 +1,154 @@
+# fdc_id	display name. Filipino names only where it is the same food. Numbers come from the dataset, never from here.
+# Rice, noodles, bread
+168878	Rice, white, cooked (kanin)
+168882	Rice, white, short-grain, cooked
+169704	Rice, brown, cooked
+169711	Rice, glutinous, cooked (malagkit)
+168914	Rice noodles, cooked (bihon)
+174258	Cellophane noodles, dry (sotanghon)
+169732	Egg noodles, cooked
+169737	Pasta, cooked (spaghetti)
+171177	Instant noodles, dry, any flavor
+174924	Bread, white
+172686	Bread, whole wheat
+172793	Dinner roll
+174915	Pita bread, white
+171662	Oatmeal, instant, made with water
+171675	Oats, cooked with water
+172746	Crackers, saltine (soda crackers)
+# Eggs, dairy
+171287	Egg, whole, raw
+173423	Egg, fried
+173424	Egg, hard-boiled
+172187	Egg, scrambled
+171265	Milk, whole
+170870	Milk, reduced fat 2%
+171269	Milk, nonfat
+171275	Condensed milk, sweetened
+173414	Cheese, cheddar
+171290	Cheese, processed American
+171284	Yogurt, plain, whole milk
+167575	Ice cream, vanilla
+168809	Ice cream, chocolate
+173410	Butter, salted
+# Chicken
+171477	Chicken breast, meat only, roasted
+171075	Chicken breast, with skin, roasted
+171476	Chicken breast, with skin, fried in flour
+172388	Chicken thigh, meat only, roasted
+172389	Chicken thigh, meat only, stewed
+172374	Chicken drumstick, with skin, fried in batter
+172377	Chicken drumstick, meat only, stewed
+173630	Chicken wing, with skin, roasted
+173628	Chicken wing, with skin, fried in batter
+171051	Chicken, meat and skin, stewed
+171449	Chicken, meat and skin, fried in flour
+171061	Chicken liver, simmered
+170359	Fried chicken thigh, fast food, with skin and breading
+170360	Fried chicken wing, fast food, with skin and breading
+# Pork, beef, processed meat
+167827	Pork chop, center loin, broiled
+167821	Pork loin, roasted
+167903	Pork, ground, cooked
+168322	Bacon, pan-fried
+173864	Ham, sliced
+174571	Luncheon meat, pork, canned
+173862	Hot dog, beef
+174615	Hot dog, meat
+171799	Beef, ground 80% lean, pan-browned
+168667	Beef chuck, pot roast, braised
+168665	Beef brisket, braised
+169442	Beef shank, simmered
+170602	Corned beef, canned
+# Fish, seafood
+171995	Milkfish, cooked (bangus)
+175177	Tilapia, cooked
+172005	Skipjack tuna, cooked
+171994	Mackerel, Pacific and jack, cooked
+175168	Salmon, Atlantic, farmed, cooked
+171956	Cod, cooked
+175140	Sardines in tomato sauce, canned
+175139	Sardines in oil, canned
+173709	Tuna, light, canned in water
+173708	Tuna, light, canned in oil
+175180	Shrimp, cooked (hipon)
+171982	Squid, fried (pusit)
+# Beans, tofu, nuts
+174257	Mung beans, boiled (monggo)
+169137	Mung bean sprouts, boiled (togue)
+172475	Tofu, firm (tokwa)
+172446	Soymilk, unsweetened
+173806	Peanuts, dry-roasted (mani)
+174266	Peanut butter, smooth
+# Vegetables
+169302	Water spinach, boiled (kangkong)
+169229	Eggplant, boiled (talong)
+168394	Bitter gourd, boiled (ampalaya)
+168417	Moringa leaves, boiled (malunggay)
+169223	Yardlong beans, boiled (sitaw)
+169304	Sweet potato leaves, steamed (talbos ng kamote)
+168488	Taro leaves, steamed (dahon ng gabi)
+169975	Cabbage, raw (repolyo)
+169976	Cabbage, boiled (repolyo)
+169261	Okra, boiled
+169141	Green beans, boiled (Baguio beans)
+170490	Winter squash, baked
+170457	Tomato, raw (kamatis)
+170000	Onion, raw (sibuyas)
+169230	Garlic, raw (bawang)
+170393	Carrot, raw
+168462	Spinach, raw
+169999	Sweet corn, boiled (mais)
+168484	Sweet potato, boiled (kamote)
+168486	Taro, cooked (gabi)
+170440	Potato, boiled
+168555	Mashed potatoes, with milk and butter
+170698	French fries, fast food
+169677	Potato chips
+# Fruit
+173944	Banana, raw (saging)
+169910	Mango, raw (mangga)
+169926	Papaya, raw
+169124	Pineapple, raw (pinya)
+167765	Watermelon, raw (pakwan)
+169097	Orange, raw
+171688	Apple, with skin
+174683	Grapes
+171705	Avocado, raw
+174687	Jackfruit, raw (langka)
+173044	Guava, raw (bayabas)
+167763	Tamarind, raw (sampalok)
+171715	Starfruit, raw (balimbing)
+168192	Durian
+169092	Cantaloupe (melon)
+167762	Strawberries
+170169	Coconut meat, raw (niyog)
+170174	Coconut water (buko juice)
+170172	Coconut milk, raw (gata)
+# Drinks
+171890	Coffee, brewed (kape)
+174130	Coffee, instant, made with water
+173227	Tea, black, brewed
+174852	Cola
+169100	Orange juice
+# Sweets, snacks
+172716	Chocolate chip cookies
+172758	Doughnut, glazed
+172697	Chocolate cake, no frosting
+167587	Milk chocolate
+170272	Dark chocolate, 60-69% cacao
+# Fast food
+170693	Hamburger, single patty, plain
+170694	Hamburger, single patty, with condiments
+# Cooking, condiments
+169655	Sugar, white
+168833	Sugar, brown
+169640	Honey
+171412	Coconut oil
+171015	Palm oil
+171411	Soybean oil (vegetable oil)
+174277	Soy sauce (toyo)
+174531	Fish sauce (patis)
+172237	Vinegar, distilled (suka)
+168556	Ketchup
+171009	Mayonnaise

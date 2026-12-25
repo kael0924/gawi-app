@@ -396,3 +396,98 @@ export const moneySavingsContributions = pgTable(
   },
   (t) => [index("money_savings_contrib_goal_idx").on(t.goalId)],
 );
+
+/* ---------- Food (PLAN §7 Nutrition: every food records its data source; no fabricated values) ---------- */
+export const foodItems = pgTable(
+  "food_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** null = shared reference data (a public dataset); otherwise the owner's personal workspace. */
+    workspaceId: uuid().references(() => organization.id, { onDelete: "cascade" }),
+    createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+    name: text().notNull(),
+    /** The dataset's own description, kept beside the display name. */
+    sourceName: text(),
+    brand: text(),
+    /** usda | off (Open Food Facts) | user */
+    source: text().notNull(),
+    /** FoodData Central fdc_id, or a barcode. */
+    sourceRef: text(),
+    /** per_100g: values are per 100 g and portions carry grams | per_serving: values are per servingLabel */
+    basis: text().notNull().default("per_100g"),
+    servingLabel: text(),
+    kcal: doublePrecision().notNull(),
+    /** null = not known (never 0 for unknown). */
+    protein: doublePrecision(),
+    carbs: doublePrecision(),
+    fat: doublePrecision(),
+    fiber: doublePrecision(),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index("food_items_ws_idx").on(t.workspaceId),
+    uniqueIndex("food_items_source_ref_uq")
+      .on(t.source, t.sourceRef)
+      .where(sql`${t.workspaceId} is null and ${t.sourceRef} is not null`),
+    index("food_items_name_idx").using("gin", sql`to_tsvector('simple', ${t.name})`),
+  ],
+);
+
+export const foodPortions = pgTable(
+  "food_portions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    foodId: uuid()
+      .notNull()
+      .references(() => foodItems.id, { onDelete: "cascade" }),
+    /** "1 cup", "1 large" — from the dataset, never invented. */
+    label: text().notNull(),
+    grams: doublePrecision().notNull(),
+    sortOrder: integer().notNull().default(0),
+  },
+  (t) => [uniqueIndex("food_portions_food_label_uq").on(t.foodId, t.label)],
+);
+
+export const foodLogs = pgTable(
+  "food_logs",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    localDate: date({ mode: "string" }).notNull(),
+    /** breakfast | lunch | dinner | snack */
+    meal: text().notNull(),
+    foodId: uuid().references(() => foodItems.id, { onDelete: "set null" }),
+    /** Snapshot, so editing or deleting a food never rewrites past days. */
+    name: text().notNull(),
+    source: text().notNull(),
+    quantity: doublePrecision().notNull(),
+    /** "1 cup", "g", "1 serving (1 bowl)" */
+    unitLabel: text().notNull(),
+    grams: doublePrecision(),
+    kcal: doublePrecision().notNull(),
+    protein: doublePrecision(),
+    carbs: doublePrecision(),
+    fat: doublePrecision(),
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("food_logs_ws_date_idx").on(t.workspaceId, t.localDate)],
+);
+
+export const foodSettings = pgTable("food_settings", {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  calorieGoal: integer(),
+  proteinGoal: integer(),
+  carbsGoal: integer(),
+  fatGoal: integer(),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
