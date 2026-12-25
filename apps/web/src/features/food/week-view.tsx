@@ -1,8 +1,9 @@
 "use client";
-import { ChartColumn, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from "recharts";
 import { PersonalOnly } from "@/components/common/personal-only";
+import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -65,9 +66,7 @@ function Week({ ws, end, today, go }: { ws: string; end: string; today: string; 
         <Skeleton className="h-80 rounded-xl" />
       ) : w.loggedDays < 3 ? (
         <Card className="grid justify-items-center gap-3 px-6 py-12 text-center">
-          <div className="grid size-10 place-items-center rounded-full border text-muted-foreground">
-            <ChartColumn className="size-5" />
-          </div>
+          <StatusArt kind="empty" className="mb-1 w-24" />
           <p className="font-medium">Your week appears after 3 logged days</p>
           <p className="max-w-sm text-muted-foreground text-sm">
             {w.loggedDays === 0

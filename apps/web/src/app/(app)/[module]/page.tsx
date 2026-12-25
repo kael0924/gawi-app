@@ -1,7 +1,7 @@
-import { Construction } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StatusArt } from "@/components/common/status-art";
 import { ALL_ITEMS, findItem } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 
@@ -25,7 +25,7 @@ export default async function ModulePage({ params }: PageProps<"/[module]">) {
     <div className="mx-auto grid max-w-5xl gap-6">
       <h1 className="font-semibold text-2xl tracking-tight">{label(module)}</h1>
       <div className="grid place-items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center">
-        <Construction className="size-5 text-muted-foreground" />
+        <StatusArt kind="empty" className="mb-1 w-24" />
         <p className="font-medium">Not built yet</p>
         <p className="max-w-sm text-muted-foreground text-sm">
           {label(module)} is planned for the next phase. Its design is ready in the design proposal.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import {
   AlertDialog,
@@ -72,6 +73,7 @@ export function GoalDetailView() {
   if (!q.data)
     return (
       <Card className="mx-auto grid w-full max-w-lg justify-items-center gap-3 px-6 py-12 text-center">
+        <StatusArt kind="not-found" className="mb-1 w-24" />
         <p className="font-medium">This goal isn't here</p>
         <p className="text-muted-foreground text-sm">It may have been deleted, or it belongs to another workspace.</p>
         <Button variant="outline" asChild>

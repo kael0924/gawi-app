@@ -1,8 +1,9 @@
 "use client";
-import { ArrowRight, Flag, Link2, Plus } from "lucide-react";
+import { ArrowRight, Link2, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -106,9 +107,7 @@ export function GoalsView() {
         </div>
       ) : data.goals.length === 0 ? (
         <Card className="grid justify-items-center gap-3 px-6 py-12 text-center">
-          <div className="grid size-10 place-items-center rounded-full border text-muted-foreground">
-            <Flag className="size-5" />
-          </div>
+          <StatusArt kind="empty" className="mb-1 w-24" />
           <p className="font-medium">{y === current ? "Start your year with one goal" : `No goals due in ${y}`}</p>
           <p className="max-w-lg text-muted-foreground text-sm">
             A goal is a checklist of steps you choose, like “Save ₱100,000” or “Run a 5K”.{" "}

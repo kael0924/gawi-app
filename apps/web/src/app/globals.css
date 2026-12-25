@@ -116,6 +116,12 @@
   --d-sleep: #2563eb;
   --d-habit: #16a34a;
   --d-task: #ca8a04;
+  /* Habit-grid squares (activity grid, status pictures) */
+  --cell-0: #ebedf0;
+  --cell-1: #9be9a8;
+  --cell-2: #40c463;
+  --cell-3: #216e39;
+  --cell-off: #a1a1aa;
 }
 
 .dark {
@@ -165,6 +171,11 @@
   --d-sleep: #60a5fa;
   --d-habit: #4ade80;
   --d-task: #facc15;
+  --cell-0: #27272a;
+  --cell-1: #0e4429;
+  --cell-2: #26a641;
+  --cell-3: #39d353;
+  --cell-off: #71717a;
 }
 
 @layer base {

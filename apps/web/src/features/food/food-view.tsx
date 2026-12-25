@@ -1,11 +1,12 @@
 "use client";
 import { type FoodSettingsInput, MEAL_LABEL, MEALS, type Meal } from "@gawi/validation";
-import { BookmarkPlus, ChevronLeft, ChevronRight, Plus, Utensils, X } from "lucide-react";
+import { BookmarkPlus, ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PersonalOnly } from "@/components/common/personal-only";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -95,9 +96,7 @@ function FoodDayPage({ ws, date, today, go }: { ws: string; date: string; today:
           <CaloriesCard day={q.data} onGoals={() => setGoalsOpen(true)} />
           {q.data.count === 0 ? (
             <Card className="grid justify-items-center gap-3 px-6 py-12 text-center">
-              <div className="grid size-10 place-items-center rounded-full border text-muted-foreground">
-                <Utensils className="size-5" />
-              </div>
+              <StatusArt kind="empty" className="mb-1 w-24" />
               <p className="font-medium">Nothing logged {isToday ? "yet today" : "for this day"}</p>
               <p className="max-w-sm text-muted-foreground text-sm">
                 Search a food or copy what you ate the day before.
