@@ -8,6 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 import { CurrentPathProvider } from "./current-path";
+import { QuickLog } from "./quick-log";
 import { TabBar } from "./tab-bar";
 import { WorkspaceProvider } from "./workspace-context";
 
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <AppHeader />
             <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">{children}</main>
             <TabBar />
+            <QuickLog />
           </SidebarInset>
         </SidebarProvider>
       </WorkspaceProvider>

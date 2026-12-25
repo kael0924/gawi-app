@@ -1,18 +1,13 @@
 "use client";
 import { Flame, Plus } from "lucide-react";
 import Link from "next/link";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useProgress } from "@/lib/progress";
 import { useCurrentPath } from "./current-path";
 import { findItem } from "./nav";
+import { openQuickLog } from "./quick-log";
 import { useWorkspace } from "./workspace-context";
-
-export const openQuickLog = () =>
-  toast("Quick log arrives with trackers", {
-    description: "Water, meals, expenses and more are coming in the next phase.",
-  });
 
 export function AppHeader() {
   const pathname = useCurrentPath();

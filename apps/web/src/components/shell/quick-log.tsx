@@ -1,0 +1,118 @@
+"use client";
+import { ChevronRight, ListTodo, NotebookPen, Utensils, Wallet } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { AddFoodDialog } from "@/features/food/add-food-dialog";
+import { TxDialog } from "@/features/money/tx-dialog";
+import { type TrackerCard, useTrackers } from "@/features/trackers/api";
+import { colorOf, fmt } from "@/features/trackers/display";
+import { LogDialog } from "@/features/trackers/log-dialog";
+import { useToday } from "@/lib/use-today";
+import { useWorkspace } from "./workspace-context";
+
+const EVENT = "gawi:quick-log";
+/** Opens Quick log from anywhere (header button, tab bar, Today). */
+export const openQuickLog = () => window.dispatchEvent(new Event(EVENT));
+
+type Open = "menu" | "food" | "expense" | { tracker: TrackerCard } | null;
+
+/** One place to log anything: a tracker, food, an expense; tasks and diary are a tap away. */
+export function QuickLog() {
+  const { workspace } = useWorkspace();
+  const ws = workspace?.id;
+  const personal = workspace?.kind === "personal";
+  const canWrite = workspace?.role !== "viewer";
+  const today = useToday();
+  const [open, setOpen] = useState<Open>(null);
+  const trackers = useTrackers(ws, personal && open === "menu").data ?? [];
+  useEffect(() => {
+    const on = () => setOpen("menu");
+    window.addEventListener(EVENT, on);
+    return () => window.removeEventListener(EVENT, on);
+  }, []);
+  if (!ws) return null;
+  const close = () => setOpen(null);
+  const row = "flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted";
+
+  return (
+    <>
+      <ResponsiveDialog open={open === "menu"} onOpenChange={(o) => !o && close()} title="Quick log">
+        {!canWrite ? (
+          <p className="pb-4 text-muted-foreground text-sm">You can view this workspace but not add to it.</p>
+        ) : (
+          <div className="grid gap-4 pb-4">
+            {personal && trackers.length > 0 && (
+              <section aria-label="Trackers" className="grid">
+                <h3 className="px-2 pb-1 text-muted-foreground text-xs">Trackers</h3>
+                {trackers.map((t) => (
+                  <button key={t.id} type="button" className={row} onClick={() => setOpen({ tracker: t })}>
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(t.color) }} />
+                    <span className="flex-1 font-medium">{t.name}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {t.type === "yes_no"
+                        ? t.today
+                          ? "Done today"
+                          : "Not yet"
+                        : t.today !== null
+                          ? fmt(t, t.today)
+                          : ""}
+                    </span>
+                    <ChevronRight className="size-4 text-muted-foreground" />
+                  </button>
+                ))}
+              </section>
+            )}
+            <section aria-label="More" className="grid">
+              <h3 className="px-2 pb-1 text-muted-foreground text-xs">More</h3>
+              {personal && (
+                <button type="button" className={row} onClick={() => setOpen("food")}>
+                  <Utensils className="size-4 text-food" />
+                  <span className="flex-1 font-medium">Food</span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </button>
+              )}
+              <button type="button" className={row} onClick={() => setOpen("expense")}>
+                <Wallet className="size-4 text-money" />
+                <span className="flex-1 font-medium">Expense or income</span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </button>
+              <Link href="/tasks" className={row} onClick={close}>
+                <ListTodo className="size-4 text-task" />
+                <span className="flex-1 font-medium">Task</span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </Link>
+              {personal && (
+                <Link href="/diary" className={row} onClick={close}>
+                  <NotebookPen className="size-4 text-muted-foreground" />
+                  <span className="flex-1 font-medium">Diary</span>
+                  <ChevronRight className="size-4 text-muted-foreground" />
+                </Link>
+              )}
+            </section>
+            {personal && trackers.length === 0 && (
+              <p className="px-2 text-muted-foreground text-sm">
+                Add water, sleep or a habit in{" "}
+                <Link className="underline underline-offset-4" href="/trackers" onClick={close}>
+                  Trackers
+                </Link>{" "}
+                to log it here.
+              </p>
+            )}
+          </div>
+        )}
+      </ResponsiveDialog>
+      <LogDialog
+        ws={ws}
+        tracker={open && typeof open === "object" ? open.tracker : null}
+        last={open && typeof open === "object" ? open.tracker.latest?.value : null}
+        open={!!open && typeof open === "object"}
+        onOpenChange={(o) => !o && close()}
+      />
+      {personal && today && (
+        <AddFoodDialog ws={ws} date={today} meal={null} open={open === "food"} onOpenChange={(o) => !o && close()} />
+      )}
+      <TxDialog ws={ws} shared={!personal} open={open === "expense"} onOpenChange={(o) => !o && close()} />
+    </>
+  );
+}

@@ -3,8 +3,8 @@ import { Ellipsis, House, ListTodo, Plus, Target, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
-import { openQuickLog } from "./app-header";
 import { isActive, useCurrentPath } from "./current-path";
+import { openQuickLog } from "./quick-log";
 import { useWorkspace } from "./workspace-context";
 
 const tab =

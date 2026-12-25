@@ -24,6 +24,7 @@ import { goalRoutes } from "./modules/goals/routes.ts";
 import { moneyRoutes } from "./modules/money/routes.ts";
 import { noteRoutes, noteTagRoutes } from "./modules/notes/routes.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
+import { todayRoutes } from "./modules/today/routes.ts";
 import { trackerRoutes } from "./modules/trackers/routes.ts";
 import { meRoutes } from "./routes/me.ts";
 import { progressRoutes } from "./routes/progress.ts";
@@ -68,7 +69,8 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .route("/api/w/:workspaceId/money", moneyRoutes)
     .route("/api/w/:workspaceId/food", foodRoutes)
     .route("/api/w/:workspaceId/goals", goalRoutes)
-    .route("/api/w/:workspaceId/calendar", calendarRoutes);
+    .route("/api/w/:workspaceId/calendar", calendarRoutes)
+    .route("/api/w/:workspaceId/today", todayRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

@@ -254,16 +254,14 @@ describe("calendar", () => {
     expect(feed.items.some((i) => i.title === "File taxes")).toBe(true);
     expect(feed.items.some((i) => i.title === "Meralco")).toBe(true);
     // The per-workspace event limit refuses more.
-    await db
-      .insert(schema.calendarEvents)
-      .values(
-        Array.from({ length: 2900 }, (_, i) => ({
-          workspaceId: u.personalId,
-          createdBy: u.userId,
-          title: `One-off ${i}`,
-          startDate: "2027-03-01",
-        })),
-      );
+    await db.insert(schema.calendarEvents).values(
+      Array.from({ length: 2900 }, (_, i) => ({
+        workspaceId: u.personalId,
+        createdBy: u.userId,
+        title: `One-off ${i}`,
+        startDate: "2027-03-01",
+      })),
+    );
     expect(
       (await req(app, "POST", `${w}/calendar/events`, u.headers, { title: "One more", startDate: "2027-03-02" }))
         .status,
