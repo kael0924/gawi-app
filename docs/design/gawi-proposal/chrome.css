@@ -1,0 +1,21 @@
+/* ---------- proposal chrome (injected by common.js) — not part of the app design ---------- */
+.px-top{position:sticky;top:0;z-index:100;background:#1D1C1A;color:#D9D6CF;font-family:var(--font);line-height:1.45;border-bottom:1px solid #2D2C2A}
+.px-top a{color:inherit}
+.px-row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 24px}
+.px-row h1{font-size:14px;font-weight:600;margin:0 10px 0 0;color:#F3F1EC;white-space:nowrap}
+.px-row h1 a{text-decoration:none}
+.px-nav{display:flex;flex-wrap:wrap;row-gap:4px;gap:2px;padding:0 18px 8px}
+.px-nav a{color:#B9B5AD;text-decoration:none;font-size:13px;padding:5px 9px;border-radius:5px;white-space:nowrap}
+.px-nav a:hover{background:#2B2A28;color:#fff}
+.px-grp{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding-left:10px;margin-left:6px;border-left:1px solid #3A3936}
+.px-gl{font-size:12px;color:#8A867E;padding:0 6px 0 2px;white-space:nowrap}
+.px-nav a[aria-current=page]{background:#F3F1EC;color:#1D1C1A;font-weight:600}
+.px-top .seg{display:inline-flex;background:#2B2A28;border-radius:6px;padding:2px;gap:2px}
+.px-top .seg button{border:0;background:transparent;color:#C9C5BD;padding:4px 10px;border-radius:4px;font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.px-top .seg button[aria-pressed=true]{background:#F3F1EC;color:#1D1C1A;font-weight:600}
+.px-top .seg .sw{width:10px;height:10px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.px-row label{font-size:12px;color:#8A867E;margin-right:6px}
+.px-pager{display:flex;justify-content:space-between;gap:12px;padding:12px 28px 48px;font-family:var(--font)}
+.px-pager a{display:inline-flex;flex-direction:column;gap:2px;text-decoration:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:220px}
+.px-pager a small{color:var(--muted)}
+.px-pager a b{font-size:15px;font-weight:600}

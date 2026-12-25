@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Notes screen, Direction A: two-pane notes list with search, tag filter, pinned group and sort, rich text editor with formatting toolbar, tags, word count and menu; household shared notes; tag manager and note templates dialogs. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .nt-pane{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--card);height:640px;overflow:hidden;box-shadow:var(--sh)}
+  body[data-device=phone] .nt-pane{display:block;height:auto;border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+  .nt-list{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--border)}
+  body[data-device=phone] .nt-list{border:0}
+  .nt-lh{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--border)}
+  body[data-device=phone] .nt-lh{padding:0 0 10px;border:0}
+  .nt-lh .input{height:34px}
+  body[data-device=phone] .nt-lh .input{height:42px}
+  .nt-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .nt-chip{flex:none;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--bg);font-size:12.5px;font-weight:500;color:var(--fg-2)}
+  .nt-chip:hover{background:var(--hover)}
+  .nt-chip[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+  .nt-sortrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mf)}
+  .nt-items{overflow:auto;flex:1;min-height:0}
+  body[data-device=phone] .nt-items{overflow:visible;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--card)}
+  .nt-grp{padding:10px 14px 4px;font-size:12px;font-weight:500;color:var(--mf)}
+  .nt-it{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--border);background:transparent;padding:11px 14px;color:var(--fg);min-height:44px}
+  .nt-grp+.nt-it{border-top:0}
+  .nt-it:hover{background:var(--hover)}
+  .nt-it[aria-current=true]{background:var(--muted)}
+  .nt-it b{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13.5px}
+  .nt-it b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .nt-it .pv{display:block;margin-top:3px;font-size:12.5px;color:var(--mf);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .nt-it .mt{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--mf);flex-wrap:wrap}
+  .nt-tag{height:20px;padding:0 7px;border-radius:999px;background:var(--muted);color:var(--fg-2);font-size:11.5px;font-weight:500;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  mark{background:var(--warn-bg);color:var(--warn);border-radius:3px;padding:0 1px}
+  .nt-ed{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+  body[data-device=phone] .nt-ed{border:0;background:transparent}
+  .nt-edtop{display:flex;align-items:center;gap:8px;padding:10px 18px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--mf);min-height:54px}
+  body[data-device=phone] .nt-edtop{padding:0 0 10px;border:0}
+  .nt-edtop .grow{flex:1;min-width:0}
+  .nt-scroll{flex:1;min-height:0;overflow:auto;padding:20px 28px 24px}
+  body[data-device=phone] .nt-scroll{overflow:visible;padding:4px 0 24px}
+  .nt-title{border:0;outline:0;background:transparent;font-size:24px;font-weight:600;letter-spacing:-.03em;width:100%;padding:0;color:var(--fg);line-height:1.25}
+  body[data-device=phone] .nt-title{font-size:21px}
+  .nt-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 14px}
+  .nt-tags .badge{gap:4px;padding-right:4px}
+  .nt-tags .badge button{border:0;background:none;padding:0;width:16px;height:16px;display:grid;place-items:center;color:var(--mf);border-radius:4px}
+  .nt-tags .badge button:hover{background:var(--hover);color:var(--fg)}
+  .nt-addtag{height:22px;border:1px dashed var(--input);border-radius:999px;background:transparent;font-size:12px;font-weight:500;color:var(--mf);padding:0 8px;display:inline-flex;align-items:center;gap:4px}
+  .nt-addtag:hover{background:var(--hover);color:var(--fg)}
+  .nt-taginput{height:22px;width:110px;border:1px solid var(--ring);border-radius:999px;background:var(--bg);font-size:12px;padding:0 8px;outline:0;color:var(--fg)}
+  .nt-tb{display:flex;gap:2px;align-items:center;padding:4px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);overflow-x:auto;scrollbar-width:none;margin-bottom:16px;max-width:100%;width:max-content}
+  .nt-tb button{height:30px;min-width:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);font-size:13px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none}
+  body[data-device=phone] .nt-tb button{height:40px;min-width:40px}
+  .nt-tb button:hover{background:var(--hover)}
+  .nt-tb button[aria-pressed=true]{background:var(--muted);color:var(--fg)}
+  .nt-tb .sep{width:1px;height:18px;background:var(--border);margin:0 4px;flex:none}
+  .nt-body{outline:0;font-size:15px;line-height:1.65;max-width:68ch;min-height:200px}
+  .nt-body h2{font-size:17px;margin:20px 0 6px;letter-spacing:-.01em}
+  .nt-body h2:first-child{margin-top:0}
+  .nt-body p{margin:0 0 10px}
+  .nt-body ul{margin:0 0 12px;padding-left:22px}
+  .nt-body ul.cl{list-style:none;padding-left:0}
+  .nt-body ul.cl li{display:flex;gap:10px;align-items:flex-start;padding:3px 0}
+  .nt-body ul.cl li .check{margin-top:5px}
+  .nt-body ul.cl li.done span{color:var(--mf);text-decoration:line-through}
+  .nt-body code{font-family:var(--mono);font-size:13px;background:var(--muted);padding:1px 5px;border-radius:4px}
+  .nt-body a{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+  .nt-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 18px;border-top:1px solid var(--border);font-size:12.5px;color:var(--mf);flex-wrap:wrap}
+  body[data-device=phone] .nt-foot{padding:10px 0;border-top:1px solid var(--border)}
+  .nt-by{display:inline-flex;align-items:center;gap:6px}
+  .nt-av{width:20px;height:20px;border-radius:50%;background:var(--muted);border:1px solid var(--border);display:inline-grid;place-items:center;font-size:10px;font-weight:600;color:var(--fg-2)}
+  body[data-device=phone] .nt-fs .top,body[data-device=phone] .nt-fs .tabbar{display:none}
+  .nt-save{display:inline-flex;align-items:center;gap:5px}
+  .nt-flip{transform:scaleX(-1)}
+  .nt-tpl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  body[data-device=phone] .nt-tpl{grid-template-columns:minmax(0,1fr)}
+  .nt-tp{display:grid;gap:8px;text-align:left;border:1px solid var(--border);border-radius:var(--r);padding:12px;background:var(--bg);color:var(--fg)}
+  .nt-tp:hover{background:var(--hover)}
+  .nt-tp[aria-pressed=true]{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg)}
+  .nt-tp b{font-size:14px;font-weight:500}
+  .nt-tp small{color:var(--mf);font-size:12.5px;line-height:1.4}
+  .nt-tp i{display:block;height:6px;border-radius:3px;background:var(--muted)}
+  .nt-trow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}
+  .nt-trow:first-child{border-top:0}
+  .nt-trow .n{flex:1;min-width:0;font-weight:500;font-size:13.5px}
+  .nt-trow .c{font-size:12.5px;color:var(--mf)}
+  .nt-trow .input{height:32px}
+  .nt-acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .nt-empty{display:grid;place-items:center;height:100%;padding:24px}
+</style>
+</head>
+<body data-page="notes" data-notype="1">
+
+<section class="px-intro">
+  <h2>Notes</h2>
+  <p>A place for plans, recipes and lists. The list sits on the left with search, tags and pinned notes, and the note you pick opens on the right. On a phone the list is its own screen and a note opens full screen. Tags can be renamed, merged or deleted, and new notes can start from a template.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#nt">Notes</a><a href="#og">Organise</a></nav>
+
+<section class="cmp" id="nt">
+  <h3>Notes</h3>
+  <p class="lead">Things to try: <b>type in the editor</b> and watch the word count, use the toolbar, pin or delete a note from the <b>menu</b>, add a tag, filter by tag, change the sort, or search for a word. Views cover search results, an empty account, shared Household notes and loading.</p>
+  <div class="viewrow"><span class="lbl" id="nt-vl">View</span><div role="tablist" aria-labelledby="nt-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The list shows a title, one line of preview, tags and when it was last edited, so a note is easy to recognise without opening it. Pinned notes sit above the rest.</li>
+      <li>The editor is the page itself: a large title, tags under it, then the formatting toolbar. Saving is automatic, and the footer shows the edit time and word count.</li>
+      <li>In <b>Household</b>, the list shows only notes shared with Paolo and each one says who edited it last. Personal notes stay out of sight.</li>
+      <li>On a phone the list and the editor are separate screens. The editor hides the bottom tabs so the keyboard and the text get the space.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Routes <code>apps/web/app/w/[ws]/notes/page.tsx</code> (list) and <code>notes/[id]/page.tsx</code> (editor, used as the full screen on phone). TanStack Query <code>GET /workspaces/:ws/notes?q=&amp;tag=&amp;sort=</code> and <code>GET /notes/:id</code>. Search uses Postgres full-text on title and body.</li>
+      <li>Editor: Tiptap with <code>StarterKit</code>, <code>TaskList</code> + <code>TaskItem</code>, <code>Link</code> and <code>CodeBlock</code>. Body saves as JSON with <code>PATCH /notes/:id</code>, debounced 800 ms through <code>useMutation</code>. Export Markdown is a server route that converts the stored JSON.</li>
+      <li>shadcn <code>ToggleGroup</code> and <code>Toggle</code> (toolbar), <code>Badge</code> (tags), <code>Input</code>, <code>DropdownMenu</code> (sort and note menu), <code>AlertDialog</code> (delete), <code>Skeleton</code>. Moving to a workspace is <code>PATCH /notes/:id</code> with <code>workspaceId</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="og">
+  <h3>Organise</h3>
+  <p class="lead">Things to try: in <b>Tag manager</b>, rename a tag, merge it into another or delete it. In <b>New from template</b>, pick one of four starting points and create the note.</p>
+  <div class="viewrow"><span class="lbl" id="og-vl">View</span><div role="tablist" aria-labelledby="og-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Tag changes can touch many notes, so each one says how many notes it affects before you confirm. Merge and delete never happen on a single click.</li>
+      <li>Templates are plain starting text, not a separate feature. A short skeleton on each card shows the shape of the note you will get.</li>
+      <li>Both live in dialogs on desktop and bottom sheets on phone, so the notes list stays where you left it.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>shadcn <code>Dialog</code> (<code>Drawer</code> on phone), <code>Input</code>, <code>Select</code> for the merge target, <code>AlertDialog</code> for delete, <code>ToggleGroup</code> for template choice.</li>
+      <li>Endpoints: <code>GET /workspaces/:ws/tags</code> with counts, <code>PATCH /tags/:id</code> (rename), <code>POST /tags/:id/merge</code> with <code>{ into }</code>, <code>DELETE /tags/:id</code>. All run in one transaction and invalidate the notes list.</li>
+      <li>Templates are rows in <code>note_templates</code> (Meeting, Recipe, Trip plan, Blank) holding Tiptap JSON. <code>POST /notes</code> with <code>{ templateId }</code> copies the content and returns the new note, then the route opens it.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell, G = GawiShell.state;
+  const cl = (items) => `<ul class="cl">${items.map(([t, d]) => `<li class="${d ? 'done' : ''}"><input type="checkbox" class="check" contenteditable="false" ${d ? 'checked' : ''}><span>${t}</span></li>`).join('')}</ul>`;
+  const ul = (items) => `<ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  const SEED = () => [
+    { id: 1, title: 'Japan trip 2027 plan', pin: 1, tags: ['Travel', 'Plans'], when: 'Today, 9:42 AM', body:
+      `<h2>Overview</h2><p>Two weeks in April, timed for cherry blossom. Tokyo first, then Kyoto and Osaka by train.</p>
+       <h2>Before we book</h2>${cl([['Renew passport, expires in October', 1], ['Compare Cebu Pacific and Philippine Airlines fares', 0], ['Ask Paolo about the Kyoto week', 0]])}
+       <h2>Rough budget</h2>${ul(['Flights: ₱38,000 each', 'Hotels: ₱4,500 a night', 'Rail pass: ₱14,000'])}` },
+    { id: 2, title: 'Q4 report outline', pin: 1, tags: ['Work'], when: 'Yesterday, 4:15 PM', body:
+      `<h2>Summary</h2><p>Revenue is up 8% on Q3. The main risk is the delayed supplier contract.</p>
+       <h2>Sections</h2>${ul(['Highlights and numbers', 'Risks and what we are doing', 'Plan for Q1'])}
+       <h2>To finish</h2>${cl([['Add the November figures', 1], ['Send draft to Ana', 0]])}` },
+    { id: 3, title: 'Adobo recipe (Lola\'s)', pin: 0, tags: ['Recipes', 'Family'], when: 'Dec 20', body:
+      `<p>Lola never measured, so these are our best guesses. Serves six.</p>
+       <h2>Ingredients</h2>${ul(['1 kg pork belly, cut in cubes', '1/2 cup soy sauce and 1/3 cup cane vinegar', '1 head garlic, crushed', '3 bay leaves and 1 tsp whole peppercorns'])}
+       <h2>Steps</h2><p>Marinate the pork for 30 minutes. Simmer covered for 40 minutes without stirring so the vinegar cooks off. Uncover and reduce until the sauce coats the meat. Sear the cubes at the end for the crisp edge Lola liked.</p>` },
+    { id: 4, title: 'Gift ideas', pin: 0, tags: ['Ideas', 'Family'], when: 'Dec 18', body:
+      `<h2>Family</h2>${ul(['Lola: a new clay pot for her adobo', 'Mama: reading glasses chain', 'Paolo: pour-over coffee set'])}
+       <h2>Friends</h2>${cl([['Ana: planner for 2027', 1], ['Ben: board game', 0]])}` },
+    { id: 5, title: '1:1 with Ana', pin: 0, tags: ['Work'], when: 'Dec 16', body: `<h2>Agenda</h2>${ul(['Q4 report timeline', 'Hiring for January'])}<p>Ana will review the draft by Monday.</p>` },
+    { id: 6, title: 'Books for 2027', pin: 0, tags: ['Ideas'], when: 'Dec 12', body: `<p>Start with one a month. First up is a history of the Philippine Revolution, then something light.</p>` }
+  ];
+  const HH = () => [
+    { id: 11, title: 'Noche Buena grocery list', pin: 1, tags: ['Home'], when: 'Today, 7:30 AM', by: 'Paolo', body:
+      `<h2>Puregold run</h2>${cl([['Hamon and queso de bola', 1], ['Spaghetti, sauce and hotdogs', 1], ['Fruit salad ingredients', 0], ['Ice and softdrinks', 0]])}<p>Paolo is going after work. Add anything you need.</p>` },
+    { id: 12, title: 'Bills due dates', pin: 0, tags: ['Bills'], when: 'Yesterday, 8:10 PM', by: 'You', body: `<h2>This month</h2>${ul(['Meralco: Dec 28', 'PLDT: Dec 22, paid', 'Maynilad: Dec 20, paid'])}` },
+    { id: 13, title: 'Condo contacts', pin: 0, tags: ['Home'], when: 'Dec 15', by: 'Paolo', body: `<h2>Who to call</h2>${ul(['Admin office: front desk, 8 AM to 5 PM', 'Plumber: Mang Ruben', 'Security desk: lobby'])}` }
+  ];
+  const TPL = { Meeting: ['Meeting notes', `<h2>Attendees</h2><p></p><h2>Agenda</h2>${ul(['Item one'])}<h2>Decisions</h2><p></p><h2>Action items</h2>${cl([['Owner and due date', 0]])}`],
+    Recipe: ['Untitled recipe', `<p>Serves 4. Takes about 45 minutes.</p><h2>Ingredients</h2>${ul(['Ingredient'])}<h2>Steps</h2><p></p>`],
+    'Trip plan': ['Untitled trip', `<h2>Where and when</h2><p></p><h2>Booked</h2>${cl([['Flights', 0], ['Stay', 0]])}<h2>Budget</h2>${ul(['Item: amount'])}`],
+    Blank: ['Untitled note', '<p></p>'] };
+  const TDESC = { Meeting: 'Attendees, agenda, decisions and action items.', Recipe: 'Ingredients and steps, with servings and time.', 'Trip plan': 'Dates, bookings checklist and budget.', Blank: 'Start from an empty page.' };
+  const txt = h => { const d = document.createElement('div'); d.innerHTML = h.replace(/<\/(h2|p|li)>/g, '$& '); return d.textContent.replace(/\s+/g, ' ').trim(); };
+  const words = h => { const t = txt(h); return t ? t.split(' ').length : 0; };
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const hl = (s, q) => q ? s.replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>') : s;
+
+  function makeApp(sec) {
+    const frame = sec.querySelector('.frame');
+    const S = { notes: SEED(), hh: HH(), sel: 1, q: '', tag: 'All', sort: 'edited', open: false, empty: false, loading: false, addTag: false, tags: ['Travel', 'Plans', 'Work', 'Recipes', 'Family', 'Ideas', 'Home', 'Bills'] };
+    const hh = () => !GawiShell.isPersonal();
+    const list = () => hh() ? S.hh : S.notes;
+    const cur = () => list().find(n => n.id === S.sel);
+    const visible = () => {
+      let r = list().filter(n => (S.tag === 'All' || n.tags.includes(S.tag)) && (!S.q || (n.title + ' ' + txt(n.body) + ' ' + n.tags.join(' ')).toLowerCase().includes(S.q.toLowerCase())));
+      if (S.sort === 'title') r = r.slice().sort((a, b) => a.title.localeCompare(b.title));
+      return r;
+    };
+    const tagCounts = () => { const c = {}; S.tags.forEach(t => c[t] = 0); [...S.notes, ...S.hh].forEach(n => n.tags.forEach(t => { c[t] = (c[t] || 0) + 1; })); return c; };
+    const sortLabel = { edited: 'Last edited', title: 'Title A to Z' };
+
+    function item(n) {
+      const pv = txt(n.body);
+      return `<button class="nt-it" data-open="${n.id}" ${n.id === S.sel && !PX.isPhone() ? 'aria-current="true"' : ''}>
+        <b><span>${hl(esc(n.title), S.q)}</span></b>
+        <span class="pv">${hl(esc(pv), S.q)}</span>
+        <span class="mt">${n.tags.map(t => `<span class="nt-tag">${t}</span>`).join('')}<span>${hh() ? `Edited by ${n.by}, ` : ''}${n.when}</span></span></button>`;
+    }
+    function items() {
+      const v = visible();
+      if (!v.length) return `<div class="empty"><div class="ei">${L('search')}</div><b>No notes match${S.q ? ` "${esc(S.q)}"` : ''}</b><span>Try another word or clear the tag filter.</span><button class="btn sm" data-clear>Clear search</button></div>`;
+      const pins = v.filter(n => n.pin), rest = v.filter(n => !n.pin);
+      return (S.q ? `<div class="nt-grp">${v.length} result${v.length > 1 ? 's' : ''} for "${esc(S.q)}"</div>${v.map(item).join('')}`
+        : (pins.length ? `<div class="nt-grp">Pinned</div>${pins.map(item).join('')}` : '') + (rest.length ? `<div class="nt-grp">${pins.length ? 'All notes' : 'Notes'}</div>${rest.map(item).join('')}` : ''));
+    }
+    function tagChips() {
+      const used = hh() ? ['Home', 'Bills'] : ['Travel', 'Work', 'Recipes', 'Family', 'Ideas'];
+      return ['All', ...used].map(t => `<button class="nt-chip" data-tag="${t}" aria-pressed="${S.tag === t}">${t}</button>`).join('');
+    }
+    function listPane() {
+      return `<div class="nt-list"><div class="nt-lh">
+        <label class="input">${L('search', 'ic sm')}<input data-q type="search" placeholder="${hh() ? 'Search shared notes' : 'Search notes'}" aria-label="Search notes" value="${esc(S.q)}"></label>
+        <div class="nt-chips" role="group" aria-label="Filter by tag">${tagChips()}</div>
+        <div class="nt-sortrow"><span class="num" data-count>${visible().length} note${visible().length === 1 ? '' : 's'}</span><button class="btn ghost sm" data-sort aria-haspopup="menu" aria-expanded="false">${sortLabel[S.sort]}${L('chevron-down', 'ic sm')}</button></div>
+      </div><div class="nt-items" data-items>${items()}</div></div>`;
+    }
+    function editor(n) {
+      const wc = words(n.body);
+      return `<div class="nt-ed" data-note="${n.id}">
+        <div class="nt-edtop">
+          <button class="btn ghost sm only-phone" data-back>${L('chevron-right', 'ic sm nt-flip')}Notes</button>
+          <span class="grow">${hh() ? `<span class="badge">${L('users', 'ic sm')}Shared with Paolo</span>` : '<span class="nt-save" data-save>' + L('check', 'ic sm') + 'Saved</span>'}</span>
+          <button class="btn ghost icon sm" data-nmenu aria-label="Note menu" aria-haspopup="menu" aria-expanded="false">${L('ellipsis')}</button>
+        </div>
+        <div class="nt-scroll">
+          <input class="nt-title" data-title aria-label="Title" value="${esc(n.title)}">
+          <div class="nt-tags">${n.tags.map(t => `<span class="badge">${t}<button data-rmtag="${t}" aria-label="Remove tag ${t}">${L('x', 'ic sm')}</button></span>`).join('')}
+            ${S.addTag ? `<input class="nt-taginput" data-taginput aria-label="New tag" placeholder="Tag name">` : `<button class="nt-addtag" data-addtag>${L('plus', 'ic sm')}Add tag</button>`}</div>
+          <div class="nt-tb" role="toolbar" aria-label="Formatting">
+            <button data-fmt="bold" aria-pressed="false" aria-label="Bold" title="Bold"><b>B</b></button>
+            <button data-fmt="italic" aria-pressed="false" aria-label="Italic" title="Italic"><i style="font-family:serif;font-size:15px">I</i></button>
+            <button data-fmt="h" aria-pressed="false" aria-label="Heading" title="Heading">H2</button>
+            <span class="sep"></span>
+            <button data-fmt="ul" aria-pressed="false" aria-label="Bullet list" title="Bullet list">List</button>
+            <button data-fmt="check" aria-pressed="false" aria-label="Checklist" title="Checklist">${L('list-todo', 'ic sm')}Checklist</button>
+            <span class="sep"></span>
+            <button data-fmt="link" aria-pressed="false" aria-label="Link" title="Link">Link</button>
+            <button data-fmt="code" aria-pressed="false" aria-label="Inline code" title="Code"><span style="font-family:var(--mono);font-size:12px">&lt;/&gt;</span></button>
+          </div>
+          <div class="nt-body" data-body contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note body">${n.body}</div>
+        </div>
+        <div class="nt-foot"><span class="nt-by">${hh() ? `<span class="nt-av">${n.by === 'You' ? 'MS' : 'PS'}</span>Edited by ${n.by}, ${n.when}` : `Edited ${n.when}`}</span><span class="num" data-wc>${wc} word${wc === 1 ? '' : 's'}</span></div>
+      </div>`;
+    }
+    function emptyEd() {
+      return `<div class="nt-empty"><div class="empty"><div class="ei">${L('notebook-pen')}</div><b>${S.empty ? 'No notes yet' : 'Pick a note'}</b><span>${S.empty ? 'Write down a plan, a recipe or a list. Notes save as you type.' : 'Choose a note from the list to read or edit it.'}</span>
+        ${S.empty ? `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><button class="btn primary" data-new>${L('plus', 'ic sm')}New note</button><button class="btn" data-tpl>New from template</button></div>` : ''}</div></div>`;
+    }
+    function loadingBody() {
+      const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+      const row = () => `<div style="padding:12px 14px;display:grid;gap:8px;border-top:1px solid var(--border)">${sk('60%', 14)}${sk('90%')}${sk('35%', 10)}</div>`;
+      return `<div class="ph"><div style="display:grid;gap:8px;width:200px">${sk('60%', 22)}${sk('80%')}</div></div>
+        <div class="nt-pane"><div class="nt-list"><div class="nt-lh">${sk('100%', 34)}${sk('70%', 26)}</div><div>${[1, 2, 3, 4, 5].map(row).join('')}</div></div>
+        <div class="nt-ed only-desktop"><div class="nt-scroll" style="display:grid;gap:14px;align-content:start">${sk('55%', 28)}${sk('30%', 20)}${sk('100%', 36)}${sk('100%', 14)}${sk('95%', 14)}${sk('80%', 14)}${sk('90%', 14)}</div></div></div>`;
+    }
+    function body() {
+      if (S.loading) return loadingBody();
+      const n = cur(), v = visible();
+      const phoneEd = PX.isPhone() && S.open && n;
+      if (phoneEd) return editor(n);
+      const head = `<div class="ph"><div><h1>${hh() ? 'Shared notes' : 'Notes'}</h1><p>${hh() ? 'Notes you share with Paolo in Household' : `${S.notes.length} note${S.notes.length === 1 ? '' : 's'} in Personal`}</p></div>
+        <div style="display:flex;gap:8px"><button class="btn sm" data-tpl>New from template</button><button class="btn primary sm" data-new>${L('plus', 'ic sm')}New note</button></div></div>`;
+      if (S.empty && !hh()) return head + `<div class="nt-pane">${PX.isPhone() ? '' : ''}<div class="nt-list"><div class="nt-lh"><label class="input">${L('search', 'ic sm')}<input aria-label="Search notes" placeholder="Search notes" disabled></label></div><div class="nt-items"></div></div>${emptyEd()}</div>`;
+      if (PX.isPhone()) return head + `<div class="nt-pane">${listPane()}</div>`;
+      return head + `<div class="nt-pane">${listPane()}${n && v.includes(n) ? editor(n) : v.length ? emptyEd() : `<div class="nt-empty"><span class="muted">Nothing to show</span></div>`}</div>`;
+    }
+    function draw() {
+      frame.classList.toggle('nt-fs', PX.isPhone() && S.open && !S.empty && !S.loading);
+      frame.innerHTML = GawiShell.html({ active: 'notes', crumb: 'Notes', body: body() });
+      GawiShell.bind(frame, { rerender: () => { S.sel = list()[0] ? list()[0].id : 0; S.open = false; draw(); } });
+    }
+    function refreshList() {
+      const el = frame.querySelector('[data-items]'); if (el) el.innerHTML = items();
+      const c = frame.querySelector('[data-count]'); if (c) c.textContent = `${visible().length} note${visible().length === 1 ? '' : 's'}`;
+    }
+    function saved() {
+      const s = frame.querySelector('[data-save]'); if (!s) return;
+      s.innerHTML = 'Saving...'; clearTimeout(S.t);
+      S.t = setTimeout(() => { s.innerHTML = L('check', 'ic sm') + 'Saved'; const n = cur(); if (n) { n.when = 'Just now'; const f = frame.querySelector('.nt-by'); if (f) f.textContent = 'Edited just now'; } }, 700);
+    }
+    function reset(over) { Object.assign(S, { notes: SEED(), hh: HH(), sel: 1, q: '', tag: 'All', sort: 'edited', open: false, empty: false, loading: false, addTag: false }, over || {}); }
+    function toggleTagDialog() { tagDialog(); }
+
+    /* ---------- dialogs ---------- */
+    let D = { mode: 'list', tag: '', val: '' };
+    function tagDialogBody() {
+      const c = tagCounts(), t = D.tag, n = c[t] || 0;
+      if (D.mode === 'rename') return `<div class="field"><label for="nt-rn">Rename "${t}"</label><input id="nt-rn" class="input" data-tval value="${esc(D.val)}"><span class="help">Applies to ${n} note${n === 1 ? '' : 's'}.</span></div>`;
+      if (D.mode === 'merge') { const others = S.tags.filter(x => x !== t);
+        return `<div class="field"><label for="nt-mg">Merge "${t}" into</label><select id="nt-mg" class="input" data-mval>${others.map(o => `<option>${o}</option>`).join('')}</select><span class="help">${n} note${n === 1 ? '' : 's'} will move to the tag you choose. "${t}" is removed. This cannot be undone.</span></div>`; }
+      if (D.mode === 'delete') return `<div class="alert err" style="margin-bottom:6px"><b>Delete "${t}"?</b><br>The tag is removed from ${n} note${n === 1 ? '' : 's'}. The notes themselves stay.</div>`;
+      return `<div>${S.tags.map(x => `<div class="nt-trow"><span class="n">${x}</span><span class="c num">${c[x]} note${c[x] === 1 ? '' : 's'}</span>
+        <div class="nt-acts"><button class="btn ghost sm" data-trn="${x}">Rename</button><button class="btn ghost sm" data-tmg="${x}">Merge</button><button class="btn ghost sm" data-tdl="${x}" style="color:var(--danger)">Delete</button></div></div>`).join('')}</div>`;
+    }
+    function tagFooter() {
+      if (D.mode === 'rename') return `<button class="btn" data-tback>Back</button><button class="btn primary" data-tsave>Rename tag</button>`;
+      if (D.mode === 'merge') return `<button class="btn" data-tback>Back</button><button class="btn primary" data-tsave>Merge tags</button>`;
+      if (D.mode === 'delete') return `<button class="btn" data-tback>Keep tag</button><button class="btn primary" data-tsave style="background:var(--danger);border-color:var(--danger);color:#fff">Delete tag</button>`;
+      return `<button class="btn primary" data-x="close">Done</button>`;
+    }
+    function tagDialog() {
+      D = { mode: 'list', tag: '', val: '' };
+      const w = GawiShell.dialog(frame, { title: 'Manage tags', desc: 'Rename, merge or delete tags across all your notes.', body: tagDialogBody(), footer: tagFooter() });
+      w.dataset.kind = 'tags';
+    }
+    function tagRefresh() {
+      const w = frame.querySelector('[data-kind=tags]'); if (!w) return;
+      w.querySelector('.body').innerHTML = tagDialogBody();
+      let f = w.querySelector('footer'); f.innerHTML = tagFooter();
+      const i = w.querySelector('[data-tval]'); if (i) { i.focus(); i.select(); }
+    }
+    let T = 'Meeting';
+    function tplDialog() {
+      T = 'Blank';
+      const w = GawiShell.dialog(frame, { title: 'New note', desc: 'Start from a template or an empty page.', wide: true, body: tplBody(), footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-create>Create note</button>` });
+      w.dataset.kind = 'tpl';
+    }
+    function tplBody() {
+      const sk = { Meeting: ['40%', '90%', '70%', '85%'], Recipe: ['35%', '80%', '60%', '90%'], 'Trip plan': ['45%', '75%', '90%', '55%'], Blank: ['0%', '0%', '0%', '0%'] };
+      return `<div class="nt-tpl" role="group" aria-label="Template">${Object.keys(TPL).map(k => `<button class="nt-tp" data-tp="${k}" aria-pressed="${T === k}"><b>${k}</b><small>${TDESC[k]}</small>
+        ${k === 'Blank' ? '<i style="width:30%;opacity:.5"></i><i style="width:0"></i>' : sk[k].map(w => `<i style="width:${w}"></i>`).join('')}</button>`).join('')}</div>`;
+    }
+
+    /* ---------- events ---------- */
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s);
+      let b;
+      if ((b = q('[data-open]'))) { S.sel = +b.dataset.open; S.open = true; S.addTag = false; draw(); return; }
+      if (q('[data-back]')) { S.open = false; draw(); return; }
+      if ((b = q('[data-tag]'))) { S.tag = b.dataset.tag; draw(); return; }
+      if (q('[data-clear]')) { S.q = ''; S.tag = 'All'; draw(); return; }
+      if ((b = q('[data-sort]'))) {
+        GawiShell.menu(frame, b, `<div class="lbl">Sort by</div>${Object.keys(sortLabel).map(k => `<button class="mi" role="menuitemradio" aria-checked="${S.sort === k}" data-sortv="${k}">${sortLabel[k]}${S.sort === k ? `<span style="margin-left:auto">${L('check', 'ic sm')}</span>` : ''}</button>`).join('')}`, 200); return;
+      }
+      if ((b = q('[data-sortv]'))) { S.sort = b.dataset.sortv; draw(); return; }
+      if (q('[data-new]')) { const id = Date.now(); list().unshift({ id, title: 'Untitled note', pin: 0, tags: [], when: 'Just now', by: 'You', body: '<p></p>' }); S.empty = false; S.sel = id; S.open = true; S.q = ''; S.tag = 'All'; draw(); const t = frame.querySelector('[data-title]'); if (t) { t.focus(); t.select(); } PX.toast('New note created', frame); return; }
+      if (q('[data-tpl]')) { tplDialog(); return; }
+      if ((b = q('[data-tp]'))) { T = b.dataset.tp; const w = frame.querySelector('[data-kind=tpl] .body'); if (w) w.innerHTML = tplBody(); return; }
+      if (q('[data-create]')) { const [title, body] = TPL[T]; const id = Date.now(); S.notes.unshift({ id, title, pin: 0, tags: [], when: 'Just now', body }); S.empty = false; S.sel = id; S.open = true; GawiShell.close(frame); draw(); PX.toast(T === 'Blank' ? 'Blank note created' : `Note created from the ${T} template`, frame); return; }
+      if ((b = q('[data-nmenu]'))) {
+        const n = cur(), p = !hh();
+        GawiShell.menu(frame, b, `<button class="mi" data-nm="pin">${n.pin ? 'Unpin note' : 'Pin to top'}</button>
+          ${p ? `<button class="mi" data-nm="move">Move to Household</button>` : `<button class="mi" data-nm="move">Move to Personal</button>`}
+          <button class="mi" data-nm="export">Export as Markdown</button><hr><button class="mi danger" data-nm="del">Delete note</button>`, 220); return;
+      }
+      if ((b = q('[data-nm]'))) {
+        const n = cur(), k = b.dataset.nm; GawiShell.close(frame);
+        if (k === 'pin') { n.pin = n.pin ? 0 : 1; draw(); PX.toast(n.pin ? 'Pinned to the top' : 'Unpinned', frame); }
+        if (k === 'move') PX.toast(hh() ? `"${n.title}" will move to Personal. Paolo will lose access.` : `Move "${n.title}" to Household? Paolo will be able to read and edit it.`, frame, { label: 'Move', onClick: () => { const a = list(); a.splice(a.indexOf(n), 1); (hh() ? S.notes : S.hh).unshift(Object.assign(n, { by: 'You' })); S.sel = list()[0] ? list()[0].id : 0; S.open = false; draw(); PX.toast('Note moved', frame); } });
+        if (k === 'export') PX.toast(`Exported ${n.title.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '').toLowerCase()}.md`, frame);
+        if (k === 'del') GawiShell.dialog(frame, { title: 'Delete this note?', desc: `"${n.title}" will be deleted for everyone who can see it. You can restore it from Trash for 30 days.`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-confirm-del style="background:var(--danger);border-color:var(--danger);color:#fff">Delete note</button>` });
+        return;
+      }
+      if (q('[data-confirm-del]')) { const n = cur(), a = list(), i = a.indexOf(n); a.splice(i, 1); GawiShell.close(frame); S.sel = a[0] ? a[0].id : 0; S.open = false; if (!a.length && !hh()) S.empty = true; draw(); PX.toast('Note deleted', frame, { label: 'Undo', onClick: () => { a.splice(i, 0, n); S.empty = false; S.sel = n.id; draw(); } }); return; }
+      if (q('[data-addtag]')) { S.addTag = true; const n = cur(); const ed = frame.querySelector('.nt-tags'); ed.querySelector('[data-addtag]').outerHTML = `<input class="nt-taginput" data-taginput aria-label="New tag" placeholder="Tag name">`; ed.querySelector('[data-taginput]').focus(); return; }
+      if ((b = q('[data-rmtag]'))) { const n = cur(); n.tags = n.tags.filter(t => t !== b.dataset.rmtag); draw(); return; }
+      /* toolbar */
+      if ((b = q('[data-fmt]'))) { fmt(b.dataset.fmt, b); return; }
+      /* checklist checkbox */
+      if (e.target.matches('.nt-body .check')) { const li = e.target.closest('li'); li.classList.toggle('done', e.target.checked); e.target.toggleAttribute('checked', e.target.checked); saved(); return; }
+      /* tag manager */
+      if ((b = q('[data-trn]'))) { D = { mode: 'rename', tag: b.dataset.trn, val: b.dataset.trn }; tagRefresh(); return; }
+      if ((b = q('[data-tmg]'))) { D = { mode: 'merge', tag: b.dataset.tmg, val: '' }; tagRefresh(); return; }
+      if ((b = q('[data-tdl]'))) { D = { mode: 'delete', tag: b.dataset.tdl, val: '' }; tagRefresh(); return; }
+      if (q('[data-tback]')) { D.mode = 'list'; tagRefresh(); return; }
+      if (q('[data-tsave]')) {
+        const t = D.tag, all = [...S.notes, ...S.hh];
+        if (D.mode === 'rename') { const v = (frame.querySelector('[data-tval]').value || '').trim(); if (!v) return PX.toast('Enter a tag name', frame); all.forEach(n => n.tags = n.tags.map(x => x === t ? v : x)); S.tags = S.tags.map(x => x === t ? v : x); PX.toast(`Renamed "${t}" to "${v}"`, frame); }
+        if (D.mode === 'merge') { const into = frame.querySelector('[data-mval]').value || S.tags.find(x => x !== t); all.forEach(n => { if (n.tags.includes(t)) n.tags = [...new Set(n.tags.map(x => x === t ? into : x))]; }); S.tags = S.tags.filter(x => x !== t); PX.toast(`Merged "${t}" into "${into}"`, frame); }
+        if (D.mode === 'delete') { all.forEach(n => n.tags = n.tags.filter(x => x !== t)); S.tags = S.tags.filter(x => x !== t); PX.toast(`Deleted tag "${t}"`, frame); }
+        D.mode = 'list'; tagRefresh(); const bg = frame.querySelector('.nt-chips'); return;
+      }
+    });
+    frame.addEventListener('input', e => {
+      if (e.target.matches('[data-q]')) { S.q = e.target.value; refreshList(); return; }
+      if (e.target.matches('[data-body]')) { const n = cur(); n.body = e.target.innerHTML; const w = words(n.body); frame.querySelector('[data-wc]').textContent = `${w} word${w === 1 ? '' : 's'}`; saved(); return; }
+      if (e.target.matches('[data-title]')) { cur().title = e.target.value || 'Untitled note'; saved(); refreshList(); }
+    });
+    frame.addEventListener('keydown', e => {
+      if (e.target.matches('[data-taginput]')) {
+        if (e.key === 'Enter') { const v = e.target.value.trim(); const n = cur(); if (v && !n.tags.includes(v)) { n.tags.push(v); if (!S.tags.includes(v)) S.tags.push(v); } S.addTag = false; draw(); }
+        if (e.key === 'Escape') { S.addTag = false; draw(); }
+      }
+    });
+    frame.addEventListener('focusout', e => { if (e.target.matches('[data-taginput]')) { const v = e.target.value.trim(), n = cur(); if (v && n && !n.tags.includes(v)) { n.tags.push(v); if (!S.tags.includes(v)) S.tags.push(v); } S.addTag = false; setTimeout(draw, 0); } });
+    frame.addEventListener('mousedown', e => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });
+    function fmt(k, btn) {
+      const body = frame.querySelector('[data-body]'); if (!body) return;
+      body.focus();
+      if (k === 'bold' || k === 'italic') document.execCommand(k);
+      else if (k === 'h') document.execCommand('formatBlock', false, document.queryCommandValue('formatBlock').toLowerCase() === 'h2' ? 'p' : 'h2');
+      else if (k === 'ul') document.execCommand('insertUnorderedList');
+      else if (k === 'check') document.execCommand('insertHTML', false, '<ul class="cl"><li><input type="checkbox" class="check" contenteditable="false"><span>New item</span></li></ul>');
+      else if (k === 'code') { const s = String(window.getSelection()) || 'code'; document.execCommand('insertHTML', false, `<code>${esc(s)}</code>`); }
+      else if (k === 'link') { const s = String(window.getSelection()); GawiShell.dialog(frame, { title: 'Add link', body: `<div class="field"><label for="nt-lk">Web address</label><input id="nt-lk" class="input" value="https://" inputmode="url"></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="close" data-linkok>Add link</button>` }); PX.toast(s ? `Link will apply to "${s}"` : 'Select text first to turn it into a link', frame); return; }
+      const n = cur(); n.body = body.innerHTML; const w = words(n.body); frame.querySelector('[data-wc]').textContent = `${w} word${w === 1 ? '' : 's'}`; saved(); sync();
+    }
+    function sync() {
+      const m = { bold: 'bold', italic: 'italic', ul: 'insertUnorderedList' };
+      frame.querySelectorAll('[data-fmt]').forEach(b => { const c = m[b.dataset.fmt]; if (c) { try { b.setAttribute('aria-pressed', document.queryCommandState(c)); } catch (_) { } } else if (b.dataset.fmt === 'h') { try { b.setAttribute('aria-pressed', document.queryCommandValue('formatBlock').toLowerCase() === 'h2'); } catch (_) { } } });
+    }
+    document.addEventListener('selectionchange', () => { if (frame.contains(document.activeElement) && document.activeElement.matches('[data-body]')) sync(); });
+
+    return { S, draw, reset, tagDialog, tplDialog, frame, cur };
+  }
+
+  /* ---------- section 1 ---------- */
+  const s1 = makeApp(document.getElementById('nt'));
+  function r1(id) {
+    const wasHH = !GawiShell.isPersonal();
+    if (id === 'household') G.ws = 'household'; else G.ws = 'personal';
+    const S = s1.S;
+    if (id === 'open') s1.reset({ open: true });
+    if (id === 'search') s1.reset({ q: 'adobo', sel: 3 });
+    if (id === 'empty') s1.reset({ empty: true, notes: [], sel: 0 });
+    if (id === 'household') s1.reset({ sel: 11, open: true });
+    if (id === 'loading') s1.reset({ loading: true });
+    s1.draw();
+  }
+  PX.viewRow(document.getElementById('nt'), [{ id: 'open', label: 'Note open' }, { id: 'search', label: 'Search results' }, { id: 'empty', label: 'Empty' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], (id, frame) => r1(id));
+
+  /* ---------- section 2 ---------- */
+  const s2 = makeApp(document.getElementById('og'));
+  PX.viewRow(document.getElementById('og'), [{ id: 'tags', label: 'Tag manager' }, { id: 'tpl', label: 'New from template' }], (id, frame) => {
+    G.ws = 'personal'; s2.reset({ open: false });
+    s2.draw();
+    if (id === 'tags') s2.tagDialog(); else s2.tplDialog();
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

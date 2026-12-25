@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review &amp; year in review · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Review, Direction A (clean with a subtle game layer): Year in review 2026 so far with headline changes (weight, coding, savings rate, longest streak) and per-area blocks for trackers, skills, habits, money, tasks, diary mood and game; finished 2025 review, monthly review, not-enough-data state, loading; Compare periods table (this year vs last year, this month vs last month, custom) with good or bad by goal direction; Share as image dialog with amounts hidden by default. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .rv-hl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  body[data-device=phone] .rv-hl{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rv-card{padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  body[data-device=phone] .rv-card{padding:12px}
+  .rv-k{font-size:13px;font-weight:500;color:var(--mf)}
+  .rv-ft{display:flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0}
+  .rv-ft .a{font-size:15px;color:var(--mf);font-weight:500}
+  .rv-ft .b{font-size:28px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+  body[data-device=phone] .rv-ft .b{font-size:22px}
+  .rv-ft .u{font-size:12.5px;color:var(--mf)}
+  .rv-big{font-size:28px;font-weight:600;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+  body[data-device=phone] .rv-big{font-size:22px}
+  .rv-sub{font-size:12.5px;color:var(--mf);line-height:1.45;margin:0}
+  .rv-sp{display:block;width:100%;height:34px;margin-top:2px}
+  .rv-d{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:500;color:var(--mf)}
+  .rv-d.good{color:var(--ok)}.rv-d.bad{color:var(--danger)}
+  .rv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  body[data-device=phone] .rv-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .rv-wide{grid-column:1/-1}
+  .rv-list{padding-top:4px}
+  .rv-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 18px;border-top:1px solid var(--border);align-items:center}
+  .rv-r:first-child{border-top:0}
+  .rv-r b{font-weight:500;font-size:13.5px}
+  .rv-r .v{font-size:13.5px;text-align:right;white-space:nowrap}
+  .rv-r .v i{font-style:normal;color:var(--mf);margin:0 4px}
+  .rv-r small{grid-column:1/-1;font-size:12.5px;color:var(--mf)}
+  .rv-hb{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 18px;font-size:13.5px}
+  body[data-device=phone] .rv-hb{grid-template-columns:84px minmax(0,1fr) auto;gap:10px;padding:7px 14px}
+  .rv-hb .progress{height:8px}
+  .rv-hb .n{text-align:right;white-space:nowrap;color:var(--fg-2);min-width:64px}
+  .rv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:6px 18px 12px}
+  .rv-stats small{display:block;font-size:12.5px;color:var(--mf)}
+  .rv-stats b{display:block;font-size:19px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+  .rv-cols{display:flex;align-items:flex-end;gap:6px;height:84px;padding:0 18px}
+  .rv-cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;min-width:0}
+  .rv-cols i{display:block;width:100%;border-radius:3px 3px 0 0;background:color-mix(in oklab,var(--d-task) 40%,var(--muted))}
+  .rv-cols i.top{background:var(--d-task)}
+  .rv-cl{display:flex;gap:6px;padding:6px 18px 4px;font-size:11px;color:var(--mf)}
+  .rv-cl span{flex:1;text-align:center;min-width:0}
+  .rv-foot{padding:6px 18px 16px;font-size:13px;color:var(--mf)}
+  .rv-foot b{color:var(--fg);font-weight:500}
+  .rv-bg{display:flex;gap:6px;flex-wrap:wrap;padding:4px 18px 16px}
+  .rv-tag{display:inline-flex;margin-bottom:4px}
+  .rv-pick{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .rv-ab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+  body[data-device=phone] .rv-ab{grid-template-columns:minmax(0,1fr)}
+  .rv-ab .card{padding:12px 16px}
+  .rv-ab small{display:block;font-size:12.5px;color:var(--mf)}
+  .rv-ab b{font-weight:500;font-size:14px}
+  .rv-ab .dt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+  body[data-device=phone] .rv-ab .dt{grid-template-columns:minmax(0,1fr)}
+  .rv-ab .dt label{font-size:12px;color:var(--mf);display:block;margin-bottom:4px}
+  .rv-tbl th.r,.rv-tbl td.r{white-space:nowrap}
+  .rv-tbl .gh td{background:var(--muted);font-size:12.5px;font-weight:500;color:var(--fg-2);padding:8px 16px}
+  .rv-tbl .hint{display:block;font-size:12px;color:var(--mf)}
+  .rv-res{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;background:var(--muted);color:var(--fg-2);white-space:nowrap}
+  .rv-res.good{background:var(--ok-bg);color:var(--ok)}
+  .rv-res.bad{background:var(--danger-bg);color:var(--danger)}
+  .rv-m{padding:12px 16px;border-top:1px solid var(--border);display:grid;gap:6px}
+  .rv-m:first-child{border-top:0}
+  .rv-m .t{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .rv-m .t b{font-weight:500;font-size:14px}
+  .rv-m .t small{display:block;font-size:12px;color:var(--mf);font-weight:400}
+  .rv-m .vals{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13.5px}
+  .rv-m .vals i{font-style:normal;color:var(--mf)}
+  .rv-m .vals .ch{margin-left:auto;font-weight:500}
+  .rv-gh{padding:10px 16px;background:var(--muted);font-size:12.5px;font-weight:500;color:var(--fg-2)}
+  .rv-wait{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+  body[data-device=phone] .rv-wait{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rv-wait div{border:1px dashed var(--input);border-radius:var(--r);padding:14px;display:grid;gap:8px;color:var(--mf);font-size:13px}
+  .rv-wait .sk{height:20px}
+  .rv-sh{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+  body[data-device=phone] .rv-sh{grid-template-columns:minmax(0,1fr)}
+  .rv-prev{border:1px solid var(--border);border-radius:var(--r-lg);background:var(--card);padding:20px;display:grid;gap:14px;box-shadow:var(--sh)}
+  .rv-prev .hd{display:flex;align-items:center;gap:10px}
+  .rv-prev .hd .logo-s{flex:none}
+  .rv-prev .hd b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .rv-prev .hd small{color:var(--mf);font-size:12.5px}
+  .rv-prev .st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rv-prev .st div{border:1px solid var(--border);border-radius:var(--r);padding:10px;background:var(--bg);min-width:0}
+  .rv-prev .st small{display:block;font-size:12px;color:var(--mf)}
+  .rv-prev .st b{font-size:15px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+  .rv-prev .st b span{font-size:12px;color:var(--mf);font-weight:400;margin-left:2px}
+  .rv-prev .ln{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-top:1px solid var(--border);padding-top:10px;flex-wrap:wrap}
+  .rv-prev .ln span{color:var(--mf)}
+  .rv-prev .ft{font-size:12px;color:var(--mf);display:flex;justify-content:space-between}
+  .rv-opt{display:grid;gap:14px}
+  .rv-sw{display:flex;gap:12px;align-items:flex-start}
+  .rv-sw label{font-weight:500;font-size:13.5px;display:block}
+  .rv-sw small{color:var(--mf);font-size:12.5px;line-height:1.45}
+</style>
+</head>
+<body data-page="review" data-notype="1">
+
+<section class="px-intro">
+  <h2>Review &amp; year in review</h2>
+  <p>A calm look back at what changed. The year in review shows the biggest moves first (weight, a skill, your savings rate, your longest streak), then a short block for each part of Gawi. Compare periods puts any two stretches of time side by side and marks every change as good or worse for your own goal. You can share a summary as an image, with money amounts hidden unless you choose to show them.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#yir">Year in review</a><a href="#per">Compare periods</a></nav>
+
+<section class="cmp" id="yir">
+  <h3>Year in review 2026</h3>
+  <p class="lead">Things to try: read the four headline changes, scroll through the area blocks, then press <b>Share as image</b> and switch <b>Show money amounts</b> on and off. The other views show a finished 2025 review, a December monthly review, a first-month state with too little data, and loading.</p>
+  <div class="viewrow"><span class="lbl" id="yir-vl">View</span><div role="tablist" aria-labelledby="yir-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The four biggest changes come first, each as "start to now" with a one-line verdict, because that is what people remember about a year. Everything below is the supporting detail, one block per area.</li>
+      <li>The same layout serves a year, a finished year and a single month. Only the dates and the "start to end" baseline change, so you learn one screen.</li>
+      <li>A year that is not over says so. A finished year is framed as "Your 2025 in Gawi" and stays fixed. A new account with under two weeks of entries gets a progress bar toward its first review, not empty charts.</li>
+      <li>Colour only marks data: green for a change in the direction of your goal, the module colour on bars. Money is shown as amounts and rates, with no scores or levels attached.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Routes <code>apps/web/app/w/[ws]/review/page.tsx</code> (with <code>?year=2026</code> or <code>?month=2026-12</code>) and <code>review/compare/page.tsx</code>. TanStack Query <code>GET /review?from=2026-01-01&amp;to=2026-12-25</code> returns <code>headlines</code> and one object per area. A year becomes immutable at year end, so <code>GET /review/2025</code> is cached for good.</li>
+      <li>The "not enough data" state is the server returning <code>{ ready: false, daysLogged: 6, needed: 14 }</code>. No client logic.</li>
+      <li>shadcn <code>Card</code>, <code>Progress</code> (the horizontal bars), <code>Badge</code>, <code>Tabs</code> for the period, <code>Skeleton</code>. Share as image is <code>Dialog</code> and <code>Sheet</code> with a <code>Switch</code>. The image is rendered on the server (<code>POST /review/share</code> using <code>satori</code>) so hidden amounts never reach the client.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="per">
+  <h3>Compare periods</h3>
+  <p class="lead">Things to try: switch between the three comparisons, then open <b>Custom</b> and pick dates for Period A and Period B. Each row shows both values, the change and whether it is good or worse for your goal. On a phone the table becomes one card per metric.</p>
+  <div class="viewrow"><span class="lbl" id="per-vl">View</span><div role="tablist" aria-labelledby="per-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>"Good" depends on the goal, not on whether the number went up. Spending that rises is worse, weight that falls is good. Each row says which direction is better, so the colour is never a guess.</li>
+      <li>Every row also says the result in words (Good, Worse, Same, No data) so the table still works without colour.</li>
+      <li>A metric with no data in one period shows "No data" and no change, instead of comparing against zero. Changes under 1% count as Same.</li>
+      <li>Totals can mislead when one period is shorter, so money is compared per month.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>review/compare/page.tsx</code> with <code>?a=2025-01-01..2025-12-31&amp;b=2026-01-01..2026-12-25</code> so every comparison is a shareable link. <code>GET /review/compare</code> returns rows <code>{ key, a, b, change, pct, direction, verdict }</code>; the server computes <code>verdict</code>.</li>
+      <li>shadcn <code>ToggleGroup</code> for presets, <code>Calendar</code> in <code>Popover</code> for custom dates (react-day-picker range mode), <code>Table</code> on desktop and a <code>Card</code> list under 640px.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L, bar } = GawiShell, G = GawiShell.state;
+  const MINUS = '\u2212';
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+  const P = (v, whole = true) => PX.peso(v * 100, whole);
+  const dur = m => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
+  const sgn = (n, dec = 0) => `${n > 0 ? '+' : n < 0 ? MINUS : ''}${Math.abs(n).toLocaleString('en-PH', { minimumFractionDigits: dec, maximumFractionDigits: dec })}`;
+
+  /* ------------------------------------------------------------------ data */
+  const YR = {
+    '2026': {
+      title: 'Year in review 2026', sub: 'January 1 to December 25, 2026. Your year so far.', range: 'Jan 1 to Dec 25', short: '2026', startLbl: 'Jan 1',
+      hl: [
+        { k: 'Weight', a: '110.0', b: '90.0', u: 'kg', d: MINUS + '20.0 kg', v: 'good', t: 'Down 18%. You aimed to lose weight.', sp: [110, 108.4, 106.6, 104.7, 103.1, 101.4, 99.8, 98.1, 96.2, 94.5, 93, 91.7, 90], c: 'var(--d-habit)' },
+        { k: 'Coding', a: '3', b: '7', u: 'of 10', d: '+4 points', v: 'good', t: 'Rated five times. Target is 10.', sp: [3, 3, 3, 4, 4, 4, 5, 5, 6, 6, 6, 7, 7], c: 'var(--d-task)' },
+        { k: 'Savings rate', a: '8%', b: '21%', u: '', d: '+13 points', v: 'good', t: 'Share of income you kept each month.', sp: [8, 9, 10, 9, 12, 13, 14, 15, 16, 18, 19, 17, 21], c: 'var(--d-money)' },
+        { k: 'Longest streak', big: '41 days', t: 'No soda, Mar 3 to Apr 12.' },
+      ],
+      trk: { sub: 'January average to December average', rows: [['Weight', '110.0 kg', '90.0 kg', 'March · −3.1 kg'], ['Water, a day', '2,100 ml', '2,640 ml', 'October · 2,910 ml'], ['Sleep, a night', '6h 40m', '7h 20m', 'September · 7h 35m'], ['Exercise, a week', '62 min', '148 min', 'November · 172 min']] },
+      skl: [['Coding', 3, 7, 10], ['English', 6, 8, 9], ['Cooking', 2, 5, 7], ['Public speaking', 4, 4, 7]],
+      hab: { sub: 'Days you kept each habit', overall: 75, rows: [['No soda', 91, 41], ['Read 20 pages', 64, 18], ['Walk 6,000 steps', 71, 14]] },
+      money: { sub: 'Jan 1 to Dec 25', income: 735000, spent: 611300, saved: 123700, rate: '17%', debts: ['2 paid off', '₱54,200 paid toward debts'], cats: [['Housing', 186000], ['Food', 142300], ['Transport', 64800], ['Bills', 58100], ['Shopping', 41500]] },
+      tasks: { n: 412, top: 'October, 61 tasks', ontime: '87% on time', bars: [20, 26, 29, 33, 28, 36, 34, 38, 32, 61, 39, 36], lbl: 'JFMAMJJASOND'.split('') },
+      mood: { n: 301, rows: [['Rough', 6], ['Low', 14], ['Okay', 30], ['Good', 36], ['Great', 14]] },
+      goals: { sub: '2 of 5 done · 13 of 21 steps · 1,940 XP from goals', rows: [['Reach 85 kg', 'Big', 3, 4, ''], ['Save ₱100,000 emergency fund', 'Big', 3, 5, ''], ['Read 24 books', 'Medium', 24, 24, 'Done Nov 30'], ['Learn React', 'Medium', 2, 4, ''], ['Run a 5K', 'Small', 4, 4, 'Done Apr 12']] },
+      game: { xp: '14,820', lv: '2 → 7', badges: ['30-day logger', 'No soda 30', 'Debt-free: phone loan', 'First 10 kg down', '7-day water', 'Budget keeper', 'Reader', 'Early riser', 'Level 5'] },
+    },
+    '2025': {
+      title: 'Your 2025 in Gawi', sub: 'January 1 to December 31, 2025. A finished year.', range: 'Jan 1 to Dec 31', short: '2025', startLbl: 'Jan 1', done: true,
+      hl: [
+        { k: 'Sleep', a: '6h 20m', b: '7h 05m', u: '', d: '+45 min', v: 'good', t: 'Average a night, January to December.', sp: [380, 382, 390, 395, 400, 405, 410, 412, 418, 422, 425, 425], c: 'var(--d-sleep)' },
+        { k: 'Savings rate', a: '3%', b: '8%', u: '', d: '+5 points', v: 'good', t: 'Share of income you kept each month.', sp: [3, 2, 4, 3, 4, 5, 5, 6, 6, 7, 7, 8], c: 'var(--d-money)' },
+        { k: 'Coding', a: '1', b: '3', u: 'of 10', d: '+2 points', v: 'good', t: 'Your first year rating yourself.', sp: [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3], c: 'var(--d-task)' },
+        { k: 'Longest streak', big: '19 days', t: 'Read 20 pages, Aug 2 to Aug 20.' },
+      ],
+      trk: { sub: 'January average to December average', rows: [['Weight', 'Not tracked yet', '', 'Started Jan 1, 2026'], ['Water, a day', '1,650 ml', '2,100 ml', 'December · 2,150 ml'], ['Sleep, a night', '6h 20m', '7h 05m', 'November · 7h 12m'], ['Exercise, a week', '40 min', '62 min', 'October · 70 min']] },
+      skl: [['Coding', 1, 3, 10], ['English', 5, 6, 9], ['Cooking', 1, 2, 7], ['Public speaking', 3, 4, 7]],
+      hab: { sub: 'Days you kept each habit', overall: 50, rows: [['No soda', 48, 9], ['Read 20 pages', 52, 19], ['Walk 6,000 steps', 49, 7]] },
+      money: { sub: 'Jan 1 to Dec 31', income: 648000, spent: 612000, saved: 36000, rate: '6%', debts: ['0 paid off', '₱21,600 paid toward debts'], cats: [['Housing', 180000], ['Food', 151200], ['Transport', 70400], ['Bills', 61300], ['Shopping', 52800]] },
+      tasks: { n: 238, top: 'November, 34 tasks', ontime: '71% on time', bars: [10, 12, 14, 15, 16, 18, 20, 22, 24, 26, 34, 27], lbl: 'JFMAMJJASOND'.split('') },
+      mood: { n: 188, rows: [['Rough', 12], ['Low', 20], ['Okay', 34], ['Good', 26], ['Great', 8]] },
+      goals: { sub: '1 of 2 done · 5 of 7 steps · 400 XP from goals', rows: [['Start an emergency fund', 'Medium', 3, 3, 'Done Dec 10'], ['Walk 6,000 steps a day', 'Small', 2, 4, 'Paused in October']] },
+      game: { xp: '2,610', lv: '1 → 2', badges: ['First entry', '7-day water', 'Budget starter'] },
+    },
+    dec: {
+      title: 'December 2026', sub: 'December 1 to 25, compared with the end of November.', range: 'Dec 1 to Dec 25', short: 'December', startLbl: 'Nov 30', month: true,
+      hl: [
+        { k: 'Weight', a: '91.7', b: '90.0', u: 'kg', d: MINUS + '1.7 kg', v: 'good', t: 'Down 2%. On track for 85 kg.', sp: [91.7, 91.4, 91.2, 91.0, 90.8, 90.6, 90.4, 90.2, 90.1, 90.0], c: 'var(--d-habit)' },
+        { k: 'Coding', a: '7', b: '7', u: 'of 10', d: 'No change', v: '', t: 'Last rated Nov 28.', sp: [7, 7, 7, 7, 7, 7, 7, 7, 7, 7], c: 'var(--d-task)' },
+        { k: 'Savings rate', a: '17%', b: '21%', u: '', d: '+4 points', v: 'good', t: 'Your 13th month pay helped.', sp: [17, 17, 18, 19, 19, 20, 20, 21, 21, 21], c: 'var(--d-money)' },
+        { k: 'Longest streak', big: '12 days', t: 'No soda, still going.' },
+      ],
+      trk: { sub: 'End of November to now', rows: [['Weight', '91.7 kg', '90.0 kg', 'Week 4 · −0.6 kg'], ['Water, a day', '2,710 ml', '2,940 ml', 'Week 3 · 3,050 ml'], ['Sleep, a night', '7h 05m', '7h 18m', 'Week 2 · 7h 30m'], ['Exercise, a week', '118 min', '112 min', 'Week 1 · 140 min']] },
+      skl: [['Coding', 7, 7, 10], ['English', 8, 8, 9], ['Cooking', 4, 5, 7], ['Public speaking', 4, 4, 7]],
+      hab: { sub: 'Days you kept each habit this month', overall: 82, rows: [['No soda', 88, 12], ['Read 20 pages', 76, 7], ['Walk 6,000 steps', 82, 9]] },
+      money: { sub: 'Dec 1 to Dec 25', income: 124000, spent: 97960, saved: 26040, rate: '21%', debts: ['0 paid off', '₱4,387 paid toward debts'], cats: [['Housing', 15500], ['Food', 24800], ['Gifts', 19400], ['Shopping', 15600], ['Transport', 6100]] },
+      tasks: { n: 36, top: 'Week of Dec 8, 11 tasks', ontime: '92% on time', bars: [9, 11, 9, 7], lbl: ['Dec 1', 'Dec 8', 'Dec 15', 'Dec 22'] },
+      mood: { n: 24, rows: [['Rough', 4], ['Low', 12], ['Okay', 28], ['Good', 40], ['Great', 16]] },
+      game: { xp: '1,310', lv: '6 → 7', badges: ['Level 7'] },
+    },
+  };
+
+  /* ------------------------------------------------------------ year in review */
+  function spark(a, c) {
+    const mn = Math.min(...a), mx = Math.max(...a), W = 120, H = 34;
+    const pts = a.map((v, i) => `${(i / (a.length - 1) * W).toFixed(1)},${(H - 4 - (v - mn) / ((mx - mn) || 1) * (H - 8)).toFixed(1)}`).join(' ');
+    return `<svg class="rv-sp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  function headline(h) {
+    if (h.big) return `<div class="card rv-card"><span class="rv-k">${h.k}</span><div class="rv-big num">${h.big}</div><span class="rv-d">${L('flame', 'ic sm')}Best of the year</span><p class="rv-sub">${h.t}</p></div>`;
+    const ic = h.v === 'good' ? L('trending-' + (h.d.startsWith(MINUS) ? 'down' : 'up'), 'ic sm') : '';
+    return `<div class="card rv-card"><span class="rv-k">${h.k}</span>
+      <div class="rv-ft num" aria-label="${h.k}: ${h.a} to ${h.b} ${h.u}"><span class="a">${h.a}</span><span class="a" aria-hidden="true">→</span><span class="b">${h.b}</span><span class="u">${h.u}</span></div>
+      <span class="rv-d ${h.v}">${ic}${h.d}${h.v === 'good' ? ', good' : ''}</span><p class="rv-sub">${h.t}</p>${spark(h.sp, h.c)}</div>`;
+  }
+  const blk = (title, sub, inner, cls = '') => `<div class="card ${cls}"><div class="card-h"><div><h3>${title}</h3><p>${sub}</p></div></div>${inner}</div>`;
+  function areaBlocks(d) {
+    const trk = blk('Trackers', d.trk.sub, `<div class="rv-list">${d.trk.rows.map(([n, a, b, best]) => `<div class="rv-r"><b>${n}</b><span class="v num">${b ? `${a}<i>→</i>${b}` : a}</span><small>Best month: ${best.replace(/^Started/, 'Started')}</small></div>`).join('')}</div>`);
+    const skl = blk('Skills', `Rating ${d.startLbl} to now`, `<div class="rv-list">${d.skl.map(([n, a, b, t]) => `<div class="rv-r"><b>${n}</b><span class="v num">${a}<i>→</i>${b}<span class="muted"> of 10</span></span><small>${b > a ? `<span style="color:var(--ok)">+${b - a} points</span> · ` : 'No change · '}target ${t}</small></div>`).join('')}</div>`);
+    const hab = blk('Habits', d.hab.sub, `<div class="rv-stats"><div><small>Kept</small><b class="num">${d.hab.overall}% of days</b></div><div><small>Longest streak</small><b class="num" style="color:var(--streak)">${Math.max(...d.hab.rows.map(r => r[2]))} days</b></div></div>
+      ${d.hab.rows.map(([n, p, s]) => `<div class="rv-hb"><span>${n}</span>${bar(p, 'var(--d-habit)')}<span class="n num">${p}% · ${s}d</span></div>`).join('')}<div style="height:10px"></div>`);
+    const mx = d.money.cats[0][1];
+    const money = blk('Money', d.money.sub, `<div class="rv-stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><small>Income</small><b class="num">${P(d.money.income)}</b></div><div><small>Spending</small><b class="num">${P(d.money.spent)}</b></div><div><small>Saved</small><b class="num" style="color:var(--ok)">${P(d.money.saved)}</b></div></div>
+      <p class="rv-foot" style="padding-top:0"><b>${d.money.rate}</b> of income saved · <b>${d.money.debts[0]}</b>, ${d.money.debts[1]}</p>
+      <div class="rv-foot" style="padding:0 18px 6px;color:var(--fg);font-weight:500">Top categories</div>
+      ${d.money.cats.map(([n, v]) => `<div class="rv-hb"><span>${n}</span>${bar(v / mx * 100, 'var(--d-money)')}<span class="n num">${P(v)}</span></div>`).join('')}<div style="height:10px"></div>`, 'rv-wide');
+    const maxB = Math.max(...d.tasks.bars);
+    const tasks = blk('Tasks', d.range, `<div class="rv-stats"><div><small>Completed</small><b class="num">${d.tasks.n}</b></div><div><small>Busiest ${d.month ? 'week' : 'month'}</small><b style="font-size:15px;padding-top:3px">${d.tasks.top}</b></div></div>
+      <div class="rv-cols" role="img" aria-label="Tasks completed per ${d.month ? 'week' : 'month'}: ${d.tasks.bars.join(', ')}">${d.tasks.bars.map(v => `<div><i class="${v === maxB ? 'top' : ''}" style="height:${v / maxB * 100}%"></i></div>`).join('')}</div>
+      <div class="rv-cl" aria-hidden="true">${d.tasks.lbl.map(l => `<span>${l}</span>`).join('')}</div><p class="rv-foot">${d.tasks.ontime}</p>`);
+    const top = Math.max(...d.mood.rows.map(r => r[1]));
+    const mood = blk('Diary mood', `${d.mood.n} entries`, `<div style="padding-top:4px">${d.mood.rows.map(([n, p]) => `<div class="rv-hb"><span>${n}</span>${bar(p, p === top ? 'var(--fg)' : 'var(--mf)')}<span class="n num">${p}%</span></div>`).join('')}</div><p class="rv-foot">Most common: <b>${d.mood.rows.find(r => r[1] === top)[0]}</b></p>`);
+    const game = blk('Game', 'Quiet progress, kept for fun', `<div class="rv-stats"><div><small>XP earned</small><b class="num" style="color:var(--warn)">${d.game.xp}</b></div><div><small>Level</small><b class="num">${d.game.lv}</b></div></div>
+      <div style="padding:0 18px 6px;font-size:12.5px;color:var(--mf)">${d.game.badges.length} badge${d.game.badges.length === 1 ? '' : 's'} earned</div><div class="rv-bg">${d.game.badges.map(b => `<span class="badge">${L('medal', 'ic sm')}${b}</span>`).join('')}</div>`);
+    const goals = d.goals ? blk('Year goals', d.goals.sub, `<div class="rv-list">${d.goals.rows.map(([n, sz, a, b, note]) => `<div class="rv-r"><b>${n}</b><span class="v num">${a} of ${b} steps</span><small><span class="badge" style="margin-right:6px">${sz}</span>${note || (a >= b ? 'Done' : 'In progress')}</small><div style="grid-column:1/-1;margin-top:6px">${bar(a / b * 100, a >= b ? 'var(--ok)' : 'var(--fg-2)')}</div></div>`).join('')}</div>`, 'rv-wide') : '';
+    return `<div class="rv-grid">${goals}${trk}${skl}${hab}${tasks}${money}${mood}${game}</div>`;
+  }
+  function yirBody(d) {
+    return `<div class="ph"><div><h1>${d.title}</h1><p>${d.sub}</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#per">Compare periods</a><button class="btn primary" data-share="1">${L('arrow-up-right', 'ic sm')}Share as image</button></div></div>
+      ${d.done ? `<div class="alert ok" style="margin-bottom:16px">${L('circle-check', 'ic')}<span><b style="font-weight:600">This year is finished.</b> Nothing here changes any more. Your 2026 review starts from these numbers.</span></div>`
+        : d.month ? `<div class="alert" style="margin-bottom:16px">${L('calendar')}<span><b style="font-weight:500">Monthly review.</b> Everything compares December with where you were on Nov 30. It updates daily until Dec 31.</span></div>`
+        : `<div class="alert" style="margin-bottom:16px">${L('clock')}<span><b style="font-weight:500">Your year is not over yet.</b> This updates every day until Dec 31, then it is saved as your finished review.</span></div>`}
+      <div class="rv-hl">${d.hl.map(headline).join('')}</div>${areaBlocks(d)}`;
+  }
+  function sparseBody() {
+    return `<div class="ph"><div><h1>Your first review</h1><p>Started Dec 19, 2026</p></div></div>
+      <div class="card"><div class="empty"><div class="ei">${L('chart-column')}</div><b>Not enough data yet</b>
+        <span style="max-width:46ch">A review needs at least 14 days of entries to say anything true about change. You have logged 6 days so far. Keep logging and it will appear on its own.</span>
+        <div style="width:min(340px,100%);margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:6px"><span>Days logged</span><span class="num">6 of 14</span></div>${bar(6 / 14 * 100, 'var(--accent)')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><a class="btn primary" href="trackers.html">Open Trackers</a><button class="btn" data-sh="log">Quick log</button></div></div></div>
+      <h2 class="rv-tag" style="margin:20px 0 10px;font-size:13px;font-weight:500;color:var(--mf)">What you will see</h2>
+      <div class="rv-wait">${['Biggest changes', 'Skills', 'Money', 'Habits'].map(n => `<div><b style="color:var(--fg-2);font-weight:500">${n}</b>${sk('70%')}${sk('100%')}</div>`).join('')}</div>`;
+  }
+  function loadingBody() {
+    const c = n => `<div class="card" style="padding:16px;display:grid;gap:12px">${sk('40%')}${Array.from({ length: n }, () => sk('100%', 14)).join('')}</div>`;
+    return `<div class="ph"><div style="display:grid;gap:8px;width:280px">${sk('80%', 22)}${sk('60%')}</div></div>
+      <div class="rv-hl">${[1, 2, 3, 4].map(() => `<div class="card" style="padding:16px;display:grid;gap:12px">${sk('40%')}${sk('80%', 26)}${sk('60%')}${sk('100%', 30)}</div>`).join('')}</div>
+      <div class="rv-grid">${c(4)}${c(4)}${c(3)}${c(3)}</div>`;
+  }
+
+  /* ------------------------------------------------------------ share dialog */
+  const SH = { amounts: false };
+  const mask = (txt) => SH.amounts ? txt : txt.replace(/[0-9]/g, '•');
+  function preview() {
+    return `<div class="rv-prev" aria-label="Preview of the image">
+      <div class="hd"><span class="logo-s" style="width:32px;height:32px;border-radius:8px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-weight:700">g</span><div><b>Your 2026 in Gawi</b><small>Mika · Jan 1 to Dec 25</small></div></div>
+      <div class="st">
+        <div><small>Weight</small><b class="num">110.0 → 90.0<span>kg</span></b></div>
+        <div><small>Coding</small><b class="num">3 → 7<span>of 10</span></b></div>
+        <div><small>Savings rate</small><b class="num">8% → 21%</b></div>
+        <div><small>Longest streak</small><b class="num">41 days</b></div></div>
+      <div class="ln"><span>Income</span><b class="num" style="font-weight:500">${mask(P(735000))}</b><span>Saved</span><b class="num" style="font-weight:500">${mask(P(123700))}</b></div>
+      <div class="ft"><span>Level 2 → 7 · 14,820 XP</span><span>gawi.app</span></div></div>`;
+  }
+  function shareDialog(frame) {
+    GawiShell.dialog(frame, { title: 'Share as image', desc: 'Makes a picture you can post or send. Nothing is shared until you download it.', wide: true,
+      body: `<div class="rv-sh"><div data-prev>${preview()}</div>
+        <div class="rv-opt"><div class="rv-sw"><input type="checkbox" class="switch" id="rv-amt" role="switch" aria-describedby="rv-amt-h" ${SH.amounts ? 'checked' : ''}><div><label for="rv-amt">Show money amounts</label><small id="rv-amt-h">Off by default. Income and savings appear as dots. Percentages, weight and skills always show.</small></div></div>
+          <div class="alert" style="font-size:13px">${L('lock')}<span>Your name and email are not in the image. Diary and notes are never included.</span></div></div></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-dl="1">${L('arrow-up-right', 'ic sm')}Download image</button>` });
+  }
+
+  {
+    const sec = document.getElementById('yir');
+    function render(id, frame) {
+      const key = { sofar: '2026', done: '2025', month: 'dec' }[id];
+      const body = id === 'loading' ? loadingBody() : id === 'sparse' ? sparseBody() : yirBody(YR[key || '2026']);
+      frame.innerHTML = GawiShell.html({ active: 'review', crumb: id === 'month' ? 'Review / December 2026' : id === 'done' ? 'Review / 2025' : 'Review', body });
+      GawiShell.bind(frame, { rerender: () => vr.show(vr.current) });
+      if (id === 'share') { frame.innerHTML = GawiShell.html({ active: 'review', crumb: 'Review', body: yirBody(YR['2026']) }); GawiShell.bind(frame, { rerender: () => vr.show('sofar') }); shareDialog(frame); }
+    }
+    const vr = PX.viewRow(sec, [{ id: 'sofar', label: '2026 so far' }, { id: 'share', label: 'Share as image dialog' }, { id: 'done', label: 'Finished review (2025)' }, { id: 'month', label: 'Monthly review (December 2026)' }, { id: 'sparse', label: 'Not enough data (first month)' }, { id: 'loading', label: 'Loading' }], render);
+    const frame = sec.querySelector('.frame');
+    frame.addEventListener('click', e => {
+      if (e.target.closest('[data-share]')) { SH.amounts = false; return shareDialog(frame); }
+      if (e.target.closest('[data-dl]')) { GawiShell.close(frame); return PX.toast('Saved gawi-2026-review.png' + (SH.amounts ? ' with amounts' : ', amounts hidden'), frame); }
+    });
+    frame.addEventListener('change', e => {
+      const s = e.target.closest('#rv-amt'); if (!s) return;
+      SH.amounts = s.checked; frame.querySelector('[data-prev]').innerHTML = preview();
+      PX.toast(SH.amounts ? 'Money amounts will show in the image' : 'Money amounts hidden', frame);
+    });
+  }
+
+  /* ------------------------------------------------------------ compare periods */
+  // [group, metric, hint, better, a, b, kind]; kind: n unit text | dur | kg | peso | pct | rate
+  const CMP = {
+    yoy: { A: ['2025', 'Jan 1 to Dec 31, 2025'], B: ['2026 so far', 'Jan 1 to Dec 25, 2026'], rows: [
+      ['Trackers', 'Weight', 'latest entry', 'down', null, 90, 'kg'], ['Trackers', 'Water', 'average a day', 'up', 1980, 2640, 'ml'], ['Trackers', 'Sleep', 'average a night', 'up', 412, 432, 'dur'],
+      ['Trackers', 'Exercise', 'average a week', 'up', 52, 104, 'min'], ['Trackers', 'No soda', 'days kept', 'up', 48, 91, 'pct'], ['Trackers', 'Tasks completed', 'in the period', 'up', 238, 412, 'n'],
+      ['Skills', 'Coding', 'rating at the end', 'up', 3, 7, 'rate'], ['Skills', 'English', 'rating at the end', 'up', 6, 8, 'rate'], ['Skills', 'Cooking', 'rating at the end', 'up', 2, 5, 'rate'], ['Skills', 'Public speaking', 'rating at the end', 'up', 4, 4, 'rate'],
+      ['Money', 'Income', 'a month', 'up', 54000, 61250, 'peso'], ['Money', 'Spending', 'a month', 'down', 51000, 50950, 'peso'], ['Money', 'Savings rate', 'share of income', 'up', 6, 17, 'pct'],
+      ['Money', 'Eating out', 'a month', 'down', 9800, 8150, 'peso'], ['Money', 'Shopping', 'a month', 'down', 3100, 3900, 'peso'], ['Money', 'Debt owed', 'at the end', 'down', 186000, 98400, 'peso']] },
+    mom: { A: ['November 2026', 'Nov 1 to Nov 30'], B: ['December 2026', 'Dec 1 to Dec 25'], rows: [
+      ['Trackers', 'Weight', 'latest entry', 'down', 91.7, 90, 'kg'], ['Trackers', 'Water', 'average a day', 'up', 2710, 2940, 'ml'], ['Trackers', 'Sleep', 'average a night', 'up', 425, 438, 'dur'],
+      ['Trackers', 'Exercise', 'average a week', 'up', 118, 112, 'min'], ['Trackers', 'No soda', 'days kept', 'up', 93, 88, 'pct'], ['Trackers', 'Tasks completed', 'in the period', 'up', 39, 36, 'n'],
+      ['Skills', 'Coding', 'rating at the end', 'up', 7, 7, 'rate'], ['Skills', 'English', 'rating at the end', 'up', 8, 8, 'rate'], ['Skills', 'Cooking', 'rating at the end', 'up', 4, 5, 'rate'], ['Skills', 'Public speaking', 'rating at the end', 'up', 4, 4, 'rate'],
+      ['Money', 'Income', 'in the month', 'up', 62000, 124000, 'peso'], ['Money', 'Spending', 'in the month', 'down', 51460, 97960, 'peso'], ['Money', 'Savings rate', 'share of income', 'up', 17, 21, 'pct'],
+      ['Money', 'Eating out', 'in the month', 'down', 7900, 11200, 'peso'], ['Money', 'Shopping', 'in the month', 'down', 2400, 15600, 'peso'], ['Money', 'Debt owed', 'at the end', 'down', 108000, 98400, 'peso']] },
+    custom: { A: ['Period A', ''], B: ['Period B', ''], rows: [
+      ['Trackers', 'Weight', 'latest entry', 'down', 94.5, 90, 'kg'], ['Trackers', 'Water', 'average a day', 'up', 2520, 2780, 'ml'], ['Trackers', 'Sleep', 'average a night', 'up', 430, 440, 'dur'],
+      ['Trackers', 'Exercise', 'average a week', 'up', 118, 126, 'min'], ['Trackers', 'No soda', 'days kept', 'up', 90, 89, 'pct'], ['Trackers', 'Tasks completed', 'in the period', 'up', 104, 136, 'n'],
+      ['Skills', 'Coding', 'rating at the end', 'up', 6, 7, 'rate'], ['Skills', 'English', 'rating at the end', 'up', 7, 8, 'rate'], ['Skills', 'Cooking', 'rating at the end', 'up', 4, 5, 'rate'], ['Skills', 'Public speaking', 'rating at the end', 'up', 4, 4, 'rate'],
+      ['Money', 'Income', 'a month', 'up', 62000, 82670, 'peso'], ['Money', 'Spending', 'a month', 'down', 52400, 67470, 'peso'], ['Money', 'Savings rate', 'share of income', 'up', 16, 18, 'pct'],
+      ['Money', 'Eating out', 'a month', 'down', 8300, 9100, 'peso'], ['Money', 'Shopping', 'a month', 'down', 2900, 6800, 'peso'], ['Money', 'Debt owed', 'at the end', 'down', 124500, 98400, 'peso']] },
+  };
+  const fmt = (v, k) => v == null ? '–' : k === 'kg' ? `${v.toFixed(1)} kg` : k === 'dur' ? dur(v) : k === 'peso' ? P(v) : k === 'pct' ? `${v}%` : k === 'rate' ? `${v} of 10` : k === 'ml' ? `${PX.num(v)} ml` : k === 'min' ? `${v} min` : PX.num(v);
+  function row(r) {
+    const [, name, hint, better, a, b, k] = r;
+    let verdict = 'none', chg = '–', pct = '';
+    if (a != null) {
+      const diff = b - a, rel = a ? diff / a * 100 : 0, same = k === 'pct' ? Math.abs(diff) < 1 : Math.abs(rel) < 1;
+      verdict = same ? 'same' : ((better === 'up') === (diff > 0)) ? 'good' : 'bad';
+      chg = same ? 'No change' : k === 'dur' ? `${sgn(diff)} min` : k === 'kg' ? `${sgn(diff, 1)} kg` : k === 'peso' ? `${diff > 0 ? '+' : MINUS}${P(Math.abs(diff))}` : k === 'pct' ? `${sgn(diff)} pts` : k === 'rate' ? `${sgn(diff)} pts` : k === 'ml' ? `${sgn(diff)} ml` : k === 'min' ? `${sgn(diff)} min` : sgn(diff);
+      pct = same || k === 'pct' || k === 'rate' ? '' : `${sgn(rel)}%`;
+    }
+    const res = { good: ['Good', 'trending-up'], bad: ['Worse', 'trending-down'], same: ['Same', ''], none: ['No data', ''] }[verdict];
+    return { name, hint: `${hint} · ${better === 'up' ? 'higher' : 'lower'} is better`, A: fmt(a, k), B: fmt(b, k), chg, pct, verdict, res: res[0] };
+  }
+  const resChip = r => `<span class="rv-res ${r.verdict === 'good' || r.verdict === 'bad' ? r.verdict : ''}">${r.verdict === 'good' ? L('check', 'ic sm') : r.verdict === 'bad' ? L('x', 'ic sm') : ''}${r.res}</span>`;
+  const chgCol = r => `<span style="color:${r.verdict === 'good' ? 'var(--ok)' : r.verdict === 'bad' ? 'var(--danger)' : 'var(--mf)'}">${r.chg}${r.pct ? ` (${r.pct})` : ''}</span>`;
+  const PS = { mode: 'yoy', A: ['2026-07-01', '2026-09-30'], B: ['2026-10-01', '2026-12-25'] };
+  const dl = iso => { const d = new Date(iso + 'T00:00'); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+
+  function compareBody() {
+    const c = CMP[PS.mode], isC = PS.mode === 'custom';
+    const A = isC ? [`${dl(PS.A[0])} to ${dl(PS.A[1])}`, ''] : c.A, B = isC ? [`${dl(PS.B[0])} to ${dl(PS.B[1])}`, ''] : c.B;
+    const rows = c.rows.map(r => ({ g: r[0], ...row(r) })), groups = ['Trackers', 'Skills', 'Money'];
+    const picker = (p, i) => `<div class="dt"><div><label>From</label><div data-mx="date" data-value="${PS[p][0]}" data-r="${p}0"></div></div><div><label>To</label><div data-mx="date" data-value="${PS[p][1]}" data-r="${p}1"></div></div></div>`;
+    const tbl = `<div class="card only-desktop"><table class="tbl rv-tbl"><thead><tr><th>Metric</th><th class="r">Period A</th><th class="r">Period B</th><th class="r">Change</th><th>Result</th></tr></thead><tbody>
+      ${groups.map(g => `<tr class="gh"><td colspan="5">${g}</td></tr>${rows.filter(r => r.g === g).map(r => `<tr><td>${r.name}<span class="hint">${r.hint}</span></td><td class="r num">${r.A}</td><td class="r num">${r.B}</td><td class="r num">${chgCol(r)}</td><td>${resChip(r)}</td></tr>`).join('')}`).join('')}</tbody></table></div>`;
+    const cards = `<div class="card only-phone">${groups.map(g => `<div class="rv-gh">${g}</div>${rows.filter(r => r.g === g).map(r => `<div class="rv-m"><div class="t"><b>${r.name}<small>${r.hint}</small></b>${resChip(r)}</div><div class="vals num"><span>${r.A}</span><i>→</i><b style="font-weight:600">${r.B}</b><span class="ch">${chgCol(r)}</span></div></div>`).join('')}`).join('')}</div>`;
+    const good = rows.filter(r => r.verdict === 'good').length, bad = rows.filter(r => r.verdict === 'bad').length;
+    return `<div class="ph"><div><h1>Compare periods</h1><p>${rows.length} metrics · <span style="color:var(--ok)">${good} better</span>, <span style="color:var(--danger)">${bad} worse</span>, ${rows.length - good - bad} same or no data</p></div></div>
+      <div class="rv-pick"><div class="seg" role="group" aria-label="Comparison">${[['yoy', 'This year vs last year'], ['mom', 'This month vs last month'], ['custom', 'Custom']].map(([id, l]) => `<button data-pm="${id}" aria-pressed="${PS.mode === id}">${l}</button>`).join('')}</div></div>
+      <div class="rv-ab"><div class="card"><small>Period A, the earlier one</small><b>${A[0]}</b>${isC ? picker('A') : `<small>${A[1]}</small>`}</div><div class="card"><small>Period B, the later one</small><b>${B[0]}</b>${isC ? picker('B') : `<small>${B[1]}</small>`}</div></div>
+      ${PS.mode === 'yoy' ? `<div class="alert" style="margin-bottom:14px">${L('calendar')}<span>Weight has no data for 2025 because you began tracking it on Jan 1, 2026. Money is compared per month because 2026 is not finished.</span></div>` : ''}
+      ${tbl}${cards}`;
+  }
+  function compareLoading() {
+    return `<div class="ph"><div style="display:grid;gap:8px;width:240px">${sk('70%', 22)}${sk('90%')}</div></div>${sk('340px', 34)}<div class="card" style="padding:16px;display:grid;gap:14px;margin-top:14px">${Array.from({ length: 8 }, () => sk('100%', 16)).join('')}</div>`;
+  }
+  {
+    const sec = document.getElementById('per');
+    function render(id, frame) {
+      if (id !== 'loading') PS.mode = id;
+      frame.innerHTML = GawiShell.html({ active: 'review', crumb: 'Review / Compare', body: id === 'loading' ? compareLoading() : compareBody() });
+      GawiShell.bind(frame, { rerender: () => vr.show(vr.current) });
+    }
+    const vr = PX.viewRow(sec, [{ id: 'yoy', label: 'This year vs last year' }, { id: 'mom', label: 'This month vs last month' }, { id: 'custom', label: 'Custom' }, { id: 'loading', label: 'Loading' }], render);
+    const frame = sec.querySelector('.frame');
+    frame.addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (b) vr.show(b.dataset.pm); });
+    frame.addEventListener('mx:date', e => {
+      const f = e.target.closest('[data-r]'); if (!f) return; const [p, i] = [f.dataset.r[0], +f.dataset.r[1]];
+      const d = e.detail, iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      PS[p][i] = iso; if (PS[p][0] > PS[p][1]) PS[p][1 - i] = iso;
+      vr.show('custom'); PX.toast(`Period ${p} updated. The table recalculates for these dates`, frame);
+    });
+  }
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

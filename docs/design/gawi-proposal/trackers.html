@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trackers &amp; skills · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Trackers and Skills, Direction A (clean with a subtle game layer): tracker cards for water, weight, sleep, exercise, habits and a custom tracker with today's value, goal, 7-day history and streak; Weight detail with a Then vs now comparison, line chart with 7-day average and goal line, entries table; New tracker dialog; self-rated skills on a 1 to 10 scale with rating history, Rate a skill dialog and skill detail. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .tr-grp{margin:20px 0 10px;font-size:13px;font-weight:500;color:var(--mf)}
+  .tr-grp:first-of-type{margin-top:0}
+  .tr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  body[data-device=phone] .tr-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .tr-card{padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .tr-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .tr-name{border:0;background:none;padding:0;font-size:14px;font-weight:500;display:inline-flex;align-items:center;gap:8px;text-align:left;border-radius:6px}
+  .tr-name:hover{text-decoration:underline;text-underline-offset:3px}
+  .tr-dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+  .tr-streak{color:var(--streak)}
+  .tr-mid{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  .tr-val{font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+  .tr-val small{font-size:13px;font-weight:400;color:var(--mf);letter-spacing:0;margin-left:4px}
+  .tr-goal{font-size:12.5px;color:var(--mf);margin-top:4px}
+  .tr-spark{display:grid;gap:3px;flex:none}
+  .tr-bars{display:flex;align-items:flex-end;gap:4px;height:34px}
+  .tr-bars i{display:block;width:9px;border-radius:2px;background:color-mix(in oklab,var(--c) 38%,var(--muted))}
+  .tr-bars i.met{background:var(--c)}
+  .tr-days{display:flex;gap:4px;font-size:10px;color:var(--mf);line-height:1}
+  .tr-days span{width:9px;text-align:center;overflow:visible}
+  .tr-days span:last-child{color:var(--fg);font-weight:600}
+  .tr-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+  .tr-foot .muted{font-size:12.5px}
+  .tr-pick{display:grid;gap:6px}
+  .tr-pick button{height:36px;border:1px solid var(--input);background:var(--bg);border-radius:var(--r);font-size:13.5px;font-weight:500;color:var(--fg);padding:0 8px;transition:background .12s}
+  .tr-pick button:hover{background:var(--hover)}
+  .tr-pick button[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+  .tr-pick.p10{grid-template-columns:repeat(10,minmax(0,1fr))}
+  body[data-device=phone] .tr-pick.p10{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tr-pick.p3{grid-template-columns:repeat(4,minmax(0,1fr))}
+  body[data-device=phone] .tr-pick.p3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tr-pick.p7{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .tr-pick.p7 button{padding:0}
+  .tr-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  body[data-device=phone] .tr-two{grid-template-columns:minmax(0,1fr);gap:0}
+  .tr-scale{display:flex;justify-content:space-between;font-size:12px;color:var(--mf);margin-top:6px}
+  .tr-back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:var(--mf);font-size:13px;margin-bottom:8px}
+  .tr-back:hover{color:var(--fg)}
+  .tr-back .ic{transform:rotate(180deg)}
+  .tr-tn-b{padding:6px 18px 18px;display:grid;gap:16px}
+  .tr-tn{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:16px}
+  body[data-device=phone] .tr-tn{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px}
+  body[data-device=phone] .tr-tn .tr-chg{grid-column:1/-1}
+  .tr-pt small{display:block;font-size:12.5px;color:var(--mf);margin-bottom:2px}
+  .tr-pt b{display:block;font-size:26px;font-weight:600;letter-spacing:-.03em;line-height:1.15;white-space:nowrap}
+  .tr-pt b span{font-size:13px;font-weight:400;color:var(--mf);letter-spacing:0;margin-left:3px}
+  body[data-device=phone] .tr-pt b{font-size:21px}
+  .tr-arrow{color:var(--mf)}
+  .tr-chg{border-radius:var(--r);padding:12px 14px;display:grid;gap:4px;background:var(--muted)}
+  .tr-chg b{font-size:22px;font-weight:600;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+  .tr-chg.good{background:var(--ok-bg)}.tr-chg.good b,.tr-chg.good .tr-v{color:var(--ok)}
+  .tr-chg.bad{background:var(--danger-bg)}.tr-chg.bad b,.tr-chg.bad .tr-v{color:var(--danger)}
+  .tr-v{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:500}
+  .tr-note{font-size:13px;color:var(--mf);margin:0}
+  .tr-dates{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px}
+  body[data-device=phone] .tr-dates{grid-template-columns:minmax(0,1fr)}
+  .tr-dates .field{margin:0}
+  .tr-pgl{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--mf);margin-top:6px}
+  .tr-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mf)}
+  .tr-legend span{display:inline-flex;align-items:center;gap:6px}
+  .tr-legend i{display:inline-block;width:16px;height:0;border-top:2px solid var(--mf)}
+  .tr-legend i.dash{border-top-style:dashed}
+  .tr-chart{padding:0 14px 16px}
+  .tr-chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .tr-ax{font-size:11px;fill:var(--mf);font-family:inherit}
+  .tr-ent{display:flex;align-items:center;gap:10px;padding:11px 16px;border-top:1px solid var(--border)}
+  .tr-ent:first-child{border-top:0}
+  .tr-ent .t{flex:1;min-width:0}
+  .tbl td{padding-top:7px;padding-bottom:7px}
+  .tr-ent .t b{display:block;font-weight:500;font-size:13.5px}
+  .tr-ent .t small{color:var(--mf);font-size:12.5px}
+  .tr-del{background:var(--danger);border-color:var(--danger);color:var(--bg)}
+  .tr-del:hover{background:var(--danger);opacity:.9}
+  .tr-pre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  body[data-device=phone] .tr-pre{grid-template-columns:minmax(0,1fr)}
+  .tr-pre .card{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .tr-pre b{font-weight:500;display:block;font-size:14px}
+  .tr-pre small{color:var(--mf);font-size:12.5px}
+  .tr-sk{padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+  .tr-rate{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+  .tr-rate .from{font-size:18px;color:var(--mf);font-weight:500}
+  .tr-rate .to{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1}
+  .tr-rate small{font-size:12.5px;color:var(--mf);margin-left:auto}
+  .tr-quote{font-size:12.5px;color:var(--mf);line-height:1.5;margin:0}
+  .tr-quote b{color:var(--fg-2);font-weight:500}
+  .tr-steps{display:block;width:100%;height:auto}
+  .tr-log .row{align-items:flex-start}
+  .tr-chip{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--muted);font-weight:600;flex:none}
+  .tr-lock{max-width:520px;margin:24px auto}
+  body[data-device=phone] .tr-hd{flex-direction:column;align-items:stretch;gap:10px}
+  body[data-device=phone] .tr-hd .seg button{flex:1 1 auto}
+  .tr-cols{display:grid;gap:16px}
+  body[data-device=phone] .tr-cols{gap:12px}
+</style>
+</head>
+<body data-page="trackers" data-notype="1">
+
+<section class="px-intro">
+  <h2>Trackers &amp; skills</h2>
+  <p>Everything you measure about yourself, in two parts. Trackers hold numbers and habits such as water, weight, sleep and reading. Each card shows today against its goal, the last seven days and your streak. The Weight screen adds Then vs now, which compares any two moments and tells you whether the change is good. Skills are things you rate yourself on from 1 to 10 a few times a year. The game layer is limited to +10 XP when you log and a streak badge.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#trk">Trackers</a><a href="#skl">Skills</a></nav>
+
+<section class="cmp" id="trk">
+  <h3>Trackers</h3>
+  <p class="lead">Things to try: tap <b>+250 ml</b> on Water, mark a habit done, open <b>Weight</b> and switch the Then vs now period (try <b>Custom</b> and pick dates), change the chart range, open a row menu and delete an entry, then press <b>New tracker</b> and choose a preset.</p>
+  <div class="viewrow"><span class="lbl" id="trk-vl">View</span><div role="tablist" aria-labelledby="trk-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Every card answers the same three questions in the same order: where am I today, how did the last seven days go, and am I keeping the streak. The mini bars are full colour when that day met the goal.</li>
+      <li>Then vs now sits at the top of the detail screen because "am I actually changing?" is the reason to track weight. It says in words whether the change is good, using the goal direction, so a drop in weight is good and a drop in water is not. Colour is never the only signal.</li>
+      <li>Weight compares the latest entry in each period, because that is how the tracker aggregates. Water would compare daily averages. A year with no entries says so instead of showing a made-up zero.</li>
+      <li>Trackers are personal. In <b>Household</b> the page explains why and offers a one-click switch back.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Routes <code>apps/web/app/w/[ws]/trackers/page.tsx</code> and <code>trackers/[id]/page.tsx</code>. TanStack Query <code>GET /trackers</code> returns value, goal, direction, aggregation, last 7 days and streak per tracker. <code>GET /trackers/:id/compare?a=2026-01-01&amp;b=2026-12-25&amp;mode=latest</code> returns both values, the change, the percentage and a <code>good</code> flag computed on the server.</li>
+      <li>Logging uses <code>useMutation</code> on <code>POST /trackers/:id/entries</code>. The response carries <code>xpAwarded</code> (10) and the new streak. Entry edit and delete use <code>PATCH</code> and <code>DELETE /trackers/:id/entries/:entryId</code> with an Undo toast.</li>
+      <li>shadcn <code>Card</code>, <code>Progress</code>, <code>ToggleGroup</code> (period and range), <code>Dialog</code> and <code>Sheet</code> (New tracker), <code>Select</code>, <code>DropdownMenu</code> (row menu), <code>AlertDialog</code> (delete), <code>Table</code>, <code>Calendar</code> inside <code>Popover</code> (custom dates), <code>Skeleton</code>. The line chart is shadcn <code>Chart</code> (Recharts <code>LineChart</code> with <code>ReferenceLine</code> at the goal).</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="skl">
+  <h3>Skills</h3>
+  <p class="lead">Things to try: press <b>Rate</b> on Cooking, move the 1 to 10 picker and write why, then open <b>Coding</b> to see its history and Then vs now. A skill that has not moved, such as Public speaking, gets a gentle nudge.</p>
+  <div class="viewrow"><span class="lbl" id="skl-vl">View</span><div role="tablist" aria-labelledby="skl-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>A skill has no daily number, so it gets a rating instead: where you started the year, where you are now and the target. The step line shows when it moved.</li>
+      <li>The "why" note is the point. A rating alone is easy to inflate. A sentence about what changed makes the next rating honest and gives the year in review something to quote.</li>
+      <li>The dialog shows your last rating next to the picker, so you rate against yourself and not against a vague scale.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Routes <code>trackers/skills/page.tsx</code> and <code>trackers/skills/[id]/page.tsx</code>. A skill is a tracker with type <code>rating</code>, aggregation <code>latest</code> and a target. <code>GET /skills</code>, <code>POST /skills/:id/ratings</code> with <code>{ rating, note }</code>, which awards 10 XP once per skill per day.</li>
+      <li>shadcn <code>ToggleGroup</code> (1 to 10 picker), <code>Textarea</code>, <code>Dialog</code> and <code>Sheet</code>, <code>Card</code>, <code>Progress</code>. The history uses the same Recharts <code>LineChart</code> with <code>type="stepAfter"</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L, bar } = GawiShell, G = GawiShell.state;
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const DAY0 = new Date(2026, 0, 1), TODAY = 358; // Dec 25 is day 358
+  const dateOf = i => new Date(2026, 0, 1 + i);
+  const idxOf = d => Math.max(0, Math.min(TODAY, Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - DAY0) / 864e5)));
+  const fmtD = i => { const d = dateOf(i); return `${MO[d.getMonth()]} ${d.getDate()}`; };
+  const fmtDW = i => `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dateOf(i).getDay()]}, ${fmtD(i)}`;
+  const iso = i => { const d = dateOf(i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const MINUS = '\u2212';
+  const sg = (n, dec = 1, unit = '') => `${n > 0 ? '+' : n < 0 ? MINUS : ''}${Math.abs(n).toFixed(dec)}${unit}`;
+  const dur = m => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  /* ---------- weight data: one reading a day, 110.0 on Jan 1 to 90.0 today ---------- */
+  const NOTES = { 358: 'Morning, before breakfast', 357: 'After Noche Buena', 351: '', 340: 'Sick day, skipped gym', 300: 'Back from Cebu trip', 0: 'Starting point' };
+  const D = [];
+  for (let i = 0; i <= TODAY; i++) {
+    const base = 110 - 20 * Math.pow(i / TODAY, 0.92);
+    const noise = (i === 0 || i === TODAY) ? 0 : 0.35 * Math.sin(i * 1.7) + 0.25 * Math.sin(i * 0.55);
+    D.push({ i, v: Math.round((base + noise) * 10) / 10, note: NOTES[i] || '' });
+  }
+  const lastOn = i => { for (let k = D.length - 1; k >= 0; k--) if (D[k].i <= i) return D[k]; return null; };
+  const wNow = () => D[D.length - 1];
+
+  /* ---------- trackers ---------- */
+  const T = [
+    { id: 'water', name: 'Water', ic: 'droplet', c: 'var(--d-water)', kind: 'num', unit: 'ml', val: 2250, goal: 3000, dir: 'increase', agg: 'Sum', hist: [3100, 3000, 3200, 3000, 3300, 3000, 2250], streak: 9, grp: 'Health' },
+    { id: 'weight', name: 'Weight', ic: 'scale', c: 'var(--d-habit)', kind: 'weight', unit: 'kg', goal: 85, dir: 'decrease', agg: 'Latest', streak: 21, grp: 'Health' },
+    { id: 'sleep', name: 'Sleep', ic: 'moon', c: 'var(--d-sleep)', kind: 'dur', unit: 'h', val: 450, goal: 480, dir: 'increase', agg: 'Average', hist: [420, 390, 450, 480, 430, 410, 450], streak: 5, grp: 'Health' },
+    { id: 'exercise', name: 'Exercise', ic: 'dumbbell', c: 'var(--d-habit)', kind: 'num', unit: 'min', val: 35, goal: 30, dir: 'increase', agg: 'Sum', hist: [30, 25, 45, 30, 40, 35, 35], streak: 6, grp: 'Health' },
+    { id: 'soda', name: 'No soda', ic: 'check', c: 'var(--d-habit)', kind: 'yn', val: 1, hist: [1, 1, 1, 1, 1, 1, 1], streak: 12, grp: 'Habits and custom' },
+    { id: 'read', name: 'Read 20 pages', ic: 'book-open', c: 'var(--d-habit)', kind: 'yn', val: 0, hist: [0, 1, 1, 1, 1, 1, 0], streak: 5, grp: 'Habits and custom' },
+    { id: 'pages', name: 'Pages read', ic: 'book-open', c: 'var(--d-task)', kind: 'num', unit: 'pages', val: 18, goal: 20, dir: 'increase', agg: 'Sum', hist: [22, 26, 0, 25, 21, 30, 18], streak: 3, grp: 'Habits and custom', custom: true },
+  ];
+  const wHist = () => D.slice(-7).map(x => x.v);
+  const tHist = t => t.kind === 'weight' ? wHist() : t.hist;
+  const tVal = t => t.kind === 'weight' ? wNow().v : t.val;
+  const DL = ['F', 'S', 'S', 'M', 'T', 'W', 'T'];
+  const met = (t, v) => t.kind === 'yn' ? v === 1 : t.kind === 'weight' ? true : t.dir === 'decrease' ? v <= t.goal : v >= t.goal;
+
+  const S = { per: 'since', from: '2026-06-01', to: '2026-12-25', rng: '30', preset: null, added: {}, model: null };
+  const dirGood = (diff, dir) => dir === 'increase' ? diff > 0 : dir === 'decrease' ? diff < 0 : false;
+
+  function spark(t) {
+    const h = tHist(t), mx = Math.max(...h, t.goal || 0), mn = Math.min(...h);
+    const hh = h.map(v => t.kind === 'weight' ? 28 + (v - mn) / ((mx - mn) || 1) * 72 : t.kind === 'yn' ? (v ? 100 : 12) : Math.max(8, v / mx * 100));
+    const alt = `Last 7 days: ${h.map(v => t.kind === 'yn' ? (v ? 'done' : 'missed') : t.kind === 'dur' ? dur(v) : v).join(', ')}`;
+    return `<div class="tr-spark" role="img" aria-label="${alt}"><div class="tr-bars">${hh.map((p, i) => `<i class="${met(t, h[i]) ? 'met' : ''}" style="height:${p}%"></i>`).join('')}</div><div class="tr-days" aria-hidden="true">${DL.map(d => `<span>${d}</span>`).join('')}</div></div>`;
+  }
+
+  function card(t) {
+    const v = tVal(t);
+    let val, goal, prog = '', act;
+    if (t.kind === 'weight') {
+      val = `${v.toFixed(1)}<small>kg</small>`;
+      goal = `Goal ${t.goal.toFixed(1)} kg · ${(v - t.goal).toFixed(1)} kg to go`;
+      prog = bar((110 - v) / (110 - t.goal) * 100, t.c);
+      act = `<button class="btn sm" data-log="weight">${L('plus', 'ic sm')}Log weight</button>`;
+    } else if (t.kind === 'yn') {
+      val = `${v ? 'Done' : 'Not yet'}<small>today</small>`;
+      goal = 'Once a day';
+      act = `<button class="btn sm" data-tog="${t.id}" aria-pressed="${!!v}">${L(v ? 'circle-check' : 'circle', 'ic sm')}${v ? 'Done' : 'Mark done'}</button>`;
+    } else {
+      const shown = t.kind === 'dur' ? dur(v) : PX.num(v);
+      val = `${shown}<small>${t.kind === 'dur' ? '' : t.unit}</small>`;
+      goal = `Goal ${t.kind === 'dur' ? dur(t.goal) : PX.num(t.goal) + ' ' + t.unit}${t.agg === 'Sum' || t.agg === 'Average' ? ' a day' : ''}`;
+      prog = bar(v / t.goal * 100, t.c);
+      act = t.id === 'water' ? `<button class="btn sm" data-add="water">${L('plus', 'ic sm')}250 ml</button>` : `<button class="btn sm" data-log="${t.id}">${L('plus', 'ic sm')}Log ${t.id === 'sleep' ? 'sleep' : t.id === 'exercise' ? 'workout' : 'pages'}</button>`;
+    }
+    const streakTxt = t.kind === 'weight' ? `${t.streak} days logged in a row` : t.kind === 'yn' ? `${t.streak}-day streak` : `${t.streak}-day streak at goal`;
+    return `<article class="card tr-card" style="--c:${t.c}">
+      <div class="tr-top"><button class="tr-name" data-open="${t.id}" aria-label="Open ${t.name}"><span class="tr-dot"></span>${t.name}</button>
+        <span class="badge tr-streak" title="${streakTxt}">${L('flame', 'ic sm')}<span class="num">${t.streak}</span></span></div>
+      <div class="tr-mid"><div><div class="tr-val num">${val}</div><div class="tr-goal">${goal}</div></div>${spark(t)}</div>
+      ${prog}
+      <div class="tr-foot">${act}<span class="muted">${streakTxt}</span></div>
+    </article>`;
+  }
+
+  function allBody() {
+    const grps = [...new Set(T.map(t => t.grp))];
+    const done = T.filter(t => t.kind === 'yn' ? t.val : met(t, tVal(t)) && t.kind !== 'weight').length;
+    return `<div class="ph"><div><h1>Trackers</h1><p>${T.length} trackers · ${done} at goal today · +10 XP each time you log</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#skl">Skills</a><button class="btn primary" data-new="1">${L('plus', 'ic sm')}New tracker</button></div></div>
+      ${grps.map(g => `<h2 class="tr-grp">${g}</h2><div class="tr-grid">${T.filter(t => t.grp === g).map(card).join('')}</div>`).join('')}`;
+  }
+
+  /* ---------- Then vs now ---------- */
+  function tnCard(o) {
+    // o: { sub, per, periods:[[id,label]], then:{lbl,v,txt}, now:{lbl,v,txt}, dir, unit, dec, noun, goalLine, progress, empty, custom }
+    const seg = `<div class="seg" role="group" aria-label="Period">${o.periods.map(([id, l]) => `<button data-per="${id}" aria-pressed="${o.per === id}">${l}</button>`).join('')}</div>`;
+    let body;
+    if (o.empty) {
+      body = `<div class="empty" style="padding:24px 12px"><div class="ei">${L('calendar')}</div><b>${o.empty.title}</b><span>${o.empty.text}</span><button class="btn sm" data-per="${o.empty.go}">${o.empty.label}</button></div>`;
+    } else {
+      const a = o.then, b = o.now, ok = a.v != null && b.v != null;
+      const diff = ok ? b.v - a.v : 0, pct = ok && a.v ? diff / a.v * 100 : 0;
+      const kind = !ok || diff === 0 ? '' : dirGood(diff, o.dir) ? 'good' : 'bad';
+      const verdict = !ok ? 'Pick a date with an entry' : diff === 0 ? 'No change in this period' : kind === 'good' ? `Good: ${o.goodWhy}` : `Against your goal: ${o.badWhy}`;
+      body = `<div class="tr-tn-b">
+        ${o.custom ? `<div class="tr-dates"><div class="field"><label>From</label><div data-mx="date" data-value="${S.from}" data-tn="from"></div></div><div class="field"><label>To</label><div data-mx="date" data-value="${S.to}" data-tn="to"></div></div></div>` : ''}
+        <div class="tr-tn">
+          <div class="tr-pt"><small>${a.lbl}</small><b class="num">${a.txt}<span>${o.unit}</span></b></div>
+          <span class="tr-arrow" aria-hidden="true" style="font-size:20px">→</span>
+          <div class="tr-pt"><small>${b.lbl}</small><b class="num">${b.txt}<span>${o.unit}</span></b></div>
+          <div class="tr-chg ${kind}" role="status"><small class="muted" style="font-size:12.5px">Change</small><b class="num">${ok ? sg(diff, o.dec, ' ' + (o.chgUnit || o.unit)) : '–'}</b>
+            <span class="tr-v">${ok ? `${sg(pct, 0, '%')} · ` : ''}${kind === 'good' ? L('trending-' + (diff < 0 ? 'down' : 'up'), 'ic sm') : kind === 'bad' ? L('trending-' + (diff < 0 ? 'down' : 'up'), 'ic sm') : ''}${verdict}</span></div>
+        </div>
+        <p class="tr-note">${o.basis}</p>
+        ${o.progress ? `<div>${bar(o.progress.pct, o.progress.c)}<div class="tr-pgl"><span>${o.progress.l}</span><span class="num">${o.progress.r}</span></div></div>` : ''}
+      </div>`;
+    }
+    return `<div class="card"><div class="card-h tr-hd"><div><h3>Then vs now</h3><p>${o.sub}</p></div>${seg}</div>${body}</div>`;
+  }
+
+  function weightTn() {
+    const t = T[1], first = D[0], now = wNow(), per = S.per;
+    const base = { sub: 'Compare two moments. Weight uses the latest entry in each period.', per, dir: 'decrease', unit: 'kg', dec: 1, goodWhy: 'you aimed to lose weight', badWhy: 'you aimed to lose weight',
+      periods: [['month', 'This month vs last month'], ['year', 'This year vs last year'], ['since', 'Since first entry'], ['custom', 'Custom']] };
+    const prog = { pct: (110 - now.v) / (110 - t.goal) * 100, c: 'var(--d-habit)', l: `${Math.round((110 - now.v) / (110 - t.goal) * 100)}% of the way from 110.0 kg to your goal`, r: `${(now.v - t.goal).toFixed(1)} kg to go` };
+    if (per === 'month') { const a = lastOn(333), b = now; return tnCard({ ...base, then: { lbl: 'End of November', v: a.v, txt: a.v.toFixed(1) }, now: { lbl: 'Today, Dec 25', v: b.v, txt: b.v.toFixed(1) }, basis: 'Latest entry in November (Nov 30) against your latest entry in December.', progress: prog }); }
+    if (per === 'year') return tnCard({ ...base, empty: { title: 'No entries in 2025', text: 'You started tracking weight on Jan 1, 2026, so there is no last year to compare with. Compare against your first entry instead.', go: 'since', label: 'Use since first entry' } });
+    if (per === 'custom') { const a = lastOn(idxOf(new Date(S.from + 'T00:00'))), b = lastOn(idxOf(new Date(S.to + 'T00:00')));
+      return tnCard({ ...base, custom: true, then: { lbl: a ? fmtD(a.i) : 'From', v: a && a.v, txt: a ? a.v.toFixed(1) : '–' }, now: { lbl: b ? fmtD(b.i) : 'To', v: b && b.v, txt: b ? b.v.toFixed(1) : '–' }, basis: 'Uses the latest entry on or before each date you pick.', progress: prog }); }
+    return tnCard({ ...base, then: { lbl: `First entry, ${fmtD(first.i)}`, v: first.v, txt: first.v.toFixed(1) }, now: { lbl: 'Today, Dec 25', v: now.v, txt: now.v.toFixed(1) }, basis: 'First entry ever against your latest entry.', progress: prog });
+  }
+
+  /* ---------- weight line chart ---------- */
+  function niceStep(span) { return span > 16 ? 5 : span > 8 ? 2 : span > 4 ? 1 : 0.5; }
+  function weightChart() {
+    const ph = PX.isPhone(), W = ph ? 340 : 900, H = ph ? 230 : 250, m = { l: 36, r: ph ? 10 : 56, t: 14, b: 26 };
+    const n = S.rng === 'year' ? D.length : +S.rng, pts = D.slice(-n);
+    const avg = pts.map((p, k) => { const from = Math.max(0, D.indexOf(p) - 6), sl = D.slice(from, D.indexOf(p) + 1); return sl.reduce((s, x) => s + x.v, 0) / sl.length; });
+    const goal = T[1].goal, vals = pts.map(p => p.v).concat(goal);
+    let lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5);
+    const step = niceStep(hi - lo); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+    const X = k => m.l + (pts.length === 1 ? 0 : k / (pts.length - 1)) * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+    const path = a => a.map((v, k) => `${k ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+    let g = '';
+    for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--border)"/><text class="tr-ax" x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${Number.isInteger(v) ? v : v.toFixed(1)}</text>`;
+    const tickN = ph ? 3 : 5; let xl = '';
+    for (let q = 0; q < tickN; q++) { const k = Math.round(q / (tickN - 1) * (pts.length - 1)); xl += `<text class="tr-ax" x="${X(k)}" y="${H - 6}" text-anchor="${q === 0 ? 'start' : q === tickN - 1 ? 'end' : 'middle'}">${fmtD(pts[k].i)}</text>`; }
+    const dots = n <= 30 ? pts.map((p, k) => `<circle cx="${X(k)}" cy="${Y(p.v)}" r="2.5" fill="var(--bg)" stroke="var(--mf)" stroke-width="1.5"><title>${fmtD(p.i)}: ${p.v.toFixed(1)} kg</title></circle>`).join('') : '';
+    const lk = pts.length - 1, lastLbl = `<circle cx="${X(lk)}" cy="${Y(pts[lk].v)}" r="4.5" fill="var(--d-habit)" stroke="var(--bg)" stroke-width="2"/>` + (ph ? '' : `<text class="tr-ax" x="${X(lk) + 9}" y="${Y(pts[lk].v) + 4}" style="fill:var(--fg);font-weight:600">${pts[lk].v.toFixed(1)}</text>`);
+    const gy = Y(goal);
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight over ${S.rng === 'year' ? 'the year' : 'the last ' + n + ' days'}, from ${pts[0].v.toFixed(1)} to ${pts[lk].v.toFixed(1)} kilograms. Goal line at ${goal} kilograms.">${g}${xl}
+      <line x1="${m.l}" x2="${W - m.r}" y1="${gy}" y2="${gy}" stroke="var(--fg-2)" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text class="tr-ax" x="${W - m.r + 6}" y="${gy + 4}" style="fill:var(--fg-2)" ${ph ? 'display="none"' : ''}>Goal ${goal}</text>
+      <path d="${path(pts.map(p => p.v))}" fill="none" stroke="var(--mf)" stroke-width="1.5" stroke-linejoin="round" opacity=".75"/>${dots}
+      <path d="${path(avg)}" fill="none" stroke="var(--d-habit)" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round"/>${lastLbl}</svg>`;
+  }
+  function chartCard() {
+    return `<div class="card"><div class="card-h tr-hd"><div><h3>Weight over time</h3><p>Daily entries with a 7-day average</p></div>
+      <div class="seg" role="group" aria-label="Chart range">${[['30', '30 days'], ['90', '90 days'], ['year', 'This year']].map(([id, l]) => `<button data-rng="${id}" aria-pressed="${S.rng === id}">${l}</button>`).join('')}</div></div>
+      <div class="tr-chart">${weightChart()}</div>
+      <div class="tr-legend" style="padding:0 18px 16px;--c:var(--mf)"><span><i style="border-top-color:var(--mf)"></i>Daily entry</span><span><i style="border-top-color:var(--d-habit);border-top-width:3px"></i>7-day average</span><span><i class="dash" style="border-top-color:var(--fg-2)"></i>Goal 85 kg</span></div></div>`;
+  }
+  function entriesCard() {
+    const rows = D.slice(-8).reverse().map((e, k, arr) => {
+      const idx = D.indexOf(e), prev = D[idx - 1], ch = prev ? e.v - prev.v : 0;
+      return { e, ch, idx };
+    });
+    const chTxt = c => c === 0 ? 'No change' : sg(c, 1, ' kg');
+    const menuBtn = idx => `<button class="btn ghost icon sm" data-row="${idx}" aria-label="Actions for entry" aria-haspopup="menu">${L('ellipsis')}</button>`;
+    return `<div class="card"><div class="card-h"><div><h3>Entries</h3><p>Latest 8 of ${D.length}</p></div><button class="btn sm" data-log="weight">${L('plus', 'ic sm')}Log weight</button></div>
+      <div class="only-desktop" style="padding-top:6px"><table class="tbl"><thead><tr><th>Date</th><th class="r">Weight</th><th class="r">Change</th><th>Note</th><th style="width:48px"><span class="sr" style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody>
+        ${rows.map(({ e, ch, idx }) => `<tr><td>${fmtDW(e.i)}</td><td class="r num">${e.v.toFixed(1)} kg</td><td class="r num" style="color:${ch === 0 ? 'var(--mf)' : ch < 0 ? 'var(--ok)' : 'var(--danger)'}">${chTxt(ch)}</td><td class="muted">${esc(e.note) || '–'}</td><td class="r">${menuBtn(idx)}</td></tr>`).join('')}</tbody></table></div>
+      <div class="only-phone" style="padding-top:6px">${rows.map(({ e, ch, idx }) => `<div class="tr-ent"><div class="t"><b class="num">${e.v.toFixed(1)} kg</b><small>${fmtDW(e.i)}${e.note ? ' · ' + esc(e.note) : ''}</small></div><span class="num" style="font-size:13px;color:${ch === 0 ? 'var(--mf)' : ch < 0 ? 'var(--ok)' : 'var(--danger)'}">${chTxt(ch)}</span>${menuBtn(idx)}</div>`).join('')}</div></div>`;
+  }
+  function detailBody() {
+    const t = T[1];
+    return `<button class="tr-back" data-back="1">${L('chevron-right', 'ic sm')}All trackers</button>
+      <div class="ph"><div><h1>Weight</h1><p>Goal: lower it to ${t.goal.toFixed(1)} kg · logged every day since Jan 1</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="badge tr-streak" title="21 days logged in a row">${L('flame', 'ic sm')}${t.streak}-day streak</span><span class="badge xp">${L('zap', 'ic sm')}+10 XP per entry</span><button class="btn" data-edit="1">Edit goal</button></div></div>
+      <div class="tr-cols">${weightTn()}${chartCard()}${entriesCard()}</div>`;
+  }
+
+  /* ---------- states ---------- */
+  function emptyBody() {
+    const P = [['Water', 'Daily total in ml', 'droplet'], ['Weight', 'Latest weigh-in', 'scale'], ['Sleep', 'Hours a night', 'moon'], ['Exercise', 'Minutes a day', 'dumbbell'], ['Habit', 'Done or not, with a streak', 'check'], ['Skill rating', 'Rate yourself 1 to 10', 'target']];
+    return `<div class="ph"><div><h1>Trackers</h1><p>Welcome, Mika. Start with one or two. You can add more any time.</p></div><button class="btn primary" data-new="1">${L('plus', 'ic sm')}Custom tracker</button></div>
+      <div class="card" style="margin-bottom:16px"><div class="empty"><div class="ei">${L('target')}</div><b>Nothing tracked yet</b><span>Pick a preset below. Each one comes with a sensible goal you can change.</span></div></div>
+      <h2 class="tr-grp">Presets</h2><div class="tr-pre">${P.map(([n, d, ic]) => `<div class="card"><div><b>${n}</b><small>${d}</small></div>${S.added[n] ? `<span class="badge ok">${L('check', 'ic sm')}Added</span>` : `<button class="btn sm" data-preset-add="${n}">${L('plus', 'ic sm')}Add</button>`}</div>`).join('')}</div>`;
+  }
+  function lockedBody(what) {
+    return `<div class="card tr-lock"><div class="empty"><div class="ei">${L('lock')}</div><b>${what} are personal</b><span>Health and habit data stays in your Personal workspace. Paolo can't see it and it doesn't count toward Household totals.</span>
+      <button class="btn primary" data-ws="personal" style="margin-top:6px">Switch to Personal</button></div></div>`;
+  }
+  const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+  function loadingBody() {
+    const c = `<div class="card tr-card">${sk('40%')}<div class="tr-mid"><div style="display:grid;gap:8px;flex:1">${sk('55%', 26)}${sk('70%')}</div>${sk('56px', 34)}</div>${sk('100%', 6)}${sk('45%', 28)}</div>`;
+    return `<div class="ph"><div style="display:grid;gap:8px;width:220px">${sk('70%', 22)}${sk('90%')}</div></div><div class="tr-grid">${[1, 2, 3, 4, 5, 6].map(() => c).join('')}</div>`;
+  }
+
+  /* ---------- dialogs ---------- */
+  const PRESETS = {
+    Water: { name: 'Water', type: 'Number', unit: 'ml', goal: '3000', dir: 'Increase', agg: 'Sum', sched: 'Daily' },
+    Weight: { name: 'Weight', type: 'Number', unit: 'kg', goal: '85', dir: 'Decrease', agg: 'Latest', sched: 'Daily' },
+    Sleep: { name: 'Sleep', type: 'Duration', unit: 'hours', goal: '8', dir: 'Increase', agg: 'Average', sched: 'Daily' },
+    Exercise: { name: 'Exercise', type: 'Duration', unit: 'minutes', goal: '30', dir: 'Increase', agg: 'Sum', sched: 'Specific days', days: [0, 1, 2, 3, 4] },
+    Habit: { name: '', type: 'Yes/No', unit: '', goal: '1', dir: 'Increase', agg: 'Sum', sched: 'Daily' },
+    'Skill rating': { name: '', type: 'Rating 1–10', unit: '/10', goal: '10', dir: 'Increase', agg: 'Latest', sched: 'Weekly' },
+    Custom: { name: '', type: 'Number', unit: '', goal: '', dir: 'Increase', agg: 'Sum', sched: 'Daily' },
+  };
+  const sel = (f, opts, cur) => `<select class="input" data-f="${f}" aria-label="${f}">${opts.map(o => `<option${o === cur ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
+  const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  function newDialog(frame, edit) {
+    const m = S.model, yn = m.type === 'Yes/No';
+    GawiShell.dialog(frame, { title: edit ? 'Edit Weight' : 'New tracker', desc: edit ? 'Changes apply from today. Past entries are kept.' : 'Start from a preset or build your own. You can change everything later.', wide: true,
+      body: `${edit ? '' : `<div class="field"><span class="lbl">Start from</span><div class="tr-pick p3" role="group" aria-label="Presets">${Object.keys(PRESETS).map(k => `<button type="button" data-pre="${k}" aria-pressed="${m.preset === k}">${k}</button>`).join('')}</div></div>`}
+        <div class="tr-two"><div class="field"><label for="trn-name">Name</label><input id="trn-name" class="input" data-f="name" value="${esc(m.name)}" placeholder="For example, Pages read"></div>
+        <div class="field"><label>Type</label>${sel('type', ['Number', 'Yes/No', 'Duration', 'Rating 1–10'], m.type)}</div></div>
+        <div class="tr-two">${yn ? '' : `<div class="field"><label for="trn-unit">Unit</label><input id="trn-unit" class="input" data-f="unit" value="${esc(m.unit)}" placeholder="kg, ml, pages"></div>`}
+        <div class="field"><label for="trn-goal">${yn ? 'Target per day' : 'Goal'}</label><input id="trn-goal" class="input" data-f="goal" inputmode="decimal" value="${esc(m.goal)}" placeholder="${yn ? '1' : 'For example, 20'}"></div></div>
+        <div class="tr-two"><div class="field"><label>Goal direction</label>${sel('dir', ['Increase', 'Decrease', 'Hit exactly'], m.dir)}<span class="help">${m.dir === 'Decrease' ? 'Lower is better. A drop is marked good.' : m.dir === 'Hit exactly' ? 'Closer to the goal is better. Good for calories or a target weight you want to hold.' : 'Higher is better. A rise is marked good.'}</span></div>
+        <div class="field"><label>Daily total</label>${sel('agg', ['Sum', 'Average', 'Latest'], m.agg)}<span class="help">${m.agg === 'Sum' ? 'Adds up entries in a day, like water.' : m.agg === 'Average' ? 'Averages entries, like sleep quality.' : 'Keeps the last entry, like weight.'}</span></div></div>
+        <div class="field"><label>Schedule</label>${sel('sched', ['Daily', 'Weekly', 'Specific days'], m.sched)}
+          ${m.sched === 'Specific days' ? `<div class="tr-pick p7" role="group" aria-label="Days" style="margin-top:6px">${DAYS.map((d, i) => `<button type="button" data-day="${i}" aria-pressed="${(m.days || []).includes(i)}" aria-label="${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}">${d}</button>`).join('')}</div>` : ''}</div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-create="${edit ? 'edit' : 'new'}">${edit ? 'Save changes' : 'Create tracker'}</button>` });
+  }
+  function readModel(frame) {
+    const w = frame.querySelector('.modal,.sheet'); if (!w) return;
+    w.querySelectorAll('[data-f]').forEach(el => { if (el.tagName === 'SELECT' || el.tagName === 'INPUT') S.model[el.dataset.f] = el.value; });
+  }
+  function openNew(frame, edit) {
+    S.model = edit ? { preset: null, name: 'Weight', type: 'Number', unit: 'kg', goal: '85', dir: 'Decrease', agg: 'Latest', sched: 'Daily' } : { preset: S.preset || 'Custom', ...PRESETS[S.preset || 'Custom'] };
+    newDialog(frame, edit);
+  }
+
+  function logDialog(frame, id) {
+    const t = T.find(x => x.id === id);
+    const lab = { weight: 'Weight (kg)', sleep: 'Sleep (hours)', exercise: 'Minutes', pages: 'Pages' }[id];
+    const cur = id === 'weight' ? wNow().v.toFixed(1) : id === 'sleep' ? (t.val / 60).toFixed(1) : t.val;
+    GawiShell.dialog(frame, { title: `Log ${t.name.toLowerCase()}`, desc: 'You earn 10 XP for each entry.',
+      body: `<div class="field"><label for="trl-v">${lab}</label><input id="trl-v" class="input" data-lv inputmode="decimal" value="${id === 'weight' ? (wNow().v - 0.1).toFixed(1) : cur}"></div>
+        ${id === 'weight' ? `<div class="field"><label>Date</label><div data-mx="date" data-value="2026-12-25" data-ld></div></div>` : ''}
+        <div class="field"><label for="trl-n">Note (optional)</label><input id="trl-n" class="input" data-ln placeholder="For example, after breakfast"></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-lsave="${id}">Save entry</button>` });
+  }
+  function entryDialog(frame, idx) {
+    const e = D[idx];
+    GawiShell.dialog(frame, { title: 'Edit entry', desc: fmtDW(e.i),
+      body: `<div class="field"><label for="tre-v">Weight (kg)</label><input id="tre-v" class="input" data-ev inputmode="decimal" value="${e.v.toFixed(1)}"></div><div class="field"><label for="tre-n">Note</label><input id="tre-n" class="input" data-en value="${esc(e.note)}"></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-esave="${idx}">Save changes</button>` });
+  }
+  function deleteDialog(frame, idx) {
+    const e = D[idx];
+    GawiShell.dialog(frame, { title: 'Delete this entry?', desc: `Weight on ${fmtDW(e.i)}: ${e.v.toFixed(1)} kg.`,
+      body: `<p style="margin:0;font-size:14px;color:var(--fg-2)">The chart, your 7-day average and Then vs now will update. You can undo for a few seconds after deleting.</p>`,
+      footer: `<button class="btn" data-x="close">Keep entry</button><button class="btn tr-del" data-edel="${idx}">Delete entry</button>` });
+  }
+
+  /* ---------- section wiring ---------- */
+  {
+    const sec = document.getElementById('trk');
+    let view = 'all';
+    function render(id, frame) {
+      view = id;
+      if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; }
+      else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+      frame.dataset.view = id;
+      const body = !GawiShell.isPersonal() ? lockedBody('Trackers') : id === 'loading' ? loadingBody() : id === 'empty' ? emptyBody() : id === 'detail' ? detailBody() : allBody();
+      const sc = frame.scrollTop;
+      frame.innerHTML = GawiShell.html({ active: 'trackers', crumb: id === 'detail' ? 'Trackers / Weight' : 'Trackers', body });
+      GawiShell.bind(frame, { rerender: () => vr.show('all') });
+      if (id === 'new') openNew(frame);
+      if (sc && id === view) frame.scrollTop = sc;
+    }
+    const vr = PX.viewRow(sec, [{ id: 'all', label: 'All trackers' }, { id: 'detail', label: 'Tracker detail: Weight' }, { id: 'new', label: 'New tracker dialog' }, { id: 'empty', label: 'Empty' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], render);
+    const frame = sec.querySelector('.frame');
+    const re = () => vr.show(vr.current === 'new' ? 'all' : vr.current);
+    const T_ = (m, o) => PX.toast(m, frame, o);
+    const byId = id => T.find(t => t.id === id);
+
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s);
+      let el;
+      if ((el = q('[data-open]'))) { if (el.dataset.open === 'weight') return vr.show('detail'); return T_(`${byId(el.dataset.open).name} detail uses the same layout as Weight: Then vs now, chart and entries`); }
+      if (q('[data-back]')) return vr.show('all');
+      if ((el = q('[data-add]'))) { const t = byId('water'), before = t.val; t.val = Math.min(5000, t.val + 250); G.xp += 10; re(); GawiShell.float(frame, frame.querySelector('[data-add]'), '+10 XP');
+        if (before < t.goal && t.val >= t.goal) { PX.celebrate(frame); return T_('Water goal reached for today'); }
+        return T_('Water +250 ml', { label: 'Undo', onClick: () => { t.val = before; G.xp -= 10; re(); } }); }
+      if ((el = q('[data-tog]'))) { const t = byId(el.dataset.tog); t.val = t.val ? 0 : 1; if (t.val) { G.xp += 10; t.streak++; } else t.streak--; t.hist[6] = t.val; re(); if (t.val) GawiShell.float(frame, frame.querySelector(`[data-tog="${t.id}"]`), '+10 XP'); return T_(t.val ? `${t.name}: done. ${t.streak}-day streak` : `${t.name}: marked not done`); }
+      if ((el = q('[data-log]'))) return logDialog(frame, el.dataset.log);
+      if ((el = q('[data-lsave]'))) { const id = el.dataset.lsave, t = byId(id), raw = parseFloat(frame.querySelector('[data-lv]').value);
+        if (!(raw > 0)) return T_('Enter a number greater than 0');
+        const note = frame.querySelector('[data-ln]').value;
+        if (id === 'weight') { const dEl = frame.querySelector('[data-ld]'), di = dEl && dEl.dataset.picked ? +dEl.dataset.picked : TODAY; const at = D.findIndex(x => x.i >= di); const ent = { i: di, v: Math.round(raw * 10) / 10, note };
+          if (at >= 0 && D[at].i === di) D[at] = ent; else if (at < 0) D.push(ent); else D.splice(at, 0, ent); }
+        else if (id === 'sleep') { t.val = Math.round(raw * 60); t.hist[6] = t.val; } else { t.val = raw; t.hist[6] = raw; }
+        G.xp += 10; GawiShell.close(frame); re(); GawiShell.float(frame, frame.querySelector('.btn.primary'), '+10 XP'); return T_(`${t.name} saved. +10 XP`); }
+      if ((el = q('[data-new]'))) return openNew(frame);
+      if (q('[data-edit]')) return openNew(frame, true);
+      if ((el = q('[data-pre]'))) { readModel(frame); const k = el.dataset.pre; const keep = S.model.name; S.preset = k; S.model = { preset: k, ...PRESETS[k] }; return newDialog(frame); }
+      if ((el = q('[data-day]'))) { const d = +el.dataset.day, a = S.model.days || (S.model.days = []); const on = a.includes(d); S.model.days = on ? a.filter(x => x !== d) : a.concat(d); el.setAttribute('aria-pressed', !on); return; }
+      if ((el = q('[data-create]'))) { readModel(frame); const m = S.model;
+        if (el.dataset.create === 'edit') { GawiShell.close(frame); return T_('Weight goal saved'); }
+        if (!m.name.trim()) { const f = frame.querySelector('#trn-name'); f.setAttribute('aria-invalid', 'true'); f.focus(); if (!frame.querySelector('.err')) f.closest('.field').insertAdjacentHTML('beforeend', '<span class="err">Give your tracker a name.</span>'); return; }
+        T.push({ id: 'n' + T.length, name: m.name.trim(), ic: 'target', c: 'var(--d-task)', kind: m.type === 'Yes/No' ? 'yn' : 'num', unit: m.unit || '', val: 0, goal: parseFloat(m.goal) || 1, dir: m.dir.toLowerCase().split(' ')[0], agg: m.agg, hist: [0, 0, 0, 0, 0, 0, 0], streak: 0, grp: 'Habits and custom', custom: true });
+        GawiShell.close(frame); S.preset = null; vr.show('all'); return T_(`${m.name.trim()} created. Log your first entry for +10 XP`); }
+      if ((el = q('[data-preset-add]'))) { const n = el.dataset.presetAdd; S.added[n] = 1; re(); return T_(`${n} added. Open Trackers to log your first entry`); }
+      if ((el = q('[data-per]'))) { S.per = el.dataset.per; return re(); }
+      if ((el = q('[data-rng]'))) { S.rng = el.dataset.rng; return re(); }
+      if ((el = q('[data-row]'))) { const i = el.dataset.row; return GawiShell.menu(frame, el, `<button class="mi" data-ent="edit" data-i="${i}">Edit entry</button><hr><button class="mi danger" data-ent="del" data-i="${i}">Delete entry…</button>`, 170); }
+      if ((el = q('[data-ent]'))) { GawiShell.close(frame); return el.dataset.ent === 'edit' ? entryDialog(frame, +el.dataset.i) : deleteDialog(frame, +el.dataset.i); }
+      if ((el = q('[data-esave]'))) { const i = +el.dataset.esave, v = parseFloat(frame.querySelector('[data-ev]').value); if (!(v > 0)) return T_('Enter a weight greater than 0'); D[i].v = Math.round(v * 10) / 10; D[i].note = frame.querySelector('[data-en]').value; GawiShell.close(frame); re(); return T_('Entry updated'); }
+      if ((el = q('[data-edel]'))) { const i = +el.dataset.edel, gone = D.splice(i, 1)[0]; GawiShell.close(frame); re();
+        return T_(`Deleted ${fmtD(gone.i)}: ${gone.v.toFixed(1)} kg`, { label: 'Undo', onClick: () => { const at = D.findIndex(x => x.i > gone.i); D.splice(at < 0 ? D.length : at, 0, gone); re(); } }); }
+    });
+    frame.addEventListener('change', e => { const el = e.target.closest('select[data-f]'); if (el && S.model && (el.dataset.f === 'type' || el.dataset.f === 'sched' || el.dataset.f === 'dir' || el.dataset.f === 'agg')) { readModel(frame); newDialog(frame, !frame.querySelector('[data-pre]')); } });
+    frame.addEventListener('mx:date', e => {
+      const f = e.target.closest('[data-tn]'); if (f) { S[f.dataset.tn] = iso(idxOf(e.detail)); return re(); }
+      const l = e.target.closest('[data-ld]'); if (l) l.dataset.picked = idxOf(e.detail);
+    });
+  }
+
+  /* =================== SKILLS =================== */
+  const SK = [
+    { id: 'coding', name: 'Coding', target: 10, log: [[0, 1, 3, 'Starting point. I can write small scripts but get lost in bigger projects.'], [2, 14, 4, 'Finished the API course and built a small CRUD app.'], [5, 20, 5, "Comfortable reading other people's code now."], [7, 30, 6, 'Shipped the first Gawi prototype. Tests are still my weak spot.'], [10, 28, 7, 'Wrote tests for the sync module and reviewed two pull requests.']] },
+    { id: 'english', name: 'English', target: 9, log: [[0, 1, 6, 'Fine for emails, slow in live meetings.'], [4, 9, 7, 'Reading English novels without a dictionary.'], [9, 3, 8, 'Led the Q3 client call in English without notes.']] },
+    { id: 'cooking', name: 'Cooking', target: 7, log: [[0, 1, 2, 'I can fry an egg and cook rice.'], [2, 8, 3, "Learned adobo and sinigang from Lola's recipes."], [7, 16, 4, 'Meal-prepped lunches for two weeks straight.'], [11, 24, 5, 'Cooked Noche Buena for 8 people. Timing was the hard part.']] },
+    { id: 'speaking', name: 'Public speaking', target: 7, log: [[0, 1, 4, 'Okay in small groups. I freeze on stage.'], [2, 3, 4, 'Team demo went fine. Same level as January.']] },
+  ];
+  const monthly = s => Array.from({ length: 12 }, (_, m) => { let r = null; s.log.forEach(([mm, , v]) => { if (mm <= m) r = v; }); return r; });
+  const sNow = s => s.log[s.log.length - 1][2], sStart = s => s.log[0][2];
+  const sLast = s => { const l = s.log[s.log.length - 1]; return { when: `${MO[l[0]]} ${l[1]}`, v: l[2], note: l[3], m: l[0] }; };
+  const SS = { per: 'year', sel: 'coding', rate: 7, mode: 'rate', sdef: 'coding' };
+
+  function steps(arr, target, big) {
+    const ph = PX.isPhone(), W = big ? (ph ? 340 : 900) : 320, H = big ? (ph ? 200 : 220) : 36, m = big ? { l: 30, r: 14, t: 16, b: 26 } : { l: 3, r: 3, t: 3, b: 3 };
+    const lo = big ? 0 : 0, hi = 10, X = k => m.l + k / 11 * (W - m.l - m.r), Y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+    let d = '';
+    arr.forEach((v, k) => { if (k === 0) d += `M${X(0)} ${Y(v)}`; else d += `L${X(k)} ${Y(arr[k - 1])}L${X(k)} ${Y(v)}`; });
+    let grid = '', xl = '';
+    if (big) {
+      for (let v = 0; v <= 10; v += 2) grid += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--border)"/><text class="tr-ax" x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+      xl = MO.map((mm, k) => (ph && k % 2) ? '' : `<text class="tr-ax" x="${X(k)}" y="${H - 6}" text-anchor="middle">${mm}</text>`).join('');
+    }
+    const tl = big ? `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(target)}" y2="${Y(target)}" stroke="var(--fg-2)" stroke-width="1.5" stroke-dasharray="5 4"/><text class="tr-ax" x="${W - m.r}" y="${Y(target) - 6}" text-anchor="end" style="fill:var(--fg-2)">Target ${target}</text>` : '';
+    const dots = arr.map((v, k) => `<circle cx="${X(k)}" cy="${Y(v)}" r="${big ? 3.5 : 2}" fill="${k === 11 ? 'var(--d-task)' : 'var(--bg)'}" stroke="var(--d-task)" stroke-width="${big ? 2 : 1.5}"><title>${MO[k]}: ${v} of 10</title></circle>`).join('');
+    return `<svg class="${big ? '' : 'tr-steps'}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating by month: ${arr.map((v, k) => MO[k] + ' ' + v).join(', ')}">${grid}${xl}${tl}<path d="${d}" fill="none" stroke="var(--d-task)" stroke-width="${big ? 2.5 : 1.75}" stroke-linejoin="round"/>${dots}</svg>`;
+  }
+
+  function skillCard(s) {
+    const now = sNow(s), st = sStart(s), ch = now - st, l = sLast(s), still = ch === 0;
+    return `<article class="card tr-sk" style="--c:var(--d-task)">
+      <div class="tr-top"><button class="tr-name" data-sopen="${s.id}" aria-label="Open ${s.name}"><span class="tr-dot"></span>${s.name}</button>
+        ${still ? `<span class="badge">No change this year</span>` : `<span class="badge ok">${L('trending-up', 'ic sm')}+${ch} this year</span>`}</div>
+      <div class="tr-rate num" aria-label="Rated ${st} in January, ${now} now"><span class="from">${st}</span><span class="from" aria-hidden="true">→</span><span class="to">${now}</span><small>of 10 · target ${s.target}</small></div>
+      ${bar(now / s.target * 100, 'var(--d-task)')}
+      ${steps(monthly(s), s.target)}
+      <p class="tr-quote"><b>${l.when}:</b> ${esc(l.note)}</p>
+      ${still ? `<div class="alert warn" style="padding:8px 10px;font-size:12.5px">Last rated ${l.when}. A fresh rating shows if it has really stayed the same.</div>` : ''}
+      <div class="tr-foot"><button class="btn sm" data-srate="${s.id}">${L('plus', 'ic sm')}Rate</button><span class="muted">+10 XP</span></div>
+    </article>`;
+  }
+  function skillsBody() {
+    return `<div class="ph"><div><h1>Skills</h1><p>Rate yourself 1 to 10 every few months. Compared with Jan 1, 2026.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#trk">Trackers</a><button class="btn primary" data-sadd="1">${L('plus', 'ic sm')}Add a skill</button></div></div>
+      <div class="tr-grid">${SK.map(skillCard).join('')}</div>`;
+  }
+  function skillTn(s) {
+    const per = SS.per, mo = monthly(s), now = sNow(s), base = { sub: 'Compare two ratings and see whether the change is good for the goal.', per, dir: 'increase', unit: 'of 10', chgUnit: 'points', dec: 0, goodWhy: 'higher is better', badWhy: 'you rated lower',
+      periods: [['month', 'This month vs last month'], ['year', 'This year vs last year'], ['since', 'Since first rating']] };
+    const prog = { pct: now / s.target * 100, c: 'var(--d-task)', l: `${now} of your target ${s.target}`, r: `${s.target - now} to go` };
+    const mk = (a, b, al, bl, basis) => tnCard({ ...base, then: { lbl: al, v: a, txt: String(a) }, now: { lbl: bl, v: b, txt: String(b) }, basis, progress: prog });
+    if (per === 'month') return mk(mo[10], mo[11], 'End of November', 'Now, December', 'Your rating at the end of November against your latest rating.');
+    if (per === 'since') return mk(sStart(s), now, `First rating, Jan ${s.log[0][1]}`, 'Now', 'Your first rating against your latest rating.');
+    return mk(sStart(s), now, 'End of 2025', 'Now, Dec 25, 2026', 'Your rating at the end of last year against your latest rating.');
+  }
+  function skillDetail() {
+    const s = SK.find(x => x.id === SS.sel), l = sLast(s);
+    return `<button class="tr-back" data-sback="1">${L('chevron-right', 'ic sm')}All skills</button>
+      <div class="ph"><div><h1>${s.name}</h1><p>Rated ${s.log.length} times this year · target ${s.target} of 10 · last rated ${l.when}</p></div><button class="btn primary" data-srate="${s.id}">${L('plus', 'ic sm')}Rate ${s.name}</button></div>
+      <div class="tr-cols">${skillTn(s)}
+      <div class="card"><div class="card-h"><div><h3>Rating by month</h3><p>The line steps up when you rate yourself higher</p></div></div><div class="tr-chart">${steps(monthly(s), s.target, true)}</div>
+        <div class="tr-legend" style="padding:0 18px 16px"><span><i style="border-top-color:var(--d-task);border-top-width:3px"></i>Your rating</span><span><i class="dash" style="border-top-color:var(--fg-2)"></i>Target ${s.target}</span></div></div>
+      <div class="card tr-log"><div class="card-h"><div><h3>Your ratings and why</h3><p>Newest first</p></div></div><div style="padding-top:6px">
+        ${s.log.slice().reverse().map(([m, d, v, n]) => `<div class="row"><span class="tr-chip num">${v}</span><div style="flex:1;min-width:0"><b style="font-weight:500;font-size:13.5px">${MO[m]} ${d}</b><div class="muted" style="font-size:13px;line-height:1.5">${esc(n)}</div></div></div>`).join('')}</div></div></div>`;
+  }
+  function skillsEmpty() {
+    const P = ['Coding', 'English', 'Cooking', 'Public speaking', 'Writing', 'Custom skill'];
+    return `<div class="ph"><div><h1>Skills</h1><p>Track how you are getting better at the things that matter to you.</p></div><button class="btn primary" data-sadd="1">${L('plus', 'ic sm')}Add a skill</button></div>
+      <div class="card" style="margin-bottom:16px"><div class="empty"><div class="ei">${L('target')}</div><b>No skills yet</b><span>Pick something you want to improve, rate where you are today and set a target. Rate it again every few months.</span></div></div>
+      <h2 class="tr-grp">Common choices</h2><div class="tr-pre">${P.map(n => `<div class="card"><b>${n}</b>${S.added['s' + n] ? `<span class="badge ok">${L('check', 'ic sm')}Added</span>` : `<button class="btn sm" data-spreset="${n}">${L('plus', 'ic sm')}Add</button>`}</div>`).join('')}</div>`;
+  }
+  function skillsLoading() {
+    const c = `<div class="card tr-sk">${sk('40%')}${sk('50%', 28)}${sk('100%', 6)}${sk('100%', 34)}${sk('90%')}</div>`;
+    return `<div class="ph"><div style="display:grid;gap:8px;width:220px">${sk('60%', 22)}${sk('90%')}</div></div><div class="tr-grid">${[1, 2, 3, 4].map(() => c).join('')}</div>`;
+  }
+
+  function rateDialog(frame, id, mode) {
+    const add = mode === 'add', s = SK.find(x => x.id === id) || SK[0], l = sLast(s);
+    SS.mode = mode; SS.sdef = id; SS.rate = add ? 5 : l.v;
+    GawiShell.dialog(frame, { title: add ? 'Add a skill' : `Rate ${s.name}`, desc: add ? 'Rate where you are today and set a target.' : 'How good are you at this today? Compare with your last rating.',
+      body: `${add ? `<div class="tr-two"><div class="field"><label for="trs-n">Skill</label><input id="trs-n" class="input" data-sname placeholder="For example, Writing"></div><div class="field"><label>Target</label><select class="input" data-starget aria-label="Target">${[6, 7, 8, 9, 10].map(n => `<option${n === 8 ? ' selected' : ''}>${n}</option>`).join('')}</select></div></div>` : `<div class="alert" style="margin-bottom:14px"><span class="num" style="font-size:20px;font-weight:600;line-height:1">${l.v}</span><span style="min-width:0"><b style="font-weight:500">Last rating: ${l.v} of 10 on ${l.when}</b><br><span class="muted" style="font-size:12.5px">${esc(l.note)}</span></span></div>`}
+        <div class="field"><span class="lbl" id="trs-lbl">${add ? 'Where are you now?' : 'Your rating today'}</span><div class="tr-pick p10" role="group" aria-labelledby="trs-lbl">${Array.from({ length: 10 }, (_, i) => `<button type="button" data-rv="${i + 1}" aria-pressed="${i + 1 === SS.rate}">${i + 1}</button>`).join('')}</div>
+          <div class="tr-scale"><span>1 just starting</span><span>5 can manage alone</span><span>10 expert</span></div><span class="help" data-rdiff style="margin-top:6px">${add ? '' : 'Same as last time. Move the picker if it has changed.'}</span></div>
+        <div class="field"><label for="trs-w">${add ? 'Note (optional)' : 'Why this rating?'}</label><textarea id="trs-w" class="input" data-swhy placeholder="${add ? 'What can you do today?' : 'What changed since last time? One sentence is enough.'}"></textarea></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-ssave="${id}">${add ? 'Add skill' : 'Save rating'}</button>` });
+  }
+
+  {
+    const sec = document.getElementById('skl');
+    let view = 'list';
+    function render(id, frame) {
+      view = id;
+      if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; }
+      else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+      const body = !GawiShell.isPersonal() ? lockedBody('Skills') : id === 'loading' ? skillsLoading() : id === 'empty' ? skillsEmpty() : id === 'detail' ? skillDetail() : skillsBody();
+      frame.innerHTML = GawiShell.html({ active: 'trackers', crumb: id === 'detail' ? 'Skills / ' + SK.find(x => x.id === SS.sel).name : 'Skills', body });
+      GawiShell.bind(frame, { rerender: () => vr.show('list') });
+      if (id === 'rate') rateDialog(frame, 'cooking', 'rate');
+    }
+    const vr = PX.viewRow(sec, [{ id: 'list', label: 'Skills list' }, { id: 'rate', label: 'Rate a skill dialog' }, { id: 'detail', label: 'Skill detail: Coding' }, { id: 'empty', label: 'Empty' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], render);
+    const frame = sec.querySelector('.frame');
+    const re = () => vr.show(vr.current === 'rate' ? 'list' : vr.current);
+    const T_ = (m, o) => PX.toast(m, frame, o);
+
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s); let el;
+      if ((el = q('[data-sopen]'))) { SS.sel = el.dataset.sopen; SS.per = 'year'; return vr.show('detail'); }
+      if (q('[data-sback]')) return vr.show('list');
+      if ((el = q('[data-srate]'))) return rateDialog(frame, el.dataset.srate, 'rate');
+      if (q('[data-sadd]')) return rateDialog(frame, 'coding', 'add');
+      if ((el = q('[data-spreset]'))) { S.added['s' + el.dataset.spreset] = 1; re(); return T_(`${el.dataset.spreset} added. Rate where you are today to set your starting point`); }
+      if ((el = q('[data-rv]'))) { SS.rate = +el.dataset.rv; frame.querySelectorAll('[data-rv]').forEach(b => b.setAttribute('aria-pressed', b === el));
+        const s = SK.find(x => x.id === SS.sdef), d = SS.rate - sLast(s).v, h = frame.querySelector('[data-rdiff]');
+        if (h && SS.mode === 'rate') h.textContent = d === 0 ? 'Same as last time. Move the picker if it has changed.' : d > 0 ? `Up ${d} from last time. What got better?` : `Down ${-d} from last time. What slipped?`; return; }
+      if ((el = q('[data-ssave]'))) {
+        if (SS.mode === 'add') { const n = frame.querySelector('[data-sname]').value.trim(); if (!n) { const f = frame.querySelector('[data-sname]'); f.focus(); if (!frame.querySelector('.err')) f.closest('.field').insertAdjacentHTML('beforeend', '<span class="err">Give the skill a name.</span>'); return; }
+          SK.push({ id: 'n' + SK.length, name: n, target: +frame.querySelector('[data-starget]').value || 8, log: [[11, 25, SS.rate, frame.querySelector('[data-swhy]').value || 'Starting point.']] }); G.xp += 10; GawiShell.close(frame); vr.show('list'); return T_(`${n} added at ${SS.rate} of 10. +10 XP`); }
+        const s = SK.find(x => x.id === el.dataset.ssave), why = frame.querySelector('[data-swhy]').value.trim();
+        if (!why) { const f = frame.querySelector('[data-swhy]'); f.focus(); if (!frame.querySelector('.err')) f.closest('.field').insertAdjacentHTML('beforeend', '<span class="err">Add a sentence on why. It makes your next rating more honest.</span>'); return; }
+        s.log.push([11, 25, SS.rate, why]); G.xp += 10; GawiShell.close(frame); re(); return T_(`${s.name} rated ${SS.rate} of 10. +10 XP`); }
+      if ((el = q('[data-per]'))) { SS.per = el.dataset.per; return re(); }
+    });
+  }
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

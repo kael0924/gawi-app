@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Food · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Food screen, Direction A: daily food log with calorie goal, protein carbs fat bars and meals; add-food dialog with search, data-source badges (PH food data, USDA, My foods, AI estimate), household portion picker, custom food form and a labelled AI estimate; weekly calories chart and most-logged foods. Personal only. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .fd-flip{transform:scaleX(-1)}
+  .fd-step{display:flex;align-items:center;gap:6px}
+  .fd-step b{min-width:150px;text-align:center;font-weight:500;font-size:14px}
+  body[data-device=phone] .fd-step b{min-width:0;flex:1}
+  .fd-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;align-items:start}
+  body[data-device=phone] .fd-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .fd-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .fd-col{gap:12px}
+  .fd-big{font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1}
+  .fd-big small{font-size:13px;color:var(--mf);font-weight:400;letter-spacing:0;margin-left:4px}
+  .fd-sum{display:flex;justify-content:space-between;gap:12px;margin:12px 0 8px;font-size:13px;color:var(--mf)}
+  .fd-sum b{color:var(--fg);font-weight:500}
+  .fd-mac{display:grid;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+  .fd-mac div{display:grid;gap:6px;font-size:13px}
+  .fd-mac span{display:flex;justify-content:space-between;color:var(--mf)}
+  .fd-mac span b{color:var(--fg);font-weight:500}
+  .fd-meal-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--muted);border-top:1px solid var(--border)}
+  .fd-meal-h:first-child{border-top:0}
+  .fd-meal-h b{font-weight:500;font-size:13.5px}
+  .fd-meal-h span{font-size:12.5px;color:var(--mf)}
+  .fd-item{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid var(--border)}
+  .fd-item .t{flex:1;min-width:0}
+  .fd-item .t b{display:block;font-weight:500;font-size:13.5px}
+  .fd-item .t small{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--mf);font-size:12.5px}
+  .fd-item .k{font-size:13.5px;text-align:right;white-space:nowrap}
+  .fd-none{padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mf);font-size:13px;border-top:1px solid var(--border)}
+  .fd-src{font-size:11.5px;padding:1px 7px}
+  .fd-src.est{background:var(--muted);border-style:dashed}
+  .fd-dlg{display:grid;gap:12px}
+  .fd-res{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+  .fd-res:hover{background:var(--hover)}
+  .fd-res .t{flex:1;min-width:0}
+  .fd-res .t b{display:block;font-weight:500;font-size:13.5px}
+  .fd-res .t small{color:var(--mf);font-size:12.5px}
+  .fd-list{display:grid;gap:8px;max-height:340px;overflow:auto}
+  .fd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .fd-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .fd-est{border:1px dashed var(--border);border-radius:var(--r);padding:14px;display:grid;gap:10px;background:var(--muted)}
+  .fd-kcal{display:flex;align-items:baseline;gap:6px}
+  .fd-kcal b{font-size:26px;font-weight:600;letter-spacing:-.03em}
+  .fd-chart{width:100%;max-width:680px;height:auto;display:block;margin:0 auto}
+  .fd-chart text{font-size:11px;fill:var(--mf);font-family:inherit}
+  .fd-chart .bar{fill:var(--d-food)}
+  .fd-chart .bar.over{fill:url(#fd-hatch)}
+  .fd-chart .bar.over{stroke:var(--d-food);stroke-width:1.5}
+  .fd-chart .bar.part{fill:var(--d-food);opacity:.45}
+  .fd-chart .goal{stroke:var(--fg);stroke-width:1;stroke-dasharray:4 3}
+  .fd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  body[data-device=phone] .fd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-device=phone] .fd-stats .card:last-child{grid-column:1/-1}
+  body[data-device=phone] .fd-chart text{font-size:16px}
+  .fd-stats .card{padding:14px 16px;display:grid;gap:4px}
+  .fd-stats small{font-size:12.5px;color:var(--mf)}
+  .fd-stats b{font-size:22px;font-weight:600;letter-spacing:-.03em}
+  .fd-top{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid var(--border)}
+  .fd-top .t{flex:1;min-width:0;font-size:13.5px;font-weight:500}
+  .fd-top .progress{width:90px}
+  .fd-personal{max-width:520px;margin:48px auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:0 12px}
+  .fd-personal h2{margin:0;font-size:20px}
+  .fd-personal p{margin:0;color:var(--mf);line-height:1.55}
+</style>
+</head>
+<body data-page="food" data-notype="1">
+
+<section class="px-intro">
+  <h2>Food</h2>
+  <p>Log what you eat against a daily calorie goal, with protein, carbs and fat alongside. Every food shows where its numbers come from, and an AI estimate is always labelled and needs your confirmation before it is saved. Portions use words you already use: cup, piece, plate.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#fd1">Food log</a><a href="#fd2">Add food</a><a href="#fd3">Week</a></nav>
+
+<section class="cmp" id="fd1">
+  <h3>Food log</h3>
+  <p class="lead">Things to try: step between days, tap <b>Add</b> on Dinner, remove an item, then open the <b>Over goal</b> view. Food is personal, so <b>Household</b> shows a clear explanation.</p>
+  <div class="viewrow"><span class="lbl" id="fd1-vl">View</span><div role="tablist" aria-labelledby="fd1-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>One number leads: calories eaten against 1,800, with what is left. Macros sit under it as quiet bars, so the day reads in a glance.</li>
+      <li>Going over the goal is a plain fact in neutral amber, never a warning. No red, no shame.</li>
+      <li>Each item shows a source label, so you can tell a database value from your own or an estimate.</li>
+      <li>Food is personal. In a shared Household workspace the screen explains that and offers a switch back.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/food/page.tsx</code>, personal only. TanStack Query <code>GET /food/log?date=2026-12-25</code> returns meals, items with <code>source</code>, totals and goals.</li>
+      <li>Delete is <code>DELETE /food/log/:id</code> with a Sonner Undo. Date stepper is a shadcn <code>Button</code> pair plus <code>Calendar</code> popover.</li>
+      <li>shadcn <code>Card</code>, <code>Progress</code>, <code>Badge</code>, <code>Alert</code>, <code>Skeleton</code>. Totals are summed on the server from stored grams, never typed by the client.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fd2">
+  <h3>Add food</h3>
+  <p class="lead">Things to try: search <b>adobo</b>, pick a result, switch the portion between cup, piece, serving and grams and watch the calories change, then try <b>Create custom food</b> and <b>Estimate with AI</b>.</p>
+  <div class="viewrow"><span class="lbl" id="fd2-vl">View</span><div role="tablist" aria-labelledby="fd2-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Search comes first because most foods already exist. Each result names its source in words, so trust never depends on colour.</li>
+      <li>The portion picker uses household measures. Under the hood each one maps to grams, so the calories always add up.</li>
+      <li>An AI estimate is visibly different: dashed outline, an Estimate label and a range. It is only saved after you confirm or edit it.</li>
+      <li>Your own foods are saved with the source My food and appear in later searches.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>shadcn <code>Dialog</code> (bottom <code>Drawer</code> on phone) with <code>Command</code> (cmdk) for search. <code>GET /foods/search?q=</code> returns layered results: PH dataset, user foods, USDA, with <code>source</code> on each.</li>
+      <li>Portions: <code>food_portions</code> rows (<code>unit</code>, <code>grams</code>); kcal = per-100 g value times grams. Shadcn <code>ToggleGroup</code> for the unit, <code>Input</code> for quantity.</li>
+      <li><code>POST /foods</code> for custom foods (<code>source: "user"</code>). <code>POST /foods/estimate</code> sends the description to the AI route and returns items with a range; the client saves only after <code>POST /food/log</code> with <code>source: "ai_estimate"</code>.</li>
+      <li>Open question: PH food data needs FNRI PhilFCT licensing confirmed (PLAN section 7). Until then the source label reads as the derived dataset.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fd3">
+  <h3>Week</h3>
+  <p class="lead">Things to try: hover or tap a bar for its day, step between weeks, and open a most-logged food to log it again.</p>
+  <div class="viewrow"><span class="lbl" id="fd3-vl">View</span><div role="tablist" aria-labelledby="fd3-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Seven bars against one dashed goal line show the rhythm of the week, not any single day.</li>
+      <li>The average ignores the day in progress, so a half-logged today never drags it down.</li>
+      <li>Most-logged foods make repeat logging one tap, which is how people actually keep a log going.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>GET /food/summary?from=2026-12-19&amp;to=2026-12-25</code> returns daily totals and a top-foods list. Chart is a shadcn <code>Chart</code> (Recharts <code>BarChart</code> with a <code>ReferenceLine</code>).</li>
+      <li>Top foods tap through to <code>POST /food/log</code> with the last-used portion.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+const FD = {};
+{
+  const { L, bar } = GawiShell;
+  FD.GOAL = 1800; FD.MG = { p: 90, c: 220, f: 60 };
+  FD.SRC = { ph: 'PH food data', usda: 'USDA', mine: 'My food', ai: 'AI estimate' };
+  // per 100 g: k kcal, p protein, c carbs, f fat. portions map household measures to grams.
+  const F = (id, name, src, k, p, c, f, por, def) => ({ id, name, src, k, p, c, f, por, def });
+  FD.FOODS = {
+    pandesal: F('pandesal', 'Pandesal', 'ph', 300, 9, 58, 3, { piece: 25, serving: 75, grams: 1 }, 'piece'),
+    kape: F('kape', 'Kape, 3-in-1 sachet', 'mine', 40, .5, 7, 1, { cup: 200, grams: 1 }, 'cup'),
+    adoboC: F('adoboC', 'Chicken adobo', 'ph', 160, 14, 2, 10, { serving: 200, cup: 180, piece: 90, grams: 1 }, 'serving'),
+    adoboP: F('adoboP', 'Pork adobo', 'ph', 205, 15, 2, 15, { serving: 200, cup: 180, piece: 80, grams: 1 }, 'serving'),
+    adoboK: F('adoboK', 'Adobong kangkong', 'ph', 60, 3, 6, 3, { cup: 120, serving: 150, grams: 1 }, 'cup'),
+    adoboH: F('adoboH', 'Chicken adobo, Mama\u2019s recipe', 'mine', 150, 15, 3, 8, { serving: 220, cup: 190, grams: 1 }, 'serving'),
+    adoboU: F('adoboU', 'Pork, braised', 'usda', 242, 27, 0, 14, { serving: 100, piece: 60, grams: 1 }, 'serving'),
+    rice: F('rice', 'Steamed rice', 'ph', 130, 2.7, 28, .3, { cup: 158, serving: 158, grams: 1 }, 'cup'),
+    banana: F('banana', 'Banana, raw', 'usda', 89, 1.1, 22.8, .3, { piece: 118, cup: 150, grams: 1 }, 'piece'),
+    sinigang: F('sinigang', 'Sinigang na baboy', 'ph', 70, 6, 4, 3.5, { serving: 400, cup: 240, grams: 1 }, 'serving'),
+    flan: F('flan', 'Leche flan', 'ph', 190, 5, 28, 7, { piece: 110, serving: 110, grams: 1 }, 'piece'),
+    soda: F('soda', 'Soft drink, cola', 'usda', 42, 0, 10.6, 0, { cup: 330, piece: 330, grams: 1 }, 'cup'),
+  };
+  FD.UNIT = { piece: 'piece', cup: 'cup', serving: 'serving', grams: 'g' };
+  const it = (id, qty, unit, extra) => Object.assign({ id, qty, unit: unit || FD.FOODS[id].def }, extra);
+  FD.MEALS = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
+  const mk = (b, l, s, d) => ({ Breakfast: b, Lunch: l, Snacks: s, Dinner: d });
+  FD.today = mk([it('pandesal', 2), it('kape', 1)], [it('adoboC', 1), it('rice', 1)], [it('banana', 1)], []);
+  FD.over = mk([it('pandesal', 2), it('kape', 1)], [it('adoboC', 1), it('rice', 1)], [it('banana', 1)],
+    [it('sinigang', 1), it('rice', 2), it('flan', 1), it('soda', 1, 'cup')]);
+  FD.yest = mk([it('pandesal', 3), it('kape', 1)], [it('adoboC', 1), it('rice', 1)], [it('banana', 1)],
+    [it('sinigang', 1), it('rice', 2), it('flan', 1)]);
+  FD.empty = mk([], [], [], []);
+  // numbers for one logged item (estimates carry their own numbers)
+  FD.n = x => {
+    if (x.est) return { k: x.est.k, p: x.est.p, c: x.est.c, f: x.est.f, name: x.est.name, src: 'ai', label: x.label };
+    const f = FD.FOODS[x.id], g = f.por[x.unit] * x.qty, r = v => v * g / 100;
+    return { k: r(f.k), p: r(f.p), c: r(f.c), f: r(f.f), name: f.name, src: f.src, label: `${x.qty} ${x.unit === 'grams' ? 'g' : x.unit + (x.qty > 1 && x.unit !== 'grams' ? 's' : '')}`, g };
+  };
+  FD.tot = items => items.reduce((a, x) => { const n = FD.n(x); a.k += n.k; a.p += n.p; a.c += n.c; a.f += n.f; return a; }, { k: 0, p: 0, c: 0, f: 0 });
+  FD.dayTot = day => FD.tot(Object.values(day).flat());
+  FD.day = off => new Date(2026, 11, 25 + off).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  FD.badge = s => `<span class="badge fd-src ${s === 'ai' ? 'est' : ''}">${FD.SRC[s]}</span>`;
+  FD.sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+  FD.personal = () => `<div class="ph"><div><h1>Food</h1><p>Personal only</p></div></div>
+    <div class="fd-personal"><div class="empty" style="padding:0"><div class="ei">${L('lock')}</div></div><h2>Your food log is personal</h2>
+    <p>Meals and calories are never shown in a shared workspace, not even to Paolo. Switch back to Personal to log or review food.</p>
+    <button class="btn primary" data-personal>Switch to Personal</button></div>`;
+  // shared handler: switch to Personal from the household explainer
+  FD.wsFix = (frame, vid) => { if (vid === 'household') { GawiShell.state.ws = 'household'; frame.dataset.forced = '1'; } else if (frame.dataset.forced) { GawiShell.state.ws = 'personal'; frame.dataset.forced = ''; } };
+}
+{
+  const sec = document.getElementById('fd1');
+  const { L, bar } = GawiShell, G = GawiShell.state, r0 = Math.round;
+  const S = { off: 0, view: 'today' };
+  const day = () => S.view === 'over' ? FD.over : S.view === 'empty' ? FD.empty : S.off === 0 ? FD.today : S.off === -1 ? FD.yest : FD.empty;
+
+  function head() {
+    return `<div class="ph"><div><h1>Food</h1><p>${FD.day(S.off)}</p></div>
+      <div class="fd-step"><button class="btn icon sm" data-step="-1" aria-label="Previous day">${L('chevron-right', 'ic fd-flip')}</button>
+        <b>${S.off === 0 ? 'Today' : S.off === -1 ? 'Yesterday' : FD.day(S.off).split(',')[0]}</b>
+        <button class="btn icon sm" data-step="1" aria-label="Next day" ${S.off >= 0 ? 'disabled' : ''}>${L('chevron-right')}</button></div></div>`;
+  }
+  function calories(d) {
+    const t = FD.dayTot(d), left = FD.GOAL - t.k, over = left < 0;
+    const mac = (n, v, g) => `<div><span>${n}<b class="num">${r0(v)} / ${g} g</b></span>${bar(v / g * 100, 'var(--d-food)')}</div>`;
+    return `<div class="card"><div class="card-h"><div><h3>Calories</h3><p>Goal ${PX.num(FD.GOAL)} kcal a day</p></div></div>
+      <div class="card-b"><div class="fd-big num">${PX.num(r0(t.k))}<small>kcal eaten</small></div>
+      <div class="fd-sum"><span>${over ? `<b class="num">${PX.num(r0(-left))}</b> kcal over` : `<b class="num">${PX.num(r0(left))}</b> kcal left`}</span><span class="num">${r0(t.k / FD.GOAL * 100)}% of goal</span></div>
+      ${bar(t.k / FD.GOAL * 100, over ? 'var(--warn)' : 'var(--d-food)')}
+      ${over ? `<div class="alert warn" style="margin-top:14px">${L('circle')}<div><b>${PX.num(r0(-left))} kcal over today.</b> One day does not change your week. Your 7-day average is still on track.</div></div>` : ''}
+      <div class="fd-mac">${mac('Protein', t.p, FD.MG.p)}${mac('Carbs', t.c, FD.MG.c)}${mac('Fat', t.f, FD.MG.f)}</div></div></div>`;
+  }
+  function meals(d) {
+    return `<div class="card"><div class="card-h"><div><h3>Meals</h3><p>${Object.values(d).flat().length} items logged</p></div>
+      <button class="btn primary sm" data-add="">${L('plus', 'ic sm')}Add food</button></div>
+      ${FD.MEALS.map(m => { const items = d[m], t = FD.tot(items);
+        return `<div class="fd-meal-h"><b>${m}</b><span class="num">${items.length ? PX.num(r0(t.k)) + ' kcal' : 'No items'}</span></div>
+          ${items.map((x, i) => { const n = FD.n(x);
+            return `<div class="fd-item"><div class="t"><b>${n.name}</b><small>${n.label} ${FD.badge(n.src)}</small></div><span class="k num">${PX.num(r0(n.k))} kcal</span>
+              <button class="btn ghost icon sm" data-del="${m}:${i}" aria-label="Remove ${n.name}">${L('x', 'ic sm')}</button></div>`; }).join('')}
+          ${items.length ? '' : `<div class="fd-none"><span>Nothing logged for ${m.toLowerCase()}</span><button class="btn sm" data-add="${m}">${L('plus', 'ic sm')}Add</button></div>`}`; }).join('')}</div>`;
+  }
+  function emptyDay() {
+    return `<div class="card"><div class="empty"><div class="ei">${L('utensils')}</div><b>Nothing logged ${S.off === 0 ? 'yet today' : 'for this day'}</b>
+      <span>Search a food, estimate a meal from a description, or copy what you ate yesterday. Your first log of the day earns 5 XP.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><button class="btn primary" data-add="">${L('plus', 'ic sm')}Add food</button><button class="btn" data-copy>Copy yesterday</button></div></div></div>`;
+  }
+  function loading() {
+    const card = n => `<div class="card" style="padding:16px;display:grid;gap:12px">${FD.sk('40%')}${Array.from({ length: n }, () => FD.sk('100%', 14)).join('')}</div>`;
+    return `<div class="ph"><div style="display:grid;gap:8px;width:200px">${FD.sk('60%', 22)}${FD.sk('80%')}</div></div><div class="fd-grid"><div class="fd-col">${card(5)}</div><div class="fd-col">${card(8)}</div></div>`;
+  }
+  function render(id, frame) {
+    if (id !== S.view && ['today', 'over', 'empty'].includes(id)) S.off = 0;
+    S.view = id; FD.wsFix(frame, id);
+    const d = day(), isEmpty = !Object.values(d).flat().length;
+    const body = id === 'loading' ? loading() : !GawiShell.isPersonal() ? FD.personal()
+      : `${head()}<div class="fd-grid"><div class="fd-col">${calories(d)}</div><div class="fd-col">${isEmpty ? emptyDay() : meals(d)}</div></div>`;
+    frame.innerHTML = GawiShell.html({ active: 'food', crumb: 'Food', body });
+    GawiShell.bind(frame, { rerender: () => render(S.view === 'household' ? 'today' : S.view, frame) });
+  }
+  const vr = PX.viewRow(sec, [{ id: 'today', label: 'Today' }, { id: 'empty', label: 'Empty day' }, { id: 'over', label: 'Over goal' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], render);
+  const frame = sec.querySelector('.frame');
+  const re = () => render(S.view === 'household' ? 'today' : S.view, frame);
+
+  frame.addEventListener('click', e => {
+    const q = s => e.target.closest(s);
+    if (q('[data-personal]')) { G.ws = 'personal'; PX.store.set('ws', 'personal'); frame.dataset.forced = ''; vr.show('today'); PX.toast('Switched to Personal', frame); return; }
+    const st = q('[data-step]');
+    if (st) { S.off = Math.max(-6, Math.min(0, S.off + +st.dataset.step)); if (S.off !== 0 && ['over', 'empty'].includes(S.view)) S.view = 'today'; re(); return; }
+    const del = q('[data-del]');
+    if (del) { const [m, i] = del.dataset.del.split(':'), d = day(), [gone] = d[m].splice(+i, 1);
+      re(); PX.toast(`Removed ${FD.n(gone).name}`, frame, { label: 'Undo', onClick: () => { d[m].splice(+i, 0, gone); re(); } }); return; }
+    if (q('[data-copy]')) { FD.MEALS.forEach(m => { FD.empty[m] = FD.yest[m].map(x => ({ ...x })); }); S.view = 'empty'; PX.toast('Copied 8 items from yesterday. Review the portions', frame, { label: 'Undo', onClick: () => { FD.MEALS.forEach(m => { FD.empty[m] = []; }); re(); } }); re(); return; }
+    const add = q('[data-add]');
+    if (add) FD.openAdd(frame, { meal: add.dataset.add || null, onAdd: (m, item) => {
+      day()[m].push(item); GawiShell.state.xp += 5; re(); PX.toast(`Added ${FD.n(item).name} to ${m}. +5 XP`, frame, { label: 'Undo', onClick: () => { day()[m].pop(); GawiShell.state.xp -= 5; re(); } }); } });
+  });
+}
+{
+  const { L } = GawiShell, r0 = Math.round, num = PX.num;
+  const A = { step: 'search', q: '', food: null, qty: 1, unit: 'serving', meal: 'Dinner', onAdd: null, aiEdit: false, aiDone: true, err: {}, cust: {} };
+  const AI = { desc: '1 plate pancit canton with egg', name: 'Pancit canton with egg', k: 560, p: 18, c: 70, f: 23, lo: 480, hi: 650,
+    parts: [['Pancit canton', '1 plate, about 250 g', 480], ['Fried egg', '1 piece', 80]] };
+  const U = u => FD.UNIT[u];
+  const defPor = f => `${f.por[f.def] === f.por.grams ? '' : '1 ' + U(f.def) + ' \u00b7 '}${f.por[f.def]} g`;
+  const found = () => Object.values(FD.FOODS).filter(f => f.name.toLowerCase().includes(A.q.trim().toLowerCase()) || (A.q.trim().toLowerCase() === 'adobo' && f.id.startsWith('adobo')));
+  const TOP = ['rice', 'kape', 'pandesal', 'adoboC', 'banana'];
+
+  function results() {
+    const q = A.q.trim(), list = q ? found() : TOP.map(id => FD.FOODS[id]);
+    if (q && !list.length) return `<div class="empty" style="padding:20px 0"><div class="ei">${L('search')}</div><b>No foods match \u201c${q}\u201d</b>
+      <span>Check the spelling, search a broader word, or add it yourself. Your own foods are saved and show up in later searches.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><button class="btn" data-go="custom">Create \u201c${q}\u201d</button><button class="btn" data-go="ai">Estimate with AI</button></div></div>`;
+    return (q ? '' : `<span class="muted" style="font-size:12.5px">Frequent foods</span>`) + list.map(f => `<button class="fd-res" data-pick="${f.id}"><span class="t"><b>${f.name}</b><small>${defPor(f)}</small></span>${FD.badge(f.src)}<span class="num" style="font-size:13.5px;min-width:64px;text-align:right">${num(r0(f.k * f.por[f.def] / 100))} kcal</span></button>`).join('');
+  }
+  const search = () => ({ title: 'Add food', desc: 'Search first, then pick a portion. Logging earns 5 XP.',
+    body: `<div class="fd-dlg"><div class="field"><label for="fd-q">Search foods</label><input id="fd-q" class="input" data-q placeholder="Search foods, for example adobo" value="${A.q.replace(/"/g, '&quot;')}" autocomplete="off"></div><div class="fd-list" data-res>${results()}</div></div>`,
+    footer: `<button class="btn" data-go="custom">Create custom food</button><button class="btn" data-go="ai">Estimate with AI</button><button class="btn ghost" data-x="close">Close</button>` });
+
+  const cur = () => { const f = FD.FOODS[A.food]; return { id: f.id, qty: A.qty, unit: A.unit }; };
+  function live() {
+    const n = FD.n(cur()), g = r0(n.g);
+    return `<div class="fd-kcal"><b class="num">${num(r0(n.k))}</b><span class="muted">kcal \u00b7 ${g} g</span></div>
+      <div class="muted num" style="font-size:12.5px">Protein ${n.p.toFixed(1)} g \u00b7 Carbs ${n.c.toFixed(1)} g \u00b7 Fat ${n.f.toFixed(1)} g</div>`;
+  }
+  function portion() {
+    const f = FD.FOODS[A.food], units = Object.keys(f.por);
+    const meals = FD.MEALS.map(m => `<option ${m === A.meal ? 'selected' : ''}>${m}</option>`).join('');
+    return { title: f.name, desc: `Source: ${FD.SRC[f.src]}. Values per 100 g: ${f.k} kcal, ${f.p} g protein, ${f.c} g carbs, ${f.f} g fat.`,
+      body: `<div class="fd-dlg"><div style="display:flex;gap:8px;align-items:center">${FD.badge(f.src)}<span class="muted" style="font-size:12.5px">${A.unit === 'grams' ? 'Exact weight' : `1 ${U(A.unit)} = ${f.por[A.unit]} g`}</span></div>
+        <div class="fd-two"><div class="field"><label for="fd-qty">Amount</label><input id="fd-qty" class="input num" data-qty type="number" min="0" step="${A.unit === 'grams' ? 10 : .5}" value="${A.qty}"></div>
+        <div class="field"><label for="fd-meal">Meal</label><select id="fd-meal" class="input" data-meal>${meals}</select></div></div>
+        <div class="field"><label>Portion</label><div class="seg" role="group" aria-label="Portion">${units.map(u => `<button data-unit="${u}" aria-pressed="${u === A.unit}">${U(u)}</button>`).join('')}</div></div>
+        <div class="fd-est" data-live style="border-style:solid;background:var(--card)">${live()}</div></div>`,
+      footer: `<button class="btn" data-go="search">Back to results</button><button class="btn primary" data-additem>Add to log</button>` };
+  }
+  function custom() {
+    const c = A.cust, e = A.err, fld = (k, l, ph, extra = '') => `<div class="field"><label for="fd-c-${k}">${l}</label><input id="fd-c-${k}" class="input" data-c="${k}" placeholder="${ph}" value="${c[k] || ''}" ${extra}>${e[k] ? `<div class="err">${e[k]}</div>` : ''}</div>`;
+    return { title: 'Create custom food', desc: 'For something you cook or buy often. Saved to your foods, and it appears in search.',
+      body: `<div class="fd-dlg">${fld('name', 'Name', 'Mama\u2019s kare-kare')}
+        <div class="fd-two">${fld('serving', 'Serving', '1 bowl')}${fld('k', 'Calories per serving', '450', 'inputmode="numeric"')}</div>
+        <div class="fd-three">${fld('p', 'Protein (g)', '0', 'inputmode="decimal"')}${fld('c', 'Carbs (g)', '0', 'inputmode="decimal"')}${fld('f', 'Fat (g)', '0', 'inputmode="decimal"')}</div>
+        <div class="field"><label for="fd-c-src">Source</label><input id="fd-c-src" class="input" value="My food" disabled><div class="help">Foods you create are always labelled My food.</div></div></div>`,
+      footer: `<button class="btn" data-go="search">Cancel</button><button class="btn primary" data-savecust>Save food</button>` };
+  }
+  function ai() {
+    const e = A.aiEdit, v = (k, l) => `<div class="field"><label for="fd-a-${k}">${l}</label><input id="fd-a-${k}" class="input num" data-a="${k}" type="number" value="${AI[k]}"></div>`;
+    return { title: 'Estimate with AI', desc: 'Describe a meal in English or Taglish. Nothing is saved until you confirm.',
+      body: `<div class="fd-dlg"><div class="field"><label for="fd-desc">What did you eat?</label><textarea id="fd-desc" class="input" rows="2" data-desc>${AI.desc}</textarea></div>
+        <div><button class="btn sm" data-estimate>Estimate again</button></div>
+        ${A.aiDone ? `<div class="fd-est" role="group" aria-label="AI estimate"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="badge fd-src est">Estimate</span><span class="muted" style="font-size:12.5px">Not from a food database. Real portions vary.</span></div>
+          <div class="fd-kcal"><b class="num">${num(AI.k)}</b><span class="muted">kcal, likely ${AI.lo} to ${AI.hi}</span></div>
+          ${AI.parts.map(([n, p, k]) => `<div style="display:flex;justify-content:space-between;gap:12px;font-size:13px"><span>${n} <span class="muted">${p}</span></span><span class="num">${k} kcal</span></div>`).join('')}
+          <div class="muted num" style="font-size:12.5px">Protein ${AI.p} g \u00b7 Carbs ${AI.c} g \u00b7 Fat ${AI.f} g</div>
+          ${e ? `<div class="fd-two">${v('k', 'Calories')}${v('p', 'Protein (g)')}</div><div class="fd-two">${v('c', 'Carbs (g)')}${v('f', 'Fat (g)')}</div>` : ''}</div>
+          <div class="field"><label for="fd-ameal">Meal</label><select id="fd-ameal" class="input" data-meal>${FD.MEALS.map(m => `<option ${m === (A.meal || 'Lunch') ? 'selected' : ''}>${m}</option>`).join('')}</select></div>` : ''}</div>`,
+      footer: A.aiDone ? `<button class="btn" data-go="search">Back</button><button class="btn" data-aiedit>${e ? 'Done editing' : 'Edit values'}</button><button class="btn primary" data-aiok>Confirm and add</button>` : `<button class="btn" data-go="search">Back</button>` };
+  }
+  function draw(frame) {
+    GawiShell.close(frame);
+    const d = { search, portion, custom, ai }[A.step]();
+    GawiShell.dialog(frame, d);
+    const i = frame.querySelector('[data-q]'); if (i && A.step === 'search' && !PX.isPhone()) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+  const go = (frame, step) => { A.step = step; A.err = {}; draw(frame); };
+  FD.openAdd = (frame, o = {}) => {
+    Object.assign(A, { step: o.step || 'search', q: '', aiEdit: false, aiDone: true, err: {}, cust: {}, meal: o.meal || A.meal, onAdd: o.onAdd }, o.set || {});
+    bindOnce(frame); draw(frame);
+  };
+  function done(frame, m, item) { GawiShell.close(frame); A.onAdd && A.onAdd(m, item); }
+  function bindOnce(frame) {
+    if (frame.__fd) return; frame.__fd = 1;
+    frame.addEventListener('input', e => {
+      const t = e.target;
+      if (t.matches('[data-q]')) { A.q = t.value; frame.querySelector('[data-res]').innerHTML = results(); }
+      else if (t.matches('[data-qty]')) { A.qty = Math.max(0, +t.value || 0); frame.querySelector('[data-live]').innerHTML = live(); }
+      else if (t.matches('[data-a]')) AI[t.dataset.a] = +t.value || 0;
+      else if (t.matches('[data-desc]')) AI.desc = t.value;
+      else if (t.matches('[data-c]')) A.cust[t.dataset.c] = t.value;
+    });
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s), ov = q('[data-ov]'); if (!ov) return;
+      let b;
+      if ((b = q('[data-go]'))) { if (b.dataset.go === 'custom' && A.q.trim() && !A.cust.name) A.cust.name = A.q.trim(); if (b.dataset.go === 'ai') { A.aiDone = false; if (A.q.trim()) AI.desc = A.q.trim(); } go(frame, b.dataset.go); }
+      else if ((b = q('[data-pick]'))) { const f = FD.FOODS[b.dataset.pick]; Object.assign(A, { food: f.id, unit: f.def, qty: f.def === 'grams' ? 100 : 1 }); go(frame, 'portion'); }
+      else if ((b = q('[data-unit]'))) { A.unit = b.dataset.unit; A.qty = A.unit === 'grams' ? 100 : 1; draw(frame); }
+      else if (q('[data-additem]')) { const m = ov.querySelector('[data-meal]').value; A.meal = m; done(frame, m, cur()); }
+      else if (q('[data-estimate]')) { A.aiDone = true; draw(frame); PX.toast('Estimate ready. Check it before you add it', frame); }
+      else if (q('[data-aiedit]')) { A.aiEdit = !A.aiEdit; draw(frame); }
+      else if (q('[data-aiok]')) { const m = ov.querySelector('[data-meal]').value; done(frame, m, { est: { name: AI.name, k: AI.k, p: AI.p, c: AI.c, f: AI.f }, label: '1 plate + 1 egg' }); }
+      else if (q('[data-savecust]')) {
+        const c = A.cust, e = {}; if (!(c.name || '').trim()) e.name = 'Enter a name so you can find it later.'; if (!(+c.k > 0)) e.k = 'Enter calories above 0. Check the package label if you are unsure.';
+        A.err = e; if (Object.keys(e).length) return draw(frame);
+        const id = 'c' + Date.now(); FD.FOODS[id] = { id, name: c.name.trim(), src: 'mine', k: +c.k, p: +c.p || 0, c: +c.c || 0, f: +c.f || 0, por: { serving: 100, grams: 1 }, def: 'serving' };
+        Object.assign(A, { food: id, unit: 'serving', qty: 1 }); PX.toast(`Saved ${c.name.trim()} to My foods`, frame); go(frame, 'portion');
+      }
+    });
+  }
+
+  const sec = document.getElementById('fd2');
+  function render(id, frame) {
+    FD.wsFix(frame, '');
+    const rows = Object.values(FD.today).flat().slice(0, 5).map(x => { const n = FD.n(x); return `<div class="fd-item"><div class="t"><b>${n.name}</b><small>${n.label} ${FD.badge(n.src)}</small></div><span class="k num">${num(r0(n.k))} kcal</span></div>`; }).join('');
+    const body = `<div class="ph"><div><h1>Food</h1><p>${FD.day(0)}</p></div><button class="btn primary" data-reopen>${L('plus', 'ic sm')}Add food</button></div><div class="card"><div class="card-h"><div><h3>Meals</h3><p>Today\u2019s log, behind the dialog</p></div></div>${rows}</div>`;
+    frame.innerHTML = GawiShell.html({ active: 'food', crumb: 'Food', body });
+    GawiShell.bind(frame, { rerender: () => render(id, frame) });
+    const add = (m, item) => { FD.today[m].push(item); GawiShell.state.xp += 5; render('closed', frame); PX.toast(`Added ${FD.n(item).name} to ${m}. +5 XP`, frame); };
+    frame.querySelector('[data-reopen]').onclick = () => FD.openAdd(frame, { meal: 'Dinner', onAdd: add, set: { q: 'adobo' } });
+    const set = { search: { q: 'adobo' }, none: { q: 'jollibee spaghetti' }, portion: { food: 'adoboC', unit: 'serving', qty: 1 }, custom: { cust: { name: 'Mama\u2019s kare-kare' } }, ai: { aiDone: true } }[id];
+    if (set) FD.openAdd(frame, { step: { none: 'search' }[id] || id, meal: id === 'ai' ? 'Lunch' : 'Dinner', onAdd: add, set });
+  }
+  PX.viewRow(sec, [{ id: 'search', label: 'Search results' }, { id: 'portion', label: 'Portion picker' }, { id: 'custom', label: 'Create custom food' }, { id: 'ai', label: 'AI estimate' }, { id: 'none', label: 'No results' }], render);
+}
+{
+  const sec = document.getElementById('fd3');
+  const { L, bar } = GawiShell, G = GawiShell.state, r0 = Math.round, num = PX.num;
+  const S = { wk: 0, view: 'week', sel: 5 };
+  const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const data = () => S.wk === 0 ? [1720, 1890, 1650, 1810, 1540, r0(FD.dayTot(FD.yest).k), r0(FD.dayTot(FD.today).k)] : [1780, 1695, 1850, 1920, 1610, 1740, 1830];
+  const range = () => S.wk === 0 ? 'Dec 19 to Dec 25' : 'Dec 12 to Dec 18';
+  const dateOf = i => new Date(2026, 11, 19 + i + S.wk * 7).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const TOPF = [['Steamed rice', 14, 'rice'], ['Kape, 3-in-1 sachet', 11, 'kape'], ['Pandesal', 9, 'pandesal'], ['Banana, raw', 6, 'banana'], ['Chicken adobo', 5, 'adoboC']];
+
+  function chart(v) {
+    const W = 560, H = 220, x0 = 44, top = 14, bot = 28, ph = H - top - bot, max = 2200, bw = 44, gap = (W - x0 - 8 - bw * 7) / 6;
+    const y = k => top + ph * (1 - k / max), partial = S.wk === 0 ? 6 : -1;
+    const grid = [0, 600, 1200, 1800].map(k => `<line x1="${x0}" x2="${W - 8}" y1="${y(k)}" y2="${y(k)}" stroke="var(--border)"/><text x="${x0 - 8}" y="${y(k) + 4}" text-anchor="end" class="num">${num(k)}</text>`).join('');
+    const bars = v.map((k, i) => { const x = x0 + i * (bw + gap), cls = i === partial ? 'part' : k > FD.GOAL ? 'over' : '';
+      return `<g role="button" tabindex="0" data-sel="${i}" aria-label="${dateOf(i)}: ${num(k)} kcal${i === partial ? ', day in progress' : ''}" style="cursor:pointer">
+        <rect x="${x - 4}" y="${top}" width="${bw + 8}" height="${ph + bot}" fill="transparent"/>
+        <rect class="bar ${cls}" x="${x}" y="${y(k)}" width="${bw}" height="${y(0) - y(k)}" rx="4"/>
+        ${S.sel === i ? `<rect x="${x - 2}" y="${y(k) - 2}" width="${bw + 4}" height="${y(0) - y(k) + 2}" rx="5" fill="none" stroke="var(--fg)" stroke-width="1.5"/>` : ''}
+        <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${DAYS[i]}</text></g>`; }).join('');
+    return `<svg class="fd-chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="Calories per day for ${range()}"><defs><pattern id="fd-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--card)"/><rect width="3" height="6" fill="var(--d-food)"/></pattern></defs>${grid}<line class="goal" x1="${x0}" x2="${W - 8}" y1="${y(FD.GOAL)}" y2="${y(FD.GOAL)}"/>${bars}</svg>`;
+  }
+  function week() {
+    const v = data(), done = S.wk === 0 ? v.slice(0, 6) : v, avg = r0(done.reduce((a, b) => a + b, 0) / done.length), on = done.filter(k => k <= FD.GOAL).length, sel = v[S.sel], d = sel - FD.GOAL;
+    return `<div class="ph"><div><h1>Food</h1><p>${range()}</p></div>
+      <div class="fd-step"><button class="btn icon sm" data-wk="-1" aria-label="Previous week" ${S.wk <= -1 ? 'disabled' : ''}>${L('chevron-right', 'ic fd-flip')}</button><b>${S.wk === 0 ? 'This week' : 'Last week'}</b>
+        <button class="btn icon sm" data-wk="1" aria-label="Next week" ${S.wk >= 0 ? 'disabled' : ''}>${L('chevron-right')}</button></div></div>
+      <div class="fd-stats"><div class="card"><small>Daily average</small><b class="num">${num(avg)} kcal</b><small>${S.wk === 0 ? 'Complete days only' : 'All 7 days'}</small></div>
+        <div class="card"><small>Days within goal</small><b class="num">${on} of ${done.length}</b><small>Goal ${num(FD.GOAL)} kcal</small></div>
+        <div class="card"><small>Days logged</small><b class="num">7 of 7</b><small>${S.wk === 0 ? 'Today still in progress' : 'Full week'}</small></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Calories per day</h3><p>Dashed line is your goal, striped bars are over it. Select a bar for the day.</p></div></div>
+        <div class="card-b">${chart(v)}<div class="muted" style="font-size:13px;margin-top:8px" aria-live="polite"><b style="color:var(--fg);font-weight:500">${dateOf(S.sel)}</b> <span class="num">${num(sel)} kcal</span>, ${d > 0 ? `${num(d)} over goal` : `${num(-d)} under goal`}${S.wk === 0 && S.sel === 6 ? ' so far' : ''}</div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Most logged foods</h3><p>Past 7 days. Log again in one tap.</p></div></div>
+        ${TOPF.map(([n, c, id]) => `<div class="fd-top"><span class="t">${n}</span>${bar(c / 14 * 100, 'var(--d-food)')}<span class="num muted" style="min-width:30px;text-align:right">${c}x</span><button class="btn sm" data-again="${id}">Log again</button></div>`).join('')}</div>`;
+  }
+  const empty = () => `<div class="ph"><div><h1>Food</h1><p>${range()}</p></div></div><div class="card"><div class="empty"><div class="ei">${L('chart-column')}</div><b>Your week appears after 3 logged days</b>
+    <span>Log meals on three different days and Gawi shows your daily calories, your average and the foods you eat most.</span><a class="btn primary" href="#fd1" style="margin-top:6px">Go to the food log</a></div></div>`;
+  const loading = () => `<div class="ph"><div style="display:grid;gap:8px;width:200px">${FD.sk('60%', 22)}${FD.sk('80%')}</div></div>
+    <div class="fd-stats">${[1, 2, 3].map(() => `<div class="card" style="padding:16px;display:grid;gap:10px">${FD.sk('50%')}${FD.sk('70%', 22)}</div>`).join('')}</div>
+    <div class="card" style="padding:16px;margin-top:16px;display:grid;gap:12px">${FD.sk('30%')}${FD.sk('100%', 200)}</div>`;
+
+  function render(id, frame) {
+    S.view = id; FD.wsFix(frame, id);
+    if (id === 'week' && S.sel > 6) S.sel = 5;
+    const body = id === 'loading' ? loading() : !GawiShell.isPersonal() ? FD.personal() : id === 'empty' ? empty() : week();
+    frame.innerHTML = GawiShell.html({ active: 'food', crumb: 'Food', body });
+    GawiShell.bind(frame, { rerender: () => render(S.view === 'household' ? 'week' : S.view, frame) });
+  }
+  const vr = PX.viewRow(sec, [{ id: 'week', label: 'This week' }, { id: 'empty', label: 'Not enough data' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], render);
+  const frame = sec.querySelector('.frame');
+  const re = () => render(S.view === 'household' ? 'week' : S.view, frame);
+  const pick = i => { S.sel = i; re(); };
+  frame.addEventListener('click', e => {
+    const q = s => e.target.closest(s);
+    if (q('[data-personal]')) { G.ws = 'personal'; PX.store.set('ws', 'personal'); frame.dataset.forced = ''; vr.show('week'); PX.toast('Switched to Personal', frame); return; }
+    let b;
+    if ((b = q('[data-wk]'))) { S.wk += +b.dataset.wk; S.sel = 5; re(); }
+    else if ((b = q('[data-sel]'))) pick(+b.dataset.sel);
+    else if ((b = q('[data-again]'))) { const f = FD.FOODS[b.dataset.again];
+      FD.openAdd(frame, { step: 'portion', meal: 'Dinner', set: { food: f.id, unit: f.def, qty: 1 }, onAdd: (m, item) => { FD.today[m].push(item); re(); PX.toast(`Added ${FD.n(item).name} to ${m}. +5 XP`, frame); } }); }
+  });
+  frame.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('[data-sel]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(+g.dataset.sel); } });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

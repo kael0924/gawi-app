@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick a direction · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi design directions to choose from: A subtle game, B no game, C clean shell with the game inside a Progress area. All in a clean shadcn/Resend style with light and dark themes, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .dx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  body[data-device=phone] .dx-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .dx-kpi{padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .dx-kpi .lbl{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mf);font-weight:500}
+  .dx-kpi .lbl .ic{color:var(--c)}
+  .dx-kpi .val{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.1}
+  .dx-kpi .val small{font-size:13px;color:var(--mf);font-weight:400;margin-left:3px;letter-spacing:0}
+  body[data-device=phone] .dx-kpi .val{font-size:19px;white-space:nowrap}
+  body[data-device=phone] .dx-kpi .val small{font-size:11.5px}
+  .dx-kpi .foot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;color:var(--mf);flex-wrap:wrap}
+  .dx-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+  body[data-device=phone] .dx-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .dx-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .dx-col{gap:12px}
+  .dx-row{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--border)}
+  .dx-row:first-child{border-top:0}
+  .dx-row .t{flex:1;min-width:0}
+  .dx-row .t b{display:block;font-weight:500;font-size:13.5px}
+  .dx-row .t small{color:var(--mf);font-size:12.5px}
+  .dx-row.done .t b{color:var(--mf);text-decoration:line-through}
+  .dx-gicon{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--muted);color:var(--c);flex:none}
+  .dx-goal .progress{margin-top:6px;max-width:260px}
+  .dx-days{display:flex;gap:4px}
+  .dx-days span{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:500;background:var(--muted);color:var(--mf)}
+  .dx-days span.on{background:var(--d-habit);color:#fff}
+  :root[data-theme=dark] .dx-days span.on{color:#052e16}
+  .dx-days span.today{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--fg)}
+  .dx-hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dx-lv{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:var(--r);padding:6px 10px;background:var(--card)}
+  .dx-lv .progress{width:110px}
+  .dx-banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--card);margin-bottom:16px}
+  .dx-banner .t{flex:1;min-width:0}
+  /* progress area (C) */
+  .pg-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center;padding:20px 22px}
+  body[data-device=phone] .pg-hero{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px}
+  .pg-ring{width:96px;height:96px;position:relative;display:grid;place-items:center}
+  .pg-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+  .pg-ring b{font-size:28px;font-weight:600;letter-spacing:-.04em;line-height:1}
+  .pg-ring small{display:block;font-size:11px;color:var(--mf);text-align:center}
+  .pg-stats{display:flex;gap:18px;flex-wrap:wrap}
+  .pg-stats div b{display:block;font-size:18px;font-weight:600}
+  .pg-stats div small{color:var(--mf);font-size:12.5px}
+  .pg-badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .pg-badge{border:1px solid var(--border);border-radius:var(--r-lg);padding:12px;display:grid;gap:6px;justify-items:start}
+  .pg-badge .bi{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;background:var(--warn-bg);color:var(--warn)}
+  .pg-badge.locked{opacity:.55}.pg-badge.locked .bi{background:var(--muted);color:var(--mf)}
+  .pg-badge b{font-size:13px;font-weight:500}
+  .pg-badge small{color:var(--mf);font-size:12px;line-height:1.35}
+  .pg-heat{display:grid;grid-template-rows:repeat(7,11px);grid-auto-flow:column;grid-auto-columns:11px;gap:3px;overflow:hidden}
+  .pg-heat i{border-radius:2px;background:var(--muted)}
+  .pg-heat i.l1{background:color-mix(in oklab,var(--d-habit) 35%,var(--muted))}
+  .pg-heat i.l2{background:color-mix(in oklab,var(--d-habit) 65%,var(--muted))}
+  .pg-heat i.l3{background:var(--d-habit)}
+  .pg-egg{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px dashed var(--ring);border-radius:var(--r-lg)}
+  .pg-egg .e{width:46px;height:46px;border-radius:999px;background:var(--muted);display:grid;place-items:center;color:var(--mf);flex:none}
+</style>
+</head>
+<body data-page="directions" data-notype="1">
+
+<section class="px-intro">
+  <h2>Pick a direction</h2>
+  <p>Three versions of the same Today screen, all in the clean shadcn/Resend style: zinc neutrals, 1 px borders, Geist type, with light and dark as equals. The only difference between them is <b>how much game</b> there is. Switch between them with the tabs, then try the Theme toggle at the top and the Phone screen. Tell me <b>A, B or C</b> and I'll build the rest of the app in that direction.</p>
+</section>
+
+<section class="cmp" id="dx">
+  <h3>Today screen, three ways</h3>
+  <p class="lead"><b>A · Subtle game:</b> XP, level, streak and quests, kept small and quiet. <b>B · No game:</b> a straight productivity app. <b>C · Clean shell, game inside:</b> Today matches B, and all the game lives in a separate <b>Progress</b> area (open the fourth tab). Things to try: +250 ml on water, tick tasks, claim a quest, open Quick log.</p>
+  <div class="viewrow"><span class="lbl" id="dx-vl">Direction</span><div role="tablist" aria-labelledby="dx-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>A · Subtle game</h4><ul>
+      <li>Level, XP and streak sit beside the greeting as small chips. Goals are shown as quests with XP rewards and a Claim button.</li>
+      <li>Reaching a goal triggers a short confetti burst, which can be turned off. Colour appears only in progress bars and the amber XP.</li>
+      <li>Best if motivation matters most, while the app should still look like a serious product.</li>
+    </ul></div>
+    <div><h4>B · No game</h4><ul>
+      <li>Same layout without XP, levels or quests. Goals are plain progress, and streaks are plain numbers on habits.</li>
+      <li>Monochrome apart from the module colours used in the data. Feels like Linear or a shadcn dashboard.</li>
+      <li>Best if Gawi should feel like a calm tool. The companion idea would be dropped.</li>
+    </ul></div>
+    <div><h4>C · Clean shell, game inside</h4><ul>
+      <li>Today and every other screen look like B. One banner tells you when rewards are waiting.</li>
+      <li><b>Progress</b> is a full area holding the level, quests, badges, a streak heatmap and, later, the companion egg.</li>
+      <li>Best if money and notes should stay strictly professional while the game is there for anyone who wants it.</li>
+    </ul></div>
+    <div><h4>How it is built (all three)</h4><ul>
+      <li>shadcn/ui on Radix, Tailwind v4 tokens (<code>--background</code>, <code>--card</code>, <code>--muted</code>, <code>--border</code>), and the shadcn <code>Sidebar</code> block. Dark mode via <code>next-themes</code>.</li>
+      <li>Geist Sans and Geist Mono via <code>next/font</code>. Icons from Lucide (shadcn's default set).</li>
+      <li>Progress uses <code>Progress</code>, checkboxes <code>Checkbox</code>, mood <code>ToggleGroup</code>. Toasts use Sonner and celebrations use <code>canvas-confetti</code> (A and C only).</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script>
+{
+  const sec = document.getElementById('dx');
+  const L = (n, c = 'ic') => `<svg class="${c}" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n] || ''}</svg>`;
+  const S = { water: 2250, mood: null, claimed: {}, level: 7, xp: 340, next: 500,
+    tasks: [['Send Q4 report to Ana', 0, 'Work'], ['Pay Meralco online', 0, 'Bills'], ['Buy groceries for the week', 1, 'Home'], ['Stretch 10 minutes', 1, 'Habit']] };
+  let V = 'A', page = 'today';
+  const bar = (pct, fill) => `<div class="progress" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.min(100, pct)}%;--fill:${fill}"></i></div>`;
+  const game = () => V === 'A';
+
+  function side() {
+    const nav = [['Overview', [['today', 'Today', 'house'], ...(V === 'C' ? [['progress', 'Progress', 'trophy', `<span class="r pill">2 ready</span>`]] : [])]],
+      ['Track', [['trackers', 'Trackers', 'target'], ['food', 'Food', 'utensils']]],
+      ['Plan', [['tasks', 'Tasks', 'list-todo', '<span class="r">2</span>'], ['calendar', 'Calendar', 'calendar']]],
+      ['Money', [['money', 'Accounts', 'wallet'], ['bills', 'Bills & loans', 'receipt']]],
+      ['Write', [['notes', 'Notes', 'sticky-note'], ['diary', 'Diary', 'book-open']]]];
+    return `<aside class="side" aria-label="Main">
+      <button class="wsb" data-a="ws"><span class="logo">g</span><span style="flex:1;min-width:0"><b>Personal</b><small>Private workspace</small></span>${L('chevrons-up-down', 'ic sm')}</button>
+      ${nav.map(([g, items]) => `<div class="grp">${g}</div>${items.map(([id, l, ic, r = '']) => `<button class="it" data-nav="${id}" ${id === page ? 'aria-current="page"' : ''}>${L(ic)}${l}${r}</button>`).join('')}`).join('')}
+      <div style="flex:1"></div>
+      <button class="it" data-nav="settings">${L('settings')}Settings</button>
+      <button class="user" data-a="account"><span class="av">MS</span><span style="flex:1;min-width:0"><b style="font-size:13px;font-weight:500;display:block">Mika Santos</b><small class="muted" style="font-size:12px">mika@example.com</small></span>${L('chevrons-up-down', 'ic sm')}</button>
+    </aside>`;
+  }
+  function top(title) {
+    return `<header class="top">
+      <button class="btn ghost icon sm only-desktop" data-a="sidebar" aria-label="Toggle sidebar">${L('panel-left')}</button>
+      <button class="btn ghost icon sm only-phone" data-a="menu" aria-label="Menu">${L('menu')}</button>
+      <span class="crumb"><span class="only-desktop">Personal</span><span class="only-desktop">/</span><b>${title}</b></span>
+      <span class="grow"></span>
+      <button class="search only-desktop" data-a="search">${L('search')}Search…<kbd>⌘K</kbd></button>
+      <button class="btn primary sm" data-a="log">${L('plus')}<span class="only-desktop">Quick log</span><span class="only-phone">Log</span></button>
+      <button class="btn ghost icon sm" data-a="bell" aria-label="Reminders">${L('bell')}</button>
+    </header>`;
+  }
+  function tabbar() {
+    const t = [['today', 'Today', 'house'], ['trackers', 'Track', 'target'], ['log', '', 'plus'], ['money', 'Money', 'wallet'], [V === 'C' ? 'progress' : 'more', V === 'C' ? 'Progress' : 'More', V === 'C' ? 'trophy' : 'ellipsis']];
+    return `<nav class="tabbar" aria-label="Main">${t.map(([id, l, ic]) => id === 'log' ? `<button class="log" data-a="log" aria-label="Quick log"><span class="k">${L('plus')}</span></button>`
+      : `<button data-nav="${id}" ${id === page ? 'aria-current="page"' : ''}>${L(ic, 'ic lg')}<span>${l}</span></button>`).join('')}</nav>`;
+  }
+
+  /* ---------- Today ---------- */
+  function header() {
+    const right = game() ? `<div class="dx-hud">
+        <span class="badge" title="Streak">${L('flame', 'ic sm')}<span style="color:var(--fg)">12-day streak</span></span>
+        <span class="dx-lv" title="Level ${S.level}"><b style="font-size:13px">Level ${S.level}</b>${bar(S.xp / S.next * 100, 'var(--xp)')}<span class="num muted" style="font-size:12px">${S.xp}/${S.next} XP</span></span>
+      </div>` : `<div class="dx-hud"><button class="btn sm" data-a="customize">${L('layout-grid', 'ic sm')}Customize</button></div>`;
+    return `<div class="ph"><div><h1>Good afternoon, Mika</h1><p>Thursday, December 25</p></div>${right}</div>`;
+  }
+  function kpis() {
+    const w = S.water;
+    const k = (c, ic, lbl, val, unit, pct, foot, act) => `<div class="card dx-kpi" style="--c:${c}">
+      <div class="lbl"><span>${lbl}</span>${L(ic)}</div>
+      <div class="val num">${val}<small>${unit}</small></div>${bar(pct, V === 'B' ? 'var(--primary)' : c)}
+      <div class="foot"><span>${foot}</span>${act || ''}</div></div>`;
+    return `<div class="dx-kpis">
+      ${k('var(--d-water)', 'droplet', 'Water', PX.num(w), '/ 3,000 ml', w / 30, `${Math.round(w / 30)}% of goal`, `<button class="btn sm" data-add="250">${L('plus', 'ic sm')}250 ml</button>`)}
+      ${k('var(--d-food)', 'utensils', 'Calories', '1,240', '/ 1,800', 69, '560 left', `<button class="btn sm" data-a="meal">Log</button>`)}
+      ${k('var(--d-money)', 'wallet', 'Spent today', '₱465', '.00', 33, '₱5,435 left in Food')}
+      ${k('var(--d-sleep)', 'moon', 'Sleep', '7h 30m', '', 94, '11:00 PM – 6:30 AM')}
+    </div>`;
+  }
+  function goals() {
+    const done = S.tasks.filter(t => t[1]).length;
+    const g = [['q1', 'droplet', 'var(--d-water)', 'Drink 3 L of water', `${PX.num(S.water)} of 3,000 ml`, S.water / 30, 50],
+      ['q2', 'receipt', 'var(--d-money)', 'Log every expense', '3 logged today', 60, 30],
+      ['q3', 'list-todo', 'var(--d-task)', 'Finish 2 tasks', `${Math.min(2, done)} of 2`, Math.min(2, done) * 50, 20],
+      ['q4', 'bed', 'var(--d-sleep)', 'In bed by 11:30 PM', 'Tonight', 0, 40]];
+    const n = g.filter(x => x[5] >= 100).length;
+    return `<div class="card"><div class="card-h"><div><h3>${game() ? 'Daily quests' : 'Today’s goals'}</h3><p>${n} of 4 complete${game() ? ' · 140 XP available' : ''}</p></div>${game() ? `<span class="badge xp">${L('zap', 'ic sm')}Resets 12:00 AM</span>` : `<span class="badge">${Math.round(n / 4 * 100)}%</span>`}</div>
+      <div style="padding-top:6px">${g.map(([id, ic, c, t, p, pct, xp]) => { const d = pct >= 100, cl = S.claimed[id];
+        return `<div class="dx-row dx-goal ${d && !game() ? 'done' : ''}" style="--c:${c}"><span class="dx-gicon">${L(d ? 'circle-check' : ic)}</span>
+          <div class="t"><b>${t}</b><small class="num">${d ? (cl ? 'Reward claimed' : 'Complete') : p}</small>${d ? '' : bar(pct, V === 'B' ? 'var(--primary)' : c)}</div>
+          ${game() ? (d && !cl ? `<button class="btn xp sm" data-claim="${id}" data-xp="${xp}">Claim ${xp} XP</button>` : `<span class="badge ${cl ? 'ok' : ''}">${cl ? L('check', 'ic sm') : L('zap', 'ic sm')}${xp} XP</span>`) : (d ? `<span class="badge ok">${L('check', 'ic sm')}Done</span>` : '')}</div>`; }).join('')}</div>
+      ${game() ? `<div style="padding:10px 18px 16px;border-top:1px solid var(--border)"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span><b style="font-weight:500">Weekly challenge</b> <span class="muted">· 5 days at 3 L</span></span><span class="num muted">3/5</span></div>${bar(60, 'var(--accent)')}</div>` : ''}
+    </div>`;
+  }
+  function habits() {
+    const days = (on) => `<div class="dx-days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => `<span class="${i < on ? 'on' : ''} ${i === 3 ? 'today' : ''}">${d}</span>`).join('')}</div>`;
+    return `<div class="card"><div class="card-h"><div><h3>Habits</h3><p>This week</p></div><button class="btn ghost sm" data-nav="trackers">View all</button></div>
+      ${[['No soda', 4, 12], ['Read 20 pages', 3, 5], ['Walk 6,000 steps', 2, 2]].map(([n, on, st]) => `<div class="dx-row"><div class="t"><b>${n}</b><small>${st}-day streak</small></div>${days(on)}${game() ? `<span class="badge" style="color:var(--streak)">${L('flame', 'ic sm')}${st}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  function tasks() {
+    return `<div class="card"><div class="card-h"><div><h3>Due today</h3><p>${S.tasks.filter(t => !t[1]).length} open</p></div><button class="btn ghost sm" data-nav="tasks">All tasks</button></div>
+      <div style="padding-top:6px">${S.tasks.map((t, i) => `<label class="dx-row ${t[1] ? 'done' : ''}"><input type="checkbox" class="check" data-task="${i}" ${t[1] ? 'checked' : ''}><span class="t"><b>${t[0]}</b></span><span class="badge">${t[2]}</span></label>`).join('')}</div></div>`;
+  }
+  function bills() {
+    return `<div class="card"><div class="card-h"><div><h3>Upcoming</h3><p>Bills and loans, next 14 days</p></div><button class="btn ghost sm" data-nav="bills">View all</button></div>
+      <div style="padding-top:6px">
+        <div class="dx-row"><span class="av" style="border-radius:8px">ME</span><div class="t"><b>Meralco</b><small>Due Sun, Dec 28 · usually ₱2,350</small></div><button class="btn sm" data-a="paid">Mark paid</button></div>
+        <div class="dx-row"><span class="av" style="border-radius:8px">PI</span><div class="t"><b>Pag-IBIG salary loan</b><small>Jan 5 · payment 8 of 24</small></div><b class="num" style="font-weight:500">₱2,193.50</b></div>
+      </div></div>`;
+  }
+  function mood() {
+    return `<div class="card"><div class="card-h"><div><h3>How was today?</h3><p>Saved to your diary</p></div></div>
+      <div class="card-b"><div class="seg" role="group" aria-label="Mood">${['Rough', 'Low', 'Okay', 'Good', 'Great'].map(m => `<button data-mood="${m}" aria-pressed="${S.mood === m}">${m}</button>`).join('')}</div></div></div>`;
+  }
+  function banner() {
+    return V === 'C' ? `<div class="dx-banner">${L('trophy', 'ic lg')}<div class="t"><b style="font-weight:500">2 rewards waiting</b> <span class="muted">· You finished "Finish 2 tasks" and a weekly milestone.</span></div><button class="btn sm" data-nav="progress">Open Progress${L('arrow-up-right', 'ic sm')}</button></div>` : '';
+  }
+  function today() {
+    return `${header()}${banner()}${kpis()}<div class="dx-grid"><div class="dx-col">${goals()}${habits()}</div><div class="dx-col">${tasks()}${bills()}${mood()}</div></div>`;
+  }
+
+  /* ---------- Progress (C) ---------- */
+  function ring(pct) {
+    const r = 42, c = 2 * Math.PI * r;
+    return `<div class="pg-ring"><svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--muted)" stroke-width="8"/><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--xp)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * pct / 100} ${c}"/></svg><div><b class="num">${S.level}</b><small>Level</small></div></div>`;
+  }
+  function progress() {
+    const heat = Array.from({ length: 7 * 18 }, (_, i) => { const v = (i * 37 + (i % 7) * 11) % 10; return `<i class="${i > 120 ? '' : v > 7 ? 'l3' : v > 4 ? 'l2' : v > 1 ? 'l1' : ''}"></i>`; }).join('');
+    const badges = [['droplet', 'Well watered', '7 days at 3 L', 1], ['flame', 'Two weeks strong', '14-day streak', 0], ['receipt', 'Bookkeeper', 'Every expense, 30 days', 1], ['moon', 'Early bird', 'Bed by 11:30 PM, 7 nights', 0], ['list-todo', 'Clear desk', '50 tasks done', 1], ['wallet', 'Debt slayer', 'Pay off a loan', 0]];
+    return `<div class="ph"><div><h1>Progress</h1><p>Your level, quests and badges. Everything here is optional.</p></div><button class="btn sm" data-a="howxp">${L('circle-dashed', 'ic sm')}How XP works</button></div>
+      <div class="card pg-hero" style="margin-bottom:16px">${ring(S.xp / S.next * 100)}
+        <div><h3 style="margin:0 0 2px;font-size:16px">${S.next - S.xp} XP to level ${S.level + 1}</h3><p class="muted" style="margin:0 0 12px;font-size:13px">Level ${S.level + 1} unlocks the Teal accent and a rest day.</p>
+          <div class="pg-stats"><div><b class="num">12</b><small>Day streak</small></div><div><b class="num">2</b><small>Rest days</small></div><div><b class="num">3,840</b><small>Total XP</small></div></div></div>
+        <span class="only-desktop"><span class="badge xp">${L('zap', 'ic sm')}+120 XP today</span></span></div>
+      <div class="dx-grid"><div class="dx-col">${goals()}
+        <div class="card"><div class="card-h"><div><h3>Streak</h3><p>Last 18 weeks</p></div><span class="badge" style="color:var(--streak)">${L('flame', 'ic sm')}12 days</span></div><div class="card-b"><div class="pg-heat" aria-label="Activity heatmap">${heat}</div></div></div></div>
+        <div class="dx-col">
+          <div class="card"><div class="card-h"><div><h3>Badges</h3><p>3 of 24 earned</p></div><button class="btn ghost sm" data-a="badges">View all</button></div><div class="card-b"><div class="pg-badges">${badges.map(([ic, n, d, on]) => `<div class="pg-badge ${on ? '' : 'locked'}"><span class="bi">${L(on ? ic : 'lock')}</span><b>${n}</b><small>${d}</small></div>`).join('')}</div></div></div>
+          <div class="pg-egg"><span class="e">${L('egg', 'ic lg')}</span><div style="flex:1"><b style="font-weight:500">Companion</b><div class="muted" style="font-size:13px">Your egg arrives at level 10. Its art and animation come in a later round.</div></div></div>
+        </div></div>`;
+  }
+
+  function render(id, frame) {
+    V = id === 'C2' ? 'C' : id; page = id === 'C2' ? 'progress' : page === 'progress' && id === 'C' ? 'progress' : 'today';
+    if (id === 'C') page = 'today';
+    frame.innerHTML = `<div class="app">${side()}<div class="main">${top(page === 'progress' ? 'Progress' : 'Today')}<main class="page" style="flex:1">${page === 'progress' ? progress() : today()}</main>${tabbar()}</div></div>`;
+  }
+  const vr = PX.viewRow(sec, [{ id: 'A', label: 'A · Subtle game' }, { id: 'B', label: 'B · No game' }, { id: 'C', label: 'C · Clean shell, game inside' }, { id: 'C2', label: 'C · Progress area' }], render);
+  const frame = sec.querySelector('.frame');
+  const rerender = () => vr.show(vr.current);
+  const float = (el, t) => { if (V === 'B' || !el) return; const r = el.getBoundingClientRect(), f = frame.getBoundingClientRect(); const s = document.createElement('span'); s.className = 'float-xp'; s.textContent = t; s.style.left = (r.left - f.left + r.width / 2 - 20) + 'px'; s.style.top = (r.top - f.top + frame.scrollTop - 6) + 'px'; frame.append(s); setTimeout(() => s.remove(), 1100); };
+
+  function quickLog() {
+    const ph = PX.isPhone(), w = document.createElement('div');
+    w.className = ph ? 'sheet-bg' : 'overlay'; w.dataset.ov = '1';
+    const inner = `<header><h4>Quick log</h4><button class="btn ghost icon sm" data-a="close" aria-label="Close">${L('x')}</button></header>
+      <div class="body"><p class="muted" style="margin:0 0 10px;font-size:13px">Type or speak in English or Taglish. Nothing is saved until you confirm.</p>
+        <div class="input"><input aria-label="What did you do?" value="uminom ng 500ml, 180 lunch sa GCash"><button class="btn ghost icon sm" data-a="mic" aria-label="Voice">${L('mic')}</button></div>
+        <div class="card" style="margin-top:12px">${[['Water', '+500 ml', 'Today 2:14 PM'], ['Expense', '₱180.00', 'Food › Dining out · GCash']].map(([a, b, c]) => `<label class="dx-row"><input type="checkbox" class="check" checked><span class="t"><b>${a} <span class="num">${b}</span></b><small>${c}</small></span></label>`).join('')}</div></div>
+      <footer><button class="btn" data-a="close">Cancel</button><button class="btn primary" data-a="save">Save 2 entries</button></footer>`;
+    w.innerHTML = ph ? `<div class="sheet" role="dialog" aria-modal="true" aria-label="Quick log"><div class="grab"></div>${inner}</div>` : `<div class="modal" role="dialog" aria-modal="true" aria-label="Quick log">${inner}</div>`;
+    frame.append(w);
+  }
+
+  frame.addEventListener('click', e => {
+    if (e.target.classList.contains('overlay') || e.target.classList.contains('sheet-bg')) { e.target.remove(); return; }
+    const add = e.target.closest('[data-add]');
+    if (add) {
+      const before = S.water; S.water = Math.min(5000, S.water + 250); if (game()) S.xp += 5;
+      rerender(); float(frame.querySelector('[data-add]'), '+5 XP');
+      if (before < 3000 && S.water >= 3000) { if (V !== 'B') PX.celebrate(frame); PX.toast(V === 'A' ? 'Water quest complete. Claim 50 XP' : V === 'C' ? 'Water goal reached. Reward waiting in Progress' : 'Water goal reached', frame); }
+      else PX.toast('Water +250 ml', frame, { label: 'Undo', onClick: () => { S.water = before; rerender(); } });
+      return;
+    }
+    const cl = e.target.closest('[data-claim]');
+    if (cl) { float(cl, `+${cl.dataset.xp} XP`); S.claimed[cl.dataset.claim] = 1; S.xp += +cl.dataset.xp; if (S.xp >= S.next) { S.level++; S.xp -= S.next; PX.celebrate(frame, { big: true }); PX.toast(`Level up! You reached level ${S.level}`, frame); } setTimeout(rerender, 400); return; }
+    const m = e.target.closest('[data-mood]');
+    if (m) { S.mood = m.dataset.mood; frame.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b === m)); float(m, '+10 XP'); PX.toast(`Mood saved: ${S.mood}`, frame); return; }
+    const n = e.target.closest('[data-nav]');
+    if (n) { const id = n.dataset.nav; if (id === 'progress' && V === 'C') { vr.show('C2'); return; } if (id === 'today' && vr.current === 'C2') { vr.show('C'); return; } if (id === 'today') return; PX.toast(`${n.textContent.trim() || 'This'} screen is designed after you pick a direction`, frame); return; }
+    const a = e.target.closest('[data-a]');
+    if (!a) return;
+    const k = a.dataset.a;
+    if (k === 'log') return quickLog();
+    if (k === 'close') { frame.querySelectorAll('[data-ov]').forEach(x => x.remove()); return; }
+    if (k === 'save') { frame.querySelectorAll('[data-ov]').forEach(x => x.remove()); S.water += 500; rerender(); PX.toast('2 entries saved', frame, { label: 'Undo', onClick: () => { S.water -= 500; rerender(); } }); return; }
+    const msg = { ws: 'Switch workspace: Personal or Household', account: 'Account: profile, security, sign out', sidebar: 'Sidebar collapses to icons (⌘B)', menu: 'Opens the sidebar as a sheet', search: 'Command menu: search entries, notes, transactions', bell: '2 reminders: Water at 3 PM, Meralco due Dec 28', meal: 'Log a meal: search Filipino foods and pick a portion', paid: 'Mark Meralco paid: enter what you actually paid', customize: 'Choose which cards show on Today', howxp: 'XP comes from logging and goals. It is never bought', badges: 'All 24 badges with how to earn each', mic: 'Voice capture arrives in Phase 1c' }[k];
+    if (msg) PX.toast(msg, frame);
+  });
+  frame.addEventListener('change', e => {
+    const t = e.target.closest('[data-task]');
+    if (t) { S.tasks[+t.dataset.task][1] = t.checked ? 1 : 0; if (t.checked) float(t, '+10 XP'); setTimeout(rerender, t.checked ? 300 : 0); }
+  });
+  frame.addEventListener('keydown', e => { if (e.key === 'Escape') frame.querySelectorAll('[data-ov]').forEach(x => x.remove()); });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

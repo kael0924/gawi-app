@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year goals · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Year goals screens, Direction A: 2026 goal cards with size badge and bonus XP, step checklists that can be manual or linked to a tracker, skill or savings goal, goal detail with history and menu, new goal dialog with suggested size, empty start of year, Household shared goal, loading, plus a Jan to Dec timeline and a paused and dropped list. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .gl-list{display:grid;gap:12px}
+  .gl-grp{font-size:13px;font-weight:500;color:var(--mf);margin:20px 0 10px;display:flex;justify-content:space-between;gap:8px}
+  .gl-card{padding:16px 18px;display:grid;gap:12px}
+  .gl-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+  .gl-top h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .gl-title{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;border-radius:4px}
+  .gl-title:hover h3{text-decoration:underline;text-underline-offset:3px}
+  .gl-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--mf);align-items:center;margin-top:6px}
+  .gl-meta .num{color:var(--fg-2)}
+  .gl-badges{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .gl-prog{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;font-size:12.5px;color:var(--mf)}
+  .gl-next{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);font-size:13.5px;min-width:0}
+  .gl-next .t{flex:1;min-width:0}
+  .gl-next small{display:block;color:var(--mf);font-size:12px}
+  .gl-card.done .gl-top h3{color:var(--fg-2)}
+  .gl-link{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--fg-2);background:var(--muted);border-radius:var(--r);padding:2px 8px;white-space:nowrap}
+  .gl-det{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+  .gl-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .gl-det{grid-template-columns:minmax(0,1fr);gap:12px}
+  .gl-step{display:flex;align-items:center;gap:10px;padding:11px 18px;border-top:1px solid var(--border)}
+  .gl-step:first-child{border-top:0}
+  .gl-step .grip{color:var(--mf);flex:none;cursor:grab}
+  .gl-step .t{flex:1;min-width:0}
+  .gl-step .t b{display:block;font-weight:500;font-size:13.5px}
+  .gl-step .t small{display:flex;flex-wrap:wrap;gap:4px 10px;color:var(--mf);font-size:12.5px;margin-top:2px;align-items:center}
+  .gl-step.done .t b{color:var(--mf);text-decoration:line-through}
+  body[data-device=phone] .gl-step{padding:11px 14px;align-items:flex-start}
+  .gl-hist{padding:6px 18px 12px;display:grid;gap:0}
+  .gl-hist div{display:flex;gap:10px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border);font-size:13px}
+  .gl-hist div:first-child{border-top:0}
+  .gl-hist small{color:var(--mf);white-space:nowrap}
+  .gl-why{padding:0 18px 16px;font-size:13.5px;color:var(--fg-2);line-height:1.55;margin:0}
+  .gl-form{display:grid;gap:14px}
+  .gl-srow{display:grid;grid-template-columns:minmax(0,1fr) auto 32px;gap:8px;align-items:center}
+  .gl-srow .linked{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:8px}
+  body[data-device=phone] .gl-srow{grid-template-columns:minmax(0,1fr) 32px}
+  body[data-device=phone] .gl-srow>.input{grid-column:1/-1}
+  body[data-device=phone] .gl-srow .linked{grid-template-columns:minmax(0,1fr)}
+  .gl-size{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .gl-size button{border:1px solid var(--border);background:var(--card);border-radius:var(--r);padding:10px;text-align:left;font:inherit;color:var(--fg);cursor:pointer;display:grid;gap:2px}
+  .gl-size button b{font-weight:500;font-size:13.5px}
+  .gl-size button small{color:var(--mf);font-size:12px}
+  .gl-size button[aria-pressed=true]{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg)}
+  .gl-sug{font-size:13px;color:var(--fg-2);margin:0}
+  .gl-who{display:inline-flex;align-items:center;gap:6px}
+  .gl-who .mono-chip{width:20px;height:20px;font-size:9px}
+  .gl-tl{padding:6px 18px 16px;overflow:hidden}
+  .gl-axis,.gl-trow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center}
+  body[data-device=phone] .gl-axis,body[data-device=phone] .gl-trow{grid-template-columns:minmax(0,1fr);gap:4px}
+  .gl-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));font-size:11.5px;color:var(--mf);border-bottom:1px solid var(--border);padding-bottom:6px}
+  body[data-device=phone] .gl-months span:nth-child(even){visibility:hidden}
+  .gl-trow{padding:12px 0;border-bottom:1px solid var(--border)}
+  .gl-trow:last-child{border-bottom:0}
+  .gl-trow .nm{font-size:13.5px;font-weight:500;min-width:0}
+  .gl-trow .nm small{display:block;color:var(--mf);font-weight:400;font-size:12px}
+  .gl-lane{position:relative;height:24px;margin:0 7px}
+  .gl-span{position:absolute;top:10px;height:4px;border-radius:2px;background:var(--muted);border:1px solid var(--border)}
+  .gl-span i{position:absolute;left:0;top:-1px;bottom:-1px;border-radius:2px;background:var(--fg)}
+  .gl-dot{position:absolute;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--fg-2);background:var(--card)}
+  .gl-dot.on{background:var(--fg);border-color:var(--fg)}
+  .gl-today{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--xp);margin-left:-1px}
+  .gl-ph{display:flex;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid var(--border)}
+  .gl-ph:first-child{border-top:0}
+  .gl-ph .t{flex:1;min-width:0}
+  .gl-ph .t b{display:block;font-weight:500;font-size:13.5px}
+  .gl-ph .t small{color:var(--mf);font-size:12.5px}
+  body[data-device=phone] .gl-ph{flex-wrap:wrap}
+  body[data-device=phone] .gl-ph .t{flex:1 1 100%}
+</style>
+</head>
+<body data-page="goals" data-notype="1">
+
+<section class="px-intro">
+  <h2>Year goals</h2>
+  <p>Goals are the things you choose to work on this year. Each one is a checklist of steps. A step is either ticked by hand or linked to a tracker, a skill or a savings goal, so it ticks itself when the number is reached. Gawi never assigns goals. It only suggests a size, and pausing or dropping a goal costs nothing.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#gl1">Year goals</a><a href="#gl2">Goals in the year</a></nav>
+
+<section class="cmp" id="gl1">
+  <h3>Year goals</h3>
+  <p class="lead">Things to try: tick <b>Deploy to Vercel</b>, then <b>Write about it</b> to finish Learn React and see the goal bonus. Open a goal for its steps and history, or press <b>New goal</b>.</p>
+  <div class="viewrow"><span class="lbl" id="gl1-vl">View</span><div role="tablist" aria-labelledby="gl1-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Every goal shows what is left, not just a percentage: steps done, the next step and the due date.</li>
+      <li>XP is explicit and fixed. Each step gives +20 XP and the size you pick sets the finishing bonus, so nothing is a surprise.</li>
+      <li>Linked steps say what they follow, for example "Linked to Weight", and tick themselves. Manual steps have a checkbox.</li>
+      <li>Pausing and dropping are plain actions with neutral wording. The goal moves to a quiet list and can come back.</li>
+      <li>In <b>Household</b>, only shared goals show and each step says who ticked it. Personal health goals stay private.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Routes <code>apps/web/app/w/[ws]/goals/page.tsx</code> and <code>goals/[id]/page.tsx</code>. TanStack Query <code>GET /workspaces/:ws/goals?year=2026</code>, <code>POST /goals</code>, <code>PATCH /goals/:id</code>, <code>PATCH /goals/:id/steps/:stepId</code>.</li>
+      <li>Tables <code>goals</code> and <code>goal_steps</code> (<code>link_type</code>, <code>link_id</code>, <code>target_value</code>). A server job ticks linked steps when a log crosses the target and returns <code>xpAwarded</code>.</li>
+      <li>shadcn <code>Card</code>, <code>Progress</code>, <code>Checkbox</code>, <code>Dialog</code> (sheet on phone), <code>Select</code>, <code>ToggleGroup</code>, <code>DropdownMenu</code>, <code>AlertDialog</code>. Steps reorder with dnd-kit. <code>canvas-confetti</code> fires on goal completion.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="gl2">
+  <h3>Goals in the year</h3>
+  <p class="lead">Things to try: read the Jan to Dec rows to see when each goal starts, where the steps fall and which are done. Switch to <b>Paused and dropped</b> and press <b>Resume</b>.</p>
+  <div class="viewrow"><span class="lbl" id="gl2-vl">View</span><div role="tablist" aria-labelledby="gl2-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>One row per goal on a shared Jan to Dec axis, so overlap and gaps are easy to see.</li>
+      <li>Step markers sit at their due dates. A filled marker is done, an outlined one is open, and a line marks today.</li>
+      <li>Paused and dropped goals are listed without red or warnings. Resume is one press.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Plain CSS grid with percentage widths from <code>(date - Jan 1) / 365</code>. No chart library.</li>
+      <li>Same <code>GET /goals?year=2026&amp;status=all</code> data as the list. Resume is <code>PATCH /goals/:id</code> with <code>status: "active"</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L, bar } = GawiShell, G = GawiShell.state;
+  const BONUS = { Small: 100, Medium: 300, Big: 750 };
+  const STEP_XP = 20;
+  const D = (m, d) => new Date(2026, m - 1, d);                 // month 1-12
+  const fmt = dt => dt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  const fmtY = dt => dt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const TODAY = D(12, 25);
+  // step: [title, due, link|null, done, doneOn, by]
+  const mk = () => [
+    { id: 1, t: 'Reach 85 kg', size: 'Big', due: D(12, 31), status: 'active', start: D(1, 5), ws: 'personal',
+      why: 'I want to keep up with my niece and stop getting winded on the stairs. My doctor suggested 85 kg as a comfortable target.',
+      now: 'Now 90.0 kg', steps: [
+        ['Reach 100 kg', D(2, 28), 'Weight', 1, D(2, 14)], ['Reach 95 kg', D(5, 31), 'Weight', 1, D(4, 30)],
+        ['Reach 90 kg', D(9, 30), 'Weight', 1, D(8, 20)], ['Reach 85 kg', D(12, 31), 'Weight', 0]],
+      hist: [['Reach 90 kg ticked itself · +20 XP', D(8, 20)], ['Reach 95 kg ticked itself · +20 XP', D(4, 30)], ['Reach 100 kg ticked itself · +20 XP', D(2, 14)], ['Goal created, size Big', D(1, 5)]] },
+    { id: 2, t: 'Save ₱100,000 emergency fund', size: 'Big', due: D(12, 31), status: 'active', start: D(1, 3), ws: 'personal',
+      why: 'Six weeks of expenses set aside so a hospital bill or a broken laptop does not go on a credit card.',
+      now: 'Now ₱64,300', steps: [
+        ['Save ₱20,000', D(3, 31), 'Emergency fund', 1, D(3, 12)], ['Save ₱40,000', D(6, 30), 'Emergency fund', 1, D(6, 21)],
+        ['Save ₱60,000', D(10, 31), 'Emergency fund', 1, D(10, 9)], ['Save ₱80,000', D(12, 31), 'Emergency fund', 0], ['Save ₱100,000', D(12, 31), 'Emergency fund', 0]],
+      hist: [['Save ₱60,000 ticked itself · +20 XP', D(10, 9)], ['Save ₱40,000 ticked itself · +20 XP', D(6, 21)], ['Save ₱20,000 ticked itself · +20 XP', D(3, 12)], ['Goal created, size Big', D(1, 3)]] },
+    { id: 3, t: 'Read 24 books', size: 'Medium', due: D(12, 31), status: 'done', doneOn: D(12, 18), start: D(1, 2), ws: 'personal', why: 'Two a month, mostly on the commute.', now: '24 of 24 books',
+      steps: [['Read 6 books', D(3, 31), 'Pages read', 1, D(3, 28)], ['Read 12 books', D(6, 30), 'Pages read', 1, D(6, 25)], ['Read 18 books', D(9, 30), 'Pages read', 1, D(9, 14)], ['Read 24 books', D(12, 31), null, 1, D(12, 18), 'You']],
+      hist: [['Goal done · +300 XP', D(12, 18)], ['Read 24 books ticked · +20 XP', D(12, 18)], ['Goal created, size Medium', D(1, 2)]] },
+    { id: 4, t: 'Learn React', size: 'Medium', due: D(12, 31), status: 'active', start: D(3, 1), ws: 'personal',
+      why: 'To build Gawi myself and move into front-end work next year.', now: 'Course finished',
+      steps: [['Finish the course', D(5, 31), null, 1, D(5, 22), 'You'], ['Build the Gawi prototype', D(8, 31), null, 1, D(8, 30), 'You'], ['Deploy to Vercel', D(12, 31), null, 0], ['Write about it', D(12, 31), null, 0]],
+      hist: [['Build the Gawi prototype ticked · +20 XP', D(8, 30)], ['Finish the course ticked · +20 XP', D(5, 22)], ['Goal created, size Medium', D(3, 1)]] },
+    { id: 5, t: 'Run a 5K', size: 'Small', due: D(10, 31), status: 'done', doneOn: D(10, 11), start: D(4, 6), ws: 'personal', why: 'Run the Bonifacio Global City fun run without stopping.', now: '5 km in 29:40',
+      steps: [['Run 1 km without stopping', D(5, 15), null, 1, D(5, 9), 'You'], ['Run 3 km', D(7, 15), null, 1, D(7, 2), 'You'], ['Run 5 km', D(9, 15), null, 1, D(9, 6), 'You'], ['Finish the BGC fun run', D(10, 11), null, 1, D(10, 11), 'You']],
+      hist: [['Goal done · +100 XP', D(10, 11)], ['Finish the BGC fun run ticked · +20 XP', D(10, 11)], ['Goal created, size Small', D(4, 6)]] },
+    { id: 6, t: 'Save ₱150,000 for a new aircon and fridge', size: 'Big', due: D(12, 31), status: 'active', start: D(2, 1), ws: 'household',
+      why: 'Our aircon is 11 years old and the fridge keeps tripping the breaker. We split the savings.',
+      now: 'Now ₱92,400', steps: [
+        ['Save ₱50,000', D(5, 31), 'Aircon and fridge fund', 1, D(5, 17), 'Paolo'], ['Save ₱100,000', D(11, 30), 'Aircon and fridge fund', 0], ['Pick the aircon model', D(9, 30), null, 1, D(9, 3), 'Mika'],
+        ['Compare fridge prices', D(11, 30), null, 1, D(11, 20), 'Paolo'], ['Save ₱150,000', D(12, 31), 'Aircon and fridge fund', 0]],
+      hist: [['Compare fridge prices ticked by Paolo · +20 XP', D(11, 20)], ['Pick the aircon model ticked by Mika · +20 XP', D(9, 3)], ['Save ₱50,000 ticked itself · +20 XP', D(5, 17)], ['Shared goal created with Paolo', D(2, 1)]] },
+    { id: 7, t: 'Take a two-week break in Cebu', size: 'Small', due: D(12, 31), status: 'paused', start: D(1, 10), ws: 'personal', why: '', now: '1 of 3 steps', steps: [['Pick dates', D(3, 31), null, 1, D(3, 2), 'You'], ['Book flights', D(6, 30), null, 0], ['Book the stay', D(7, 31), null, 0]], hist: [['Paused', D(7, 12)], ['Pick dates ticked · +20 XP', D(3, 2)]], note: 'Paused Jul 12' },
+    { id: 8, t: 'Learn conversational Japanese', size: 'Medium', due: D(12, 31), status: 'dropped', start: D(1, 8), ws: 'personal', why: '', now: '1 of 4 steps', steps: [['Finish hiragana', D(2, 28), null, 1, D(2, 20), 'You'], ['Finish katakana', D(4, 30), null, 0], ['Complete N5 course', D(8, 31), null, 0], ['Hold a 10 minute chat', D(12, 15), null, 0]], hist: [['Dropped', D(6, 3)], ['Finish hiragana ticked · +20 XP', D(2, 20)]], note: 'Dropped Jun 3' },
+  ];
+  const S = { goals: mk(), sel: 1 };
+  const stepsDone = g => g.steps.filter(s => s[3]).length;
+  const goalXP = g => stepsDone(g) * STEP_XP + (g.status === 'done' ? BONUS[g.size] : 0);
+  const totalXP = () => S.goals.filter(g => g.ws === 'personal').reduce((a, g) => a + goalXP(g), 0);
+  const byId = id => S.goals.find(g => g.id === +id);
+  const nextStep = g => { const i = g.steps.findIndex(s => !s[3]); return i < 0 ? null : [g.steps[i], i]; };
+  const sizeBadge = g => `<span class="badge ${g.status === 'done' ? '' : 'xp'}">${g.size} · +${BONUS[g.size]} XP</span>`;
+  const linkChip = (name) => `<span class="gl-link">${L('link', 'ic sm')}Linked to ${name}</span>`;
+  const linkedTo = g => { const s = g.steps.find(x => x[2]); return s ? s[2] : null; };
+  const sec1 = document.getElementById('gl1');
+  S.year = 2026;
+  const sub = (g) => g.status === 'done' ? `Done ${fmt(g.doneOn)}` : `Due ${fmt(g.due)}`;
+
+  function header(sub2, withNew = true) {
+    return `<div class="ph"><div><h1>${S.year} goals</h1><p>${sub2}</p></div>
+      <div class="toolbar" style="gap:8px">
+        <div class="seg" role="group" aria-label="Year">${[2025, 2026].map(y => `<button data-year="${y}" aria-pressed="${S.year === y}">${y}</button>`).join('')}</div>
+        ${withNew ? `<button class="btn primary" data-new>${L('plus', 'ic sm')}New goal</button>` : ''}</div></div>`;
+  }
+  function card(g, hh) {
+    const n = g.steps.length, d = stepsDone(g), nx = nextStep(g);
+    const lk = linkedTo(g);
+    let next = '';
+    if (nx) {
+      const [s, i] = nx;
+      next = `<div class="gl-next">${s[2]
+        ? `<span class="gl-link" title="Ticks itself">${L('link', 'ic sm')}Auto</span>`
+        : `<input type="checkbox" class="check" data-tick="${g.id}:${i}" aria-label="Tick: ${s[0]}">`}
+        <div class="t"><b style="font-weight:500">${s[0]}</b><small>${s[2] ? `Ticks itself when ${s[2]} reaches the target · ${g.now}` : `Next step · due ${fmt(s[1])}`}</small></div>
+        <span class="badge" style="flex:none">+${STEP_XP} XP</span></div>`;
+    }
+    return `<div class="card gl-card ${g.status === 'done' ? 'done' : ''}">
+      <div class="gl-top"><div style="min-width:0"><button class="gl-title" data-open="${g.id}"><h3>${g.t}</h3></button>
+        <div class="gl-meta"><span>${sub(g)}</span>${lk ? linkChip(lk) : ''}${hh ? `<span class="gl-who">${L('users', 'ic sm')}Shared with Paolo</span>` : ''}</div></div>
+        <div class="gl-badges">${sizeBadge(g)}</div></div>
+      <div class="gl-prog">${bar(d / n * 100, g.status === 'done' ? 'var(--ok)' : 'var(--fg)')}<span class="num">${d} of ${n} steps</span></div>
+      ${next}</div>`;
+  }
+  function list() {
+    const mine = S.goals.filter(g => g.ws === 'personal' && ['active', 'done'].includes(g.status));
+    const act = mine.filter(g => g.status === 'active'), done = mine.filter(g => g.status === 'done');
+    return `${header(`${done.length} of ${mine.length} done · ${PX.num(totalXP())} XP from goals`)}
+      <div class="gl-list">${act.map(g => card(g)).join('')}</div>
+      ${done.length ? `<div class="gl-grp"><span>Done · ${done.length}</span><a href="goals.html#gl2" class="muted">Paused and dropped goals</a></div><div class="gl-list">${done.map(g => card(g)).join('')}</div>` : ''}`;
+  }
+  function stepRow(g, s, i, hh) {
+    const who = s[3] ? (s[5] || (s[2] ? 'Ticked itself' : 'You')) : '';
+    return `<div class="gl-step ${s[3] ? 'done' : ''}"><span class="grip" aria-hidden="true">${L('grip-vertical', 'ic sm')}</span>
+      <input type="checkbox" class="check" data-tick="${g.id}:${i}" ${s[3] ? 'checked' : ''} ${s[2] ? 'disabled' : ''} aria-label="${s[0]}">
+      <div class="t"><b>${s[0]}</b><small><span>${s[3] ? `Done ${fmt(s[4])}` : `Due ${fmt(s[1])}`}</span>${s[2] ? linkChip(s[2]) : '<span class="gl-link">Manual</span>'}${hh && s[3] ? `<span class="gl-who"><span class="mono-chip">${who[0]}</span>${who === 'Ticked itself' ? who : `Ticked by ${who}`}</span>` : ''}</small></div>
+      <span class="badge ${s[3] ? 'ok' : ''}" style="flex:none">${s[3] ? '+' + STEP_XP + ' XP' : STEP_XP + ' XP'}</span></div>`;
+  }
+  function detail(g, hh) {
+    const n = g.steps.length, d = stepsDone(g);
+    return `<div class="ph"><div><a href="#gl1" class="btn ghost sm" data-back style="margin-left:-10px">${L('chevron-left', 'ic sm')}All goals</a>
+        <h1 style="margin-top:4px">${g.t}</h1><p>${sub(g)} · ${g.status === 'done' ? 'Done' : g.status[0].toUpperCase() + g.status.slice(1)}${hh ? ' · Shared with Paolo' : ''}</p></div>
+      <button class="btn icon" data-menu="${g.id}" aria-label="Goal actions" aria-haspopup="menu" aria-expanded="false">${L('ellipsis')}</button></div>
+      <div class="gl-det"><div class="gl-col">
+        <div class="card"><div class="card-h"><div><h3>Steps</h3><p>${d} of ${n} done · tick a manual step, linked steps tick themselves</p></div><button class="btn ghost sm" data-addstep="${g.id}">${L('plus', 'ic sm')}Add step</button></div>
+          <div style="padding-top:6px">${g.steps.map((s, i) => stepRow(g, s, i, hh)).join('')}</div></div>
+        ${g.why ? `<div class="card"><div class="card-h"><div><h3>Why</h3></div></div><p class="gl-why">${g.why}</p></div>` : ''}
+      </div><div class="gl-col">
+        <div class="card gl-card"><div class="gl-top"><div><h3>Progress</h3><div class="gl-meta"><span>${g.now}</span></div></div>${sizeBadge(g)}</div>
+          <div class="gl-prog">${bar(d / n * 100, g.status === 'done' ? 'var(--ok)' : 'var(--fg)')}<span class="num">${d} of ${n}</span></div>
+          <div class="gl-meta" style="margin:0"><span>XP so far <b class="num" style="color:var(--fg)">${goalXP(g)}</b></span><span>${g.status === 'done' ? 'Bonus earned' : `Bonus on finish +${BONUS[g.size]}`}</span></div></div>
+        <div class="card"><div class="card-h"><div><h3>Activity</h3><p>Newest first</p></div></div>
+          <div class="gl-hist">${g.hist.map(([t, dt]) => `<div><span>${t}</span><small class="num">${fmt(dt)}</small></div>`).join('')}</div></div>
+      </div></div>`;
+  }
+  function empty() {
+    return `${header(S.year === 2026 ? 'No goals yet' : 'No goals this year')}
+      <div class="card"><div class="empty"><span class="ei">${L('flag', 'ic lg')}</span><b>${S.year === 2026 ? 'Start your year with one goal' : `No goals in ${S.year}`}</b>
+        <p>A goal is a checklist of steps you choose, like "Save ₱100,000" or "Run a 5K". Steps can tick themselves from your trackers. Each step gives +20 XP.</p>
+        <button class="btn primary" data-new>${L('plus', 'ic sm')}New goal</button></div></div>`;
+  }
+  function household() {
+    const g = byId(6);
+    return `<div class="ph"><div><h1>Household goals</h1><p>Shared with Paolo · health goals stay in Personal</p></div><button class="btn primary" data-new>${L('plus', 'ic sm')}New shared goal</button></div>
+      <div class="gl-list">${card(g, true)}</div>
+      <div class="card" style="margin-top:12px"><div class="card-h"><div><h3>Steps</h3><p>${stepsDone(g)} of ${g.steps.length} done · who ticked each step</p></div></div><div style="padding-top:6px">${g.steps.map((s, i) => stepRow(g, s, i, true)).join('')}</div></div>`;
+  }
+  function loading() {
+    const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+    return `<div class="ph"><div style="display:grid;gap:8px;width:220px">${sk('70%', 22)}${sk('90%')}</div></div>
+      <div class="gl-list">${[1, 2, 3].map(() => `<div class="card gl-card">${sk('45%', 16)}${sk('100%', 6)}${sk('100%', 40)}</div>`).join('')}</div>`;
+  }
+  let view = 'list';
+  const FOLLOW = ['Tracker: Weight', 'Tracker: Pages read', 'Tracker: Water', 'Skill: Coding rating', 'Savings goal: Emergency fund', 'Savings goal: Aircon and fridge fund'];
+  let draft = null, draftSize = null;
+  const newDraft = () => ({ title: '', why: '', size: null, steps: [{ t: 'Reach the halfway point', kind: 'manual' }, { t: 'Finish', kind: 'manual' }] });
+  const suggest = d => { const n = d.steps.length; return n >= 10 ? 'Big' : n < 3 ? 'Small' : 'Medium'; };
+
+  function render(id, frame) {
+    view = id;
+    if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; }
+    else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+    const hh = !GawiShell.isPersonal() && id !== 'loading';
+    let body;
+    if (id === 'loading') body = loading();
+    else if (hh) body = household();
+    else if (id === 'empty' || S.year !== 2026) body = empty();
+    else if (id === 'detail') body = detail(byId(S.sel));
+    else body = list();
+    frame.innerHTML = GawiShell.html({ active: 'goals', crumb: id === 'detail' ? 'Goals / ' + byId(S.sel).t : 'Goals', body });
+    GawiShell.bind(frame, { rerender: () => render(view === 'household' ? 'list' : view, frame) });
+    if (id === 'new') openNew(frame);
+  }
+  const vr = PX.viewRow(sec1, [{ id: 'list', label: '2026 goals' }, { id: 'detail', label: 'Goal detail' }, { id: 'new', label: 'New goal dialog' }, { id: 'empty', label: 'Empty (start of year)' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], render);
+  const frame1 = sec1.querySelector('.frame');
+  const redo = () => render(vr.current === 'new' ? 'list' : vr.current, frame1);
+
+  function openNew(frame, editing) {
+    if (!draft) draft = newDraft();
+    const sz = draftSize || suggest(draft), n = draft.steps.length;
+    const rows = draft.steps.map((s, i) => `<div class="gl-srow">
+        <input class="input" data-st="${i}" value="${s.t}" placeholder="Step ${i + 1}" aria-label="Step ${i + 1} title">
+        <div class="seg" role="group" aria-label="Step ${i + 1} type"><button data-kind="${i}:manual" aria-pressed="${s.kind === 'manual'}">Manual</button><button data-kind="${i}:linked" aria-pressed="${s.kind === 'linked'}">Linked</button></div>
+        <button class="btn ghost icon sm" data-rm="${i}" aria-label="Remove step ${i + 1}" ${n < 2 ? 'disabled' : ''}>${L('x', 'ic sm')}</button>
+        ${s.kind === 'linked' ? `<div class="linked"><select class="input" aria-label="Follow">${FOLLOW.map(o => `<option>${o}</option>`).join('')}</select><input class="input" placeholder="Target, e.g. 90 or 50,000" aria-label="Target value"></div>` : ''}</div>`).join('');
+    const body = `<div class="gl-form">
+      <div class="field"><label for="gl-t">Title</label><input id="gl-t" class="input" data-title value="${draft.title}" placeholder="e.g. Reach 85 kg">${draft.err ? `<span class="err">Add a title so you can find this goal later.</span>` : ''}</div>
+      <div class="field"><label for="gl-w">Why <span class="muted">(optional)</span></label><textarea id="gl-w" class="input" data-why rows="2" placeholder="What will this change for you?">${draft.why}</textarea></div>
+      <div class="field"><label>Due date</label><div data-mx="date" data-value="2026-12-31"></div></div>
+      <div class="field"><label>Steps</label><div class="gl-form" style="gap:10px">${rows}</div>
+        <button class="btn ghost sm" data-addrow style="justify-self:start;margin-top:4px">${L('plus', 'ic sm')}Add step</button>
+        <span class="help">Each step gives +20 XP. A linked step ticks itself when its number is reached.</span></div>
+      <div class="field"><label>Size</label><div class="gl-size" role="group" aria-label="Size">${['Small', 'Medium', 'Big'].map(k => `<button data-size="${k}" aria-pressed="${sz === k}"><b>${k}</b><small>+${BONUS[k]} XP</small></button>`).join('')}</div>
+        <p class="gl-sug">Suggested: ${suggest(draft)}, ${n} step${n === 1 ? '' : 's'} over 12 months. The bonus is paid when the last step is ticked. You choose the size.</p></div></div>`;
+    GawiShell.dialog(frame, { title: editing ? 'Edit goal' : 'New goal', desc: 'Gawi never adds goals for you. This one is yours.', body, wide: true,
+      footer: `<button class="btn" data-x="close" data-cancel>Cancel</button><button class="btn primary" data-save>${editing ? 'Save changes' : 'Create goal'}</button>` });
+    document.dispatchEvent(new CustomEvent('px:render', { detail: { frame } }));
+  }
+  const readDraft = frame => { if (!draft) return; const q = s => frame.querySelector(s);
+    if (q('[data-title]')) draft.title = q('[data-title]').value; if (q('[data-why]')) draft.why = q('[data-why]').value;
+    frame.querySelectorAll('[data-st]').forEach(i => { draft.steps[+i.dataset.st].t = i.value; }); };
+  function tick(frame, gid, idx, on, el) {
+    const g = byId(gid), s = g.steps[idx], wasDone = g.status === 'done';
+    const prev = { done: s[3], on: s[4], by: s[5], status: g.status, doneOn: g.doneOn };
+    s[3] = on ? 1 : 0; s[4] = on ? TODAY : undefined; s[5] = on ? (g.ws === 'household' ? 'Mika' : 'You') : undefined;
+    const finished = on && g.steps.every(x => x[3]);
+    g.hist.unshift([`${s[0]} ${on ? 'ticked' : 'unticked'} · ${on ? '+' : '-'}${STEP_XP} XP`, TODAY]);
+    if (finished) { g.status = 'done'; g.doneOn = TODAY; g.hist.unshift([`Goal done · +${BONUS[g.size]} XP`, TODAY]); }
+    if (!on && wasDone) { g.status = 'active'; g.doneOn = undefined; }
+    G.xp += on ? STEP_XP : -STEP_XP;
+    const undo = () => { Object.assign(s, {}); s[3] = prev.done; s[4] = prev.on; s[5] = prev.by; g.status = prev.status; g.doneOn = prev.doneOn;
+      g.hist.splice(0, finished ? 2 : 1); G.xp -= on ? STEP_XP : -STEP_XP; if (finished) G.xp -= BONUS[g.size]; redo(); };
+    if (finished) G.xp += BONUS[g.size];
+    if (on) GawiShell.float(frame, el, `+${STEP_XP} XP`);
+    const msg = finished ? `Goal done · +${BONUS[g.size]} XP` : on ? `Step ticked · +${STEP_XP} XP` : `Step unticked · -${STEP_XP} XP`;
+    setTimeout(() => { redo(); if (finished) { PX.celebrate(frame1, { big: g.size === 'Big' }); } PX.toast(msg, frame1, { label: 'Undo', onClick: undo }); }, on ? 280 : 0);
+  }
+  function confirm(frame, g, kind) {
+    const copy = { drop: ['Drop this goal?', `"${g.t}" moves to Paused and dropped. Steps you ticked keep their XP, and you can resume it any time.`, 'Keep goal', 'Drop goal'],
+      delete: ['Delete this goal?', `This removes "${g.t}", its steps and its history. XP from its ticked steps is taken back. This can't be undone.`, 'Cancel', 'Delete goal'] }[kind];
+    GawiShell.dialog(frame, { title: copy[0], desc: copy[1], body: '', footer: `<button class="btn" data-x="close">${copy[2]}</button><button class="btn ${kind === 'delete' ? '' : 'primary'}" ${kind === 'delete' ? 'style="background:var(--danger);border-color:var(--danger);color:#fff"' : ''} data-do="${kind}:${g.id}">${copy[3]}</button>` });
+  }
+
+  frame1.addEventListener('click', e => {
+    const t = e.target, q = s => t.closest(s);
+    if (q('[data-x=close]')) { draft = null; draftSize = null; return; }
+    let b;
+    if (b = q('[data-year]')) { S.year = +b.dataset.year; redo(); return; }
+    if (q('[data-new]')) { draft = newDraft(); draftSize = null; openNew(frame1); return; }
+    if (b = q('[data-open]')) { S.sel = +b.dataset.open; vr.show('detail'); return; }
+    if (q('[data-back]')) { e.preventDefault(); vr.show('list'); return; }
+    if (b = q('[data-menu]')) {
+      const g = byId(b.dataset.menu), paused = g.status === 'paused';
+      GawiShell.menu(frame1, b, `<button class="mi" data-act="edit:${g.id}">${L('pencil', 'ic sm')}Edit goal</button>
+        <button class="mi" data-act="${paused ? 'resume' : 'pause'}:${g.id}">${L(paused ? 'arrow-right' : 'clock', 'ic sm')}${paused ? 'Resume goal' : 'Pause goal'}</button>
+        <button class="mi" data-act="drop:${g.id}">${L('archive', 'ic sm')}Drop goal</button><hr>
+        <button class="mi" data-act="delete:${g.id}" style="color:var(--danger)">${L('trash-2', 'ic sm')}Delete goal</button>`, 200);
+      return;
+    }
+    if (b = q('[data-act]')) {
+      const [a, id] = b.dataset.act.split(':'), g = byId(id);
+      if (a === 'edit') { GawiShell.close(frame1); draft = { title: g.t, why: g.why, steps: g.steps.map(s => ({ t: s[0], kind: s[2] ? 'linked' : 'manual' })) }; draftSize = g.size; openNew(frame1, true); }
+      else if (a === 'pause' || a === 'resume') { g.status = a === 'pause' ? 'paused' : 'active'; GawiShell.close(frame1); redo(); PX.toast(a === 'pause' ? 'Goal paused. Resume it any time.' : 'Goal resumed', frame1); }
+      else confirm(frame1, g, a);
+      return;
+    }
+    if (b = q('[data-do]')) {
+      const [a, id] = b.dataset.do.split(':'), g = byId(id);
+      GawiShell.close(frame1);
+      if (a === 'drop') { g.status = 'dropped'; PX.toast('Goal dropped. It is in Paused and dropped.', frame1, { label: 'Undo', onClick: () => { g.status = 'active'; redo(); } }); }
+      else { S.goals = S.goals.filter(x => x !== g); PX.toast('Goal deleted', frame1); }
+      vr.show('list'); return;
+    }
+    if (b = q('[data-addstep]')) { const g = byId(b.dataset.addstep); g.steps.push([`New step ${g.steps.length + 1}`, g.due, null, 0]); redo(); PX.toast('Step added. Rename it from Edit goal.', frame1); return; }
+    /* dialog form */
+    if (b = q('[data-kind]')) { readDraft(frame1); const [i, k] = b.dataset.kind.split(':'); draft.steps[+i].kind = k; openNew(frame1); return; }
+    if (b = q('[data-rm]')) { readDraft(frame1); draft.steps.splice(+b.dataset.rm, 1); openNew(frame1); return; }
+    if (q('[data-addrow]')) { readDraft(frame1); draft.steps.push({ t: '', kind: 'manual' }); openNew(frame1); return; }
+    if (b = q('[data-size]')) { draftSize = b.dataset.size; frame1.querySelectorAll('[data-size]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+    if (q('[data-save]')) {
+      readDraft(frame1);
+      if (!draft.title.trim()) { draft.err = 1; openNew(frame1); frame1.querySelector('[data-title]').focus(); return; }
+      const size = draftSize || suggest(draft);
+      S.goals.splice(2, 0, { id: 20 + S.goals.length, t: draft.title.trim(), size, due: D(12, 31), status: 'active', start: TODAY, ws: GawiShell.isPersonal() ? 'personal' : 'household', why: draft.why, now: 'Just started',
+        steps: draft.steps.filter(s => s.t.trim()).map(s => [s.t, D(12, 31), s.kind === 'linked' ? 'Weight' : null, 0]), hist: [[`Goal created, size ${size}`, TODAY]] });
+      draft = null; draftSize = null; GawiShell.close(frame1);
+      if (S.goals.length) { vr.show(GawiShell.isPersonal() ? 'list' : 'household'); PX.toast(`Goal created · ${size}, +${BONUS[size]} XP on finish`, frame1); }
+    }
+  });
+  frame1.addEventListener('change', e => {
+    const c = e.target.closest('[data-tick]'); if (!c) return;
+    const [gid, i] = c.dataset.tick.split(':'); tick(frame1, +gid, +i, c.checked, c);
+  });
+  const sec2 = document.getElementById('gl2');
+  const frame2 = sec2.querySelector('.frame');
+  const pct = dt => ((dt - D(1, 1)) / (D(12, 31) - D(1, 1)) * 100).toFixed(2);
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function timeline() {
+    const gs = S.goals.filter(g => g.ws === 'personal' && ['active', 'done'].includes(g.status));
+    const rows = gs.map(g => {
+      const end = g.status === 'done' ? g.doneOn : g.due, a = +pct(g.start), z = +pct(end), d = stepsDone(g) / g.steps.length;
+      return `<div class="gl-trow"><div class="nm">${g.t}<small>${g.status === 'done' ? `Done ${fmt(g.doneOn)}` : `${stepsDone(g)} of ${g.steps.length} steps · due ${fmt(g.due)}`}</small></div>
+        <div class="gl-lane" role="img" aria-label="${g.t}: ${stepsDone(g)} of ${g.steps.length} steps done">
+          <span class="gl-span" style="left:${a}%;width:${(z - a).toFixed(2)}%"><i style="width:${(d * 100).toFixed(0)}%"></i></span>
+          ${g.steps.map(s => `<span class="gl-dot ${s[3] ? 'on' : ''}" style="left:${pct(s[3] ? s[4] : s[1])}%" title="${s[0]}, ${s[3] ? 'done ' + fmt(s[4]) : 'due ' + fmt(s[1])}"></span>`).join('')}
+          <span class="gl-today" style="left:${pct(TODAY)}%" aria-hidden="true"></span></div></div>`; }).join('');
+    return `<div class="ph"><div><h1>Goals in ${S.year}</h1><p>${gs.length} goals · today is ${fmt(TODAY)}</p></div><a class="btn sm" href="#gl1">${L('flag', 'ic sm')}Back to goals</a></div>
+      <div class="card"><div class="card-h"><div><h3>Timeline</h3><p>Filled dot is a done step, open dot is still to do, amber line is today</p></div></div>
+        <div class="gl-tl"><div class="gl-axis"><span></span><div class="gl-months">${MONTHS.map(m => `<span>${m}</span>`).join('')}</div></div>${rows}</div></div>`;
+  }
+  function paused() {
+    const gs = S.goals.filter(g => ['paused', 'dropped'].includes(g.status));
+    return `<div class="ph"><div><h1>Paused and dropped</h1><p>Nothing here counts against you. Resume a goal whenever it fits again.</p></div></div>
+      <div class="card">${gs.length ? gs.map(g => `<div class="gl-ph"><div class="t"><b>${g.t}</b><small>${g.note} · ${stepsDone(g)} of ${g.steps.length} steps done · ${g.size}</small></div>
+          <span class="badge">${g.status === 'paused' ? 'Paused' : 'Dropped'}</span><button class="btn sm" data-resume="${g.id}">${L('arrow-right', 'ic sm')}Resume</button></div>`).join('')
+        : `<div class="empty"><span class="ei">${L('archive', 'ic lg')}</span><b>Nothing paused or dropped</b><p>When you pause or drop a goal it waits here, with its steps and XP kept.</p></div>`}</div>`;
+  }
+  const vr2 = PX.viewRow(sec2, [{ id: 'timeline', label: 'Timeline' }, { id: 'paused', label: 'Paused and dropped' }], (id, frame) => {
+    frame.innerHTML = GawiShell.html({ active: 'goals', crumb: 'Goals / ' + (id === 'timeline' ? 'Timeline' : 'Paused and dropped'), body: id === 'timeline' ? timeline() : paused() });
+    GawiShell.bind(frame, { rerender: () => vr2.show(vr2.current) });
+  });
+  frame2.addEventListener('click', e => {
+    const b = e.target.closest('[data-resume]'); if (!b) return;
+    const g = byId(b.dataset.resume), was = g.status; g.status = 'active';
+    vr2.show('paused'); PX.toast(`Resumed "${g.t}"`, frame2, { label: 'Undo', onClick: () => { g.status = was; vr2.show('paused'); } });
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

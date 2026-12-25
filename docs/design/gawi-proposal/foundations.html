@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foundations &amp; components · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi design system reference, Direction A (clean with a subtle game layer): light and dark colour tokens with contrast ratios, module and status colours, Geist type scale, spacing, radius and borders, a live shadcn/ui component gallery (buttons, inputs, select, combobox, date picker, tabs, table, dialog, sheet, toast), game atoms (XP badge, Claim, streak, level, confetti) and the never-list.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .fn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px;align-items:stretch}
+  .fn-stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+  .fn-wide{grid-column:1/-1}
+  .fn-spec{display:flex;flex-direction:column;min-width:0}
+  .fn-demo{padding:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;flex:1;min-width:0}
+  .fn-demo.col{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
+  .fn-demo.top{align-items:flex-start}
+  .fn-cap{border-top:1px solid var(--border);padding:10px 18px;display:flex;justify-content:space-between;align-items:baseline;gap:6px 10px;flex-wrap:wrap;font-size:13px}
+  .fn-cap b{font-weight:500}
+  .fn-cap code{font:12px var(--mono);color:var(--mf);background:var(--muted);padding:1px 6px;border-radius:4px}
+  .fn-h4{font-size:15px;margin:28px 0 10px}
+  .fn-h4:first-child{margin-top:0}
+  .fn-note{font-size:12.5px;color:var(--mf);margin:0}
+  /* colour tokens */
+  .fn-th,.fn-tok{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:10px 18px;border-top:1px solid var(--border)}
+  .fn-th{border-top:0;font-size:12.5px;font-weight:500;color:var(--mf);padding-top:4px}
+  .fn-tok .nm b{display:block;font:500 13px var(--mono);letter-spacing:-.01em}
+  .fn-tok .nm small{color:var(--mf);font-size:12.5px;display:block}
+  .fn-cell{display:flex;align-items:center;gap:10px;min-width:0}
+  .fn-tile{width:48px;height:32px;border-radius:6px;border:1px solid var(--border);display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+  .fn-cell .t{min-width:0;display:grid;gap:2px}
+  .fn-cell .hex{font:12.5px var(--mono);color:var(--fg-2)}
+  .fn-ratio{display:inline-flex;gap:6px;align-items:center;font-size:12px;flex-wrap:wrap}
+  .fn-ratio .num{font-size:12px}
+  .fn-ratio .badge{height:20px;font-size:11.5px;padding:0 7px}
+  @media (max-width:720px){
+    .fn-th{display:none}
+    .fn-tok{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .fn-tok .nm{grid-column:1/-1}
+  }
+  .fn-acc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:14px 18px 18px}
+  .fn-acc div{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;font-size:12.5px}
+  .fn-acc i{display:block;height:44px}
+  .fn-acc span{display:block;padding:8px 10px}
+  .fn-acc b{font-weight:500;display:block;font-size:13px}
+  /* type */
+  .fn-ty{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:baseline;padding:14px 18px;border-top:1px solid var(--border)}
+  .fn-ty:first-child{border-top:0}
+  .fn-ty .spec{font:12.5px var(--mono);color:var(--mf)}
+  .fn-ty .spec b{display:block;font:500 13px var(--font);color:var(--fg)}
+  @media (max-width:640px){.fn-ty{grid-template-columns:minmax(0,1fr);gap:4px}}
+  .fn-cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:14px 18px 18px}
+  .fn-cmp>div{border:1px solid var(--border);border-radius:var(--r);padding:12px 14px}
+  .fn-cmp small{display:block;color:var(--mf);font-size:12.5px;margin-bottom:6px}
+  .fn-cmp p{margin:0;display:grid;justify-items:end;font-size:16px;line-height:1.7}
+  @media (max-width:560px){.fn-cmp{grid-template-columns:minmax(0,1fr)}}
+  /* spacing, radius */
+  .fn-sp{display:grid;gap:8px;padding:14px 18px 18px}
+  .fn-sp div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;font:12.5px var(--mono);color:var(--mf)}
+  .fn-sp i{display:block;height:12px;border-radius:3px;background:var(--fg-2)}
+  .fn-rad{display:flex;gap:14px;flex-wrap:wrap;padding:16px 18px 18px}
+  .fn-rad div{display:grid;gap:6px;justify-items:start;font-size:12.5px;color:var(--mf);max-width:120px}
+  .fn-rad i{display:block;width:72px;height:48px;border:1.5px solid var(--fg-2);background:var(--muted)}
+  .fn-rad b{font-weight:500;color:var(--fg);font-size:13px}
+  .fn-bd{display:grid;gap:10px;padding:16px 18px 18px;font-size:13px}
+  .fn-bd div{display:flex;align-items:center;gap:12px}
+  .fn-bd i{display:block;width:88px;height:32px;border-radius:var(--r);flex:none}
+  .fn-bd span{color:var(--mf)}
+  .fn-lay{margin:0;padding:12px 18px 16px 34px;font-size:13.5px;color:var(--fg-2)}
+  .fn-lay li{margin:3px 0}
+  /* component demos */
+  .fn-d{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 45%,var(--input))}
+  .fn-d:hover{background:var(--danger-bg)}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  .fn-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:fn-rot .7s linear infinite}
+  @keyframes fn-rot{to{transform:rotate(360deg)}}
+  .fn-menu{position:static;width:100%;max-width:240px}
+  .fn-panel{border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;font-size:13.5px;color:var(--fg-2);width:100%}
+  .fn-checks{display:grid;gap:10px;width:100%}
+  .fn-checks label{display:flex;gap:10px;align-items:center;font-size:13.5px}
+  .fn-line{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;font-size:13.5px}
+  .fn-bars{display:grid;gap:10px;width:100%}
+  .fn-bars div{display:grid;grid-template-columns:70px minmax(0,1fr) 40px;gap:10px;align-items:center;font-size:12.5px;color:var(--mf)}
+  .fn-bars .num{text-align:right;color:var(--fg-2)}
+  .fn-tbl{width:100%;overflow:hidden}
+  .fn-tw{overflow-x:auto;width:100%}
+  .fn-streak{color:var(--streak)}
+  .fn-lvl{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+  .fn-frame{padding:20px;min-height:380px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-content:start}
+  .fn-btnrow{display:flex;gap:8px;flex-wrap:wrap}
+  .fn-claimrow{display:flex;align-items:center;gap:12px;width:100%;justify-content:space-between}
+  .fn-claimrow .t b{display:block;font-weight:500;font-size:13.5px}
+  .fn-claimrow .t small{color:var(--mf);font-size:12.5px}
+  .fn-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0}
+  .fn-rules>div{padding:16px 18px}
+  .fn-rules>div+div{border-left:1px solid var(--border)}
+  @media (max-width:700px){.fn-rules>div+div{border-left:0;border-top:1px solid var(--border)}}
+  .fn-rules h4{margin:0 0 8px;font-size:14px}
+  .fn-rules ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px;color:var(--fg-2)}
+  .fn-rules li{display:flex;gap:8px;align-items:flex-start}
+  .fn-rules li .ic{margin-top:3px;flex:none}
+  .fn-rules .no .ic{color:var(--danger)}
+  .fn-rules .yes .ic{color:var(--ok)}
+  .fn-sh{position:absolute;inset:auto 0 0 0}
+</style>
+</head>
+<body data-page="foundations" data-notype="1">
+
+<section class="px-intro">
+  <h2>Foundations &amp; components</h2>
+  <p>The design system behind every Gawi screen, in the shadcn/ui and Resend style: zinc neutrals, one-pixel borders, small radius, Geist. Colour appears only when it means something. Everything below is live, so you can click, type and flip Theme in the top bar to see light and dark. The component names under each example are the shadcn/ui parts to use when building.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#fn-colour">Colour</a><a href="#fn-type">Type</a><a href="#fn-space">Spacing, radius, borders</a><a href="#fn-comp">Components</a><a href="#fn-over">Overlays and game atoms</a><a href="#fn-rules">Rules</a></nav>
+
+<section class="cmp" id="fn-colour">
+  <h3>Colour</h3>
+  <p class="lead">Light and dark are equal themes: the same token names, swapped values. Contrast is measured against each theme's own <code>--bg</code> with the same function the accent picker uses. Colour carries meaning only, so module colours and amber appear in bars, icons and badges, while text stays neutral.</p>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="fn-stack" id="fn-colour-body"></div></div></div>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Neutrals do the work: white and near-black surfaces, one-pixel zinc borders, no tinted backgrounds. A screen that is mostly neutral lets the few coloured things stand out.</li>
+      <li>The table is honest about contrast. Muted text, warning and danger pass 4.5:1 and may be used as text. The module colours and XP amber only reach about 3:1 or less on white, so they are for bars, icons and fills, never for small text.</li>
+      <li>Amber always means XP. The streak flame is orange, and nothing else uses either colour.</li>
+      <li>The accent belongs to the person: five presets plus a custom pick in Settings, with a text-contrast check built in.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Tokens live once in <code>apps/web/app/globals.css</code> as CSS variables on <code>:root</code> and <code>.dark</code>, mapped into Tailwind v4 with <code>@theme inline</code>. Use <code>bg-background</code>, <code>text-muted-foreground</code>, <code>border-border</code>, never raw hex.</li>
+      <li>Theme with <code>next-themes</code> (<code>attribute="class"</code>, <code>defaultTheme="system"</code>). Accent is written to <code>--accent</code> and <code>--on-accent</code> from the user's saved preference.</li>
+      <li>Add module colours as <code>--module-water</code> and friends so charts, progress bars and icons share one source.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fn-type">
+  <h3>Type</h3>
+  <p class="lead">One family. Geist for words, Geist Mono for every figure, so amounts, counts and times line up in columns. Weights stay at 400, 500 and 600, and text is sentence case.</p>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="fn-stack" id="fn-type-body"></div></div></div>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>A short scale with real jumps (24, 18, 14.5, 14, 13.5, 12.5) keeps hierarchy obvious without needing colour or caps.</li>
+      <li>Figures use Geist Mono with tabular numbers, so a column of pesos right-aligns on the decimal point and changing values never make a layout jump.</li>
+      <li>Body copy stays at 14px with a 1.5 line height and lines under 70 characters. On phones inputs are 16px so the browser never zooms in.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>next/font/google</code> with <code>Geist</code> and <code>Geist_Mono</code>, exposed as <code>--font-sans</code> and <code>--font-mono</code> and set in <code>@theme</code>.</li>
+      <li>One <code>.num</code> utility: <code>font-mono tabular-nums tracking-tight</code>. A <code>&lt;Money&gt;</code> component formats centavos with <code>Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })</code>.</li>
+      <li>Headings through a small <code>Heading</code> component with the three sizes above, not ad hoc classes.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fn-space">
+  <h3>Spacing, radius and borders</h3>
+  <p class="lead">A 4px base. Related things sit close together, and groups are separated by space before any border is added.</p>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="fn-grid">
+    <section class="card"><div class="card-h"><div><h3>Spacing scale</h3><p>4px base. Gaps and padding use these only.</p></div></div>
+      <div class="fn-sp" id="fn-sp"></div></section>
+    <section class="card"><div class="card-h"><div><h3>Radius</h3><p>Small and consistent. Bigger surfaces get bigger corners.</p></div></div>
+      <div class="fn-rad">
+        <div><i style="border-radius:4px"></i><b>4px</b>Checkbox</div>
+        <div><i style="border-radius:6px"></i><b>6px</b>Menu item, segment</div>
+        <div><i style="border-radius:var(--r)"></i><b>8px</b>Button, input</div>
+        <div><i style="border-radius:var(--r-lg)"></i><b>12px</b>Card, dialog</div>
+        <div><i style="border-radius:999px"></i><b>Full</b>Badge, switch, avatar</div>
+      </div></section>
+    <section class="card"><div class="card-h"><div><h3>Borders, focus and shadow</h3><p>Borders define structure. Shadows only lift overlays.</p></div></div>
+      <div class="fn-bd">
+        <div><i style="border:1px solid var(--border)"></i><span><b style="color:var(--fg);font-weight:500">1px --border</b> cards, rows, tables</span></div>
+        <div><i style="border:1px solid var(--input)"></i><span><b style="color:var(--fg);font-weight:500">1px --input</b> buttons and fields</span></div>
+        <div><i style="outline:2px solid var(--ring);outline-offset:2px;margin:2px"></i><span><b style="color:var(--fg);font-weight:500">2px --ring</b> focus, 2px offset</span></div>
+        <div><i style="box-shadow:var(--sh);border:1px solid var(--border)"></i><span><b style="color:var(--fg);font-weight:500">--sh</b> a hairline under cards</span></div>
+        <div><i style="box-shadow:var(--sh-pop);border:1px solid var(--border)"></i><span><b style="color:var(--fg);font-weight:500">--sh-pop</b> dialogs, menus, toasts</span></div>
+      </div></section>
+    <section class="card"><div class="card-h"><div><h3>Layout and targets</h3><p>The shell every screen shares.</p></div></div>
+      <ul class="fn-lay"><li>Sidebar 236px, top bar 54px, content max 1180px.</li><li>Gutters 28px on desktop, 14px on phone.</li><li>Cards are 12px apart on phone, 16px on desktop.</li><li>Phone: inputs 42px, tab bar items 46px, buttons at least 36px with 44px hit areas around icons.</li><li>Dialogs become bottom sheets on phone. Tables become card lists.</li></ul></section>
+  </div></div></div>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Two radii cover almost everything: 8px for things you press, 12px for things that hold other things. That is the shadcn rhythm and it reads as calm.</li>
+      <li>Shadows are reserved for floating layers, so a glance tells you what is on top.</li>
+      <li>The focus ring is the same two-pixel line everywhere, so keyboard users learn it once.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Set <code>--radius: 0.5rem</code> in <code>globals.css</code> and let shadcn derive <code>rounded-md</code> and <code>rounded-lg</code>. Use Tailwind's 4px spacing scale and avoid arbitrary values like <code>p-[13px]</code>.</li>
+      <li>Page shell is the shadcn <code>Sidebar</code> block (<code>SidebarProvider</code>, <code>SidebarInset</code>) with a sticky <code>header</code>.</li>
+      <li>Add <code>focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2</code> through the shared <code>cn()</code> base of each primitive.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fn-comp">
+  <h3>Components</h3>
+  <p class="lead">Live examples. Select, institution and date pickers are real Radix, cmdk and react-day-picker. Click, tick, tab and type in any of them. Press a plain button to see a toast. The name under each is the shadcn/ui component to build it from.</p>
+  <div class="cmp-grid"><div class="cmp-col pro"><div id="fn-comp-body"></div></div></div>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Every control has the same height rhythm: 36px by default, 30px small, 42px on phone, so rows of mixed controls line up.</li>
+      <li>One primary button per view. Everything else is outline or ghost, so the main action is never a guess.</li>
+      <li>Status is never colour alone: badges carry words, alerts carry an icon and a sentence.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Install with <code>npx shadcn@latest add button badge input select checkbox switch toggle-group tabs progress card table skeleton alert dropdown-menu dialog alert-dialog sheet sonner command popover calendar</code>. They live in <code>components/ui</code>, and feature components go in <code>components/&lt;feature&gt;</code>.</li>
+      <li>Institution combobox is <code>Popover</code> + <code>Command</code>. Date picker is <code>Popover</code> + <code>Calendar</code> (react-day-picker). Forms use <code>Form</code> with react-hook-form and zod.</li>
+      <li>Add a <code>destructive</code> variant to Button through <code>cva</code> and reuse it in every confirm dialog.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fn-over">
+  <h3>Overlays, feedback and game atoms</h3>
+  <p class="lead">Things to try: open the <b>Dialog</b> and <b>Sheet</b>, open the <b>Menu</b>, fire a <b>Toast</b>, then log water for a floating <b>+5 XP</b>, and trigger the confetti. On a phone the dialog turns into a bottom sheet.</p>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame fn-frame" id="fn-frame"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The game layer is a handful of small atoms: an XP badge, a streak flame, a level chip, a goal step checkbox. They sit next to content and never cover it.</li>
+      <li>Gawi never assigns quests or challenges. XP comes only from goals you set and is added quietly. Confetti is brief and only for finishing a goal or levelling up.</li>
+      <li>Toasts confirm and offer Undo instead of asking "are you sure?". Dialogs are for things that cannot be undone.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>Dialog</code> and <code>AlertDialog</code> for confirms, <code>Sheet</code> (side="bottom" on phones) via a <code>useIsMobile()</code> switch, <code>DropdownMenu</code>, and Sonner for toasts mounted once in the root layout.</li>
+      <li><code>canvas-confetti</code> with <code>shapes: ['square','circle']</code>, <code>disableForReducedMotion: true</code>, gated by the user's Celebrations setting. The floating number is a 1-second CSS <code>transform</code> and <code>opacity</code> animation.</li>
+      <li>XP is awarded only by the API response (<code>xpAwarded</code>). The UI never adds XP by itself.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="fn-rules">
+  <h3>Rules</h3>
+  <p class="lead">What every screen in Gawi follows. If a design needs to break one, it is the design that changes.</p>
+  <div class="cmp-grid"><div class="cmp-col pro">
+    <section class="card"><div class="fn-rules">
+      <div class="no"><h4>Never</h4><ul>
+        </ul></div>
+      <div class="yes"><h4>Always</h4><ul></ul></div>
+    </div></section>
+  </div></div>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Gradients, purple, glass panels, sparkles and emoji are the look of a generic app. Gawi should look like a precise tool you trust with your money and your days.</li>
+      <li>Icons label things (a module, an action). They are never added to a card just to fill it.</li>
+      <li>The game never pushes you toward risk or guilt: money is not gamified beyond a small XP for logging, there is no paid randomness, and no shame when you miss a day.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Enforce with Tailwind lint: ban <code>bg-gradient-*</code>, <code>backdrop-blur-*</code> and any <code>violet</code>, <code>purple</code>, <code>indigo</code> colour class in <code>eslint-plugin-tailwindcss</code> config.</li>
+      <li>Icons only from <code>lucide-react</code>, imported by name. The icon set has no sparkles or stars in use.</li>
+      <li>Add the checklist to the pull request template: tokens only, both themes checked, reduced motion respected, no new colour for decoration.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L, bar } = GawiShell;
+  const $ = id => document.getElementById(id);
+
+  /* ---------- colour ---------- */
+  // Values copied from clean.css so both themes show at once. [token, label, role, light, dark, kind, against]
+  const SURF = [
+    ['--bg', 'Background', 'Page, dialogs, inputs', '#FFFFFF', '#0A0A0A'],
+    ['--side', 'Sidebar', 'Sidebar and side panels', '#FAFAFA', '#0D0D0E'],
+    ['--card', 'Card', 'Cards and popovers', '#FFFFFF', '#111112'],
+    ['--muted', 'Muted fill', 'Segments, skeletons, tags', '#F4F4F5', '#18181B'],
+    ['--hover', 'Hover', 'Row and button hover', '#F4F4F5', '#1A1A1D'],
+    ['--border', 'Border', 'Dividers and card edges', '#E4E4E7', '#232326'],
+    ['--input', 'Input border', 'Buttons and fields', '#E4E4E7', '#2A2A2E'],
+    ['--ring', 'Focus ring', 'Keyboard focus', '#A1A1AA', '#52525B'],
+  ];
+  const TEXT = [
+    ['--fg', 'Text', 'Headings and body', '#09090B', '#FAFAFA'],
+    ['--fg-2', 'Secondary text', 'Descriptions, table cells', '#3F3F46', '#D4D4D8'],
+    ['--mf', 'Muted text', 'Hints, captions, labels', '#71717A', '#A1A1AA'],
+    ['--faint', 'Faint', 'Placeholders only', '#A1A1AA', '#71717A'],
+    ['--primary', 'Primary', 'Primary button fill', '#18181B', '#FAFAFA'],
+  ];
+  const STATUS = [
+    ['--ok', 'Success', 'Paid, done, on track', '#16A34A', '#4ADE80', '--ok-bg', '#F0FDF4', '#0B2414'],
+    ['--warn', 'Warning', 'Due soon, XP badge text', '#B45309', '#FBBF24', '--warn-bg', '#FFFBEB', '#2A1E06'],
+    ['--danger', 'Danger', 'Errors, delete', '#DC2626', '#F87171', '--danger-bg', '#FEF2F2', '#2A0F0F'],
+  ];
+  const GAME = [
+    ['--xp', 'XP amber', 'XP fills and XP badges', '#F59E0B', '#FBBF24'],
+    ['--streak', 'Streak', 'Streak flame', '#EA580C', '#FB923C'],
+  ];
+  const MOD = [
+    ['--d-water', 'Water', '#0891B2', '#22D3EE'], ['--d-food', 'Food', '#EA580C', '#FB923C'], ['--d-money', 'Money', '#059669', '#34D399'],
+    ['--d-sleep', 'Sleep', '#2563EB', '#60A5FA'], ['--d-habit', 'Habits', '#16A34A', '#4ADE80'], ['--d-task', 'Tasks', '#CA8A04', '#FACC15'],
+  ];
+  const BG = { light: '#FFFFFF', dark: '#0A0A0A' };
+  const verdict = r => r >= 4.5 ? '<span class="badge ok">Text AA</span>' : r >= 3 ? '<span class="badge warn">Icons and bars</span>' : '<span class="badge">Fill only</span>';
+  const ratio = (hex, theme, bg) => { const r = PX.contrast(hex, bg || BG[theme]); return `<span class="fn-ratio"><span class="num">${r.toFixed(1)}:1</span>${verdict(r)}</span>`; };
+  const surfCell = hex => `<div class="fn-cell"><span class="fn-tile" style="background:${hex}"></span><span class="t"><span class="hex">${hex}</span></span></div>`;
+  const textCell = (hex, th, extra = '') => `<div class="fn-cell"><span class="fn-tile" style="background:${BG[th]};color:${hex}">Aa</span><span class="t"><span class="hex">${hex}</span>${ratio(hex, th)}${extra}</span></div>`;
+  const head = `<div class="fn-th"><span>Token</span><span>Light</span><span>Dark</span></div>`;
+  const nm = (t, l, r) => `<div class="nm"><b>${t}</b><small>${l}. ${r}</small></div>`;
+  const tokCard = (title, desc, rows) => `<section class="card"><div class="card-h"><div><h3>${title}</h3><p>${desc}</p></div></div><div style="padding-top:8px">${head}${rows}</div></section>`;
+
+  const surfRows = SURF.map(([t, l, r, a, b]) => `<div class="fn-tok">${nm(t, l, r)}${surfCell(a)}${surfCell(b)}</div>`).join('');
+  const textRows = TEXT.map(([t, l, r, a, b]) => `<div class="fn-tok">${nm(t, l, r)}${textCell(a, 'light')}${textCell(b, 'dark')}</div>`).join('') +
+    `<div class="fn-tok">${nm('--on-primary', 'Text on primary', 'Label inside the primary button')}${[['#FAFAFA', '#18181B'], ['#09090B', '#FAFAFA']].map(([fg, bgc]) => `<div class="fn-cell"><span class="fn-tile" style="background:${bgc};color:${fg}">Aa</span><span class="t"><span class="hex">${fg}</span>${ratio(fg, '', bgc)}</span></div>`).join('')}</div>`;
+  const statusRows = STATUS.map(([t, l, r, a, b, bt, ba, bb]) => `<div class="fn-tok">${nm(t, l, r)}${textCell(a, 'light', `<span class="muted" style="font-size:12px">on <span class="mono">${bt}</span> ${PX.contrast(a, ba).toFixed(1)}:1</span>`)}${textCell(b, 'dark', `<span class="muted" style="font-size:12px">on <span class="mono">${bt}</span> ${PX.contrast(b, bb).toFixed(1)}:1</span>`)}</div>`).join('');
+  const gameRows = GAME.map(([t, l, r, a, b]) => `<div class="fn-tok">${nm(t, l, r)}${textCell(a, 'light')}${textCell(b, 'dark')}</div>`).join('') +
+    `<div class="fn-tok">${nm('XP badge text', 'Warning on its tint', 'How amber text is written: --warn on --warn-bg')}<div class="fn-cell"><span class="badge xp">${L('zap', 'ic sm')}+10 XP</span><span class="t"><span class="hex">${PX.contrast('#B45309', '#FFFBEB').toFixed(1)}:1</span></span></div><div class="fn-cell"><span class="fn-tile" style="background:#2A1E06;color:#FBBF24;font-size:12px">+10</span><span class="t"><span class="hex">${PX.contrast('#FBBF24', '#2A1E06').toFixed(1)}:1</span></span></div></div>`;
+  const modRows = MOD.map(([t, l, a, b]) => `<div class="fn-tok">${nm(t, l + ' module', 'Bars, icons, chart series')}${textCell(a, 'light')}${textCell(b, 'dark')}</div>`).join('');
+  const acc = PX.accents.map(a => { const w = PX.contrast(a.hex, '#FFFFFF'), k = PX.contrast(a.hex, '#2A1B12'), onW = w >= 3 || w >= k; return `<div><i style="background:${a.hex}"></i><span><b>${a.name}</b><span class="mono muted">${a.hex}</span><br><span class="muted">${onW ? 'White' : 'Dark'} text ${Math.max(w, k).toFixed(1)}:1</span></span></div>`; }).join('');
+  $('fn-colour-body').innerHTML =
+    tokCard('Surfaces and lines', 'Tiles are the actual fill. No ratio, because nothing is read on them directly.', surfRows) +
+    tokCard('Text and primary', 'Ratio is against the theme background. Body text needs 4.5:1.', textRows) +
+    tokCard('Status', 'Always paired with words or an icon, never colour alone. The small line shows contrast on its own tint.', statusRows) +
+    tokCard('XP amber and streak', 'Amber means XP and nothing else.', gameRows) +
+    tokCard('Module colours', 'Each tracker area has one colour for its progress bar, chart and icon. Text beside them stays neutral.', modRows) +
+    `<section class="card"><div class="card-h"><div><h3>Accent</h3><p>Chosen by the person in Settings. Default Ember. Used for links, selection and confetti. Text on it is picked automatically for contrast.</p></div><a class="btn sm" href="settings.html">Open Settings</a></div><div class="fn-acc">${acc}</div></section>`;
+
+  /* ---------- type ---------- */
+  const ty = (sample, name, spec) => `<div class="fn-ty"><div>${sample}</div><div class="spec"><b>${name}</b>${spec}</div></div>`;
+  $('fn-type-body').innerHTML =
+    `<section class="card"><div class="card-h"><div><h3>Scale</h3><p>Geist, regular 400, medium 500, semibold 600. Letter spacing tightens as size grows.</p></div></div><div style="padding-top:8px">
+      ${ty('<span style="font-size:24px;font-weight:600;letter-spacing:-.015em;line-height:1.2">Good afternoon, Mika</span>', 'Page title', '24 / 1.2 · 600 · -0.015em')}
+      ${ty('<span style="font-size:18px;font-weight:600;letter-spacing:-.015em">Game &amp; celebrations</span>', 'Section heading', '18 / 1.3 · 600')}
+      ${ty('<span style="font-size:14.5px;font-weight:600;letter-spacing:-.015em">Today&rsquo;s goals</span>', 'Card title', '14.5 / 1.3 · 600')}
+      ${ty('<span style="font-size:14px">Drink 3 L of water. Your day and streaks reset at midnight in Manila.</span>', 'Body', '14 / 1.5 · 400')}
+      ${ty('<span style="font-size:13.5px;font-weight:500">Add reminders to Google Calendar</span>', 'Label and row title', '13.5 / 1.4 · 500')}
+      ${ty('<span style="font-size:12.5px;color:var(--mf)">Last synced today at 2:14 PM. Tokens are stored encrypted.</span>', 'Small and help text', '12.5 / 1.4 · 400 · --mf')}
+    </div></section>
+    <section class="card"><div class="card-h"><div><h3>Figures</h3><p>Geist Mono with tabular numbers. Every amount, count, time and percentage uses it.</p></div></div><div style="padding-top:8px">
+      ${ty('<span class="num" style="font-size:24px;font-weight:600">₱18,240.50</span>', 'Large figure', 'Mono · 24 · 600 · tabular')}
+      ${ty('<span class="num" style="font-size:14px">2,250 / 3,000 ml &nbsp; 7h 30m &nbsp; 1,240 kcal &nbsp; 340 / 500 XP</span>', 'Inline figure', 'Mono · 14 · 400')}
+      <div class="fn-cmp"><div><small>Geist Mono, tabular: decimals line up</small><p class="num"><span>₱1,250.00</span><span>₱18,240.50</span><span>₱488.50</span><span>₱2,193.50</span></p></div>
+      <div><small>Proportional figures: they drift</small><p style="font-feature-settings:'tnum' 0;font-variant-numeric:proportional-nums"><span>₱1,250.00</span><span>₱18,240.50</span><span>₱488.50</span><span>₱2,193.50</span></p></div></div>
+    </div></section>`;
+
+  /* ---------- spacing ---------- */
+  $('fn-sp').innerHTML = [4, 8, 12, 16, 24, 32, 48].map(n => `<div><span>${n}</span><i style="width:${n * 3}px"></i></div>`).join('');
+
+  /* ---------- components ---------- */
+  const spec = (title, name, demo, o = {}) => `<section class="card fn-spec ${o.cls || ''}"><div class="card-h"><div><h3>${title}</h3></div></div><div class="fn-demo ${o.d || ''}">${demo}</div><div class="fn-cap"><b>${o.cap || title}</b><code>${name}</code></div></section>`;
+  const grp = (t, inner) => `<h4 class="fn-h4">${t}</h4><div class="fn-grid">${inner}</div>`;
+  const peso = c => PX.peso(c);
+
+  const actions = [
+    spec('Button variants', 'Button', `<button class="btn primary">Save changes</button><button class="btn">Cancel</button><button class="btn ghost">Skip</button><button class="btn fn-d">Delete</button><button class="btn xp">+20 XP</button>`, { cap: 'Primary, outline, ghost, destructive, XP' }),
+    spec('Button sizes and states', 'Button', `<button class="btn primary sm">Small</button><button class="btn primary">Default</button><button class="btn icon" aria-label="Add entry">${L('plus')}</button><button class="btn" disabled>Disabled</button><button class="btn primary" data-fn="load">Save changes</button>`, { cap: 'Sizes, disabled, loading (press Save)' }),
+    spec('Badge', 'Badge', `<span class="badge">Draft</span><span class="badge ok">${L('check', 'ic sm')}Paid</span><span class="badge warn">Due in 3 days</span><span class="badge xp">${L('zap', 'ic sm')}+10 XP</span><span class="badge solid">Owner</span>`, { cap: 'Neutral, success, warning, XP, solid' }),
+    spec('Toggle group', 'ToggleGroup', `<div class="seg" role="group" aria-label="Mood">${['Rough', 'Low', 'Okay', 'Good', 'Great'].map((m, i) => `<button aria-pressed="${i === 3}">${m}</button>`).join('')}</div>`, { cap: 'Segmented single choice' }),
+    spec('Tabs', 'Tabs', `<div style="width:100%"><div class="tabs" role="tablist" data-fn="tabs"><button role="tab" aria-selected="true" data-p="Every bill and loan due in the next 14 days.">Upcoming</button><button role="tab" aria-selected="false" data-p="Bills you already marked paid this month.">Paid</button><button role="tab" aria-selected="false" data-p="Loans and person-to-person debts.">Loans</button></div><div class="fn-panel" role="tabpanel">Every bill and loan due in the next 14 days.</div></div>`, { cap: 'Underlined by fill, content swaps' }),
+    spec('Progress', 'Progress', `<div class="fn-bars"><div><span>Water</span>${bar(75, 'var(--d-water)')}<span class="num">75%</span></div><div><span>Calories</span>${bar(69, 'var(--d-food)')}<span class="num">69%</span></div><div><span>Budget</span>${bar(33, 'var(--d-money)')}<span class="num">33%</span></div><div><span>XP</span>${bar(68, 'var(--xp)')}<span class="num">68%</span></div></div>`, { cap: 'Module colour per bar, 6px, rounded' }),
+  ];
+  const forms = [
+    spec('Input and field', 'Input, Label', `<div class="field" style="width:100%;margin:0"><label for="fn-i1">Account name</label><input id="fn-i1" class="input" value="GCash Mika"><span class="help">Shown in transactions and reports.</span></div>`, { cap: 'Label above, help below' }),
+    spec('Input states', 'Input', `<div style="display:grid;gap:12px;width:100%"><div class="field" style="margin:0"><label for="fn-i2">Amount</label><input id="fn-i2" class="input num" value="12,50x" aria-invalid="true"><span class="err">Enter an amount like 1,250.00.</span></div><div class="field" style="margin:0"><label for="fn-i3">Email</label><input id="fn-i3" class="input" value="mika@example.com" disabled></div></div>`, { cap: 'Error with fix, disabled' }),
+    spec('Search input and textarea', 'Input, Textarea', `<div style="display:grid;gap:12px;width:100%"><div class="input">${L('search')}<input placeholder="Search entries" aria-label="Search entries"><kbd>⌘K</kbd></div><textarea class="input" aria-label="Note" placeholder="Write a note"></textarea></div>`, { cap: 'Leading icon with shortcut hint' }),
+    spec('Select', 'Select (Radix)', `<div class="field" style="width:100%;margin:0"><label>Category</label><select class="input" aria-label="Category"><option>Food</option><option>Transport</option><option>Bills and utilities</option><option>Health</option></select></div>`, { cap: 'Native select upgrades to Radix' }),
+    spec('Institution combobox', 'Popover + Command', `<div class="field" style="width:100%;margin:0"><label>Bank or e-wallet</label><div data-mx="institution"></div><span class="help">Type to search. Monograms, not logos.</span></div>`, { cap: 'Searchable, grouped, with Other' }),
+    spec('Date picker', 'Popover + Calendar', `<div class="field" style="width:100%;margin:0"><label>Due date</label><div data-mx="date" data-value="2026-12-25"></div></div>`, { cap: 'react-day-picker in a popover' }),
+    spec('Checkbox', 'Checkbox', `<div class="fn-checks"><label><input type="checkbox" class="check" checked>Send Q4 report to Ana</label><label><input type="checkbox" class="check">Buy groceries for the week</label><label><input type="checkbox" class="check" disabled>Archived task</label></div>`, { cap: '16px box, 4px radius' }),
+    spec('Switch', 'Switch', `<div class="fn-checks"><label class="fn-line"><span>Celebrations</span><input type="checkbox" class="switch" role="switch" checked aria-label="Celebrations"></label><label class="fn-line"><span>Quiet hours</span><input type="checkbox" class="switch" role="switch" aria-label="Quiet hours"></label><label class="fn-line"><span>Reduced motion (locked)</span><input type="checkbox" class="switch" role="switch" checked disabled aria-label="Reduced motion"></label></div>`, { cap: 'On saves instantly, no Save button' }),
+  ];
+  const data = [
+    spec('Card', 'Card', `<div class="card" style="width:100%"><div class="card-h"><div><h3>Spent this month</h3><p>Household</p></div><span class="badge">Dec</span></div><div class="card-b"><div class="num" style="font-size:24px;font-weight:600">${peso(1824050)}</div><div style="margin-top:10px">${bar(61, 'var(--d-money)')}</div></div></div>`, { cap: 'Header, body, optional footer' }),
+    spec('Table', 'Table', `<div class="fn-tw"><table class="tbl"><thead><tr><th>Date</th><th>Merchant</th><th>Category</th><th class="r">Amount</th></tr></thead><tbody>${[['Dec 24', 'Puregold', 'Food', 342075], ['Dec 22', 'PLDT', 'Bills', 169900], ['Dec 20', 'Maynilad', 'Bills', 48850]].map(([d, m, c, a]) => `<tr><td class="muted">${d}</td><td>${m}</td><td><span class="badge">${c}</span></td><td class="r num">${peso(a)}</td></tr>`).join('')}</tbody></table></div>`, { cap: 'Text left, numbers right. Phone: card list', d: 'col', cls: 'fn-wide' }),
+    spec('List rows', 'Item / plain rows', `<div class="card" style="width:100%">${[['ME', 'Meralco', 'Due Sun, Dec 28', 'Mark paid'], ['PI', 'Pag-IBIG salary loan', 'Jan 5 · payment 8 of 24', '']].map(([m, a, b, c]) => `<div class="row"><span class="mono-chip">${m}</span><div style="flex:1;min-width:0"><b style="font-weight:500">${a}</b><br><small class="muted">${b}</small></div>${c ? `<button class="btn sm">${c}</button>` : `<b class="num" style="font-weight:500">${peso(219350)}</b>`}</div>`).join('')}</div>`, { cap: 'Monogram, two lines, one action' }),
+    spec('Empty state', 'Empty (custom)', `<div class="empty" style="width:100%;padding:24px 12px"><div class="ei">${L('target', 'ic lg')}</div><b>No trackers yet</b><span>Add water, sleep or a habit and your first entry shows up here.</span><button class="btn primary" style="margin-top:6px">Add a tracker</button></div>`, { cap: 'Says why, offers the next step' }),
+    spec('Skeleton', 'Skeleton', `<div class="card" style="width:100%;padding:16px;display:grid;gap:12px"><div class="sk" style="width:40%;height:14px"></div><div class="sk" style="height:26px;width:60%"></div><div class="sk" style="height:6px"></div><div class="sk" style="width:80%;height:14px"></div></div>`, { cap: 'Same shape as the loaded card' }),
+    spec('Alert', 'Alert', `<div style="display:grid;gap:8px;width:100%"><div class="alert">${L('circle-dashed')}<span>Quick log reads English and Taglish.</span></div><div class="alert ok">${L('circle-check')}<span>Meralco marked paid.</span></div><div class="alert warn">${L('circle-dashed')}<span>Food budget is 90% used.</span></div><div class="alert err">${L('x')}<span>Could not save. Check your connection and try again.</span></div></div>`, { cap: 'Info, success, warning, error' }),
+    spec('Menu', 'DropdownMenu', `<div class="menu fn-menu" role="menu" data-fn="menu"><div class="lbl">Paolo Reyes</div><button class="mi" role="menuitem">${L('user', 'ic sm')}Change role</button><button class="mi" role="menuitem">${L('clock', 'ic sm')}View activity</button><hr><button class="mi danger" role="menuitem">${L('x', 'ic sm')}Remove from Household</button></div>`, { cap: 'Label, items, divider, destructive last' }),
+  ];
+  $('fn-comp-body').innerHTML = grp('Actions and choices', actions.join('')) + grp('Forms', forms.join('')) + grp('Data and feedback', data.join(''));
+
+  /* ---------- overlays + game atoms (inside one frame) ---------- */
+  const frame = $('fn-frame');
+  frame.innerHTML = `
+    <section class="card"><div class="card-h"><div><h3>Overlays and feedback</h3><p>Open each one. Press Escape or Close to dismiss.</p></div></div>
+      <div class="card-b"><div class="fn-btnrow">
+        <button class="btn" data-fo="dialog">Dialog</button><button class="btn" data-fo="confirm">Confirm dialog</button><button class="btn" data-fo="sheet">Sheet</button><button class="btn" data-fo="menu" aria-haspopup="menu" aria-expanded="false">Menu</button><button class="btn" data-fo="toast">Toast</button><button class="btn" data-fo="undo">Toast with Undo</button></div></div>
+      <div class="fn-cap"><b>Dialog, Sheet, Toast</b><code>Dialog · AlertDialog · Sheet · Sonner</code></div></section>
+    <section class="card"><div class="card-h"><div><h3>Game atoms</h3><p>Small and quiet. Money is never gamified beyond XP for logging.</p></div></div>
+      <div class="card-b" style="display:grid;gap:14px">
+        <div class="fn-btnrow" style="align-items:center"><span class="badge xp">${L('zap', 'ic sm')}+10 XP</span><span class="badge fn-streak">${L('flame', 'ic sm')}12-day streak</span><span class="badge fn-lvl">Lv 7</span><span class="hud-chip">${L('flame', 'ic sm')}<b class="num">12</b><span class="sep"></span><b>Lv 7</b><span class="mini">${bar(68, 'var(--xp)')}</span></span></div>
+        <div class="fn-claimrow card" style="padding:12px 14px" id="fn-claim"><label class="t" style="display:flex;gap:10px;align-items:center"><input type="checkbox" class="check" data-fo="step"><span><b>Year goal step: reach 85 kg</b><small class="num">Big goal · +20 XP per step, +750 when done</small></span></label><span class="badge">Big</span></div>
+        <div class="fn-btnrow"><button class="btn sm" data-fo="float">${L('plus', 'ic sm')}250 ml water</button><button class="btn sm" data-fo="goal">Goal reached</button><button class="btn sm" data-fo="level">Level up</button></div>
+      </div>
+      <div class="fn-cap"><b>XP badge, goal step, streak, level chip, float, confetti</b><code>Badge · Button · canvas-confetti</code></div></section>`;
+  GawiShell.bind(frame, {});
+  const T = (m, a) => PX.toast(m, frame, a);
+
+  /* ---------- behaviour ---------- */
+  const comp = $('fn-comp-body');
+  document.addEventListener('click', e => {
+    const f = e.target.closest('[data-fo]');
+    if (f && frame.contains(f)) {
+      const k = f.dataset.fo;
+      if (k === 'dialog') return void GawiShell.dialog(frame, { title: 'Edit entry', desc: 'Change this water entry. It updates today\'s total.', body: `<div class="field"><label for="fn-d1">Amount (ml)</label><input id="fn-d1" class="input num" value="500"></div><div class="field" style="margin-bottom:0"><label for="fn-d2">Note</label><input id="fn-d2" class="input" placeholder="Optional"></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-fo="save">Save changes</button>` });
+      if (k === 'save') { GawiShell.close(frame); return T('Entry saved'); }
+      if (k === 'confirm') return void GawiShell.dialog(frame, { title: 'Delete this entry?', desc: 'It is removed from today\'s total and your history.', body: `<p style="margin:0;font-size:13.5px">500 ml at 2:14 PM will be deleted. You can undo for a few seconds.</p>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn fn-d" data-fo="del" style="background:var(--danger);color:var(--bg);border-color:var(--danger)">Delete entry</button>` });
+      if (k === 'del') { GawiShell.close(frame); return T('Entry deleted', { label: 'Undo', onClick: () => T('Entry restored') }); }
+      if (k === 'sheet') { GawiShell.close(frame); const w = document.createElement('div'); w.dataset.ov = '1'; w.className = 'sheet-bg'; w.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Filters"><div class="grab"></div><header><h4>Filters</h4><button class="btn ghost icon sm" data-x="close" aria-label="Close">${L('x')}</button></header><div style="padding:12px 0"><div class="field"><label>Category</label><div class="seg" role="group" aria-label="Category"><button aria-pressed="true">All</button><button aria-pressed="false">Food</button><button aria-pressed="false">Bills</button></div></div><label class="fn-line"><span>Only unpaid</span><input type="checkbox" class="switch" role="switch" aria-label="Only unpaid"></label></div><footer><button class="btn" data-x="close">Reset</button><button class="btn primary" data-x="close">Show 12 results</button></footer></div>`; frame.append(w); return; }
+      if (k === 'menu') return void GawiShell.menu(frame, f, `<div class="lbl">Mika Santos</div><button class="mi" data-fo="mi">${L('settings', 'ic sm')}Settings</button><button class="mi" data-fo="mi">${L('trophy', 'ic sm')}Progress</button><hr><button class="mi danger" data-fo="mi">${L('log-out', 'ic sm')}Sign out</button>`, 200);
+      if (k === 'mi') { GawiShell.close(frame); return T(`${f.textContent.trim()} selected`); }
+      if (k === 'toast') return T('Water +250 ml');
+      if (k === 'undo') return T('Water +250 ml', { label: 'Undo', onClick: () => T('Undone') });
+      if (k === 'step') { if (f.checked) { GawiShell.float(frame, f, '+20 XP'); T('Step done · +20 XP'); } else T('Step unticked · XP taken back'); return; }
+      if (k === 'step-old') { GawiShell.float(frame, f, '+50 XP'); const row = $('fn-claim'); setTimeout(() => { f.outerHTML = `<span class="badge ok">${L('check', 'ic sm')}Reward claimed</span>`; row.querySelector('small').textContent = 'Reward claimed'; }, 350); return; }
+      if (k === 'float') return void GawiShell.float(frame, f, '+5 XP');
+      if (k === 'goal') { PX.celebrate(frame); return T('Water goal met · +20 XP'); }
+      if (k === 'level') { PX.celebrate(frame, { big: true }); return T('Level up! You reached level 8'); }
+      return;
+    }
+    const c = e.target.closest('#fn-comp-body');
+    if (!c) return;
+    const seg = e.target.closest('.seg button');
+    if (seg) { seg.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === seg)); return; }
+    const tab = e.target.closest('[data-fn=tabs] [role=tab]');
+    if (tab) { tab.parentElement.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', b === tab)); tab.closest('div[style]').querySelector('[role=tabpanel]').textContent = tab.dataset.p; return; }
+    const mi = e.target.closest('.fn-menu .mi');
+    if (mi) return void PX.toast(`${mi.textContent.trim()} selected`, frame);
+    const btn = e.target.closest('button.btn');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.fn === 'load') {
+      const t = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="fn-spin"></span>Saving';
+      return void setTimeout(() => { btn.disabled = false; btn.textContent = t; PX.toast('Changes saved', frame); }, 1200);
+    }
+    PX.toast(`${btn.getAttribute('aria-label') || btn.textContent.trim()} pressed`, frame);
+  });
+
+  /* ---------- rules ---------- */
+  const NEVER = ['Gradients of any kind', 'Purple, indigo or violet', 'Glassmorphism and blurred panels', 'Sparkle or star icons', 'Emoji in the interface, copy or sample data', 'An icon on every card just to decorate it', 'Fake logos: institutions use monogram chips', 'Shame, guilt or streak-loss pressure, and paid randomness', 'Money gamified beyond a small XP for logging'];
+  const ALWAYS = ['Colour only for meaning: module data, status, amber for XP', 'One primary action per view', 'Light and dark both designed, not one inverted', 'Visible focus ring and full keyboard use', 'Reduced motion respected, celebrations switchable', 'Every state: loading, empty, error, disabled', 'Phone designed, not shrunk: tables to cards, dialogs to sheets', 'Plain sentence-case copy with specific numbers'];
+  const rl = (list, ic) => list.map(t => `<li>${L(ic, 'ic sm')}<span>${t}</span></li>`).join('');
+  document.querySelector('#fn-rules .fn-rules .no ul').innerHTML = rl(NEVER, 'x');
+  document.querySelector('#fn-rules .fn-rules .yes ul').innerHTML = rl(ALWAYS, 'check');
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

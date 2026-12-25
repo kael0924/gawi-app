@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diary · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Diary screen, Direction A: one private entry per day with a mood picker in words, optional shuffle prompt, rich text, tags and quiet linked facts from the day; month calendar with mood per day, mood distribution, entry list with search, On this day, lock settings. Personal only. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .dy-wrap{max-width:760px;margin:0 auto}
+  .dy-head{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+  body[data-device=phone] .dy-head{padding:12px 14px}
+  .dy-head .dt{flex:1;min-width:160px}
+  .dy-head .dt b{display:block;font-size:18px;font-weight:600;letter-spacing:-.02em}
+  body[data-device=phone] .dy-head .dt b{font-size:16px}
+  .dy-head .dt small{color:var(--mf);font-size:12.5px}
+  .dy-sec{padding:14px 18px;border-bottom:1px solid var(--border)}
+  body[data-device=phone] .dy-sec{padding:14px}
+  .dy-sec>.t{font-size:13px;font-weight:500;margin-bottom:8px;display:block}
+  .dy-prompt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px dashed var(--input);border-radius:var(--r);margin-bottom:12px;background:var(--bg)}
+  .dy-prompt .q{flex:1;min-width:0;font-size:14.5px;font-weight:500}
+  .dy-prompt small{display:block;color:var(--mf);font-weight:400;font-size:12px;margin-bottom:1px}
+  .dy-tb{display:flex;gap:2px;margin-bottom:10px;flex-wrap:wrap}
+  .dy-tb button{height:30px;min-width:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);font-size:13px;font-weight:500}
+  body[data-device=phone] .dy-tb button{height:40px;min-width:40px}
+  .dy-tb button:hover{background:var(--hover)}
+  .dy-tb button[aria-pressed=true]{background:var(--muted);color:var(--fg)}
+  .dy-body{outline:0;font-size:15px;line-height:1.7;min-height:150px;max-width:68ch}
+  .dy-body p{margin:0 0 10px}
+  .dy-body ul{margin:0 0 12px;padding-left:22px}
+  .dy-body h2{font-size:16px;margin:14px 0 6px}
+  .dy-read{font-size:15px;line-height:1.7;max-width:68ch}
+  .dy-read p{margin:0 0 12px}
+  .dy-edit:focus-within{outline:0}
+  .dy-facts{display:flex;gap:6px;flex-wrap:wrap}
+  .dy-fact{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:var(--muted);color:var(--fg-2);font-size:12.5px;text-decoration:none;white-space:nowrap}
+  a.dy-fact:hover{background:var(--hover);color:var(--fg)}
+  .dy-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .dy-tags .badge{gap:4px;padding-right:4px}
+  .dy-tags .badge button{border:0;background:none;padding:0;width:16px;height:16px;display:grid;place-items:center;color:var(--mf);border-radius:4px}
+  .dy-tags .badge button:hover{background:var(--hover);color:var(--fg)}
+  .dy-tags .badge.ro{padding-right:8px}
+  .dy-addtag{height:22px;border:1px dashed var(--input);border-radius:999px;background:transparent;font-size:12px;font-weight:500;color:var(--mf);padding:0 8px;display:inline-flex;align-items:center;gap:4px}
+  .dy-addtag:hover{background:var(--hover);color:var(--fg)}
+  .dy-taginput{height:22px;width:110px;border:1px solid var(--ring);border-radius:999px;background:var(--bg);font-size:12px;padding:0 8px;outline:0;color:var(--fg)}
+  .dy-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;flex-wrap:wrap}
+  body[data-device=phone] .dy-foot{padding:12px 14px}
+  .dy-state{font-size:12.5px;color:var(--mf);display:inline-flex;align-items:center;gap:6px}
+  .dy-state.ok{color:var(--ok)}
+  .dy-flip{transform:scaleX(-1)}
+  /* mood */
+  .dy-m{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--muted);color:var(--fg-2)}
+  .dy-m[data-m=Rough]{background:var(--danger-bg);color:var(--danger)}
+  .dy-m[data-m=Low]{background:var(--warn-bg);color:var(--warn)}
+  .dy-m[data-m=Good]{background:var(--ok-bg);color:var(--ok)}
+  .dy-m[data-m=Great]{background:var(--ok);color:var(--bg)}
+  /* timeline */
+  .dy-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+  body[data-device=phone] .dy-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .dy-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .dy-col{gap:12px;display:contents}
+  .dy-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:10px 18px 16px}
+  body[data-device=phone] .dy-cal{padding:10px 12px 14px;gap:3px}
+  .dy-dow{font-size:11.5px;color:var(--mf);text-align:center;padding-bottom:2px}
+  .dy-day{border:1px solid var(--border);border-radius:6px;background:var(--bg);min-height:52px;padding:4px 2px 4px 6px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;color:var(--fg);min-width:0}
+  body[data-device=phone] .dy-day{min-height:50px;padding:3px 2px 3px 4px}
+  .dy-day:hover{background:var(--hover)}
+  .dy-day .n{font-size:12px;font-weight:500}
+  .dy-day .w{font-size:10.5px;font-weight:500;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}
+  body[data-device=phone] .dy-day .w{font-size:9.5px}
+  .dy-day[data-m=Rough]{background:var(--danger-bg);border-color:transparent}.dy-day[data-m=Rough] .w{color:var(--danger)}
+  .dy-day[data-m=Low]{background:var(--warn-bg);border-color:transparent}.dy-day[data-m=Low] .w{color:var(--warn)}
+  .dy-day[data-m=Okay]{background:var(--muted);border-color:transparent}.dy-day[data-m=Okay] .w{color:var(--fg-2)}
+  .dy-day[data-m=Good]{background:var(--ok-bg);border-color:transparent}.dy-day[data-m=Good] .w{color:var(--ok)}
+  .dy-day[data-m=Great]{background:var(--ok);border-color:transparent;color:var(--bg)}.dy-day[data-m=Great] .w{color:var(--bg)}
+  .dy-day.none{border-style:dashed}
+  .dy-day.future{opacity:.45;pointer-events:none}
+  .dy-day.today{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--fg)}
+  .dy-day.hit{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--warn)}
+  .dy-day.blank{border:0;background:transparent;pointer-events:none}
+  .dy-leg{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 14px;align-items:center;font-size:12px;color:var(--mf)}
+  body[data-device=phone] .dy-leg{padding:0 12px 14px}
+  .dy-bar{display:grid;grid-template-columns:52px minmax(0,1fr) 62px;gap:10px;align-items:center;padding:5px 0;font-size:13px}
+  .dy-bar .tr{height:10px;border-radius:5px;background:var(--muted);overflow:hidden}
+  .dy-bar .tr i{display:block;height:100%;border-radius:5px;background:var(--c)}
+  .dy-bar .v{text-align:right;color:var(--mf);font-size:12.5px}
+  .dy-ent{display:flex;gap:12px;align-items:flex-start;width:100%;border:0;border-top:1px solid var(--border);background:transparent;text-align:left;padding:11px 18px;color:var(--fg);min-height:44px}
+  body[data-device=phone] .dy-ent{padding:11px 14px}
+  .dy-ent:hover{background:var(--hover)}
+  .dy-ent .d{width:48px;flex:none;font-size:12.5px;color:var(--mf);line-height:1.35}
+  .dy-ent .d b{display:block;color:var(--fg);font-weight:500;font-size:13.5px}
+  .dy-ent .p{flex:1;min-width:0;font-size:13.5px;line-height:1.45}
+  .dy-ent .p span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;color:var(--fg-2)}
+  .dy-elist{max-height:430px;overflow:auto}
+  body[data-device=phone] .dy-elist{max-height:none}
+  mark{background:var(--warn-bg);color:var(--warn);border-radius:3px;padding:0 1px}
+  .dy-otd{padding:14px 18px 16px;display:grid;gap:10px}
+  .dy-otd p{margin:0;font-size:14.5px;line-height:1.55}
+  .dy-lock{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--border)}
+  .dy-lock:first-child{border-top:0}
+  .dy-lock b{display:block;font-weight:500;font-size:13.5px}
+  .dy-lock small{color:var(--mf);font-size:12.5px}
+  .dy-personal{max-width:520px;margin:48px auto;text-align:center;display:grid;gap:14px;justify-items:center;padding:0 12px}
+  .dy-personal h2{margin:0;font-size:20px}
+  .dy-personal p{margin:0;color:var(--mf);line-height:1.55}
+  .dy-personal li{display:flex;gap:8px;align-items:center}
+  .dy-personal ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;text-align:left;font-size:13.5px;color:var(--fg-2)}
+</style>
+</head>
+<body data-page="diary" data-notype="1">
+
+<section class="px-intro">
+  <h2>Diary</h2>
+  <p>One private entry per day. Pick how the day felt, write a few lines, and Gawi quietly lists what happened that day: water, tasks, spending. The diary never appears in a shared workspace. The second section looks back across the month with a mood calendar, a mood summary, search and an On this day card.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#dy">Today's entry</a><a href="#tl">Timeline &amp; mood</a></nav>
+
+<section class="cmp" id="dy">
+  <h3>Today's entry</h3>
+  <p class="lead">Things to try: pick a <b>mood</b>, press <b>Shuffle</b> on the prompt, write, add a tag and <b>Save entry</b>. Use the arrows to move between days. Views show writing today, a past entry in read mode, a day with no entry, and the Household workspace.</p>
+  <div class="viewrow"><span class="lbl" id="dy-vl">View</span><div role="tablist" aria-labelledby="dy-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The page is one narrow column, like a page in a notebook. The mood comes first because it takes one tap, so even a no-words day still counts.</li>
+      <li>Moods are words, not faces, so the scale reads the same for everyone. The prompt is optional and easy to shuffle or hide.</li>
+      <li>Facts from the day sit below the text as quiet grey chips. They remind you what happened without asking you to write it.</li>
+      <li>Saving gives a small +10 XP once per day. Past days can be written or edited but do not earn XP.</li>
+      <li>In <b>Household</b> the diary is not available. The screen says why and offers a way back to Personal.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/diary/[date]/page.tsx</code>, personal workspace only. <code>GET /diary/:date</code> returns the entry plus <code>facts</code> computed on the server from trackers, tasks and transactions. <code>PUT /diary/:date</code> upserts, so there is only ever one entry per day. The response carries <code>xpAwarded</code>.</li>
+      <li>Body is Tiptap (<code>StarterKit</code> with bold, italic, heading and list). Mood uses shadcn <code>ToggleGroup</code> (single). Tags are <code>Badge</code>. Prompts come from a small list in the client; the chosen one is stored with the entry.</li>
+      <li>Shared workspaces return <code>403</code> for diary routes and the sidebar item is hidden. The Household state is a plain page, not an error.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="tl">
+  <h3>Timeline &amp; mood</h3>
+  <p class="lead">Things to try: tap a day in the calendar or a row in the list to read it, search the entries, open <b>On this day</b>, and open <b>Lock settings</b>. Every day shows its mood as a word, so colour is never the only signal.</p>
+  <div class="viewrow"><span class="lbl" id="tl-vl">View</span><div role="tablist" aria-labelledby="tl-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The calendar answers "how has this month gone?" in one look. Each day is a small square with its date and its mood word. Days with no entry are dashed, which is a gentle prompt, not a failure.</li>
+      <li>The summary bars count each mood for the month, so a pattern shows up without any charts to decode.</li>
+      <li>Looking back has two doors: search for a word, or On this day, which shows the same date a year ago.</li>
+      <li>The lock is a setting, not a screen you hit every time. It only applies on the phone app.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>GET /diary?month=2026-12</code> returns <code>{ date, mood, preview }</code> per day for the calendar and list. <code>GET /diary/search?q=</code> uses Postgres full-text. <code>GET /diary/on-this-day</code> returns entries from earlier years.</li>
+      <li>Calendar is a plain CSS grid of <code>button</code> elements, not a calendar library, because each cell needs a label. The bars are divs sized by percentage. shadcn <code>Card</code>, <code>Input</code>, <code>Dialog</code> (<code>Drawer</code> on phone), <code>Switch</code>, <code>Select</code>, <code>ToggleGroup</code>.</li>
+      <li>Lock uses Expo <code>expo-local-authentication</code> for Face ID or fingerprint, with a passcode fallback stored in SecureStore. The setting lives on the device and is not synced.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell, G = GawiShell.state;
+  const MOODS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
+  const MC = { Rough: 'var(--danger)', Low: 'var(--warn)', Okay: 'var(--mf)', Good: 'color-mix(in oklab,var(--ok) 55%,var(--bg))', Great: 'var(--ok)' };
+  const DOWN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const dow = d => d % 7; /* Dec 1, 2026 is a Tuesday */
+  const full = d => `${DOWN[dow(d)]}, December ${d}`;
+  const short = d => DOWN[dow(d)].slice(0, 3);
+  const TODAY = 25;
+  const PROMPTS = ['What made today good?', 'What are you grateful for today?', 'What did you learn today?', 'Who made your day easier?', 'What would you do differently?'];
+  const p = t => `<p>${t}</p>`;
+  const E = {
+    1: ['Okay', 'Slow start, but I finished the budget sheet before lunch.'], 2: ['Good', 'Paolo cooked sinigang for dinner. Rainy and perfect.'],
+    4: ['Okay', 'Long meetings. Walked home to clear my head.'], 5: ['Great', 'Passed the audit review. Treated myself to milk tea.'],
+    6: ['Good', 'Lazy Saturday. Called Mama for an hour.'], 7: ['Low', 'Woke up tired and stayed that way. Early bed.'],
+    8: ['Okay', 'Back to routine. Gym was fine, not great.'], 10: ['Good', 'Finished the Q3 deck ahead of schedule.'],
+    11: ['Good', 'Lunch with Ana. We planned the January hiring.'], 12: ['Great', 'Payday and a clean inbox. Booked the dentist.'],
+    13: ['Okay', 'Errands after church. Traffic on EDSA was awful.'], 15: ['Low', 'Headache since morning. Skipped the run.'],
+    16: ['Rough', 'Missed the deadline and felt it all day.'], 17: ['Low', 'Still thinking about yesterday, but I got through the list.'],
+    18: ['Okay', 'Slept better. Caught up on emails.'], 19: ['Good', 'Office Christmas party. Won the raffle, a rice cooker.'],
+    20: ['Great', 'Baked ube cookies with Paolo and gave them to the neighbours.'], 21: ['Good', 'Quiet Sunday. Wrapped the gifts.'],
+    24: ['Great', 'Simbang Gabi with Mama, then noodles at midnight.']
+  };
+  const DATA = {};
+  Object.entries(E).forEach(([d, [m, t]]) => { DATA[d] = { mood: m, html: p(t), tags: [] }; });
+  DATA[20].html = p('Baked ube cookies with Paolo and gave them to the neighbours.') + p('Burnt the first batch, but the second was good. Paolo\'s trick was to lower the oven by 20 degrees.') + p('Grateful for a day with nothing on the calendar.');
+  DATA[20].tags = ['Home', 'Gratitude']; DATA[24].tags = ['Family']; DATA[2].tags = ['Home']; DATA[12].tags = ['Money'];
+  const LAST_YEAR = { mood: 'Great', html: p('Noche Buena at Lola\'s. Too much food, no regrets.') + p('Lola let me stir the adobo for once.'), tags: ['Family'] };
+  const flags = { xp: false };
+  const txt = h => { const d = document.createElement('div'); d.innerHTML = h.replace(/<\/(p|li|h2)>/g, '$& '); return d.textContent.replace(/\s+/g, ' ').trim(); };
+  const first = h => { const m = h.match(/<p>(.*?)<\/p>/); return m ? txt(m[1]) : txt(h); };
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const hl = (s, q) => q ? s.replace(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>') : s;
+  const factsOf = d => {
+    const o = { 20: [true, 5, 128000], 23: [true, 2, 82000], 25: [true, 3, 46500] };
+    const [w, t, s] = o[d] || [d % 3 !== 0, (d * 7) % 5 + 1, 30000 + ((d * 137) % 900) * 100];
+    return [w ? ['Water goal reached', 'trackers.html'] : ['Water 1,800 ml of 3,000', 'trackers.html'], [`${t} tasks done`, 'tasks.html'], [`${PX.peso(s, true)} spent`, 'money.html']];
+  };
+  const now = () => '2:14 PM';
+
+  function makeApp(sec) {
+    const frame = sec.querySelector('.frame');
+    const S = { date: TODAY, editing: false, mood: null, draft: '', tags: [], pi: 0, prompt: true, saved: '', dirty: false, addTag: false, q: '', timeline: false };
+    const hhOnly = () => !GawiShell.isPersonal();
+
+    const moodSeg = (cur, ro) => `<div class="seg" role="group" aria-label="Mood" ${ro ? 'aria-disabled="true"' : ''}>${MOODS.map(m => `<button data-mood="${m}" aria-pressed="${cur === m}">${m}</button>`).join('')}</div>`;
+    const factsRow = d => `<div class="dy-facts">${factsOf(d).map(([t, h]) => `<a class="dy-fact" href="${h}">${t}</a>`).join('')}</div>`;
+    const tagsRow = (tags, ro) => `<div class="dy-tags">${tags.map(t => `<span class="badge ${ro ? 'ro' : ''}">${t}${ro ? '' : `<button data-rmtag="${t}" aria-label="Remove tag ${t}">${L('x', 'ic sm')}</button>`}</span>`).join('')}${ro ? '' : S.addTag ? `<input class="dy-taginput" data-taginput aria-label="New tag" placeholder="Tag name">` : `<button class="dy-addtag" data-addtag>${L('plus', 'ic sm')}Add tag</button>`}</div>`;
+
+    function header() {
+      const d = S.date;
+      return `<div class="dy-head"><div style="display:flex;gap:4px"><button class="btn icon sm" data-day="-1" aria-label="Previous day" ${d <= 1 ? 'disabled' : ''}>${L('chevron-right', 'ic dy-flip')}</button><button class="btn icon sm" data-day="1" aria-label="Next day" ${d >= TODAY ? 'disabled' : ''}>${L('chevron-right')}</button></div>
+        <div class="dt"><b>${full(d)}</b><small>${d === TODAY ? 'Today' : `${TODAY - d} day${TODAY - d > 1 ? 's' : ''} ago`} · 2026</small></div>
+        <span class="badge">${L('lock', 'ic sm')}Private</span></div>`;
+    }
+    function editorView() {
+      const d = S.date, today = d === TODAY;
+      return `${header()}
+        <div class="dy-sec"><span class="t" id="dy-mt-${sec.id}">How did the day feel?</span>${moodSeg(S.mood)}</div>
+        <div class="dy-sec">
+          ${S.prompt ? `<div class="dy-prompt"><div class="q"><small>Prompt, optional</small><span data-prompt>${PROMPTS[S.pi]}</span></div><button class="btn sm" data-shuffle>Shuffle</button><button class="btn ghost icon sm" data-hideprompt aria-label="Hide prompt">${L('x', 'ic sm')}</button></div>` : `<button class="btn ghost sm" data-showprompt style="margin-bottom:8px">Show a prompt</button>`}
+          <div class="dy-tb" role="toolbar" aria-label="Formatting">
+            <button data-fmt="bold" aria-label="Bold" aria-pressed="false"><b>B</b></button><button data-fmt="italic" aria-label="Italic" aria-pressed="false"><i style="font-family:serif;font-size:15px">I</i></button><button data-fmt="h" aria-label="Heading" aria-pressed="false">H2</button><button data-fmt="ul" aria-label="Bullet list" aria-pressed="false">List</button></div>
+          <div class="dy-body" data-body contenteditable="true" role="textbox" aria-multiline="true" aria-label="Diary entry" data-ph="Write a few lines">${S.draft || '<p><br></p>'}</div>
+        </div>
+        <div class="dy-sec"><span class="t">Tags</span>${tagsRow(S.tags)}</div>
+        <div class="dy-sec"><span class="t">From your day</span>${factsRow(d)}</div>
+        <div class="dy-foot"><span class="dy-state ${S.saved && !S.dirty ? 'ok' : ''}" data-state aria-live="polite">${S.saved && !S.dirty ? L('check', 'ic sm') + 'Saved ' + S.saved : S.dirty ? 'Unsaved changes' : 'Not saved yet'}</span>
+          <div style="display:flex;align-items:center;gap:8px">${today && !flags.xp ? `<span class="badge xp">${L('zap', 'ic sm')}+10 XP</span>` : ''}<button class="btn primary" data-save>${DATA[d] ? 'Update entry' : 'Save entry'}</button></div></div>`;
+    }
+    function readView() {
+      const d = S.date, e = DATA[d];
+      return `${header()}
+        <div class="dy-sec" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="dy-m" data-m="${e.mood}">${e.mood}</span><span class="muted" style="font-size:12.5px">Saved entry</span><span style="flex:1"></span><button class="btn sm" data-edit>Edit entry</button></div>
+        <div class="dy-sec"><div class="dy-read">${e.html}</div></div>
+        ${e.tags.length ? `<div class="dy-sec"><span class="t">Tags</span>${tagsRow(e.tags, true)}</div>` : ''}
+        <div class="dy-sec" style="border-bottom:0"><span class="t">From your day</span>${factsRow(d)}</div>`;
+    }
+    function emptyView() {
+      const d = S.date;
+      return `${header()}<div class="dy-sec" style="border-bottom:0"><div class="empty"><div class="ei">${L('book-open')}</div><b>No entry for ${full(d)}</b><span>A line or two is enough. Writing for a past day does not earn XP.</span>
+        <button class="btn primary" data-write style="margin-top:6px">Write entry for this day</button></div></div>
+        <div class="dy-sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="t">What the day looked like</span>${factsRow(d)}</div>`;
+    }
+    function personal() {
+      return `<div class="dy-personal"><div class="empty" style="padding:0"><div class="ei">${L('lock')}</div></div><h2>Your diary is personal</h2>
+        <p>Entries, moods and tags are never shown in a shared workspace, not even to Paolo. Switch back to Personal to read or write.</p>
+        <ul><li>${L('check', 'ic sm')} Household only shows shared money, tasks and notes.</li><li>${L('check', 'ic sm')} Facts linked to your entries stay private too.</li></ul>
+        <button class="btn primary" data-personal>Switch to Personal</button></div>`;
+    }
+    function mode() { const e = DATA[S.date]; if (S.editing) return 'edit'; if (e) return 'read'; return S.date === TODAY ? 'edit' : 'empty'; }
+
+    /* ---------- timeline ---------- */
+    function match(d) { return !S.q || (txt(DATA[d].html) + ' ' + DATA[d].tags.join(' ')).toLowerCase().includes(S.q.toLowerCase()); }
+    const days = () => Object.keys(DATA).map(Number).sort((a, b) => b - a);
+    function calCard() {
+      const cells = ['<span aria-hidden="true"></span>'];
+      for (let d = 1; d <= 31; d++) {
+        const e = DATA[d], f = d > TODAY, t = d === TODAY;
+        cells.push(`<button class="dy-day ${e ? '' : 'none'} ${f ? 'future' : ''} ${t ? 'today' : ''} ${S.q && e && match(d) ? 'hit' : ''}" ${e ? `data-m="${e.mood}"` : ''} data-cal="${d}" aria-label="December ${d}, ${e ? 'mood ' + e.mood : f ? 'not yet' : 'no entry'}${t ? ', today' : ''}"><span class="n">${d}</span><span class="w">${e ? e.mood : ''}</span></button>`);
+      }
+      return `<div class="card"><div class="card-h"><div><h3>December 2026</h3><p>${days().length} entries in ${TODAY} days</p></div></div>
+        <div class="dy-cal" role="group" aria-label="December 2026 moods">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<div class="dy-dow">${x}</div>`).join('')}${cells.join('')}</div>
+        <div class="dy-leg">${MOODS.map(m => `<span class="dy-m" data-m="${m}">${m}</span>`).join('')}<span>Dashed: no entry</span></div></div>`;
+    }
+    function distCard() {
+      const c = Object.fromEntries(MOODS.map(m => [m, 0])); days().forEach(d => c[DATA[d].mood]++);
+      const n = days().length, top = MOODS.slice().sort((a, b) => c[b] - c[a])[0];
+      return `<div class="card"><div class="card-h"><div><h3>How the month felt</h3><p>Mostly ${top}: ${c[top]} of ${n} days</p></div></div><div class="card-b">
+        ${MOODS.slice().reverse().map(m => `<div class="dy-bar" style="--c:${MC[m]}"><span>${m}</span><div class="tr" role="img" aria-label="${m}: ${c[m]} days"><i style="width:${Math.max(c[m] / n * 100, c[m] ? 3 : 0)}%"></i></div><span class="v num">${c[m]} day${c[m] === 1 ? '' : 's'}</span></div>`).join('')}</div></div>`;
+    }
+    function otdCard() {
+      return `<div class="card"><div class="card-h"><div><h3>On this day</h3><p>December 25, 2025</p></div><span class="dy-m" data-m="${LAST_YEAR.mood}">${LAST_YEAR.mood}</span></div>
+        <div class="dy-otd"><p>${first(LAST_YEAR.html)}</p><div><button class="btn sm" data-otd>Read the full entry</button></div></div></div>`;
+    }
+    function listItems() {
+      const v = days().filter(match);
+      if (!v.length) return `<div class="empty"><div class="ei">${L('search')}</div><b>No entries match "${esc(S.q)}"</b><span>Try a different word or a tag name.</span><button class="btn sm" data-clear>Clear search</button></div>`;
+      return v.map(d => { const e = DATA[d]; return `<button class="dy-ent" data-cal="${d}"><span class="d"><b>${short(d)}</b>Dec ${d}</span><span class="p"><span class="dy-m" data-m="${e.mood}" style="margin:0;display:inline-flex;color:inherit">${e.mood}</span><span style="white-space:normal;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical">${hl(esc(first(e.html)), S.q)}</span></span></button>`; }).join('');
+    }
+    function listCard() {
+      return `<div class="card"><div class="card-h"><div><h3>All entries</h3><p data-cnt>${days().filter(match).length} of ${days().length} shown</p></div></div>
+        <div style="padding:10px 18px 12px"><label class="input">${L('search', 'ic sm')}<input data-q type="search" placeholder="Search your diary" aria-label="Search diary" value="${esc(S.q)}"></label></div>
+        <div class="dy-elist" data-list>${listItems()}</div></div>`;
+    }
+    function timelineBody() {
+      return `<div class="ph"><div><h1>Timeline</h1><p>Look back at how your days have gone</p></div><div style="display:flex;gap:8px"><button class="btn sm" data-lockset>${L('lock', 'ic sm')}Lock settings</button><a class="btn sm" href="#dy">Write today</a></div></div>
+        <div class="dy-grid"><div class="dy-col">${calCard()}${distCard()}</div><div class="dy-col">${otdCard()}${listCard()}</div></div>`;
+    }
+
+    function body() {
+      if (hhOnly()) return `<div class="ph"><div><h1>Diary</h1><p>Personal only</p></div></div>${personal()}`;
+      if (S.timeline) return timelineBody();
+      const m = mode();
+      return `<div class="ph"><div><h1>Diary</h1><p>One entry a day, only for you</p></div>${S.date === TODAY && m === 'edit' ? '' : `<button class="btn sm" data-today>Go to today</button>`}</div>
+        <div class="dy-wrap"><div class="card">${m === 'edit' ? editorView() : m === 'read' ? readView() : emptyView()}</div></div>`;
+    }
+    function draw() { frame.innerHTML = GawiShell.html({ active: 'diary', crumb: 'Diary', body: body() }); GawiShell.bind(frame, { rerender: () => draw() }); }
+    function load(d) { S.date = d; S.editing = false; S.dirty = false; S.saved = ''; S.addTag = false; const e = DATA[d]; S.mood = e ? e.mood : null; S.draft = e ? e.html : ''; S.tags = e ? e.tags.slice() : []; }
+
+    function entryDialog(d) {
+      const e = d === 'ly' ? LAST_YEAR : DATA[d];
+      if (!e) return GawiShell.dialog(frame, { title: full(d), desc: 'No entry for this day.', body: `<div class="empty" style="padding:20px 0"><div class="ei">${L('book-open')}</div><b>Nothing written</b><span>Open today's entry to write for ${d === TODAY ? 'today' : 'a past day'}.</span></div>`, footer: `<button class="btn" data-x="close">Close</button>` });
+      GawiShell.dialog(frame, { title: d === 'ly' ? 'Thursday, December 25, 2025' : full(d), desc: d === 'ly' ? 'One year ago' : '', body: `<div style="display:grid;gap:12px"><div><span class="dy-m" data-m="${e.mood}">${e.mood}</span></div><div class="dy-read">${e.html}</div>${e.tags.length ? tagsRow(e.tags, true) : ''}</div>`, footer: `<button class="btn" data-x="close">Close</button>` });
+    }
+    function lockDialog() {
+      const w = GawiShell.dialog(frame, { title: 'Lock settings', desc: 'Ask for a passcode or biometrics before the Diary opens on this phone.',
+        body: `<div class="dy-lock"><div><b>Require unlock to open Diary</b><small>Notes and the rest of Gawi stay open</small></div><input type="checkbox" class="switch" data-lk="on" checked aria-label="Require unlock to open Diary"></div>
+          <div class="field" style="margin-top:10px"><label>Unlock with</label><div class="seg" data-lkmethod><button data-lkm="Biometrics" aria-pressed="true">Face ID or fingerprint</button><button data-lkm="Passcode" aria-pressed="false">Passcode</button></div><span class="help">If biometrics fail, Gawi falls back to your passcode.</span></div>
+          <div class="field"><label for="dy-lg">Lock again</label><select id="dy-lg" class="input"><option>Immediately</option><option selected>After 1 minute</option><option>After 5 minutes</option></select></div>
+          <button class="btn sm" data-chpass>Change passcode</button>
+          <div class="alert" style="margin-top:14px">This only applies to the phone app. On the web, your diary is protected by your sign-in.</div>`,
+        footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-lksave>Save lock settings</button>` });
+      w.dataset.kind = 'lock';
+    }
+
+    /* ---------- events ---------- */
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s); let b;
+      if ((b = q('[data-day]'))) { load(S.date + +b.dataset.day); draw(); return; }
+      if (q('[data-today]')) { load(TODAY); draw(); return; }
+      if ((b = q('[data-mood]'))) { S.mood = b.dataset.mood; S.dirty = true; frame.querySelectorAll('[data-mood]').forEach(x => x.setAttribute('aria-pressed', x === b)); setState(); return; }
+      if (q('[data-shuffle]')) { S.pi = (S.pi + 1) % PROMPTS.length; const el = frame.querySelector('[data-prompt]'); if (el) el.textContent = PROMPTS[S.pi]; return; }
+      if (q('[data-hideprompt]')) { S.prompt = false; keep(); draw(); return; }
+      if (q('[data-showprompt]')) { S.prompt = true; keep(); draw(); return; }
+      if (q('[data-edit]')) { S.editing = true; draw(); return; }
+      if (q('[data-write]')) { S.editing = true; S.mood = null; S.draft = ''; S.tags = []; draw(); return; }
+      if (q('[data-personal]')) { G.ws = 'personal'; PX.store.set('ws', 'personal'); draw(); PX.toast('Switched to Personal', frame); return; }
+      if (q('[data-addtag]')) { keep(); S.addTag = true; const row = frame.querySelector('.dy-tags'); row.querySelector('[data-addtag]').outerHTML = `<input class="dy-taginput" data-taginput aria-label="New tag" placeholder="Tag name">`; row.querySelector('[data-taginput]').focus(); return; }
+      if ((b = q('[data-rmtag]'))) { keep(); S.tags = S.tags.filter(t => t !== b.dataset.rmtag); S.dirty = true; draw(); return; }
+      if ((b = q('[data-fmt]'))) { const bd = frame.querySelector('[data-body]'); bd.focus(); const k = b.dataset.fmt; if (k === 'h') document.execCommand('formatBlock', false, document.queryCommandValue('formatBlock').toLowerCase() === 'h2' ? 'p' : 'h2'); else if (k === 'ul') document.execCommand('insertUnorderedList'); else document.execCommand(k); S.dirty = true; setState(); sync(); return; }
+      if (q('[data-save]')) {
+        keep();
+        const html = frame.querySelector('[data-body]').innerHTML, has = txt(html);
+        if (!has && !S.mood) return PX.toast('Pick a mood or write a line first', frame);
+        const first = !DATA[S.date];
+        DATA[S.date] = { mood: S.mood || 'Okay', html: has ? html : '<p>No words today.</p>', tags: S.tags.slice() };
+        S.dirty = false; S.saved = now();
+        const wasToday = S.date === TODAY;
+        if (!wasToday) S.editing = false;
+        draw();
+        if (wasToday && !flags.xp) { flags.xp = true; G.xp += 10; const btn = frame.querySelector('[data-save]'); GawiShell.float(frame, btn, '+10 XP'); PX.toast('Entry saved. +10 XP', frame); }
+        else PX.toast(first ? 'Entry saved' : 'Entry updated', frame);
+        return;
+      }
+      if ((b = q('[data-cal]'))) { const d = +b.dataset.cal; entryDialog(d); return; }
+      if (q('[data-otd]')) { entryDialog('ly'); return; }
+      if (q('[data-clear]')) { S.q = ''; draw(); return; }
+      if (q('[data-lockset]')) { lockDialog(); return; }
+      if ((b = q('[data-lkm]'))) { b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+      if (q('[data-chpass]')) { PX.toast('Change passcode: enter the current one, then a new 6-digit passcode', frame); return; }
+      if (q('[data-lksave]')) { const on = frame.querySelector('[data-lk]').checked; GawiShell.close(frame); PX.toast(on ? 'Diary will ask to unlock on this phone' : 'Diary lock is off', frame); return; }
+    });
+    frame.addEventListener('change', e => {
+      if (e.target.matches('[data-lk]')) { const on = e.target.checked; frame.querySelectorAll('[data-lkm],#dy-lg').forEach(x => x.disabled = !on); }
+    });
+    frame.addEventListener('input', e => {
+      if (e.target.matches('[data-body]')) { S.dirty = true; setState(); return; }
+      if (e.target.matches('[data-q]')) { S.q = e.target.value; frame.querySelector('[data-list]').innerHTML = listItems(); frame.querySelector('[data-cnt]').textContent = `${days().filter(match).length} of ${days().length} shown`; frame.querySelectorAll('.dy-day[data-cal]').forEach(c => { const d = +c.dataset.cal; c.classList.toggle('hit', !!(S.q && DATA[d] && match(d))); }); }
+    });
+    frame.addEventListener('keydown', e => {
+      if (e.target.matches('[data-taginput]')) {
+        if (e.key === 'Enter') { const v = e.target.value.trim(); if (v && !S.tags.includes(v)) { S.tags.push(v); S.dirty = true; } S.addTag = false; keep(); draw(); }
+        if (e.key === 'Escape') { S.addTag = false; keep(); draw(); }
+      }
+    });
+    frame.addEventListener('focusout', e => { if (e.target.matches('[data-taginput]')) { const v = e.target.value.trim(); if (v && !S.tags.includes(v)) { S.tags.push(v); S.dirty = true; } S.addTag = false; setTimeout(() => { keep(); draw(); }, 0); } });
+    frame.addEventListener('mousedown', e => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });
+    function keep() { const bd = frame.querySelector('[data-body]'); if (bd) S.draft = bd.innerHTML; }
+    function setState() { const s = frame.querySelector('[data-state]'); if (s) { s.className = 'dy-state'; s.textContent = 'Unsaved changes'; } }
+    function sync() { frame.querySelectorAll('[data-fmt]').forEach(b => { const m = { bold: 'bold', italic: 'italic', ul: 'insertUnorderedList' }[b.dataset.fmt]; try { b.setAttribute('aria-pressed', m ? document.queryCommandState(m) : document.queryCommandValue('formatBlock').toLowerCase() === 'h2'); } catch (_) { } }); }
+    document.addEventListener('selectionchange', () => { const a = document.activeElement; if (frame.contains(a) && a.matches('[data-body]')) sync(); });
+    return { S, draw, load, lockDialog, frame };
+  }
+
+  /* ---------- section 1 ---------- */
+  const a1 = makeApp(document.getElementById('dy'));
+  PX.viewRow(document.getElementById('dy'), [{ id: 'writing', label: 'Writing today' }, { id: 'past', label: 'Past entry' }, { id: 'empty', label: 'Empty day' }, { id: 'household', label: 'Household workspace' }], id => {
+    G.ws = id === 'household' ? 'household' : 'personal';
+    a1.S.timeline = false;
+    if (id === 'writing') { delete DATA[TODAY]; flags.xp = false; a1.load(TODAY); if (!DATA[TODAY]) { a1.S.mood = 'Good'; a1.S.draft = '<p>Woke up early and did the stretching routine I keep skipping.</p>'; a1.S.tags = ['Family']; a1.S.dirty = false; a1.S.prompt = true; } }
+    if (id === 'past') a1.load(20);
+    if (id === 'empty') a1.load(23);
+    a1.draw();
+  });
+  /* ---------- section 2 ---------- */
+  const a2 = makeApp(document.getElementById('tl'));
+  PX.viewRow(document.getElementById('tl'), [{ id: 'month', label: 'December 2026' }, { id: 'search', label: 'Search' }, { id: 'lock', label: 'Lock settings' }], id => {
+    G.ws = 'personal'; a2.S.timeline = true; a2.S.q = id === 'search' ? 'Paolo' : '';
+    a2.draw();
+    if (id === 'lock') a2.lockDialog();
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today · Gawi design proposal</title>
+<meta name="claude:search" content="Design proposal for the Today screen of Gawi, a cozy pixel-art habit and personal management app. A pixel scene of your home sits at the top with a game HUD (level, XP, streak), daily quests sit on a quest board, water fills cup by cup, and a hotbar replaces the sidebar. Desktop and phone views.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="kit.css">
+<style>
+  .td-scene{position:relative;height:210px;margin:var(--u) var(--u) calc(var(--u)*5);box-shadow:var(--px-border),var(--px-drop);background:var(--sky-1)}
+  .td-scene .scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .td-scene .drift{animation:drift 40s steps(40) infinite alternate}
+  .td-dlg{position:absolute;left:18px;bottom:18px;max-width:500px;background:var(--paper);padding:10px 30px 12px 16px;box-shadow:var(--px-border),var(--px-bevel),0 calc(var(--u)*2) 0 0 var(--edge)}
+  .td-dlg h1{margin:0 0 4px;font-size:30px;line-height:1.1}
+  .td-dlg p{margin:0;font-size:15px;color:var(--ink-2)}
+  .td-dlg .more{position:absolute;right:10px;bottom:6px;width:0;height:0;border:6px solid transparent;border-top-color:var(--ink);animation:bob 1s steps(2) infinite}
+  .td-date{position:absolute;right:16px;top:14px;background:var(--wood);color:#FBEBCB;font-family:var(--pixel);font-size:21px;padding:4px 10px;box-shadow:var(--px-border),inset 0 var(--u) 0 0 var(--wood-hi),inset 0 calc(var(--u)*-1) 0 0 var(--wood-lo)}
+  body[data-device=phone] .td-scene{height:150px;margin-bottom:calc(var(--u)*4)}
+  body[data-device=phone] .td-dlg{position:relative;left:auto;bottom:auto;max-width:none;margin:var(--u) var(--u) calc(var(--u)*5)}
+  body[data-device=phone] .td-date{right:10px;top:10px;font-size:18px}
+
+  .td-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px 22px;align-items:start}
+  body[data-device=phone] .td-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+  .td-col{display:grid;gap:18px;min-width:0}
+  body[data-device=phone] .td-col{gap:10px}
+
+  .td-board{padding-top:10px}
+  .td-q{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-top:2px dashed var(--line)}
+  .td-q:first-of-type{border-top:0}
+  .td-slot{width:44px;height:44px;display:grid;place-items:center;background:var(--edge);color:var(--c);box-shadow:inset 0 0 0 2px var(--edge),inset 0 -4px 0 rgba(255,255,255,.08)}
+  .td-q b{display:block;font-size:15.5px;font-weight:700;line-height:1.25}
+  .td-q .meta{display:flex;align-items:center;gap:10px;margin-top:6px}
+  .td-q .meta .meter{flex:1;max-width:240px}
+  .td-q .meta small{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+  .td-q.done b{color:var(--ok)}
+  .td-q.done .td-slot{background:var(--ok);color:#fff}
+  .td-q.claimed{opacity:.6}
+  .td-week{display:flex;align-items:center;gap:12px;padding:12px 16px 14px;background:var(--sunken);box-shadow:inset 0 2px 0 var(--line)}
+  .td-week .meter{flex:1}
+
+  .td-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+  .td-stat{padding:12px 14px 10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .td-stat h3{margin:0;font-size:22px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .td-stat h3 .k{display:flex;align-items:center;gap:7px}
+  .td-stat h3 .ico{color:var(--c)}
+  .td-stat .figure{font-size:32px}
+  body[data-device=phone] .td-stats{gap:2px 8px}
+  body[data-device=phone] .td-stat .figure{font-size:22px}
+  body[data-device=phone] .td-stat{padding:10px 10px 8px}
+  .td-stat .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .td-days{display:flex;gap:3px}
+  .td-days span{width:22px;height:22px;display:grid;place-items:center;font-family:var(--pixel);font-size:15px;background:var(--sunken);color:var(--faint);box-shadow:inset 0 0 0 2px var(--line)}
+  .td-days span.on{background:var(--d-habit);color:#173B10;box-shadow:inset 0 0 0 2px var(--edge),inset 0 -3px 0 rgba(0,0,0,.18)}
+  .td-days span.today{outline:2px solid var(--ink);outline-offset:1px}
+
+  .td-water{padding-top:10px}
+  .td-cups{display:grid;grid-template-columns:repeat(6,auto);justify-content:start;gap:6px 10px;margin:6px 0 10px}
+  .td-cups button{border:0;background:none;padding:0;line-height:0}
+  .td-cups button:hover svg{transform:translateY(-3px)}
+
+  .td-task{display:flex;gap:12px;align-items:center;padding:11px 16px;border-top:2px dashed var(--line);font-weight:600}
+  .td-task:first-child{border-top:0}
+  .td-task.done span.t{text-decoration:line-through;color:var(--faint)}
+  .td-moods{display:flex;gap:4px;flex-wrap:wrap}
+  .td-moods .btn[aria-pressed=true]{--bg:var(--ink);--fg:var(--paper);--hi:var(--ink);--lo:var(--ink)}
+  .td-hh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+  body[data-device=phone] .td-hh{grid-template-columns:minmax(0,1fr)}
+</style>
+</head>
+<body data-page="pixel">
+
+<section class="px-intro">
+  <h2>Today</h2>
+  <p>The screen Gawi opens on, built like a cozy game. A <b>pixel scene of your home</b> greets you, and the time of day sets the sky. A <b>HUD</b> along the top shows your level, XP and streak. <b>Daily quests</b> sit on a quest board, water fills cup by cup, and a <b>hotbar</b> takes the sidebar's place as the main navigation. The companion moves into the scene in a later round.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#td-main">Today screen</a></nav>
+
+<section class="cmp" id="td-main">
+  <h3>Today screen</h3>
+  <p class="lead">Things to try: click the cups, tick a task, claim a quest, open Log, or press the number keys 1–8 to use the hotbar. The view tabs show a fresh morning, a goal reached, the shared Household workspace and loading.</p>
+  <div class="viewrow"><span class="lbl" id="td-vl">View</span><div role="tablist" aria-labelledby="td-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal. The scene art is placeholder that shows the style; final scenes come from a pixel artist or an asset pack.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li><b>A place, not a dashboard.</b> Cozy games like Stardew Valley open on your home, not a grid of cards. The scene changes with the time of day, so opening Gawi feels like checking in on somewhere you live.</li>
+      <li><b>HUD and hotbar in place of a sidebar.</b> Level, XP and streak sit where a game keeps them. Navigation is an item bar with number keys, the way Habitica and most RPGs handle it.</li>
+      <li><b>Every frame shares one pixel grid</b> (3 px). Panels have notched corners, bevels and a hard drop shadow. Meters fill in segments, never as smooth bars.</li>
+      <li><b>The pixel font is only for titles and game numbers.</b> Money, notes and forms use Atkinson Hyperlegible, so reading is never harder than in a normal app. Type B shows the all-pixel option.</li>
+      <li><b>Household</b> shows shared money and tasks only. Personal health, food and diary stay private.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/today/page.tsx</code>. TanStack Query <code>GET /workspaces/:ws/today</code> returns trackers, quests and player (level, XP, streak).</li>
+      <li>Logging uses <code>useMutation</code> on <code>POST /trackers/:id/entries</code> with an optimistic update. The response returns <code>xpAwarded</code> and <code>questsCompleted</code>, so XP is always counted on the server.</li>
+      <li>Pixel frame: one Tailwind plugin utility, <code>pixel-box</code>, built from stepped <code>box-shadow</code> layers on a 3 px unit. Themes swap CSS variables. No images are needed for frames.</li>
+      <li>Icons: <code>pixelarticons</code> (MIT, 24 px grid, React package), plus custom glyphs drawn on the same grid. Scene: layered sprite PNGs at whole-number scale with <code>image-rendering: pixelated</code>.</li>
+      <li>Hotbar: a Radix <code>Toolbar</code> with roving focus, and number-key shortcuts via <code>react-hotkeys-hook</code>. Task checkbox: Radix <code>Checkbox</code>. Mood picker: Radix <code>ToggleGroup</code>. Toasts: Sonner with Undo.</li>
+      <li>Celebrations: <code>canvas-confetti</code> with square particles only. It is skipped under <code>prefers-reduced-motion</code> or when celebrations are turned off.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons.js"></script>
+<script src="common.js"></script>
+<script src="pixel.js"></script>
+<script src="shell.js"></script>
+<script>
+{
+  const sec = document.getElementById('td-main');
+  const I = (n, c) => PX.icon(n, c);
+  const G = GawiShell.state, meter = GawiShell.meter, P = GawiPixel;
+  const S = { water: 2250, claimed: {}, mood: null,
+    tasks: [['Send Q4 report to Ana', 0, 'Work'], ['Pay Meralco online', 0, 'Bills'], ['Buy groceries for the week', 1, 'Home'], ['Stretch 10 minutes', 1, 'Habit']] };
+  let view = 'afternoon';
+
+  const cup = (full, i) => `<button data-cup="${i}" aria-label="Cup ${i + 1} of 12, ${full ? 'full' : 'empty. Log 250 ml'}" aria-pressed="${full}">${P.sprite(P.S.cup,
+    { k: 'var(--edge)', f: full ? 'var(--d-water)' : 'var(--paper-hi)', h: full ? '#9EE3FF' : 'var(--paper-hi)' }, PX.isPhone() ? 4 : 5)}</button>`;
+
+  function quests(w, empty) {
+    const doneTasks = empty ? 0 : S.tasks.filter(t => t[1]).length;
+    const q = [
+      ['q1', 'water', 'var(--d-water)', 'Drink 3 L of water', `${PX.num(w)} / 3,000 ml`, w / 30, 50],
+      ['q2', 'finance', 'var(--d-money)', 'Log every expense today', empty ? 'None yet' : '3 logged so far', empty ? 0 : 60, 30],
+      ['q3', 'tasks', 'var(--d-task)', 'Finish 2 tasks', `${Math.min(2, doneTasks)} / 2`, Math.min(2, doneTasks) * 50, 20],
+      ['q4', 'sleep', 'var(--d-sleep)', 'Be in bed by 11:30 PM', 'Tonight', 0, 40],
+    ];
+    const done = q.filter(x => x[5] >= 100).length;
+    return `<section class="pb td-board" aria-labelledby="td-qh"><span class="plate" id="td-qh">Daily quests</span>
+      <div class="pb-h" style="padding-top:18px"><span class="muted" style="font-weight:600;font-size:14px">${done} of ${q.length} complete · resets at midnight</span><span class="tag xp">${I('xp', 'ico sm')}140 XP</span></div>
+      ${q.map(([id, ic, c, t, p, pct, xp]) => {
+        const isDone = pct >= 100, claimed = S.claimed[id];
+        return `<div class="td-q ${isDone ? 'done' : ''} ${claimed ? 'claimed' : ''}" style="--c:${c}">
+          <span class="td-slot">${I(isDone ? 'check' : ic)}</span>
+          <div><b>${t}</b><div class="meta">${isDone ? `<small>${claimed ? 'Reward claimed' : 'Complete!'}</small>` : `${meter(pct, 10, c)}<small class="num">${p}</small>`}</div></div>
+          ${isDone && !claimed ? `<button class="btn xp sm" data-claim="${id}" data-xp="${xp}">Claim ${xp} XP</button>` : `<span class="gain">${I('xp', 'ico sm')}${xp}</span>`}
+        </div>`; }).join('')}
+      <div class="td-week">${I('trophy', 'ico')}<div style="flex:1;min-width:0"><b style="font-size:14px">Weekly: 5 days at 3 L</b><div style="display:flex;gap:10px;align-items:center;margin-top:4px">${meter(60, 5, 'var(--accent)')}<small class="muted num" style="font-weight:600">3 / 5</small></div></div><span class="tag">Badge</span></div>
+    </section>`;
+  }
+
+  function stats(empty) {
+    return `<section aria-labelledby="td-sh"><div class="sec-h"><h2 id="td-sh">Today's log</h2><button class="link" data-act="trackers">All trackers</button></div>
+      <div class="td-stats">
+        <div class="pb td-stat" style="--c:var(--d-food)"><h3><span class="k">${I('nutrition', 'ico sm')}Calories</span><span class="gain">${I('xp', 'ico sm')}10</span></h3>
+          <div class="figure num">${empty ? 0 : '1,240'}<small>/ 1,800</small></div>${meter(empty ? 0 : 69, 12, 'var(--d-food)')}
+          <div class="row"><small class="muted" style="font-weight:600">${empty ? 'Nothing yet' : 'Lunch: chicken adobo'}</small><button class="btn sm" data-act="meal">Log meal</button></div></div>
+        <div class="pb td-stat" style="--c:var(--d-sleep)"><h3><span class="k">${I('sleep', 'ico sm')}Sleep</span></h3>
+          <div class="figure num">${empty ? '–' : '7h 30m'}</div>${meter(empty ? 0 : 94, 12, 'var(--d-sleep)')}
+          <div class="row"><small class="muted" style="font-weight:600">${empty ? 'Not logged yet' : '11:00 PM – 6:30 AM'}</small><button class="btn sm" data-act="sleep">${empty ? 'Log' : 'Edit'}</button></div></div>
+        <div class="pb td-stat" style="--c:var(--d-money)"><h3><span class="k">${I('finance', 'ico sm')}Spent today</span></h3>
+          <div class="figure money" style="font-size:26px">${empty ? '₱0' : '₱465'}<small>.00</small></div>${meter(empty ? 0 : 33, 12, 'var(--d-money)')}
+          <div class="row"><small class="muted" style="font-weight:600">Food budget ₱5,435 left</small><button class="btn sm" data-act="spend">Add</button></div></div>
+        <div class="pb td-stat" style="--c:var(--d-habit)"><h3><span class="k">${I('repeat', 'ico sm')}No soda</span><span class="gain" style="color:var(--streak)">${I('streak', 'ico sm')}${empty ? 11 : 12}</span></h3>
+          <div class="td-days" aria-label="This week: Monday to Wednesday done${empty ? '' : ', Thursday done'}">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => `<span class="${i < 3 || (i === 3 && !empty) ? 'on' : ''} ${i === 3 ? 'today' : ''}">${d}</span>`).join('')}</div>
+          <div class="row"><small class="muted" style="font-weight:600">${empty ? 'Not checked in yet' : 'Checked in today'}</small><button class="btn sm" data-act="habit">${empty ? 'Check in' : 'Done'}</button></div></div>
+      </div></section>`;
+  }
+
+  function water(w) {
+    const n = Math.min(12, Math.floor(w / 250));
+    return `<section class="pb td-water" aria-labelledby="td-wh"><span class="plate" id="td-wh">Water</span>
+      <div class="pb-b" style="padding-top:18px">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="figure num" style="font-size:30px">${PX.num(w)}<small>/ 3,000 ml</small></div><span class="gain">${I('xp', 'ico sm')}5 a cup</span></div>
+        <div class="td-cups">${Array.from({ length: 12 }, (_, i) => cup(i < n, i)).join('')}</div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn primary" data-add="250">${I('plus', 'ico sm')}250 ml</button><button class="btn" data-add="500">500 ml</button><button class="btn ghost" data-act="custom">Other amount</button></div>
+      </div></section>`;
+  }
+
+  function tasks() {
+    return `<section aria-labelledby="td-th"><div class="sec-h"><h2 id="td-th">Due today</h2><button class="link" data-act="alltasks">All tasks</button></div>
+      <div class="pb">${S.tasks.map((t, i) => `<label class="td-task ${t[1] ? 'done' : ''}"><input type="checkbox" class="check" data-task="${i}" ${t[1] ? 'checked' : ''}><span class="t" style="flex:1">${t[0]}</span><span class="tag">${t[2]}</span></label>`).join('')}</div></section>`;
+  }
+
+  function bills() {
+    return `<section aria-labelledby="td-bh"><div class="sec-h"><h2 id="td-bh">Coming up</h2><button class="link" data-act="money">Money</button></div>
+      <div class="pb rows">
+        <div class="r"><span class="mono-chip">ME</span><span style="flex:1;min-width:0"><b>Meralco</b><br><small class="muted">Due Sun, Dec 28 · usually ${PX.peso(235000, 1)}</small></span><button class="btn sm" data-act="paid">Mark paid</button></div>
+        <div class="r"><span class="mono-chip">PI</span><span style="flex:1;min-width:0"><b>Pag-IBIG salary loan</b><br><small class="muted">Jan 5 · payment 8 of 24</small></span><b class="money">${PX.peso(219350)}</b></div>
+      </div></section>`;
+  }
+
+  function mood() {
+    return `<section aria-labelledby="td-mh"><div class="sec-h"><h2 id="td-mh">How was today?</h2></div>
+      <div class="pb pb-b" style="padding-top:12px"><div class="td-moods" role="group" aria-label="Mood">${['Rough', 'Low', 'Okay', 'Good', 'Great'].map(m => `<button class="btn sm" data-mood="${m}" aria-pressed="${S.mood === m}">${m}</button>`).join('')}</div></div></section>`;
+  }
+
+  const dlg = (t, l) => `<div class="td-dlg" role="status"><h1>${t}</h1><p>${l}</p><span class="more" aria-hidden="true"></span></div>`;
+  function scene(time, title, line, label = 'Thu · Dec 25', seed) {
+    const ph = PX.isPhone();
+    return `<div class="td-scene">${P.scene({ time, seed })}<span class="td-date">${label}</span>${ph ? '' : dlg(title, line)}</div>${ph ? dlg(title, line) : ''}`;
+  }
+
+  function household() {
+    return `${scene('day', 'Household', 'Shared with Paolo. Your health, food and diary stay in Personal.', 'Household', 7)}
+      <div class="td-hh">
+        <div class="pb td-stat" style="--c:var(--d-money)"><h3><span class="k">${I('finance', 'ico sm')}Spent this month</span></h3><div class="figure money" style="font-size:26px">₱18,240<small>.50</small></div>${meter(61, 12, 'var(--d-money)')}<small class="muted" style="font-weight:600">of ₱30,000 budget · 6 days left</small></div>
+        <div class="pb td-stat" style="--c:var(--d-task)"><h3><span class="k">${I('tasks', 'ico sm')}Shared tasks</span></h3><div class="figure num">3<small>open</small></div>${meter(40, 12, 'var(--d-task)')}<small class="muted" style="font-weight:600">Paolo has 2 · you have 1</small></div>
+      </div>
+      <div class="sec-h" style="margin-top:14px"><h2>Recent shared spending</h2><button class="link" data-act="money">Money</button></div>
+      <div class="pb rows">${[['PG', 'Puregold groceries', 'Paolo paid · Dec 24', 342075], ['PL', 'Internet · PLDT', 'You paid · Dec 22', 169900], ['MW', 'Water bill · Maynilad', 'Paolo paid · Dec 20', 48850]].map(([m, a, b, c]) => `<div class="r"><span class="mono-chip">${m}</span><span style="flex:1;min-width:0"><b>${a}</b><br><small class="muted">${b}</small></span><b class="money">${PX.peso(c)}</b></div>`).join('')}</div>`;
+  }
+
+  function loading() {
+    const sk = (w, h = 14) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+    return `<div class="td-scene" style="background:var(--sunken)"></div>
+      <div class="td-grid"><div class="td-col"><div class="pb pb-b" style="padding-top:16px;display:grid;gap:14px">${sk('40%', 20)}${sk('100%')}${sk('100%')}${sk('100%')}${sk('80%')}</div></div>
+      <div class="td-col"><div class="pb pb-b" style="padding-top:16px;display:grid;gap:14px">${sk('50%', 20)}${sk('100%', 44)}${sk('60%')}</div></div></div>`;
+  }
+
+  function render(id, frame) {
+    view = id;
+    if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; }
+    else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+    const empty = id === 'morning';
+    const w = id === 'met' ? Math.max(3000, S.water) : empty ? 0 : S.water;
+    let body;
+    if (id === 'loading') body = loading();
+    else if (!GawiShell.isPersonal()) body = household();
+    else {
+      const [t, l] = empty ? ['Good morning, Mika!', 'A fresh day: 4 new quests are on the board. Start with a glass of water?']
+        : w >= 3000 ? ['Water quest complete!', 'Three liters today. Claim your 50 XP on the quest board.']
+        : ['Good afternoon, Mika', `${PX.num(3000 - w)} ml to go on the water quest. Your 12-day streak is safe so far.`];
+      body = `${scene(empty ? 'morning' : 'day', t, l)}
+        <div class="td-grid">
+          <div class="td-col">${quests(w, empty)}${stats(empty)}</div>
+          <div class="td-col">${water(w)}${tasks()}${bills()}${mood()}</div>
+        </div>`;
+    }
+    frame.innerHTML = GawiShell.html({ active: 'today', body });
+    GawiShell.bind(frame, { rerender: () => render(view === 'household' ? 'afternoon' : view, frame) });
+    if (id === 'met' && !frame.dataset.cel) { frame.dataset.cel = '1'; setTimeout(() => PX.celebrate(frame), 250); }
+    if (id !== 'met') frame.dataset.cel = '';
+  }
+
+  const vr = PX.viewRow(sec, [
+    { id: 'afternoon', label: 'Afternoon' }, { id: 'morning', label: 'New day' }, { id: 'met', label: 'Goal reached' },
+    { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' },
+  ], render);
+
+  const frame = sec.querySelector('.frame');
+  function addWater(ml, from) {
+    const before = S.water;
+    S.water = Math.max(0, Math.min(5000, S.water + ml));
+    G.xp += 5;
+    vr.show('afternoon');
+    const el = frame.querySelector(from); if (el) PX.floatXP(el, '+5 XP');
+    if (before < 3000 && S.water >= 3000) { PX.celebrate(frame); PX.toast('Water quest complete! Claim 50 XP', frame); }
+    else PX.toast(`Water +${ml} ml`, frame, { label: 'Undo', onClick: () => { S.water = before; G.xp -= 5; vr.show('afternoon'); } });
+  }
+  frame.addEventListener('click', e => {
+    const add = e.target.closest('[data-add]');
+    if (add) return addWater(+add.dataset.add, `[data-add="${add.dataset.add}"]`);
+    const c = e.target.closest('[data-cup]');
+    if (c) {
+      const i = +c.dataset.cup, full = Math.floor(S.water / 250);
+      if (vr.current !== 'afternoon' && vr.current !== 'met') { vr.show('afternoon'); return; }
+      if (i >= full) return addWater((i + 1 - full) * 250, `[data-cup="${i}"]`);
+      PX.toast('That cup is already logged. Edit entries in Trackers', frame); return;
+    }
+    const cl = e.target.closest('[data-claim]');
+    if (cl) {
+      PX.floatXP(cl, `+${cl.dataset.xp} XP`);
+      S.claimed[cl.dataset.claim] = 1; G.xp += +cl.dataset.xp;
+      setTimeout(() => {
+        if (G.xp >= G.next) { G.level += 1; G.xp -= G.next; G.next = 600; vr.show('afternoon'); PX.celebrate(frame, { big: true }); PX.toast(`Level up! You reached level ${G.level}`, frame); }
+        else vr.show(vr.current === 'met' ? 'met' : 'afternoon');
+      }, 500);
+      return;
+    }
+    const m = e.target.closest('[data-mood]');
+    if (m) { S.mood = m.dataset.mood; frame.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b === m)); PX.floatXP(m, '+10 XP'); PX.toast(`Mood saved: ${S.mood}`, frame); return; }
+    const a = e.target.closest('[data-act]');
+    if (a) {
+      const msg = { meal: 'Log a meal: search Filipino foods and pick a portion', sleep: 'Log sleep: bedtime and wake time', spend: 'Add an expense: amount, category, account', habit: 'Checked in. Streak kept', trackers: 'Trackers screen comes in the next round', alltasks: 'Tasks screen comes in the next round', money: 'Money screens come in the next round', paid: 'Mark Meralco paid: enter what you actually paid', custom: 'Enter any amount in ml' }[a.dataset.act];
+      if (a.dataset.act === 'habit') PX.floatXP(a, '+10 XP');
+      PX.toast(msg, frame);
+    }
+  });
+  frame.addEventListener('change', e => {
+    const t = e.target.closest('[data-task]');
+    if (t) { S.tasks[+t.dataset.task][1] = t.checked ? 1 : 0; if (t.checked) PX.floatXP(t, '+10 XP'); setTimeout(() => vr.show(vr.current === 'met' ? 'met' : 'afternoon'), t.checked ? 350 : 0); }
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

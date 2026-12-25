@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Today screen, Direction A (clean with a subtle game layer): KPI cards for water, calories, spending and sleep with change vs yesterday, your own daily goals with XP, 2026 goal checklists, habits, tasks due, upcoming bills, mood. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .td-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  body[data-device=phone] .td-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .td-kpi{padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .td-kpi .lbl{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mf);font-weight:500}
+  .td-kpi .lbl .ic{color:var(--c)}
+  .td-kpi .val{font-size:24px;font-weight:600;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+  .td-kpi .val small{font-size:13px;color:var(--mf);font-weight:400;margin-left:3px;letter-spacing:0}
+  body[data-device=phone] .td-kpi .val{font-size:19px}
+  body[data-device=phone] .td-kpi .val small{font-size:11.5px}
+  .td-kpi .foot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;color:var(--mf);flex-wrap:wrap;min-height:30px}
+  .delta{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:500}
+  .delta.good{color:var(--ok)}.delta.bad{color:var(--danger)}.delta.flat{color:var(--mf)}
+  .td-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+  body[data-device=phone] .td-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .td-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .td-col{gap:12px}
+  .td-row{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--border)}
+  .td-row:first-child{border-top:0}
+  .td-row .t{flex:1;min-width:0}
+  .td-row .t b{display:block;font-weight:500;font-size:13.5px}
+  .td-row .t small{color:var(--mf);font-size:12.5px}
+  .td-row.done .t b{color:var(--mf);text-decoration:line-through}
+  .gicon{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--muted);color:var(--c);flex:none}
+  .td-goal .progress{margin-top:6px;max-width:260px}
+  .days{display:flex;gap:4px}
+  .days span{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:500;background:var(--muted);color:var(--mf)}
+  .days span.on{background:var(--d-habit);color:#fff}
+  :root[data-theme=dark] .days span.on{color:#052e16}
+  .days span.today{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--fg)}
+  body[data-device=phone] .days span{width:22px;height:22px}
+  .hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .lvchip{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:var(--r);padding:6px 10px;background:var(--card);text-decoration:none}
+  .lvchip:hover{background:var(--hover)}
+  .lvchip .progress{width:110px}
+</style>
+</head>
+<body data-page="today" data-notype="1">
+
+<section class="px-intro">
+  <h2>Today</h2>
+  <p>The screen Gawi opens on. Four cards cover today's numbers, each compared with yesterday. Below them sit today's goals, which are the ones you set yourself, and your checklists for the year. Habits, tasks due, upcoming bills and a mood check-in fill the rest. The game layer stays quiet: a streak badge, a level chip and small XP badges.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#td">Today screen</a></nav>
+
+<section class="cmp" id="td">
+  <h3>Today screen</h3>
+  <p class="lead">Things to try: <b>+250 ml</b> until the water goal completes, tick a task, pick a mood, or open <b>Quick log</b>. Views show a fresh morning, a goal reached with a level up, the shared Household workspace and loading.</p>
+  <div class="viewrow"><span class="lbl" id="td-vl">View</span><div role="tablist" aria-labelledby="td-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The numbers come first. Every card shows today against its goal plus the change from yesterday, so you know at a glance whether you're on track.</li>
+      <li>Gawi never hands out quests or challenges. Only goals you set appear here, and XP is added quietly when one is met. Nothing nags you to do more.</li>
+      <li>Colour only carries meaning: each module's colour sits in its progress bar, and amber means XP. Everything else stays neutral.</li>
+      <li>In <b>Household</b>, only shared money and tasks show. Health, food and diary stay personal.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/today/page.tsx</code>. TanStack Query <code>GET /workspaces/:ws/today</code> returns cards with <code>value</code>, <code>goal</code> and <code>previous</code>, plus goals, year goals, habits, tasks due, upcoming bills and the player.</li>
+      <li>Logging uses <code>useMutation</code> on <code>POST /trackers/:id/entries</code>. The response carries <code>xpAwarded</code> and <code>goalsMet</code>, so XP is counted on the server only.</li>
+      <li>shadcn <code>Card</code>, <code>Progress</code>, <code>Checkbox</code>, <code>ToggleGroup</code> (mood), <code>Badge</code> and <code>Skeleton</code>. Sonner toasts with Undo. <code>canvas-confetti</code> fires when a goal completes, unless celebrations are off or reduced motion is set.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const sec = document.getElementById('td');
+  const { L, bar } = GawiShell, G = GawiShell.state;
+  const S = { water: 2250, mood: null,
+    tasks: [['Send Q4 report to Ana', 0, 'Work'], ['Pay Meralco online', 0, 'Bills'], ['Buy groceries for the week', 1, 'Home'], ['Stretch 10 minutes', 1, 'Habit']] };
+  let view = 'afternoon';
+  const delta = (txt, kind, dir) => `<span class="delta ${kind}">${L(dir === 'up' ? 'trending-up' : dir === 'down' ? 'trending-down' : 'circle', 'ic sm')}${txt}</span>`;
+
+  function header(empty) {
+    return `<div class="ph"><div><h1>${empty ? 'Good morning, Mika' : 'Good afternoon, Mika'}</h1><p>Friday, December 25</p></div>
+      <a href="progress.html" class="btn sm">${L('trophy', 'ic sm')}Progress</a></div>`;
+  }
+  function kpis(w, empty) {
+    const k = (c, ic, lbl, val, unit, pct, foot, act) => `<div class="card td-kpi" style="--c:${c}"><div class="lbl"><span>${lbl}</span>${L(ic)}</div>
+      <div class="val num">${val}<small>${unit}</small></div>${bar(pct, c)}<div class="foot">${foot}${act || ''}</div></div>`;
+    return `<div class="td-kpis">
+      ${k('var(--d-water)', 'droplet', 'Water', PX.num(w), '/ 3,000 ml', w / 30, empty ? '<span>Not started</span>' : delta('+250 vs yesterday', 'good', 'up'), `<button class="btn sm" data-add="250">${L('plus', 'ic sm')}250 ml</button>`)}
+      ${k('var(--d-food)', 'utensils', 'Calories', empty ? '0' : '1,240', '/ 1,800', empty ? 0 : 69, empty ? '<span>1,800 left</span>' : '<span>560 left</span>', `<a class="btn sm" href="food.html">Log</a>`)}
+      ${k('var(--d-money)', 'wallet', 'Spent today', empty ? '₱0' : '₱465', '.00', empty ? 0 : 33, empty ? '<span>₱5,900 left in Food</span>' : delta('₱120 less than yesterday', 'good', 'down'))}
+      ${k('var(--d-sleep)', 'moon', 'Sleep', empty ? '–' : '7h 30m', '', empty ? 0 : 94, empty ? `<button class="btn sm" data-a="sleep">Log sleep</button>` : delta('+45m vs your average', 'good', 'up'))}
+    </div>`;
+  }
+  function goals(w, empty) {
+    const done = empty ? 0 : S.tasks.filter(t => t[1]).length;
+    const g = [['droplet', 'var(--d-water)', 'Drink 3 L of water', `${PX.num(w)} of 3,000 ml`, w / 30],
+      ['utensils', 'var(--d-food)', 'Stay under 1,800 kcal', empty ? '0 of 1,800 kcal' : '1,240 of 1,800 kcal', empty ? 0 : 69],
+      ['list-todo', 'var(--d-task)', 'Finish 2 tasks', `${Math.min(2, done)} of 2`, Math.min(2, done) * 50],
+      ['bed', 'var(--d-sleep)', 'In bed by 11:30 PM', 'Tonight', 0]];
+    const n = g.filter(x => x[4] >= 100).length;
+    return `<div class="card"><div class="card-h"><div><h3>Today's goals</h3><p>${n} of 4 met · goals you set in Trackers</p></div><a class="btn ghost sm" href="trackers.html">Edit goals</a></div>
+      <div style="padding-top:6px">${g.map(([ic, c, t, p, pct]) => { const d = pct >= 100;
+        return `<div class="td-row td-goal" style="--c:${c}"><span class="gicon">${L(d ? 'circle-check' : ic)}</span>
+          <div class="t"><b>${t}</b><small class="num">${d ? 'Met today' : p}</small>${d ? '' : bar(pct, c)}</div>
+          <span class="badge ${d ? 'ok' : ''}">${L(d ? 'check' : 'zap', 'ic sm')}${d ? '+20 XP' : '20 XP'}</span></div>`; }).join('')}</div></div>`;
+  }
+  function yearGoals() {
+    const y = [['Reach 85 kg', 'Big', 3, 4], ['Save ₱100,000', 'Big', 3, 5], ['Learn React', 'Medium', 2, 4]];
+    return `<div class="card"><div class="card-h"><div><h3>2026 goals</h3><p>2 of 5 done · your checklists for the year</p></div><a class="btn ghost sm" href="goals.html">All goals</a></div>
+      <div style="padding-top:6px">${y.map(([t, sz, a, b]) => `<a class="td-row" href="goals.html" style="text-decoration:none;color:inherit"><div class="t"><b>${t}</b><small>${a} of ${b} steps</small>${bar(a / b * 100, 'var(--fg-2)')}</div><span class="badge">${sz}</span></a>`).join('')}</div></div>`;
+  }
+  function habits(empty) {
+    const days = on => `<div class="days">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => `<span class="${i < on ? 'on' : ''} ${i === 4 ? 'today' : ''}">${d}</span>`).join('')}</div>`;
+    return `<div class="card"><div class="card-h"><div><h3>Habits</h3><p>This week</p></div><a class="btn ghost sm" href="trackers.html">View all</a></div>
+      ${[['No soda', 5, 12], ['Read 20 pages', 4, 5], ['Walk 6,000 steps', 2, 2]].map(([n, on, st]) => `<div class="td-row"><div class="t"><b>${n}</b><small>${st}-day streak</small></div>${days(empty ? Math.min(on, 3) : on)}<span class="badge only-desktop" style="color:var(--streak)">${L('flame', 'ic sm')}${st}</span></div>`).join('')}</div>`;
+  }
+  function tasks() {
+    return `<div class="card"><div class="card-h"><div><h3>Due today</h3><p>${S.tasks.filter(t => !t[1]).length} open</p></div><a class="btn ghost sm" href="tasks.html">All tasks</a></div>
+      <div style="padding-top:6px">${S.tasks.map((t, i) => `<label class="td-row ${t[1] ? 'done' : ''}"><input type="checkbox" class="check" data-task="${i}" ${t[1] ? 'checked' : ''}><span class="t"><b>${t[0]}</b></span><span class="badge">${t[2]}</span></label>`).join('')}</div></div>`;
+  }
+  function bills() {
+    return `<div class="card"><div class="card-h"><div><h3>Upcoming</h3><p>Bills and loans, next 14 days</p></div><a class="btn ghost sm" href="money.html">View all</a></div>
+      <div style="padding-top:6px">
+        <div class="td-row"><span class="mono-chip">ME</span><div class="t"><b>Meralco</b><small>Due Mon, Dec 28 · usually ₱2,350</small></div><button class="btn sm" data-a="paid">Mark paid</button></div>
+        <div class="td-row"><span class="mono-chip">PI</span><div class="t"><b>Pag-IBIG salary loan</b><small>Jan 5 · payment 8 of 24</small></div><b class="num" style="font-weight:500">₱2,193.50</b></div>
+      </div></div>`;
+  }
+  function mood() {
+    return `<div class="card"><div class="card-h"><div><h3>How was today?</h3><p>Saved to your diary</p></div></div>
+      <div class="card-b"><div class="seg" role="group" aria-label="Mood">${['Rough', 'Low', 'Okay', 'Good', 'Great'].map(m => `<button data-mood="${m}" aria-pressed="${S.mood === m}">${m}</button>`).join('')}</div></div></div>`;
+  }
+  function household() {
+    return `<div class="ph"><div><h1>Household</h1><p>Shared with Paolo · health, food and diary stay in Personal</p></div><a class="btn sm" href="money.html">${L('wallet', 'ic sm')}Open Money</a></div>
+      <div class="td-kpis" style="grid-template-columns:repeat(${PX.isPhone() ? 2 : 3},minmax(0,1fr))">
+        <div class="card td-kpi" style="--c:var(--d-money)"><div class="lbl"><span>Spent this month</span>${L('wallet')}</div><div class="val num">₱18,240<small>.50</small></div>${bar(61, 'var(--d-money)')}<div class="foot">${delta('8% less than November', 'good', 'down')}</div></div>
+        <div class="card td-kpi" style="--c:var(--d-task)"><div class="lbl"><span>Shared tasks</span>${L('list-todo')}</div><div class="val num">3<small>open</small></div>${bar(40, 'var(--d-task)')}<div class="foot"><span>Paolo 2 · You 1</span></div></div>
+        <div class="card td-kpi only-desktop" style="--c:var(--d-money)"><div class="lbl"><span>Bills this month</span>${L('receipt')}</div><div class="val num">4<small>of 6 paid</small></div>${bar(66, 'var(--d-money)')}<div class="foot"><span>Next: Meralco, Dec 28</span></div></div>
+      </div>
+      <div class="card"><div class="card-h"><div><h3>Recent shared spending</h3><p>Who paid what</p></div><a class="btn ghost sm" href="money.html">View all</a></div><div style="padding-top:6px">
+        ${[['PG', 'Puregold groceries', 'Paolo paid · Dec 24', '₱3,420.75'], ['PL', 'Internet · PLDT', 'You paid · Dec 22', '₱1,699.00'], ['MW', 'Water bill · Maynilad', 'Paolo paid · Dec 20', '₱488.50']].map(([m, a, b, c]) => `<div class="td-row"><span class="mono-chip">${m}</span><div class="t"><b>${a}</b><small>${b}</small></div><b class="num" style="font-weight:500">${c}</b></div>`).join('')}</div></div>`;
+  }
+  function loading() {
+    const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+    const card = n => `<div class="card" style="padding:16px;display:grid;gap:12px">${sk('40%')}${Array.from({ length: n }, () => sk('100%', 14)).join('')}</div>`;
+    return `<div class="ph"><div style="display:grid;gap:8px;width:260px">${sk('80%', 22)}${sk('50%')}</div></div>
+      <div class="td-kpis">${[1, 2, 3, 4].map(() => `<div class="card" style="padding:16px;display:grid;gap:12px">${sk('50%')}${sk('70%', 22)}${sk('100%', 6)}</div>`).join('')}</div>
+      <div class="td-grid"><div class="td-col">${card(5)}</div><div class="td-col">${card(4)}</div></div>`;
+  }
+
+  function render(id, frame) {
+    view = id;
+    if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; }
+    else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+    const empty = id === 'morning';
+    if (id === 'met' && S.water < 3000) S.water = 3000;
+    const w = empty ? 0 : S.water;
+    const body = id === 'loading' ? loading() : !GawiShell.isPersonal() ? household()
+      : `${header(empty)}${kpis(w, empty)}<div class="td-grid"><div class="td-col">${goals(w, empty)}${habits(empty)}${yearGoals()}</div><div class="td-col">${tasks()}${bills()}${mood()}</div></div>`;
+    frame.innerHTML = GawiShell.html({ active: 'today', body });
+    GawiShell.bind(frame, { rerender: () => render(view === 'household' ? 'afternoon' : view, frame) });
+    if (id === 'met' && !frame.dataset.cel) { frame.dataset.cel = '1'; setTimeout(() => PX.celebrate(frame), 250); }
+    if (id !== 'met') frame.dataset.cel = '';
+  }
+  const vr = PX.viewRow(sec, [{ id: 'afternoon', label: 'Afternoon' }, { id: 'morning', label: 'New day' }, { id: 'met', label: 'Goal reached' }, { id: 'household', label: 'Household workspace' }, { id: 'loading', label: 'Loading' }], render);
+  const frame = sec.querySelector('.frame');
+  const re = () => vr.show(['afternoon', 'met'].includes(vr.current) ? vr.current : 'afternoon');
+
+  frame.addEventListener('click', e => {
+    const add = e.target.closest('[data-add]');
+    if (add) {
+      const before = S.water; S.water = Math.min(5000, S.water + 250); G.xp += 5;
+      re(); GawiShell.float(frame, frame.querySelector('[data-add]'), '+5 XP');
+      if (before < 3000 && S.water >= 3000) { G.xp += 20; GawiShell.float(frame, frame.querySelector('[data-add]'), '+20 XP'); PX.celebrate(frame); PX.toast('Water goal met · +20 XP', frame); }
+      else PX.toast('Water +250 ml', frame, { label: 'Undo', onClick: () => { S.water = before; G.xp -= 5; re(); } });
+      return;
+    }
+    const m = e.target.closest('[data-mood]');
+    if (m) { S.mood = m.dataset.mood; frame.querySelectorAll('[data-mood]').forEach(b => b.setAttribute('aria-pressed', b === m)); GawiShell.float(frame, m, '+10 XP'); PX.toast(`Mood saved to today's diary: ${S.mood}`, frame); return; }
+    const a = e.target.closest('[data-a]');
+    if (a) PX.toast({ sleep: 'Log sleep: bedtime and wake time', paid: 'Mark Meralco paid: enter the amount you actually paid and the account' }[a.dataset.a], frame);
+  });
+  frame.addEventListener('change', e => {
+    const t = e.target.closest('[data-task]');
+    if (t) { S.tasks[+t.dataset.task][1] = t.checked ? 1 : 0; if (t.checked) GawiShell.float(frame, t, '+10 XP'); setTimeout(re, t.checked ? 300 : 0); }
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

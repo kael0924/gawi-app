@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Settings, Direction A (clean with a subtle game layer): profile, appearance (theme, accent, density), game and celebration switches, web push notifications with quiet hours, workspaces and member roles with invites, Google Calendar connection, security (password, two-factor, sessions) and data export or account deletion. Settings list to detail on phone. Light and dark.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .st-wrap{display:grid;grid-template-columns:208px minmax(0,1fr);gap:32px;align-items:start}
+  body[data-device=phone] .st-wrap{grid-template-columns:minmax(0,1fr);gap:0}
+  .st-nav{display:grid;gap:2px;position:sticky;top:70px}
+  .st-nav .g{font-size:12px;font-weight:500;color:var(--mf);padding:12px 10px 4px}
+  .st-nav .g:first-child{padding-top:0}
+  .st-nav button{height:34px;padding:0 10px;border:0;background:none;border-radius:6px;text-align:left;font-size:13.5px;color:var(--fg-2)}
+  .st-nav button:hover{background:var(--hover);color:var(--fg)}
+  .st-nav button[aria-current=page]{background:var(--hover);color:var(--fg);font-weight:500}
+  .st-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:720px;min-width:0}
+  .st-head h2{margin:0;font-size:18px}
+  .st-head p{margin:4px 0 0;color:var(--mf);font-size:13.5px;max-width:60ch}
+  .st-back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0 0 12px;font-size:13.5px;font-weight:500;color:var(--fg-2)}
+  .st-back .ic{transform:rotate(180deg)}
+  .st-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border-top:1px solid var(--border)}
+  .st-row:first-child{border-top:0}
+  .st-row .t{min-width:0;flex:1}
+  .st-row .t b{display:block;font-weight:500;font-size:13.5px}
+  .st-row .t small{display:block;color:var(--mf);font-size:12.5px;max-width:54ch;margin-top:1px}
+  .st-row .c{flex:none;display:flex;align-items:center;gap:8px}
+  .st-row.dis .t{opacity:.55}
+  .st-row.dis{cursor:not-allowed}
+  .st-sel{width:200px}
+  .st-sel.sm{width:132px}
+  body[data-device=phone] .st-row.stack{flex-direction:column;align-items:stretch;gap:10px}
+  body[data-device=phone] .st-row.stack .c{width:100%}
+  body[data-device=phone] .st-row.stack .st-sel{width:100%}
+  .st-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--border)}
+  .st-form{padding:6px 18px 4px;display:grid;gap:0}
+  .st-form2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+  body[data-device=phone] .st-form2{grid-template-columns:minmax(0,1fr)}
+  .st-av{width:64px;height:64px;border-radius:999px;background:var(--muted);border:1px solid var(--border);display:grid;place-items:center;font-size:20px;font-weight:600;letter-spacing:-.02em;flex:none}
+  .st-photo{display:flex;align-items:center;gap:16px;padding:10px 18px 14px;flex-wrap:wrap}
+  .st-photo .t{min-width:0}
+  .st-photo .t b{display:block;font-weight:500}
+  .st-photo .t small{color:var(--mf);font-size:12.5px}
+  .st-list{overflow:hidden}
+  .st-list button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--border);background:none;padding:13px 16px;text-align:left;min-height:56px}
+  .st-list button:first-child{border-top:0}
+  .st-list button:active{background:var(--hover)}
+  .st-list .t{flex:1;min-width:0}
+  .st-list .t b{display:block;font-weight:500;font-size:14px}
+  .st-list .t small{display:block;color:var(--mf);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .st-list .ic{color:var(--mf)}
+  .st-grp{font-size:12px;font-weight:500;color:var(--mf);margin:16px 0 6px 4px}
+  .st-grp:first-child{margin-top:0}
+  .st-dens{display:grid;gap:0;margin:0 18px 16px;border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+  .st-dens div{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-top:1px solid var(--border);font-size:13.5px}
+  .st-dens div:first-child{border-top:0}
+  .frame[data-density=compact] .st-dens div{padding:6px 14px}
+  .frame[data-density=compact] .st-row{padding:9px 18px}
+  .frame[data-density=compact] .side .it{height:28px}
+  .frame[data-density=compact] .page{padding-top:16px}
+  .st-noxp .hud-chip,.st-noxp .side .it .r.pill,.st-noxp .side [data-nav=progress]{display:none!important}
+  .st-lock{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mf)}
+  .st-rest{display:flex;gap:6px;align-items:center}
+  .st-rest i{width:22px;height:22px;border-radius:6px;border:1px solid var(--border);background:var(--muted)}
+  .st-rest i.on{background:var(--xp);border-color:var(--xp)}
+  .st-mem{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border)}
+  .st-mem:first-child{border-top:0}
+  .st-mem .t{flex:1;min-width:0}
+  .st-mem .t b{display:block;font-weight:500;font-size:13.5px}
+  .st-mem .t small{display:block;color:var(--mf);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st-mem .acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .st-person{display:flex;align-items:center;gap:10px;min-width:0}
+  .st-person .t{min-width:0}
+  .st-person b{font-weight:500;display:block}
+  .st-person small{color:var(--mf);font-size:12.5px;display:block}
+  .st-tw{overflow:hidden}
+  .st-qr{width:168px;height:168px;border:1.5px dashed var(--ring);border-radius:var(--r);display:grid;place-items:center;text-align:center;font-size:12.5px;color:var(--mf);flex:none;padding:12px}
+  .st-key{font:500 13px var(--mono);letter-spacing:.04em;background:var(--muted);border-radius:6px;padding:6px 10px;display:inline-block;overflow-wrap:anywhere}
+  .st-2fa{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .st-codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+  .st-codes span{font:500 13px var(--mono);background:var(--muted);border-radius:6px;padding:7px 10px;text-align:center}
+  .st-danger{border-color:color-mix(in oklab,var(--danger) 40%,var(--border))}
+  .st-danger .card-h h3{color:var(--danger)}
+  .btn.st-d{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 45%,var(--input))}
+  .btn.st-d:hover{background:var(--danger-bg)}
+  .btn.st-dsolid{background:var(--danger);border-color:var(--danger);color:var(--bg)}
+  .btn.st-dsolid:hover{background:var(--danger);opacity:.9}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  .st-scopes{margin:0;padding:0;list-style:none;display:grid;gap:0}
+  .st-scopes li{display:flex;gap:10px;align-items:flex-start;padding:10px 18px;border-top:1px solid var(--border);font-size:13.5px}
+  .st-scopes li:first-child{border-top:0}
+  .st-scopes li .ic{margin-top:2px;color:var(--ok)}
+  .st-scopes li.no .ic{color:var(--mf)}
+  .st-scopes small{display:block;color:var(--mf);font-size:12.5px}
+  .st-sess{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--border)}
+  .st-sess:first-child{border-top:0}
+  .st-sess .t{flex:1;min-width:0}
+  .st-sess .t b{display:block;font-weight:500;font-size:13.5px}
+  .st-sess .t small{color:var(--mf);font-size:12.5px}
+  body[data-device=phone] .st-sess{flex-wrap:wrap}
+  .st-tz{display:flex;justify-content:space-between;gap:10px}
+  .st-roles td:first-child{font-weight:500}
+  .st-yes{color:var(--ok)}
+  .st-no{color:var(--faint)}
+  .st-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:st-rot .7s linear infinite}
+  @keyframes st-rot{to{transform:rotate(360deg)}}
+  .st-pw{height:6px;margin-top:6px}
+  .st-form .field{align-content:start}
+  .switch:disabled{opacity:.55;cursor:not-allowed}
+</style>
+</head>
+<body data-page="settings" data-notype="1">
+
+<section class="px-intro">
+  <h2>Settings</h2>
+  <p>One place for everything about you and your workspaces. On desktop a settings menu sits beside the page. On a phone it becomes a list: tap a row to open it, tap Settings to come back. Appearance and the game switches really change this mock-up, so you can see what each choice does.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#st">Settings</a></nav>
+
+<section class="cmp" id="st">
+  <h3>Settings</h3>
+  <p class="lead">Things to try: flip <b>Theme</b> in Appearance, turn off <b>Show XP and levels</b> in Game &amp; celebrations and watch the level chip leave the top bar, <b>Invite</b> someone in Workspaces &amp; members, walk through the <b>two-factor</b> steps in Security, and open <b>Delete account</b> in Data. Each area is a View tab, plus a loading state.</p>
+  <div class="viewrow"><span class="lbl" id="st-vl">View</span><div role="tablist" aria-labelledby="st-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>It follows the shadcn settings pattern: a quiet menu on the left, one narrow column of cards on the right. Each setting has a plain label, one line saying what it does, and its control on the right.</li>
+      <li>Game and celebration choices sit together and are easy to switch off. Turning off XP hides levels and badges too. Gawi never assigns quests or challenges, so there is nothing to switch off there, and the screen says so before you do it. Reduced motion is always respected, so that row is locked on.</li>
+      <li>Risky actions are never one click. Leaving a workspace, removing a member, disconnecting Google and deleting the account each ask first and say exactly what happens. Deleting makes you type your email.</li>
+      <li>Roles are spelled out in a small table, so the person inviting knows what Viewer or Admin means before they choose. Admins see member details, never diary, notes or financial content.</li>
+      <li>On a phone the menu becomes a list, and dialogs become bottom sheets, so nothing is squeezed into a side column.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Routes under <code>apps/web/app/w/[ws]/settings/</code>: <code>profile</code>, <code>appearance</code>, <code>game</code>, <code>notifications</code>, <code>members</code>, <code>accounts</code>, <code>security</code>, <code>data</code>, with one <code>layout.tsx</code> holding the menu. On phones <code>/settings</code> is the list and each area is a pushed route.</li>
+      <li>shadcn <code>Card</code>, <code>Switch</code>, <code>ToggleGroup</code> (theme, density), <code>Select</code>, <code>Table</code>, <code>Badge</code>, <code>Alert</code>, <code>Dialog</code> and <code>AlertDialog</code> for confirms, <code>DropdownMenu</code>, <code>InputOTP</code> for the 6-digit code, and <code>Form</code> with react-hook-form and zod. Theme through <code>next-themes</code> (light, dark, system). Toasts with Sonner.</li>
+      <li>TanStack Query: <code>GET/PATCH /me</code>, <code>PATCH /me/preferences</code> (theme, accent, density, game flags), <code>PUT /me/notification-settings</code>, <code>POST /me/push-subscriptions</code>. Members: <code>GET /workspaces/:ws/members</code>, <code>POST /workspaces/:ws/invites</code>, <code>PATCH /workspaces/:ws/members/:id</code> with a role of owner, admin, member or viewer, and <code>DELETE</code> to remove or leave. The API membership check enforces roles, not the UI.</li>
+      <li>Google: <code>POST /integrations/google-calendar/connect</code> (OAuth, minimal scope, tokens encrypted) and <code>DELETE</code> to disconnect and wipe tokens. Security: <code>POST /auth/password</code>, <code>/auth/2fa/enroll</code> and <code>/verify</code>, <code>GET/DELETE /me/sessions</code>. Data: <code>POST /me/export</code> (emails a link), <code>DELETE /me</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const sec = document.getElementById('st');
+  const { L, bar } = GawiShell;
+  const esc = PX.esc;
+  const AREAS = [
+    { id: 'profile', label: 'Profile', g: 'You' },
+    { id: 'appearance', label: 'Appearance', g: 'You' },
+    { id: 'game', label: 'Game & celebrations', g: 'You' },
+    { id: 'notifications', label: 'Notifications', g: 'You' },
+    { id: 'workspaces', label: 'Workspaces & members', g: 'Account' },
+    { id: 'accounts', label: 'Connected accounts', g: 'Account' },
+    { id: 'security', label: 'Security', g: 'Account' },
+    { id: 'data', label: 'Data', g: 'Account' },
+  ];
+  const ROLES = {
+    owner: ['Owner', 'Full control, including members, roles and deleting the workspace.'],
+    admin: ['Admin', 'Manages members, categories and shared settings. Cannot delete the workspace.'],
+    member: ['Member', 'Adds and edits shared tasks, notes and money entries.'],
+    viewer: ['Viewer', 'Can look at shared items but cannot change anything.'],
+  };
+  const TIMES = ['6:00 AM', '7:00 AM', '8:00 AM', '9:00 PM', '10:00 PM', '11:00 PM'];
+  const S = {
+    area: 'profile', list: true,
+    name: 'Mika Santos', tz: 'Asia/Manila', theme: PX.store.get('themeMode', 'light'), density: 'comfortable',
+    xp: true, quests: true, confetti: true,
+    push: true, n: { reminders: true, bills: true, quests: true, weekly: true, year: true }, quiet: true, qFrom: '10:00 PM', qTo: '7:00 AM',
+    members: [
+      { id: 'mika', name: 'Mika Santos', email: 'mika@example.com', role: 'owner', you: true, joined: 'Mar 2026' },
+      { id: 'paolo', name: 'Paolo Reyes', email: 'paolo@example.com', role: 'member', joined: 'Apr 2026' },
+    ],
+    pending: [{ id: 'lea', email: 'lea@example.com', role: 'viewer', sent: '2 days ago' }],
+    left: false, gcal: true, sync: true, tfa: false, tfaStep: 1,
+    sessions: [
+      { id: 's1', dev: 'MacBook Air · Chrome', loc: 'Manila, PH', when: 'Active now', cur: true },
+      { id: 's2', dev: 'iPhone 14 · Safari', loc: 'Quezon City, PH', when: '2 hours ago' },
+      { id: 's3', dev: 'Windows PC · Edge', loc: 'Cebu City, PH', when: 'Dec 19' },
+    ],
+    exporting: false, fmt: 'json',
+  };
+  const initials = n => n.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const themeEff = () => (S.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme);
+
+  /* ---------- building blocks ---------- */
+  const sw = (key, on, label, dis) => `<input type="checkbox" class="switch" role="switch" data-k="sw-${key}" data-sw="${key}" aria-label="${esc(label)}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>`;
+  const row = (title, desc, ctl, o = {}) => `<${o.label ? 'label' : 'div'} class="st-row ${o.cls || ''}"><div class="t"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</div><div class="c">${ctl}</div></${o.label ? 'label' : 'div'}>`;
+  const card = (title, desc, inner, foot, cls = '', head = '') => `<section class="card ${cls}"><div class="card-h"><div><h3>${title}</h3>${desc ? `<p>${desc}</p>` : ''}</div>${head}</div><div style="padding-top:6px">${inner}</div>${foot ? `<div class="st-foot">${foot}</div>` : ''}</section>`;
+  const head = (t, d) => `<div class="st-head"><h2>${t}</h2><p>${d}</p></div>`;
+  const opts = (list, cur) => list.map(o => { const [v, l, dis] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${v === cur ? 'selected' : ''} ${dis ? 'disabled' : ''}>${l}</option>`; }).join('');
+  const sel = (key, list, cur, label, cls = '') => `<div class="st-sel ${cls}"><select class="input" data-sel="${key}" aria-label="${esc(label)}">${opts(list, cur)}</select></div>`;
+  const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+
+  /* ---------- areas ---------- */
+  function profile() {
+    return head('Profile', 'How you appear to the people you share a workspace with.') + card('Your details', '', `
+      <div class="st-photo"><span class="st-av" aria-hidden="true">${initials(S.name)}</span><div class="t"><b>Photo</b><small>Gawi shows your initials until you add a photo. JPG or PNG, up to 2 MB.</small>
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" data-st="photo">Upload photo</button><button class="btn ghost sm" data-st="photo-rm">Remove</button></div></div></div>
+      <div class="st-form st-prof">
+        <div class="field"><label for="st-name">Full name</label><input id="st-name" class="input" value="${esc(S.name)}" autocomplete="name"></div>
+        <div class="field"><label for="st-email">Email</label><input id="st-email" class="input" value="mika@example.com" readonly aria-describedby="st-email-h"><span class="help" id="st-email-h">You sign in with this email. <button class="btn ghost sm" style="height:auto;padding:0 2px;text-decoration:underline" data-st="email">Change email</button></span></div>
+        <div class="st-form2">
+          <div class="field"><label for="st-tz">Timezone</label>${sel('tz', [['Asia/Manila', 'Asia/Manila (UTC+8)'], ['Asia/Singapore', 'Asia/Singapore (UTC+8)'], ['Asia/Tokyo', 'Asia/Tokyo (UTC+9)'], ['Australia/Sydney', 'Australia/Sydney (UTC+11)'], ['Europe/London', 'Europe/London (UTC+0)'], ['America/Los_Angeles', 'America/Los_Angeles (UTC-8)']], S.tz, 'Timezone', 'full')}<span class="help">Your day, streaks and quests reset at midnight here.</span></div>
+          <div class="field"><label>Language</label>${sel('lang', [['en', 'English'], ['fil', 'Filipino (coming later)', 1]], 'en', 'Language', 'full')}<span class="help">Filipino is planned. Quick log already understands Taglish.</span></div>
+        </div>
+      </div>`, `<button class="btn" data-st="reset-profile">Cancel</button><button class="btn primary" data-st="save-profile" disabled>Save changes</button>`);
+  }
+  function appearance() {
+    const seg = (items, cur, attr) => `<div class="seg" role="group" aria-label="${attr === 'tmode' ? 'Colour mode' : 'Spacing'}">${items.map(([v, l]) => `<button data-${attr}="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
+    return head('Appearance', 'Make Gawi look the way you like. These apply to you on every device.') +
+      card('Theme', '', row('Colour mode', S.theme === 'system' ? `Following your device: ${themeEff()} right now.` : 'Switches this page straight away.', seg([['light', 'Light'], ['dark', 'Dark'], ['system', 'System']], S.theme, 'tmode'), { cls: 'stack' })) +
+      card('Accent colour', 'Used for links, selected states and confetti. Gawi checks that text stays readable.', `<div style="padding:6px 18px 18px"><div data-mx="accent"></div></div>`) +
+      card('Density', '', row('Spacing', 'Compact fits more rows on screen. Your list rows and sidebar tighten up.', seg([['comfortable', 'Comfortable'], ['compact', 'Compact']], S.density, 'dens'), { cls: 'stack' }) +
+        `<div class="st-dens" aria-label="Density preview"><div><span>Pay Meralco online</span><span class="num muted">Due today</span></div><div><span>Buy groceries for the week</span><span class="num muted">Dec 26</span></div><div><span>Send Q4 report to Ana</span><span class="num muted">Dec 29</span></div></div>`);
+  }
+  function game() {
+    const off = !S.xp;
+    return head('Game & celebrations', 'The game layer is small and optional. Switch off anything you do not want.') +
+      card('Game layer', '', row('Show XP and levels', 'Small XP badges, your level and the streak chip in the top bar.', sw('xp', S.xp, 'Show XP and levels'), { label: true }) +
+        (off ? `<div style="padding:0 18px 14px"><div class="alert warn" role="status">${L('circle-dashed', 'ic')}<span><b>XP is off.</b> Gawi now hides XP, levels and badges. Your progress is kept, and turning this back on shows it again.</span></div></div>` : '') +
+        row('Celebrations', off ? 'Needs XP turned on.' : 'A short confetti burst when you finish a goal or level up.', sw('confetti', S.confetti && !off, 'Celebrations', off), { label: true, cls: off ? 'dis' : '' }) +
+        row('Respect reduced motion', 'Follows your device setting. Confetti and animations stay off when it asks for less motion.', `<span class="st-lock">${L('lock', 'ic sm')}Always on</span>${sw('rm', true, 'Respect reduced motion', true)}`, { cls: 'dis-soft' })) +
+      card('Streak rest days', 'Miss a day without losing your streak.', `<div class="st-row"><div class="t"><b>2 rest days available</b><small>You earn one each time you reach a 14-day streak, up to 3. They are earned, never bought, and used on your say-so.</small></div><div class="c"><span class="st-rest" aria-label="2 of 3 rest days"><i class="on"></i><i class="on"></i><i></i></span></div></div>
+        <div class="st-row"><div class="t"><b>Next rest day</b><small>Day 14 of your streak. You are on day 12.</small></div><div class="c" style="width:120px"><div style="width:120px">${bar(86, 'var(--streak)')}</div></div></div>`);
+  }
+  function notifications() {
+    const dis = !S.push, dep = (k) => dis;
+    const item = (k, t, d, extra = '') => row(t, d, sw('n-' + k, S.n[k] && !dep(k) , t, dep(k)), { label: true, cls: dep(k) ? 'dis' : '' });
+    return head('Notifications', 'Gawi only sends what you turn on here, and never anything you did not ask for.') +
+      card('Web push', '', row('Push notifications on this browser', dis ? 'Off. Nothing is sent to this browser.' : 'Allowed on Chrome, MacBook Air. On iPhone, add Gawi to your Home Screen first.', `<button class="btn sm" data-st="test-push" ${dis ? 'disabled' : ''}>Send a test</button>${sw('push', S.push, 'Push notifications on this browser')}`)) +
+      card('What to send', dis ? 'Turn on push above to choose.' : '', item('reminders', 'Reminders', 'Reminders you set, such as water at 3:00 PM.') +
+        item('bills', 'Bills due', '3 days before and on the due day at 9:00 AM, like Meralco.') +
+        item('quests', 'Year goal steps', 'When a linked step ticks itself, like reaching 90 kg.') +
+        item('weekly', 'Weekly summary', 'Sundays at 6:00 PM, your week in numbers.') +
+        item('year', 'Year in review', 'On January 1, when your review is ready.')) +
+      card('Quiet hours', 'Notifications wait until quiet hours end.', row('Pause overnight', `Between ${S.qFrom} and ${S.qTo} (Asia/Manila).`, sw('quiet', S.quiet, 'Quiet hours', dis), { label: true, cls: dis ? 'dis' : '' }) +
+        `<div class="st-row stack ${S.quiet && !dis ? '' : 'dis'}"><div class="t"><b>Quiet from</b></div><div class="c">${sel('qFrom', ['9:00 PM', '10:00 PM', '11:00 PM'], S.qFrom, 'Quiet hours start', 'sm')}<span class="muted">to</span>${sel('qTo', ['6:00 AM', '7:00 AM', '8:00 AM'], S.qTo, 'Quiet hours end', 'sm')}</div></div>`);
+  }
+  function roleSel(m) { return `<span class="st-sel sm" style="display:block"><select class="input" data-role="${m.id}" aria-label="Role for ${esc(m.name)}">${opts([['admin', 'Admin'], ['member', 'Member'], ['viewer', 'Viewer']], m.role)}</select></span>`; }
+  function workspaces() {
+    const phone = PX.isPhone(), M = S.members, P = S.pending;
+    const person = m => `<div class="st-person"><span class="av">${initials(m.name)}</span><div class="t"><b>${m.name}${m.you ? ' <span class="muted" style="font-weight:400">(you)</span>' : ''}</b><small>${m.email}</small></div></div>`;
+    const memTable = !phone ? `<div class="st-tw"><table class="tbl"><thead><tr><th>Member</th><th>Role</th><th>Joined</th><th class="r"><span class="sr">Actions</span></th></tr></thead><tbody>
+      ${M.map(m => `<tr><td>${person(m)}</td><td>${m.role === 'owner' ? `<span class="badge solid">Owner</span>` : roleSel(m)}</td><td class="muted">${m.joined}</td><td class="r">${m.you ? '' : `<button class="btn ghost icon sm" data-st="memmenu" data-id="${m.id}" aria-label="Actions for ${esc(m.name)}" aria-haspopup="menu">${L('ellipsis')}</button>`}</td></tr>`).join('')}
+      ${P.map(p => `<tr><td><div class="st-person"><span class="av" style="border-style:dashed">${L('user-plus', 'ic sm')}</span><div class="t"><b>${p.email}</b><small>Invite sent ${p.sent}</small></div></div></td><td><span class="badge warn">Pending</span> <span class="muted" style="font-size:12.5px">as ${ROLES[p.role][0]}</span></td><td class="muted">–</td><td class="r"><button class="btn ghost sm" data-st="resend" data-id="${p.id}">Resend</button><button class="btn ghost sm" data-st="revoke" data-id="${p.id}">Revoke</button></td></tr>`).join('')}
+      </tbody></table></div>`
+      : `<div>${M.map(m => `<div class="st-mem"><div class="t">${person(m)}<div class="acts">${m.role === 'owner' ? `<span class="badge solid">Owner</span>` : roleSel(m)}${m.you ? '' : `<button class="btn ghost sm" data-st="rmmem" data-id="${m.id}">Remove</button>`}</div></div></div>`).join('')}
+      ${P.map(p => `<div class="st-mem"><div class="t"><b>${p.email}</b><small>Invite sent ${p.sent} · as ${ROLES[p.role][0]}</small><div class="acts"><span class="badge warn">Pending</span><button class="btn sm" data-st="resend" data-id="${p.id}">Resend</button><button class="btn ghost sm" data-st="revoke" data-id="${p.id}">Revoke</button></div></div></div>`).join('')}</div>`;
+    const leftNote = S.left ? `<div class="alert" role="status">${L('circle-check', 'ic')}<span>You left Household. Paolo is now the owner. Ask him for a new invite to rejoin.</span></div>` : '';
+    const wsRows = `<div class="st-row"><div class="t" style="display:flex;gap:12px;align-items:center"><span class="logo-s">g</span><div><b>Personal</b><small>Private. Health, food and diary live here and are never shared.</small></div></div><div class="c"><span class="badge">Only you</span></div></div>
+      ${S.left ? '' : `<div class="st-row"><div class="t" style="display:flex;gap:12px;align-items:center"><span class="logo-s">H</span><div><b>Household</b><small>Shared money, tasks and notes. ${M.length} members${P.length ? `, ${P.length} pending` : ''}.</small></div></div><div class="c"><span class="badge solid">Owner</span><button class="btn ghost sm st-d" data-st="leave">Leave</button></div></div>`}`;
+    const roleTbl = `<div class="st-tw"><table class="tbl st-roles"><thead><tr><th>Can</th><th class="r">Owner</th><th class="r">Admin</th><th class="r">Member</th><th class="r">Viewer</th></tr></thead><tbody>
+      ${[['View shared items', 1, 1, 1, 1], ['Add and edit items', 1, 1, 1, 0], ['Invite people and change roles', 1, 1, 0, 0], ['Delete the workspace', 1, 0, 0, 0]].map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td class="r">${v ? `<span class="st-yes" aria-label="Yes">${L('check', 'ic sm')}</span>` : `<span class="st-no" aria-label="No">–</span>`}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>
+      <div style="padding:10px 18px 14px;font-size:12.5px;color:var(--mf)">Admins can see who is in a workspace, but never your diary, notes or financial content.</div>`;
+    return head('Workspaces & members', 'Personal is yours alone. Household is shared with Paolo. You are the owner, so you can invite people and change roles.') + leftNote +
+      card('Your workspaces', '', wsRows) +
+      (S.left ? '' : card('Household members', `${M.length} members${P.length ? ` and ${P.length} pending` : ''}`, memTable, '', '', `<button class="btn primary sm" data-st="invite">${L('user-plus', 'ic sm')}Invite</button>`)) +
+      card('What each role can do', '', roleTbl);
+  }
+  function accounts() {
+    if (!S.gcal) return head('Connected accounts', 'Link other services to Gawi. You choose what each can do, and can disconnect any time.') +
+      card('Google Calendar', 'Show your Gawi reminders, bills and due dates on Google Calendar.', `<div class="empty" style="padding:28px 20px"><div class="ei">${L('calendar', 'ic lg')}</div><b>Not connected</b><span>Gawi will create its own calendar called Gawi, so it never touches your other events.</span><button class="btn primary" style="margin-top:6px" data-st="gconnect">Connect Google Calendar</button></div>`);
+    return head('Connected accounts', 'Link other services to Gawi. You choose what each can do, and can disconnect any time.') +
+      card('Google Calendar', 'Connected as mika@example.com', `
+        <div class="st-row"><div class="t"><b>Status</b><small>Last synced today at 2:14 PM. Tokens are stored encrypted.</small></div><div class="c"><span class="badge ok">${L('check', 'ic sm')}Connected</span></div></div>
+        ${row('Add reminders and due dates to Google Calendar', 'Appear on a calendar named Gawi. Edit them in Gawi, not in Google.', sw('sync', S.sync, 'Add reminders and due dates to Google Calendar'), { label: true })}`,
+        `<button class="btn" data-st="gsync">Sync now</button><button class="btn st-d" data-st="gdisc">Disconnect</button>`) +
+      card('What Gawi can do', 'Permissions you gave Google', `<ul class="st-scopes">
+        <li><span>${L('check', 'ic sm')}</span><span>Create and edit its own calendar named Gawi<small>Scope: calendar.app.created</small></span></li>
+        <li class="no"><span>${L('x', 'ic sm')}</span><span>Read your other calendars or events<small>Not requested. Reading Google events may come later and will ask you first.</small></span></li>
+        <li class="no"><span>${L('x', 'ic sm')}</span><span>Contacts, email or Drive<small>Never requested.</small></span></li></ul>`);
+  }
+  function security() {
+    const strength = `<div class="progress st-pw" aria-hidden="true"><i id="st-pwbar" style="width:0%;--fill:var(--mf)"></i></div>`;
+    return head('Security', 'Keep your account safe with a strong password and a second step at sign in.') +
+      card('Password', '', `<div class="st-form st-pwform">
+        <div class="field"><label for="st-pw0">Current password</label><input id="st-pw0" type="password" class="input" autocomplete="current-password"></div>
+        <div class="st-form2">
+          <div class="field"><label for="st-pw1">New password</label><input id="st-pw1" type="password" class="input" autocomplete="new-password" aria-describedby="st-pw1h"><span class="help" id="st-pw1h">At least 10 characters.</span>${strength}</div>
+          <div class="field"><label for="st-pw2">Confirm new password</label><input id="st-pw2" type="password" class="input" autocomplete="new-password"><span class="err" id="st-pw2e" hidden>Passwords do not match.</span></div>
+        </div></div>`, `<button class="btn primary" data-st="pw">Update password</button>`) +
+      card('Two-factor authentication', 'Ask for a 6-digit code from an authenticator app when you sign in.', S.tfa
+        ? `<div class="st-row"><div class="t"><b>Authenticator app</b><small>Added today. Recovery codes let you in if you lose your phone.</small></div><div class="c"><span class="badge ok">${L('check', 'ic sm')}On</span></div></div>`
+        : `<div class="st-row"><div class="t"><b>Authenticator app</b><small>Works with Google Authenticator, 1Password or Authy.</small></div><div class="c"><span class="badge">Off</span></div></div>`,
+        S.tfa ? `<button class="btn" data-st="codes">View recovery codes</button><button class="btn st-d" data-st="tfa-off">Turn off</button>` : `<button class="btn primary" data-st="tfa">Turn on two-factor</button>`) +
+      card('Active sessions', 'Where you are signed in right now.', S.sessions.map(s => `<div class="st-sess"><div class="t"><b>${s.dev}${s.cur ? ' <span class="badge ok" style="margin-left:6px">This device</span>' : ''}</b><small>${s.loc} · ${s.when}</small></div>${s.cur ? '' : `<button class="btn sm" data-st="signout" data-id="${s.id}">Sign out</button>`}</div>`).join(''),
+        `<button class="btn st-d" data-st="signall">Sign out everywhere</button>`);
+  }
+  function data() {
+    const fmt = S.fmt;
+    return head('Data', 'Your data is yours. Take a copy any time, or delete it all.') +
+      card('Export your data', 'Everything in your Personal workspace and the workspaces you own.', row('Format', fmt === 'json' ? 'JSON keeps every field, best for backups.' : 'CSV opens in Excel or Google Sheets, one file per module.', `<div class="seg" role="group" aria-label="Format"><button data-fmt="json" aria-pressed="${fmt === 'json'}">JSON</button><button data-fmt="csv" aria-pressed="${fmt === 'csv'}">CSV</button></div>`, { cls: 'stack' }) +
+        `<div class="st-row"><div class="t"><b>What is included</b><small>Trackers, food, money, tasks, notes, diary, XP and badges. We email a download link to mika@example.com when it is ready.</small></div></div>`,
+        `<button class="btn primary" data-st="export" ${S.exporting ? 'disabled' : ''}>${S.exporting ? `<span class="st-spin"></span>Preparing` : `Export all data`}</button>`) +
+      card('Danger zone', '', `<div class="st-row stack"><div class="t"><b>Delete account</b><small>Permanently deletes your profile and your Personal workspace, including diary, notes, trackers and money. You must hand over ownership of shared workspaces first. This cannot be undone.</small></div><div class="c"><button class="btn st-d" data-st="delete">Delete account</button></div></div>`, '', 'st-danger');
+  }
+  function loading() {
+    const c = n => `<div class="card" style="padding:18px;display:grid;gap:14px">${sk('34%', 14)}${Array.from({ length: n }, () => `<div style="display:flex;justify-content:space-between;gap:20px">${sk('52%', 14)}${sk('56px', 20)}</div>`).join('')}</div>`;
+    return `<div style="display:grid;gap:8px;margin-bottom:16px">${sk('160px', 20)}${sk('300px')}</div><div style="display:grid;gap:16px;max-width:720px">${c(3)}${c(3)}</div>`;
+  }
+  const RENDER = { profile, appearance, game, notifications, workspaces, accounts, security, data };
+  const summary = id => ({
+    profile: `${S.name} · mika@example.com`,
+    appearance: `${S.theme[0].toUpperCase() + S.theme.slice(1)} · ${S.density[0].toUpperCase() + S.density.slice(1)}`,
+    game: S.xp ? `XP on · celebrations ${S.confetti ? 'on' : 'off'}` : 'XP off',
+    notifications: S.push ? `${Object.values(S.n).filter(Boolean).length} of 5 on${S.quiet ? ` · quiet ${S.qFrom.replace(':00 ', ' ')} to ${S.qTo.replace(':00 ', ' ')}` : ''}` : 'Push is off',
+    workspaces: S.left ? '1 workspace' : `2 workspaces${S.pending.length ? ` · ${S.pending.length} pending invite` : ''}`,
+    accounts: S.gcal ? 'Google Calendar connected' : 'Nothing connected',
+    security: S.tfa ? 'Two-factor on' : 'Two-factor off',
+    data: 'Export or delete',
+  }[id]);
+
+  function listView() {
+    return ['You', 'Account'].map(g => `<div class="st-grp">${g}</div><div class="card st-list">${AREAS.filter(a => a.g === g).map(a => `<button data-area="${a.id}"><span class="t"><b>${a.label}</b><small>${esc(summary(a.id))}</small></span>${L('chevron-right')}</button>`).join('')}</div>`).join('');
+  }
+  function desktopNav() {
+    return `<nav class="st-nav" aria-label="Settings">${['You', 'Account'].map(g => `<div class="g">${g}</div>${AREAS.filter(a => a.g === g).map(a => `<button data-area="${a.id}" ${a.id === S.area ? 'aria-current="page"' : ''}>${a.label}</button>`).join('')}`).join('')}</nav>`;
+  }
+
+  /* ---------- render ---------- */
+  function render(id, frame) {
+    const phone = PX.isPhone();
+    const sc = frame.scrollTop, ak = document.activeElement && frame.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    if (id !== 'loading') S.area = id;
+    let body;
+    const ph = `<div class="ph"><div><h1>Settings</h1><p>Profile, workspaces, security and data</p></div></div>`;
+    if (id === 'loading') body = ph + loading();
+    else if (phone && S.list) body = ph + listView();
+    else if (phone) body = `<button class="st-back" data-st="back">${L('chevron-right', 'ic sm')}Settings</button><div style="display:grid;grid-template-columns:minmax(0,1fr);gap:16px">${RENDER[S.area]()}</div>`;
+    else body = ph + `<div class="st-wrap">${desktopNav()}<div class="st-body">${RENDER[S.area]()}</div></div>`;
+    frame.innerHTML = GawiShell.html({ active: 'settings', crumb: 'Settings', body });
+    frame.dataset.density = S.density; frame.classList.toggle('st-noxp', !S.xp);
+    GawiShell.bind(frame, { rerender: () => re() });
+    frame.scrollTop = sc;
+    if (ak) { const n = frame.querySelector(`[data-k="${ak}"]`); if (n) n.focus({ preventScroll: true }); }
+  }
+  const vr = PX.viewRow(sec, [...AREAS.map(a => ({ id: a.id, label: a.label })), { id: 'loading', label: 'Loading' }], render);
+  const frame = sec.querySelector('.frame');
+  const re = () => vr.show(vr.current === 'loading' ? S.area : vr.current);
+  const T = (m, a) => PX.toast(m, frame, a);
+  const open = (area) => { S.list = false; vr.show(area); };
+
+  /* Tab clicks from the proposal view row open the detail on phone too */
+  sec.querySelector('.viewrow [role=tablist]').addEventListener('click', () => { S.list = false; }, true);
+
+  /* ---------- dialogs ---------- */
+  const D = (o) => GawiShell.dialog(frame, o);
+  const inviteDialog = () => D({ title: 'Invite to Household', desc: 'They get an email with a link. The invite stays open for 7 days.',
+    body: `<div class="field"><label for="st-iem">Email</label><input id="st-iem" class="input" type="email" placeholder="name@example.com" autocomplete="off"><span class="err" id="st-ier" hidden>Enter a full email address, like name@example.com.</span></div>
+      <div class="field" style="margin-bottom:4px"><label>Role</label><select class="input" data-sel="invrole" aria-label="Role">${opts([['admin', 'Admin'], ['member', 'Member'], ['viewer', 'Viewer']], 'member')}</select><span class="help" id="st-irh">${ROLES.member[1]}</span></div>`,
+    footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-st="sendinvite">Send invite</button>` });
+  const tfaDialog = (step) => {
+    S.tfaStep = step;
+    const codes = ['k3f9-2mqx', 'r8vd-7tpa', 'x2nh-5wby', 'c9ze-4ukm', 'p6ja-8dqs', 'w4lt-3ghe', 'm7ry-9fcn', 'h5bs-6vzk'];
+    if (step === 1) D({ title: 'Turn on two-factor', desc: 'Step 1 of 3. Scan the code with your authenticator app.', body: `<div class="st-2fa"><div class="st-qr" role="img" aria-label="QR code placeholder">QR code appears here</div><div style="min-width:0;flex:1 1 200px"><p style="margin:0 0 8px;font-size:13.5px">Cannot scan? Enter this setup key instead.</p><span class="st-key">JBSW Y3DP EHPK 3PXP</span></div></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-st="tfa-2">Next</button>` });
+    if (step === 2) D({ title: 'Turn on two-factor', desc: 'Step 2 of 3. Enter the 6-digit code your app shows.', body: `<div class="field"><label for="st-code">6-digit code</label><input id="st-code" class="input num" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"><span class="err" id="st-cer" hidden>Enter the 6 digits from your authenticator app.</span></div>`, footer: `<button class="btn" data-st="tfa-1">Back</button><button class="btn primary" data-st="tfa-3">Verify</button>` });
+    if (step === 3) D({ title: 'Save your recovery codes', desc: 'Step 3 of 3. Each code works once if you lose your phone.', body: `<div class="st-codes">${codes.map(c => `<span>${c}</span>`).join('')}</div><div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn sm" data-st="copycodes">Copy codes</button><button class="btn sm" data-st="dlcodes">Download</button></div><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" class="check" id="st-saved"> I saved these codes somewhere safe</label>`, footer: `<button class="btn primary" data-st="tfa-done" disabled>Finish</button>` });
+    if (step === 4) D({ title: 'Recovery codes', desc: 'Keep these somewhere safe. Each works once.', body: `<div class="st-codes">${codes.map(c => `<span>${c}</span>`).join('')}</div>`, footer: `<button class="btn sm" data-st="copycodes">Copy codes</button><button class="btn primary" data-x="close">Done</button>` });
+  };
+  const confirm = (title, desc, body, yes, danger = true, act) => D({ title, desc, body, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn ${danger ? 'st-dsolid' : 'primary'}" data-st="${act}">${yes}</button>` });
+
+  /* ---------- clicks ---------- */
+  frame.addEventListener('click', e => {
+    const a = e.target.closest('[data-area]');
+    if (a) return open(a.dataset.area);
+    const th = e.target.closest('[data-tmode]');
+    if (th) {
+      S.theme = th.dataset.tmode; PX.store.set('themeMode', S.theme);
+      const eff = themeEff();
+      const topBtn = document.querySelector(`.px-top [data-ctl=Theme] [data-v="${eff}"]`);
+      if (topBtn) topBtn.click(); else { document.documentElement.dataset.theme = eff; PX.store.set('theme', eff); }
+      return T(S.theme === 'system' ? `Theme follows your device (${eff} now)` : `Theme set to ${eff}`), re();
+    }
+    const dn = e.target.closest('[data-dens]');
+    if (dn) { S.density = dn.dataset.dens; re(); return T(`${S.density === 'compact' ? 'Compact' : 'Comfortable'} spacing on`); }
+    const ft = e.target.closest('[data-fmt]');
+    if (ft) { S.fmt = ft.dataset.fmt; return re(); }
+    const b = e.target.closest('[data-st]');
+    if (!b) return;
+    const id = b.dataset.id, k = b.dataset.st;
+    const mem = S.members.find(m => m.id === id);
+    switch (k) {
+      case 'back': S.list = true; return re();
+      case 'photo': return T('Choose a JPG or PNG up to 2 MB. It is cropped to a circle');
+      case 'photo-rm': return T('Photo removed. Gawi shows your initials');
+      case 'email': return D({ title: 'Change email', desc: 'We send a confirmation link to the new address. Your email stays the same until you click it.', body: `<div class="field" style="margin-bottom:4px"><label for="st-ne">New email</label><input id="st-ne" class="input" type="email" placeholder="name@example.com"></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-st="email-send">Send confirmation</button>` });
+      case 'email-send': GawiShell.close(frame); return T('Confirmation link sent. Check your inbox');
+      case 'save-profile': { S.name = frame.querySelector('#st-name').value.trim() || S.name; re(); return T('Profile saved'); }
+      case 'reset-profile': return re();
+      case 'test-push': return T('Test sent. Gawi: this is how reminders look');
+      case 'invite': return inviteDialog();
+      case 'sendinvite': {
+        const v = frame.querySelector('#st-iem').value.trim(), er = frame.querySelector('#st-ier');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { er.hidden = false; frame.querySelector('#st-iem').setAttribute('aria-invalid', 'true'); return frame.querySelector('#st-iem').focus(); }
+        const role = frame.querySelector('[data-sel=invrole]').value;
+        S.pending.push({ id: 'p' + Date.now(), email: v, role, sent: 'just now' }); GawiShell.close(frame); re();
+        return T(`Invite sent to ${v} as ${ROLES[role][0]}`);
+      }
+      case 'resend': { const p = S.pending.find(x => x.id === id); if (p) p.sent = 'just now'; re(); return T(`Invite resent to ${p ? p.email : ''}`); }
+      case 'revoke': { const i = S.pending.findIndex(x => x.id === id), p = S.pending[i]; S.pending.splice(i, 1); re(); return T(`Invite to ${p.email} revoked`, { label: 'Undo', onClick: () => { S.pending.splice(i, 0, p); re(); } }); }
+      case 'memmenu': return GawiShell.menu(frame, b, `<button class="mi danger" data-st="rmmem" data-id="${id}">Remove from Household</button>`, 220);
+      case 'rmmem': { const w = confirm(`Remove ${mem.name.split(' ')[0]} from Household?`, '', `<p style="margin:0;font-size:13.5px">${mem.name.split(' ')[0]} loses access to shared money, tasks and notes straight away. Things they added stay in Household.</p>`, 'Remove member', true, 'rmmem-yes'); w.querySelector('[data-st=rmmem-yes]').dataset.id = id; return; }
+      case 'rmmem-yes': { S.members = S.members.filter(m => m.id !== id); GawiShell.close(frame); re(); return T(`${mem.name} removed from Household`); }
+      case 'leave': return confirm('Leave Household?', 'You are the owner, so someone else must take over first.', `<div class="field" style="margin-bottom:4px"><label>New owner</label><select class="input" aria-label="New owner">${opts(S.members.filter(m => !m.you).map(m => [m.id, m.name]), 'paolo')}</select><span class="help">They become owner. You lose access to shared items and keep your Personal workspace.</span></div>`, 'Transfer and leave', true, 'leave-yes');
+      case 'leave-yes': { S.left = true; GawiShell.close(frame); re(); return T('You left Household. Paolo is the new owner', { label: 'Undo', onClick: () => { S.left = false; re(); } }); }
+      case 'gconnect': return D({ title: 'Connect Google Calendar', desc: 'Google will ask you to allow one thing.', body: `<p style="margin:0;font-size:13.5px">Gawi asks only to create and edit a calendar named <b>Gawi</b>. It cannot read your other calendars or events.</p>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-st="gconnect-yes">Continue to Google</button>` });
+      case 'gconnect-yes': S.gcal = true; GawiShell.close(frame); re(); return T('Google Calendar connected');
+      case 'gsync': return T('Synced 6 items to the Gawi calendar');
+      case 'gdisc': return confirm('Disconnect Google Calendar?', '', `<p style="margin:0;font-size:13.5px">Gawi stops syncing and deletes its saved Google access. Events already on the Gawi calendar stay in Google until you remove them there.</p>`, 'Disconnect', true, 'gdisc-yes');
+      case 'gdisc-yes': S.gcal = false; GawiShell.close(frame); re(); return T('Google Calendar disconnected. Saved access deleted');
+      case 'pw': {
+        const p1 = frame.querySelector('#st-pw1').value, p2 = frame.querySelector('#st-pw2').value;
+        if (!frame.querySelector('#st-pw0').value) { frame.querySelector('#st-pw0').focus(); return T('Enter your current password first'); }
+        if (p1.length < 10) { frame.querySelector('#st-pw1').focus(); return T('Use at least 10 characters for the new password'); }
+        if (p1 !== p2) { frame.querySelector('#st-pw2e').hidden = false; return frame.querySelector('#st-pw2').focus(); }
+        re(); return T('Password updated. Other devices stay signed in');
+      }
+      case 'tfa': case 'tfa-1': return tfaDialog(1);
+      case 'tfa-2': return tfaDialog(2);
+      case 'tfa-3': { const c = frame.querySelector('#st-code'); if (!/^\d{6}$/.test(c.value)) { frame.querySelector('#st-cer').hidden = false; c.setAttribute('aria-invalid', 'true'); return c.focus(); } return tfaDialog(3); }
+      case 'tfa-done': S.tfa = true; GawiShell.close(frame); re(); return T('Two-factor is on');
+      case 'codes': return tfaDialog(4);
+      case 'copycodes': return T('Recovery codes copied');
+      case 'dlcodes': return T('gawi-recovery-codes.txt downloaded');
+      case 'tfa-off': return confirm('Turn off two-factor?', '', `<p style="margin:0;font-size:13.5px">Signing in will need only your password. You can turn it back on any time.</p>`, 'Turn off', true, 'tfa-off-yes');
+      case 'tfa-off-yes': S.tfa = false; GawiShell.close(frame); re(); return T('Two-factor is off');
+      case 'signout': { const s = S.sessions.find(x => x.id === id); S.sessions = S.sessions.filter(x => x.id !== id); re(); return T(`Signed out of ${s.dev}`); }
+      case 'signall': return confirm('Sign out everywhere?', '', `<p style="margin:0;font-size:13.5px">You will be signed out on all ${S.sessions.length} devices, including this one, and asked to sign in again.</p>`, 'Sign out everywhere', true, 'signall-yes');
+      case 'signall-yes': GawiShell.close(frame); return T('Signed out everywhere. You would land on the sign-in page');
+      case 'export': S.exporting = true; re(); return setTimeout(() => { S.exporting = false; re(); T(`Export started. We will email a ${S.fmt.toUpperCase()} link to mika@example.com`); }, 1100);
+      case 'delete': return D({ title: 'Delete your account?', desc: 'This permanently deletes your profile and Personal workspace.',
+        body: `<div class="alert err" style="margin-bottom:12px">${L('circle-dashed', 'ic')}<span>Diary, notes, trackers, food and money in Personal are deleted for good. Shared workspaces you own need a new owner first.</span></div><div class="field" style="margin-bottom:4px"><label for="st-del">Type <b>mika@example.com</b> to confirm</label><input id="st-del" class="input" autocomplete="off" placeholder="mika@example.com"></div>`,
+        footer: `<button class="btn" data-x="close">Cancel</button><button class="btn st-dsolid" data-st="delete-yes" disabled>Delete account</button>` });
+      case 'delete-yes': GawiShell.close(frame); return T('Account deletion confirmed. You would be signed out now');
+    }
+  });
+
+  /* ---------- inputs ---------- */
+  frame.addEventListener('input', e => {
+    const t = e.target;
+    if (t.closest('.st-prof')) { const s = frame.querySelector('[data-st=save-profile]'); if (s) s.disabled = false; }
+    if (t.id === 'st-del') frame.querySelector('[data-st=delete-yes]').disabled = t.value.trim().toLowerCase() !== 'mika@example.com';
+    if (t.id === 'st-pw1') { const v = t.value, sc = Math.min(100, (v.length >= 10 ? 50 : v.length * 4) + (/[A-Z]/.test(v) ? 15 : 0) + (/\d/.test(v) ? 15 : 0) + (/[^\w]/.test(v) ? 20 : 0)); const b = frame.querySelector('#st-pwbar'); b.style.width = sc + '%'; b.style.setProperty('--fill', sc < 50 ? 'var(--danger)' : sc < 80 ? 'var(--warn)' : 'var(--ok)'); }
+    if (t.id === 'st-iem' && t.value) { frame.querySelector('#st-ier').hidden = true; t.removeAttribute('aria-invalid'); }
+    if (t.id === 'st-code') { frame.querySelector('#st-cer').hidden = true; t.removeAttribute('aria-invalid'); }
+  });
+  frame.addEventListener('focusout', e => {
+    const t = e.target;
+    if (t.id === 'st-iem' && t.value && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t.value.trim())) { frame.querySelector('#st-ier').hidden = false; t.setAttribute('aria-invalid', 'true'); }
+    if (t.id === 'st-pw2') frame.querySelector('#st-pw2e').hidden = !t.value || t.value === frame.querySelector('#st-pw1').value;
+  });
+  frame.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'st-saved') return void (frame.querySelector('[data-st=tfa-done]').disabled = !t.checked);
+    if (t.dataset.sw) {
+      const k = t.dataset.sw, v = t.checked;
+      if (k === 'xp') { S.xp = v; re(); return T(v ? 'XP, levels and badges are back' : 'XP, levels and badges are hidden'); }
+      if (k === 'confetti') { S.confetti = v; if (v) PX.celebrate(frame); return T(v ? 'Celebrations on' : 'Celebrations off'); }
+      if (k === 'push') { S.push = v; re(); return T(v ? 'Push notifications on' : 'Push notifications off'); }
+      if (k === 'quiet') { S.quiet = v; re(); return T(v ? `Quiet from ${S.qFrom} to ${S.qTo}` : 'Quiet hours off'); }
+      if (k === 'sync') { S.sync = v; return T(v ? 'Reminders and due dates will sync' : 'Syncing paused'); }
+      if (k.startsWith('n-')) { S.n[k.slice(2)] = v; return T(v ? 'Notification on' : 'Notification off'); }
+    }
+    if (t.dataset.role) { const m = S.members.find(x => x.id === t.dataset.role); m.role = t.value; return T(`${m.name} is now ${ROLES[m.role][0]}`); }
+    if (t.dataset.sel === 'invrole') { const h = frame.querySelector('#st-irh'); if (h) h.textContent = ROLES[t.value][1]; return; }
+    if (t.dataset.sel === 'tz') { S.tz = t.value; const s = frame.querySelector('[data-st=save-profile]'); if (s) s.disabled = false; return; }
+    if (t.dataset.sel === 'qFrom' || t.dataset.sel === 'qTo') { S[t.dataset.sel] = t.value; return T(`Quiet from ${S.qFrom} to ${S.qTo}`); }
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

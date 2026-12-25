@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Tasks screen, Direction A (clean with a subtle game layer): task lists with Today, Upcoming, Inbox and Work, Home, Bills; list and board views; priorities P1 to P3; recurring tasks; Household assignees; task detail drawer with subtasks and reminders; new task dialog with natural-language quick add; recurring edit scope. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .tk-wrap{display:grid;grid-template-columns:184px minmax(0,1fr);gap:24px;align-items:start}
+  body[data-device=phone] .tk-wrap{grid-template-columns:minmax(0,1fr);gap:0}
+  .tk-nav{display:grid;gap:2px}
+  .tk-ni{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;background:transparent;border-radius:var(--r);font-size:13.5px;color:var(--fg-2);text-align:left;width:100%}
+  .tk-ni:hover{background:var(--hover)}
+  .tk-ni[aria-current=true]{background:var(--muted);color:var(--fg);font-weight:500}
+  .tk-ni .n{margin-left:auto;font-size:12px;color:var(--mf)}
+  .tk-lbl{font-size:12.5px;color:var(--mf);padding:14px 10px 4px}
+  .tk-main{min-width:0}
+  .tk-tabs{margin-bottom:12px}
+  .tk-search{max-width:260px;flex:1;min-width:150px}
+  body[data-device=phone] .tk-search{max-width:none;flex:1 1 100%}
+  .tk-group{margin-bottom:18px}
+  .tk-gh{display:flex;align-items:baseline;gap:8px;padding:0 4px 8px;font-size:13px;font-weight:500}
+  .tk-gh small{color:var(--mf);font-weight:400;font-size:12.5px}
+  .tk-gh.over{color:var(--danger)}.tk-gh.over small{color:var(--danger)}
+  .tk-row{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;border-top:1px solid var(--border)}
+  .tk-row:first-child{border-top:0}
+  .tk-row:hover{background:var(--hover)}
+  .tk-row .check{margin-top:3px}
+  .tk-t{flex:1;min-width:0;border:0;background:transparent;text-align:left;padding:0;display:grid;gap:5px;color:inherit;font:inherit}
+  .tk-t b{font-weight:500;font-size:14px;overflow-wrap:anywhere}
+  .tk-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--mf)}
+  .tk-due{display:inline-flex;align-items:center;gap:4px}
+  .tk-due.over{color:var(--danger);font-weight:500}
+  .tk-meta .badge{height:20px;padding:0 7px;font-size:11.5px}
+  .tk-p1{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 40%,var(--border))}
+  .tk-p2{color:var(--fg)}
+  .tk-p3{color:var(--mf)}
+  .tk-row.done .tk-t b{text-decoration:line-through;color:var(--mf)}
+  .tk-av{width:26px;height:26px;font-size:10.5px}
+  .tk-sum{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mf);margin:-4px 0 14px}
+  .tk-sum b{color:var(--fg);font-weight:500}
+  .tk-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+  body[data-device=phone] .tk-board{grid-template-columns:minmax(0,1fr)}
+  .tk-col{background:var(--muted);border-radius:var(--r-lg);padding:10px;display:grid;gap:8px;min-width:0}
+  .tk-col h4{margin:2px 4px 2px;font-size:13px;font-weight:500;display:flex;justify-content:space-between}
+  .tk-col h4 span{color:var(--mf);font-weight:400}
+  .tk-card{padding:12px;display:grid;gap:8px}
+  .tk-card .tk-top{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+  .tk-card .tk-top b{font-weight:500;font-size:13.5px}
+  .tk-card .tk-t{background:none;box-shadow:none;height:auto;min-height:0;align-self:flex-start;border:0;padding:0}
+  .tk-card.done b{text-decoration:line-through;color:var(--mf)}
+  .tk-card .foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .tk-dbg{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;justify-content:flex-end}
+  .tk-drawer{width:min(440px,100%);background:var(--bg);border-left:1px solid var(--border);display:flex;flex-direction:column;height:100%;max-height:100%;box-shadow:var(--sh-pop)}
+  body[data-device=phone] .tk-drawer{border-left:0}
+  .tk-dh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);gap:8px;font-size:13px}
+  .tk-ck{display:flex;align-items:center;gap:10px}
+  .tk-db{padding:16px;overflow:auto;flex:1;min-height:0}
+  .tk-df{padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;gap:8px}
+  .tk-title{font-size:17px;font-weight:600;height:44px}
+  body[data-device=phone] .tk-title{font-size:17px}
+  .tk-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .tk-h5{font-size:13px;font-weight:500;margin:6px 0 8px;display:flex;justify-content:space-between;align-items:center}
+  .tk-sub{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13.5px}
+  .tk-sub.done span{text-decoration:line-through;color:var(--mf)}
+  .tk-add{display:flex;gap:8px;margin:6px 0 16px}
+  .tk-rem{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:13.5px}
+  .tk-act{margin:0 0 8px;padding:0;list-style:none;display:grid;gap:8px;font-size:13px;color:var(--mf)}
+  .tk-act li{padding-left:12px;border-left:2px solid var(--border)}
+  .tk-act b{color:var(--fg);font-weight:500}
+  .tk-custom{border:1px solid var(--border);border-radius:var(--r);padding:12px;margin:-4px 0 14px;display:grid;gap:10px;font-size:13px}
+  .tk-custom[hidden]{display:none}
+  .tk-custom .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tk-custom .input{width:auto;min-width:72px}
+  .tk-qa{font-size:16px;height:46px}
+  .tk-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:30px;margin:10px 0 4px}
+  .tk-chip{height:auto;min-height:26px;padding:3px 10px;white-space:normal}
+  .tk-ex{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px}
+  .tk-scope{display:grid;gap:8px}
+  .tk-scope label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;font-size:13.5px;cursor:pointer}
+  .tk-scope label:has(input:checked){border-color:var(--fg)}
+  .tk-scope input{accent-color:var(--primary);margin-top:3px}
+  .tk-scope small{display:block;color:var(--mf);font-size:12.5px}
+  .tk-sk{display:grid;gap:12px;padding:14px}
+</style>
+</head>
+<body data-page="tasks" data-notype="1">
+
+<section class="px-intro">
+  <h2>Tasks</h2>
+  <p>One place for everything that has a due date. Tasks sit in simple lists (Work, Home, Bills), each with a priority, an optional repeat and, in Household, an owner. Ticking a task earns a small amount of XP. Bills that repeat, like Meralco on the 28th, roll forward on their own when you tick them off.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#tk">Task list</a><a href="#tkd">Task detail and new task</a></nav>
+
+<section class="cmp" id="tk">
+  <h3>Task list</h3>
+  <p class="lead">Things to try: tick a task to see <b>+10 XP</b> (the Meralco task rolls to next month instead of vanishing), search, sort and filter, switch List and Board, move a card between columns, or open a task. On a phone the list nav becomes tabs and the board stacks.</p>
+  <div class="viewrow"><span class="lbl" id="tk-vl">View</span><div role="tablist" aria-labelledby="tk-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Each row has one job: tick, read the title, scan the small facts under it. Due date, priority, list and repeat all sit on one meta line, so rows stay two lines tall.</li>
+      <li>Overdue tasks get their own group at the top with red text and the word "Overdue". Priority is written as P1, P2 or P3, so nothing depends on colour alone.</li>
+      <li>The board is for people who think in stages. Cards move through a menu, which also works with a keyboard, and the Done column shows the XP you earned.</li>
+      <li>Assignee avatars only appear in Household, where they answer "whose job is this?". In Personal they would be noise.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/tasks/page.tsx</code> with <code>?list=today|upcoming|inbox|:listId&amp;view=list|board</code>. TanStack Query <code>GET /workspaces/:ws/tasks</code> takes <code>list</code>, <code>q</code>, <code>sort</code>, <code>priority</code> and <code>assignee</code> and returns tasks grouped by due date.</li>
+      <li>Completing uses <code>PATCH /tasks/:id {status:"done"}</code> with an optimistic update. The response carries <code>xpAwarded</code> and, for recurring tasks, <code>nextOccurrence</code> from the shared rrule engine, so the row moves to its next date.</li>
+      <li>shadcn <code>Checkbox</code>, <code>Button</code>, <code>Badge</code>, <code>ToggleGroup</code> (view switch), <code>Tabs</code> (phone lists), <code>DropdownMenu</code> (sort, filter, move) and <code>Skeleton</code>. Board drag and drop can use dnd-kit later; the menu stays as the keyboard path.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="tkd">
+  <h3>Task detail and new task</h3>
+  <p class="lead">Things to try: change the repeat, add a subtask or reminder, save a recurring task to see the this-one-or-all choice, and in New task type a sentence like <b>Pay Meralco every 28th #Bills p1</b> and watch it turn into chips.</p>
+  <div class="viewrow"><span class="lbl" id="tkd-vl">View</span><div role="tablist" aria-labelledby="tkd-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The detail opens beside the list, so you keep your place. On a phone it fills the screen.</li>
+      <li>Quick add understands plain sentences. Chips show exactly what Gawi understood before anything is saved, and nothing is saved until you press Add task.</li>
+      <li>Editing a repeating task asks one clear question: this one, this and following, or all. The dates for each choice are written out.</li>
+      <li>Reminders and activity live at the bottom of the detail, out of the way until you need them.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Detail is a shadcn <code>Sheet</code> (side="right" on desktop, bottom on phone) at <code>/w/[ws]/tasks/[id]</code> as an intercepting route, so it deep-links. Form with react-hook-form and zod; <code>PATCH /tasks/:id</code>.</li>
+      <li>Quick add is a <code>Dialog</code> with a small client-side parser (chrono-node for dates, regex for <code>#list</code>, <code>p1</code>, <code>@person</code>, and an rrule builder for "every 28th"). The server re-parses the same string, so web and mobile agree: <code>POST /workspaces/:ws/tasks</code>.</li>
+      <li>Recurring edits send <code>scope: "this" | "following" | "all"</code>. "This" creates an exception to the rrule; "following" splits the series. Subtasks, reminders and activity are child resources under <code>/tasks/:id</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell, G = GawiShell.state;
+  const TODAY = '2026-12-25', TOMORROW = '2026-12-26';
+  const dt = iso => new Date(iso + 'T00:00:00Z');
+  const add = (iso, n) => { const d = dt(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const fmt = (iso, o) => dt(iso).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, o));
+  const wdi = iso => dt(iso).getUTCDay();
+  const short = iso => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][wdi(iso)] + ', ' + fmt(iso, { month: 'short', day: 'numeric' });
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const WHO = { MS: 'You', PA: 'Paolo' };
+
+  const T = [
+    { id: 1, t: 'Send Q4 report to Ana', list: 'Work', due: TODAY, tm: '5:00 PM', p: 1, notes: 'Include the revenue table from the finance sheet and the Q1 plan. Ana wants it before the 6 PM call.', sub: [['Export revenue table', 1], ['Write summary paragraph', 0], ['Attach Q1 plan', 0]], rem: ['1 hour before'], act: ['<b>You</b> changed the priority to P1, Dec 23', '<b>You</b> created this task, Dec 20'] },
+    { id: 2, t: 'Pay Meralco online', list: 'Bills', due: '2026-12-28', p: 1, rk: 'monthly', rt: 'Monthly on the 28th', notes: 'Check the amount in the Meralco app first. Usually around ₱2,350.', sub: [], rem: ['1 day before, 9:00 AM'], act: ['<b>You</b> completed the November payment, Nov 28', '<b>You</b> created this task, Jan 4'] },
+    { id: 3, t: 'Buy groceries for the week', list: 'Home', due: TODAY, p: 2, who: 'PA', sub: [['Rice and canned goods', 0], ['Vegetables for sinigang', 0]], rem: [], act: ['<b>You</b> assigned this to Paolo, Dec 24'] },
+    { id: 4, t: 'Book dentist for Paolo', list: 'Home', due: '2026-12-23', p: 2, who: 'MS', sub: [], rem: [], act: ['<b>Paolo</b> assigned this to you, Dec 20'] },
+    { id: 5, t: 'Renew car registration', list: 'Bills', due: '2026-12-22', p: 1, who: 'PA', sub: [['Get the emissions certificate', 1], ['Pay at the LTO portal', 0]], rem: [], act: ['<b>You</b> assigned this to Paolo, Dec 15'] },
+    { id: 6, t: 'Water the plants', list: 'Home', due: TODAY, p: 3, rk: 'weekly', rt: 'Weekly on Friday', sub: [], rem: [], act: ['<b>You</b> created this task, Oct 2'] },
+    { id: 7, t: 'Prepare meeting notes', list: 'Work', due: TOMORROW, tm: '10:00 AM', p: 2, sub: [], rem: [], act: ['<b>You</b> created this task, Dec 24'] },
+    { id: 8, t: 'Pay Pag-IBIG salary loan', list: 'Bills', due: '2027-01-05', p: 2, rk: 'monthly', rt: 'Monthly on the 5th', sub: [], rem: ['1 day before, 9:00 AM'], act: ['<b>You</b> created this task, Jan 4'] },
+    { id: 9, t: 'Call Tita Baby', list: 'Inbox', due: null, p: 0, sub: [], rem: [], act: ['<b>You</b> added this to Inbox, Dec 25'] },
+    { id: 10, t: 'Pay PLDT internet', list: 'Bills', due: '2026-12-30', p: 2, rk: 'monthly', rt: 'Monthly on the 30th', sub: [], rem: [], act: ['<b>You</b> created this task, Jan 4'] },
+    { id: 11, t: 'Take out recycling', list: 'Home', due: '2026-12-29', p: 3, rk: 'custom', rt: 'Every 2 weeks on Monday', sub: [], rem: [], act: ['<b>You</b> created this task, Nov 3'] },
+    { id: 12, t: 'Plan New Year dinner menu', list: 'Home', due: '2026-12-31', p: 2, sub: [], rem: [], act: ['<b>You</b> created this task, Dec 22'] },
+    { id: 13, t: 'Review budget with Paolo', list: 'Home', due: '2026-12-24', p: 2, who: 'MS', done: 1, doneOn: 'Dec 24', sub: [], rem: [], act: ['<b>You</b> completed this, Dec 24'] },
+    { id: 14, t: 'Submit timesheet', list: 'Work', due: '2026-12-24', p: 2, done: 1, doneOn: 'Dec 24', sub: [], rem: [], act: ['<b>You</b> completed this, Dec 24'] },
+    { id: 15, t: 'Send Christmas gift list', list: 'Home', due: '2026-12-23', p: 3, who: 'PA', done: 1, doneOn: 'Dec 23', sub: [], rem: [], act: ['<b>Paolo</b> completed this, Dec 23'] },
+  ];
+  let nextId = 20;
+  const S = { list: 'today', sort: 'due', fl: 'all', q: '', hh: 'all', n: 0 };
+  const byId = id => T.find(t => t.id === +id);
+  const status = t => t.done ? 'done' : (t.st || 'todo');
+  const isOver = t => !t.done && t.due && t.due < TODAY;
+  const dueText = t => !t.due ? 'No date' : isOver(t) ? `Overdue since ${fmt(t.due, { month: 'short', day: 'numeric' })}` : t.due === TODAY ? 'Today' + (t.tm ? ', ' + t.tm : '') : t.due === TOMORROW ? 'Tomorrow' + (t.tm ? ', ' + t.tm : '') : short(t.due);
+
+  const sorters = {
+    due: (a, b) => (a.due || '9') < (b.due || '9') ? -1 : (a.due || '9') > (b.due || '9') ? 1 : (a.p || 9) - (b.p || 9),
+    priority: (a, b) => (a.p || 9) - (b.p || 9) || sorters.due(a, b),
+    name: (a, b) => a.t.localeCompare(b.t),
+  };
+  const sortLabel = { due: 'Due date', priority: 'Priority', name: 'Name' };
+  const filterLabel = { all: 'All tasks', p1: 'P1 only', rec: 'Repeating only' };
+  const apply = arr => arr.filter(t => (!S.q || t.t.toLowerCase().includes(S.q.toLowerCase())) && (S.fl === 'all' || (S.fl === 'p1' && t.p === 1) || (S.fl === 'rec' && t.rk))).sort(sorters[S.sort]);
+  const open = () => T.filter(t => !t.done);
+  const count = k => k === 'today' ? open().filter(t => t.due && t.due <= TODAY).length : k === 'upcoming' ? open().filter(t => t.due && t.due > TODAY).length : open().filter(t => t.list.toLowerCase() === k).length;
+
+  /* ---------- rows ---------- */
+  function meta(t, hh) {
+    return `<span class="tk-meta"><span class="tk-due ${isOver(t) ? 'over' : ''}">${L('clock', 'ic sm')}${dueText(t)}</span>${t.p ? `<span class="badge tk-p tk-p${t.p}">P${t.p}</span>` : ''}<span>${t.list}</span>${t.rk ? `<span class="tk-due" title="${esc(t.rt)}">${L('repeat', 'ic sm')}${t.rt.split(' ')[0] === 'Every' ? 'Custom' : t.rt.split(' ')[0]}</span>` : ''}${t.sub.length ? `<span class="num">${t.sub.filter(s => s[1]).length}/${t.sub.length} subtasks</span>` : ''}${t.done ? `<span>Completed ${t.doneOn || 'today'}</span>` : ''}</span>`;
+  }
+  function row(t, hh) {
+    return `<div class="tk-row ${t.done ? 'done' : ''}"><input type="checkbox" class="check" data-done="${t.id}" ${t.done ? 'checked' : ''} aria-label="${t.done ? 'Mark not done' : 'Complete'}: ${esc(t.t)}">
+      <button class="tk-t" data-open="${t.id}"><b>${t.t}</b>${meta(t)}</button>
+      ${hh && t.who ? `<span class="av tk-av" title="${WHO[t.who]}" aria-label="Assigned to ${WHO[t.who]}">${t.who}</span>` : ''}</div>`;
+  }
+  const group = (title, sub, arr, cls, hh) => `<div class="tk-group"><div class="tk-gh ${cls || ''}"><span>${title}</span><small>${sub || arr.length}</small></div><div class="card">${arr.map(t => row(t, hh)).join('')}</div></div>`;
+  const emptyBox = (ic, b, p, btns) => `<div class="card"><div class="empty"><span class="ei">${L(ic, 'ic lg')}</span><b>${b}</b><span>${p}</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px">${btns}</div></div></div>`;
+
+  function results(id) {
+    if (id === 'household') {
+      let a = apply(T.filter(t => t.who && !t.done)); if (S.hh !== 'all') a = a.filter(t => t.who === S.hh);
+      const done = T.filter(t => t.who && t.done);
+      return (a.length ? group('Open', `${a.length} assigned`, a, '', true) : emptyBox('circle-check', 'Nothing assigned here', 'Everything for this person is done. Add a task and assign it.', `<button class="btn primary sm" data-new>New task</button>`))
+        + (done.length ? group('Done recently', done.length, done, '', true) : '');
+    }
+    if (id === 'completed') {
+      const d = apply(T.filter(t => t.done));
+      return `<div class="tk-sum"><span><b class="num">${d.length}</b> done this week</span><span><b class="num">${d.length * 10} XP</b> earned</span></div>` +
+        (d.length ? `<div class="card">${d.map(t => row(t)).join('')}</div>` : emptyBox('circle-dashed', 'No completed tasks match', 'Try a different search.', ''));
+    }
+    if (id === 'upcoming') {
+      const a = apply(open().filter(t => t.due && t.due > TODAY));
+      if (!a.length) return emptyBox('calendar', 'Nothing coming up', S.q ? 'No upcoming task matches that search.' : 'Add a due date to a task and it shows here.', `<button class="btn primary sm" data-new>New task</button>`);
+      const days = [...new Set(a.map(t => t.due))].sort();
+      return days.map(d => { const g = a.filter(t => t.due === d); return group(d === TOMORROW ? 'Tomorrow' : short(d), `${g.length} ${g.length === 1 ? 'task' : 'tasks'}`, g); }).join('');
+    }
+    // list views
+    let a;
+    if (S.list === 'today') a = id === 'empty' ? [] : open().filter(t => t.due && t.due <= TODAY);
+    else if (S.list === 'inbox') a = open().filter(t => t.list === 'Inbox');
+    else a = open().filter(t => t.list.toLowerCase() === S.list);
+    a = apply(a);
+    if (!a.length) {
+      if (S.q) return emptyBox('search', 'No tasks match "' + esc(S.q) + '"', 'Check the spelling or clear the search.', `<button class="btn sm" data-clear>Clear search</button>`);
+      if (S.list === 'today') return emptyBox('circle-check', 'All done for today', 'Nothing is due. Pull something forward from Upcoming, or enjoy the quiet.', `<button class="btn sm" data-nav="upcoming">See upcoming</button><button class="btn primary sm" data-new>New task</button>`);
+      return emptyBox('circle-dashed', `${S.list[0].toUpperCase() + S.list.slice(1)} is empty`, 'Add a task here, or type #' + S.list + ' in quick add.', `<button class="btn primary sm" data-new>New task</button>`);
+    }
+    if (S.list === 'today') {
+      const o = a.filter(isOver), t = a.filter(x => !isOver(x));
+      return (o.length ? group('Overdue', o.length, o, 'over') : '') + (t.length ? group('Today', 'Friday, Dec 25', t) : '');
+    }
+    return `<div class="card">${a.map(t => row(t)).join('')}</div>`;
+  }
+
+  function board() {
+    const a = apply(T.filter(t => S.list === 'today' || S.list === 'upcoming' ? true : S.list === 'inbox' ? t.list === 'Inbox' : t.list.toLowerCase() === S.list));
+    const cols = [['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done']];
+    return `<div class="tk-board">${cols.map(([k, n]) => { const c = a.filter(t => status(t) === k);
+      return `<div class="tk-col"><h4>${n}<span class="num">${c.length}</span></h4>${c.map(t => `<div class="card tk-card ${t.done ? 'done' : ''}"><div class="tk-top"><button class="tk-t" data-open="${t.id}"><b>${t.t}</b></button><button class="btn ghost icon sm" data-move="${t.id}" aria-label="Move ${esc(t.t)}" aria-haspopup="menu" aria-expanded="false">${L('ellipsis')}</button></div>${meta(t)}</div>`).join('') || `<div class="muted" style="font-size:13px;padding:10px 4px">${k === 'done' ? 'Finished tasks land here.' : 'Nothing here.'}</div>`}</div>`; }).join('')}</div>`;
+  }
+
+  /* ---------- page ---------- */
+  const titleOf = id => id === 'upcoming' ? 'Upcoming' : id === 'completed' ? 'Completed' : id === 'household' ? 'Household tasks' : id === 'board' ? (['today', 'upcoming'].includes(S.list) ? 'All tasks' : S.list[0].toUpperCase() + S.list.slice(1)) : S.list === 'today' ? 'Today' : S.list[0].toUpperCase() + S.list.slice(1);
+  function nav(cur) {
+    const items = [['today', 'Today', 'sun'], ['upcoming', 'Upcoming', 'calendar'], ['inbox', 'Inbox', 'circle-dashed']];
+    const lists = [['work', 'Work'], ['home', 'Home'], ['bills', 'Bills']];
+    const b = (k, l, ic) => `<button class="tk-ni" data-nav="${k}" ${cur === k ? 'aria-current="true"' : ''}>${ic ? L(ic) : ''}<span>${l}</span><span class="n num">${count(k)}</span></button>`;
+    return `<nav class="tk-nav only-desktop" aria-label="Task lists">${items.map(i => b(...i)).join('')}<div class="tk-lbl">Lists</div>${lists.map(i => b(i[0], i[1])).join('')}<button class="tk-ni" data-nav-new>${L('plus')}<span>New list</span></button></nav>
+      <div class="tabs tk-tabs only-phone" role="tablist" aria-label="Task lists">${[...items, ...lists].map(([k, l]) => `<button role="tab" data-nav="${k}" aria-selected="${cur === k}">${l} <span class="num muted">${count(k)}</span></button>`).join('')}</div>`;
+  }
+  function toolbar(id) {
+    const board = id === 'board';
+    return `<div class="toolbar"><label class="input tk-search">${L('search', 'ic sm')}<input data-q placeholder="Search tasks" value="${esc(S.q)}" aria-label="Search tasks"></label>
+      <button class="btn sm" data-sort aria-haspopup="menu" aria-expanded="false">Sort: ${sortLabel[S.sort]}</button>
+      <button class="btn sm" data-filter aria-haspopup="menu" aria-expanded="false">${S.fl === 'all' ? 'Filter' : 'Filter: ' + filterLabel[S.fl]}</button>
+      <span class="grow"></span>
+      ${['completed', 'household'].includes(id) ? '' : `<div class="seg" role="group" aria-label="View"><button data-vsw="list" aria-pressed="${!board}">List</button><button data-vsw="board" aria-pressed="${board}">Board</button></div>`}</div>`;
+  }
+  function sub(id) {
+    const o = open().filter(t => t.due && t.due <= TODAY), od = o.filter(isOver).length;
+    if (id === 'household') return 'Assigned to Paolo and you';
+    if (id === 'completed') return 'Everything you finished this week';
+    if (id === 'upcoming') return `${count('upcoming')} tasks with a date after today`;
+    if (S.list === 'today') return id === 'empty' ? 'Friday, December 25 · nothing due' : `Friday, December 25 · ${o.length} due${od ? `, ${od} overdue` : ''}`;
+    return `${count(S.list)} open`;
+  }
+  function loading() {
+    const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+    return `<div class="tk-wrap"><div class="only-desktop" style="display:grid;gap:10px">${sk('90%', 22)}${sk('90%', 22)}${sk('90%', 22)}${sk('90%', 22)}</div>
+      <div class="tk-main"><div class="ph"><div style="display:grid;gap:8px;width:200px">${sk('70%', 22)}${sk('90%')}</div></div>
+      <div class="card">${[1, 2, 3, 4, 5].map(() => `<div class="tk-row"><div class="sk" style="width:16px;height:16px"></div><div style="flex:1;display:grid;gap:8px">${sk('55%', 14)}${sk('35%', 10)}</div></div>`).join('')}</div></div></div>`;
+  }
+  function page(id) {
+    if (id === 'loading') return loading();
+    const hh = !GawiShell.isPersonal() || id === 'household';
+    if (hh) {
+      const op = T.filter(t => t.who && !t.done);
+      return `<div class="ph"><div><h1>Household tasks</h1><p>Assigned to Paolo and you · ${op.length} open</p></div><button class="btn primary sm" data-new>${L('plus', 'ic sm')}New task</button></div>
+        <div class="toolbar"><div class="seg" role="group" aria-label="Show tasks for">${[['all', 'Everyone'], ['PA', 'Paolo'], ['MS', 'You']].map(([k, l]) => `<button data-hh="${k}" aria-pressed="${S.hh === k}">${l} <span class="num">${k === 'all' ? op.length : op.filter(t => t.who === k).length}</span></button>`).join('')}</div></div>
+        <div data-results>${results('household')}</div>`;
+    }
+    const cur = id === 'upcoming' ? 'upcoming' : S.list;
+    const wrapNav = ['completed'].includes(id) ? '' : nav(cur);
+    return `<div class="${wrapNav ? 'tk-wrap' : ''}">${wrapNav}<div class="tk-main"><div class="ph"><div><h1>${titleOf(id)}</h1><p>${sub(id)}</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${id === 'completed' ? `<button class="btn sm" data-vsw="list">Back to tasks</button>` : `<button class="btn sm" data-comp>${L('circle-check', 'ic sm')}Completed</button>`}<button class="btn primary sm" data-new>${L('plus', 'ic sm')}New task</button></div></div>
+      ${toolbar(id)}<div data-results>${id === 'board' ? board() : results(id)}</div></div></div>`;
+  }
+
+  /* ---------- render ---------- */
+  function render(id, frame) {
+    frame._v = id; if (!frame._n) frame._n = ++S.n;
+    const hh = id === 'household';
+    if (hh) { G.ws = 'household'; frame.dataset.forced = '1'; }
+    else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+    const base = ['detail', 'new', 'recurring'].includes(id) ? 'today' : id;
+    frame.innerHTML = GawiShell.html({ active: 'tasks', crumb: 'Tasks', body: page(base) });
+    GawiShell.bind(frame, { rerender: () => render(['household', 'loading'].includes(frame._v) ? 'today' : frame._v, frame) });
+    if (id === 'detail') openDrawer(frame, byId(1));
+    if (id === 'new') openNew(frame, 'Pay Meralco every 28th #Bills p1');
+    if (id === 'recurring') openScope(frame, byId(2));
+  }
+  const refresh = frame => { const v = frame._v; if (['detail', 'new', 'recurring'].includes(v)) frame._plain = 1; render(frame._plain ? 'today' : v, frame); };
+  const go = (frame, id) => frame._show ? frame._show(id) : render(id, frame);
+
+  /* ---------- drawer ---------- */
+  const pfx = f => 'tk' + f._n;
+  const opt = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
+  function openDrawer(frame, t, noFocus) {
+    GawiShell.close(frame);
+    const u = pfx(frame), w = document.createElement('div');
+    w.dataset.ov = '1'; w.className = 'tk-dbg'; frame._t = t.id;
+    const hh = !GawiShell.isPersonal();
+    w.innerHTML = `<aside class="tk-drawer" role="dialog" aria-modal="true" aria-label="Task details">
+      <div class="tk-dh"><label class="tk-ck"><input type="checkbox" class="check" data-dcheck ${t.done ? 'checked' : ''}><span>${t.done ? 'Completed' : 'Mark complete'}</span></label><button class="btn ghost icon sm" data-x="close" aria-label="Close task details">${L('x')}</button></div>
+      <div class="tk-db">
+        <div class="field"><label for="${u}-t" class="only-sr" style="position:absolute;left:-9999px">Title</label><input class="input tk-title" id="${u}-t" value="${esc(t.t)}"></div>
+        <div class="tk-g2"><div class="field"><div class="lbl">Due date</div><div data-mx="date" data-value="${t.due || ''}"></div></div>
+          <div class="field"><label for="${u}-p">Priority</label><select class="input" id="${u}-p">${opt([[1, 'P1 Urgent'], [2, 'P2 Normal'], [3, 'P3 Low'], [0, 'None']], t.p)}</select></div></div>
+        <div class="tk-g2"><div class="field"><label for="${u}-l">List</label><select class="input" id="${u}-l">${opt(['Inbox', 'Work', 'Home', 'Bills'].map(x => [x, x]), t.list)}</select></div>
+          <div class="field"><label for="${u}-r">Repeat</label><select class="input" id="${u}-r" data-rk>${opt([['none', 'Does not repeat'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['custom', 'Custom rule']], t.rk || 'none')}</select></div></div>
+        ${t.rk && t.rk !== 'custom' ? `<p class="help muted" style="margin:-6px 0 14px;font-size:12.5px">${t.rt}. Next: ${t.due ? short(t.due) : 'not set'}.</p>` : ''}
+        <div class="tk-custom" data-custom ${t.rk === 'custom' ? '' : 'hidden'}><div class="line"><span>Every</span><input class="input" type="number" min="1" value="2" aria-label="Interval" style="width:72px"><select class="input" aria-label="Unit">${opt([['d', 'days'], ['w', 'weeks'], ['m', 'months']], 'w')}</select></div>
+          <div class="line"><span>On</span><div class="seg" role="group" aria-label="Days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<button data-day aria-pressed="${i === 0}">${d}</button>`).join('')}</div></div>
+          <span class="muted">Next three: Mon, Dec 29 · Mon, Jan 12 · Mon, Jan 26</span></div>
+        ${hh ? `<div class="field"><label for="${u}-a">Assigned to</label><select class="input" id="${u}-a">${opt([['MS', 'You'], ['PA', 'Paolo'], ['', 'Nobody']], t.who || '')}</select></div>` : ''}
+        <div class="field"><label for="${u}-n">Notes</label><textarea class="input" id="${u}-n" placeholder="Add details, links or a checklist">${esc(t.notes || '')}</textarea></div>
+        <div class="tk-h5">Subtasks <span class="muted num" style="font-weight:400">${t.sub.filter(s => s[1]).length}/${t.sub.length}</span></div>
+        ${t.sub.map((s, i) => `<label class="tk-sub ${s[1] ? 'done' : ''}"><input type="checkbox" class="check" data-sub="${i}" ${s[1] ? 'checked' : ''}><span>${esc(s[0])}</span></label>`).join('') || '<div class="muted" style="font-size:13px">No subtasks yet.</div>'}
+        <div class="tk-add"><input class="input" data-subin placeholder="Add a subtask" aria-label="New subtask"><button class="btn sm" data-addsub>Add</button></div>
+        <div class="tk-h5">Reminders</div>
+        ${t.rem.map((r, i) => `<div class="tk-rem"><span>${L('bell', 'ic sm')} ${r}</span><button class="btn ghost icon sm" data-rmrem="${i}" aria-label="Remove reminder ${r}">${L('x')}</button></div>`).join('') || '<div class="muted" style="font-size:13px">No reminders.</div>'}
+        <button class="btn ghost sm" data-addrem style="margin:6px 0 16px">${L('plus', 'ic sm')}Add reminder</button>
+        <div class="tk-h5">Activity</div>
+        <ul class="tk-act">${t.act.map(a => `<li>${a}</li>`).join('')}</ul>
+      </div>
+      <div class="tk-df"><button class="btn ghost sm" data-del style="color:var(--danger)">Delete task</button><button class="btn primary" data-save>Save changes</button></div></aside>`;
+    frame.append(w);
+    if (!noFocus) { const f = w.querySelector('.tk-title'); if (f && !PX.isPhone()) f.focus(); }
+  }
+  function collect(frame, t) {
+    const u = pfx(frame), g = s => frame.querySelector(`#${u}-${s}`); if (!g('t')) return;
+    t.t = g('t').value.trim() || t.t; t.notes = g('n').value; t.p = +g('p').value; t.list = g('l').value;
+    const rk = g('r').value === 'none' ? '' : g('r').value, labels = { daily: 'Every day', weekly: 'Weekly on ' + (t.due ? DAYN[wdi(t.due)] : 'Friday'), monthly: t.rt && t.rk === 'monthly' ? t.rt : 'Monthly', custom: t.rt && t.rk === 'custom' ? t.rt : 'Every 2 weeks on Monday' };
+    if (rk !== (t.rk || '')) { t.rk = rk; t.rt = labels[rk]; }
+    if (g('a')) t.who = g('a').value;
+  }
+  function openScope(frame, t) {
+    GawiShell.dialog(frame, { title: 'Edit recurring task', desc: `${t.t} repeats ${t.rt.toLowerCase().replace('monthly', 'monthly')}. Which tasks should this change apply to?`,
+      body: `<div class="tk-scope" role="radiogroup" aria-label="Apply change to">
+        <label><input type="radio" name="scope" value="this" checked><span>This task only<small>Only the ${short(t.due)} payment changes. The rest of the series stays the same.</small></span></label>
+        <label><input type="radio" name="scope" value="following"><span>This and following tasks<small>From ${short(t.due)} onward. Earlier ones keep their old details.</small></span></label>
+        <label><input type="radio" name="scope" value="all"><span>All tasks<small>Every task in the series, past and future.</small></span></label></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-scope-save>Save changes</button>` });
+  }
+
+  /* ---------- quick add ---------- */
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+  function nextDow(i) { for (let n = 1; n <= 7; n++) if (wdi(add(TODAY, n)) === i) return add(TODAY, n); }
+  function parse(s) {
+    const r = { title: s, due: null, tm: '', list: '', p: 0, who: '', rk: '', rt: '' }, cut = re => { const m = s.match(re); if (m) s = s.replace(m[0], ' '); return m; };
+    let m;
+    if ((m = cut(/#(\w+)/))) r.list = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    if ((m = cut(/\bp([123])\b/i))) r.p = +m[1];
+    if ((m = cut(/@(\w+)/))) r.who = /paolo/i.test(m[1]) ? 'PA' : 'MS';
+    if ((m = cut(/\bat (\d{1,2})(?::(\d\d))?\s?(am|pm)\b/i))) r.tm = `${m[1]}:${m[2] || '00'} ${m[3].toUpperCase()}`;
+    if ((m = cut(/\bevery (\d{1,2})(?:st|nd|rd|th)\b/i))) { const d = +m[1]; r.rk = 'monthly'; r.rt = `Monthly on the ${ord(d)}`; r.due = d >= 25 ? `2026-12-${String(d).padStart(2, '0')}` : `2027-01-${String(d).padStart(2, '0')}`; }
+    else if ((m = cut(/\bevery (day|week|month)\b/i))) { r.rk = { day: 'daily', week: 'weekly', month: 'monthly' }[m[1].toLowerCase()]; r.rt = { day: 'Every day', week: 'Every week', month: 'Every month' }[m[1].toLowerCase()]; r.due = TODAY; }
+    else if ((m = cut(/\bevery (sun|mon|tue|wed|thu|fri|sat)\w*/i))) { const i = DAYS.indexOf(m[1].toLowerCase()); r.rk = 'weekly'; r.rt = 'Weekly on ' + DAYN[i]; r.due = nextDow(i); }
+    if (!r.due) {
+      if ((m = cut(/\btoday\b/i))) r.due = TODAY;
+      else if ((m = cut(/\btomorrow\b/i))) r.due = TOMORROW;
+      else if ((m = cut(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i))) r.due = nextDow(DAYS.indexOf(m[1].toLowerCase()));
+    }
+    r.title = s.replace(/\s+/g, ' ').trim();
+    return r;
+  }
+  function chips(r) {
+    const c = (ic, l, v) => `<span class="badge tk-chip">${L(ic, 'ic sm')}<span class="muted">${l}</span> ${v}</span>`, a = [];
+    a.push(c('square-check', 'Title', r.title ? esc(r.title) : '<span class="muted">Type a title</span>'));
+    if (r.due) a.push(c('calendar', 'Due', r.due === TODAY ? 'Today' : r.due === TOMORROW ? 'Tomorrow' : short(r.due) + (r.tm ? ', ' + r.tm : '')));
+    if (r.due === TODAY && r.tm) a[a.length - 1] = c('calendar', 'Due', 'Today, ' + r.tm);
+    if (r.rt) a.push(c('repeat', 'Repeats', r.rt));
+    if (r.list) a.push(c('list-todo', 'List', r.list));
+    if (r.p) a.push(c('flag', 'Priority', 'P' + r.p));
+    if (r.who) a.push(c('user', 'Assigned to', WHO[r.who]));
+    return a.join('');
+  }
+  function openNew(frame, text) {
+    const hh = !GawiShell.isPersonal();
+    GawiShell.dialog(frame, { title: 'New task', desc: 'Type it the way you would say it. Gawi picks out the date, list and priority.',
+      body: `<label class="only-sr" for="tkqa${frame._n}" style="position:absolute;left:-9999px">Task</label><input class="input tk-qa" id="tkqa${frame._n}" data-qa value="${esc(text || '')}" placeholder="Call the plumber tomorrow at 3pm #Home p2" autocomplete="off">
+        <div class="tk-chips" data-chips aria-live="polite">${chips(parse(text || ''))}</div>
+        <p class="muted" style="font-size:12.5px;margin:4px 0 8px">Use #list, p1 to p3${hh ? ', @paolo' : ''}, dates like "tomorrow" or "every 28th".</p>
+        <div class="tk-ex">${['Call Tita Baby tomorrow at 2pm', 'Water plants every sunday #Home p3', 'Send Q4 deck friday p1 #Work', ...(hh ? ['Buy rice @paolo today #Home'] : [])].map(x => `<button class="btn sm" data-ex="${esc(x)}">${x}</button>`).join('')}</div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-addtask>Add task</button>`, label: 'New task' });
+  }
+
+  /* ---------- wiring ---------- */
+  function wire(frame) {
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s);
+      let el;
+      if (e.target.classList.contains('tk-dbg')) return GawiShell.close(frame);
+      if ((el = q('[data-open]'))) return openDrawer(frame, byId(el.dataset.open));
+      if (q('[data-new]')) return openNew(frame, '');
+      if ((el = q('[data-nav]'))) { const k = el.dataset.nav; const v = frame._v; S.list = k === 'upcoming' ? S.list : k; return go(frame, k === 'upcoming' ? 'upcoming' : v === 'board' ? 'board' : 'today'); }
+      if (q('[data-nav-new]')) return PX.toast('New list: name it, then add tasks with #listname', frame);
+      if (q('[data-comp]')) return go(frame, 'completed');
+      if ((el = q('[data-vsw]'))) return go(frame, el.dataset.vsw === 'board' ? 'board' : S.list === 'upcoming' ? 'today' : 'today');
+      if (q('[data-clear]')) { S.q = ''; return refresh(frame); }
+      if ((el = q('[data-hh]'))) { S.hh = el.dataset.hh; return render('household', frame); }
+      if ((el = q('[data-sort]'))) return GawiShell.menu(frame, el, `<div class="lbl">Sort by</div>${Object.keys(sortLabel).map(k => `<button class="mi" role="menuitem" data-sortv="${k}">${sortLabel[k]}${S.sort === k ? '<span style="margin-left:auto">' + L('check', 'ic sm') + '</span>' : ''}</button>`).join('')}`, 200);
+      if ((el = q('[data-sortv]'))) { S.sort = el.dataset.sortv; GawiShell.close(frame); return refresh(frame); }
+      if ((el = q('[data-filter]'))) return GawiShell.menu(frame, el, `<div class="lbl">Show</div>${Object.keys(filterLabel).map(k => `<button class="mi" role="menuitem" data-fv="${k}">${filterLabel[k]}${S.fl === k ? '<span style="margin-left:auto">' + L('check', 'ic sm') + '</span>' : ''}</button>`).join('')}`, 200);
+      if ((el = q('[data-fv]'))) { S.fl = el.dataset.fv; GawiShell.close(frame); return refresh(frame); }
+      if ((el = q('[data-move]'))) { const id = el.dataset.move; return GawiShell.menu(frame, el, `<div class="lbl">Move to</div>${[['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done']].map(([k, l]) => `<button class="mi" role="menuitem" data-mv="${id}:${k}">${l}</button>`).join('')}<hr><button class="mi" role="menuitem" data-open="${id}">Open details</button>`, 190); }
+      if ((el = q('[data-mv]'))) { const [id, k] = el.dataset.mv.split(':'), t = byId(id); GawiShell.close(frame); if (k === 'done') return complete(frame, t, null); t.done = 0; t.st = k; return refresh(frame); }
+      if (q('[data-day]')) { const b = q('[data-day]'); return b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); }
+      const t = frame._t != null ? byId(frame._t) : null;
+      if (q('[data-addsub]') && t) return addSub(frame, t);
+      if ((el = q('[data-rmrem]')) && t) { collect(frame, t); t.rem.splice(+el.dataset.rmrem, 1); return openDrawer(frame, t, 1); }
+      if (q('[data-addrem]') && t) { collect(frame, t); t.rem.push('15 minutes before'); PX.toast('Reminder added: 15 minutes before', frame); return openDrawer(frame, t, 1); }
+      if (q('[data-del]') && t) { GawiShell.close(frame); T.splice(T.indexOf(t), 1); PX.toast(`Deleted "${t.t}"`, frame, { label: 'Undo', onClick: () => { T.push(t); refresh(frame); } }); return refresh(frame); }
+      if (q('[data-save]') && t) { collect(frame, t); if (t.rk) return openScope(frame, t); GawiShell.close(frame); PX.toast('Task saved', frame); return refresh(frame); }
+      if (q('[data-scope-save]') && t) { const v = frame.querySelector('[name=scope]:checked').value; GawiShell.close(frame); PX.toast({ this: 'Updated this task only', following: 'Updated this and following tasks', all: 'Updated all tasks in the series' }[v], frame); return refresh(frame); }
+      if ((el = q('[data-ex]'))) { const i = frame.querySelector('[data-qa]'); i.value = el.dataset.ex; i.dispatchEvent(new Event('input', { bubbles: true })); return i.focus(); }
+      if (q('[data-addtask]')) {
+        const r = parse(frame.querySelector('[data-qa]').value);
+        if (!r.title) return PX.toast('Add a title first', frame);
+        const t2 = { id: nextId++, t: r.title, list: r.list && ['Work', 'Home', 'Bills', 'Inbox'].includes(r.list) ? r.list : 'Inbox', due: r.due, tm: r.tm, p: r.p, rk: r.rk, rt: r.rt, who: r.who, sub: [], rem: [], act: ['<b>You</b> created this task, Dec 25'] };
+        T.push(t2); GawiShell.close(frame);
+        PX.toast(`Added to ${t2.list}`, frame, { label: 'Undo', onClick: () => { T.splice(T.indexOf(t2), 1); refresh(frame); } }); return refresh(frame);
+      }
+    });
+    frame.addEventListener('change', e => {
+      const d = e.target.closest('[data-done]'); if (d) return complete(frame, byId(d.dataset.done), d);
+      if (e.target.closest('[data-dcheck]')) { const t = byId(frame._t); if (e.target.checked) return complete(frame, t, e.target); t.done = 0; return refresh(frame); }
+      const s = e.target.closest('[data-sub]'); if (s) { const t = byId(frame._t); collect(frame, t); t.sub[+s.dataset.sub][1] = s.checked ? 1 : 0; return openDrawer(frame, t, 1); }
+      const r = e.target.closest('[data-rk]'); if (r) { const c = frame.querySelector('[data-custom]'); if (c) c.hidden = r.value !== 'custom'; }
+    });
+    frame.addEventListener('input', e => {
+      if (e.target.matches('[data-q]')) { S.q = e.target.value; const r = frame.querySelector('[data-results]'); if (r) r.innerHTML = frame._v === 'board' ? board() : results(frame._v === 'household' ? 'household' : frame._v); }
+      if (e.target.matches('[data-qa]')) frame.querySelector('[data-chips]').innerHTML = chips(parse(e.target.value));
+    });
+    frame.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.matches('[data-subin]')) { e.preventDefault(); addSub(frame, byId(frame._t)); }
+      if (e.key === 'Enter' && e.target.matches('[data-qa]')) { e.preventDefault(); frame.querySelector('[data-addtask]').click(); }
+    });
+  }
+  function addSub(frame, t) { const i = frame.querySelector('[data-subin]'); if (!i.value.trim()) return PX.toast('Type the subtask first', frame); collect(frame, t); t.sub.push([i.value.trim(), 0]); openDrawer(frame, t, 1); frame.querySelector('[data-subin]').focus(); }
+  function complete(frame, t, src) {
+    const el = src || frame.querySelector(`[data-done="${t.id}"]`) || frame.querySelector('.tk-drawer');
+    GawiShell.float(frame, el, '+10 XP'); G.xp += 10;
+    if (t.rk && t.rk !== 'custom' && t.due) {
+      const prev = t.due, n = t.rk === 'daily' ? add(t.due, 1) : t.rk === 'weekly' ? add(t.due, 7) : (() => { const d = dt(t.due); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10); })();
+      t.due = n;
+      PX.toast(`Done. Next one is ${short(n)}`, frame, { label: 'Undo', onClick: () => { t.due = prev; G.xp -= 10; refresh(frame); } });
+    } else {
+      t.done = 1; t.doneOn = 'Dec 25'; t.st = '';
+      PX.toast('Task completed', frame, { label: 'Undo', onClick: () => { t.done = 0; G.xp -= 10; refresh(frame); } });
+    }
+    GawiShell.close(frame); setTimeout(() => refresh(frame), 350);
+  }
+
+  /* ---------- mount ---------- */
+  const s1 = document.getElementById('tk'), s2 = document.getElementById('tkd');
+  const f1 = s1.querySelector('.frame'), f2 = s2.querySelector('.frame');
+  wire(f1); wire(f2);
+  const vr1 = PX.viewRow(s1, [{ id: 'today', label: 'Today' }, { id: 'upcoming', label: 'Upcoming' }, { id: 'board', label: 'Board' }, { id: 'completed', label: 'Completed' }, { id: 'empty', label: 'Empty' }, { id: 'household', label: 'Household' }, { id: 'loading', label: 'Loading' }], (id, frame) => { if (['today', 'empty'].includes(id)) S.list = id === 'empty' ? 'today' : S.list; frame._plain = 0; render(id, frame); });
+  f1._show = vr1.show;
+  PX.viewRow(s2, [{ id: 'detail', label: 'Task detail' }, { id: 'new', label: 'New task' }, { id: 'recurring', label: 'Recurring task edit' }], (id, frame) => { frame._plain = 0; render(id, frame); });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Money screens, Direction A: accounts-based ledger with net worth, monthly spending vs last month, accounts grouped as cash, e-wallets, banks and credit or BNPL liabilities, transactions table with filters and add dialog (expense, income, transfer, paid by in Household), recurring bills with mark paid, Pag-IBIG loan amortisation schedule, person-to-person debts with partial payments, monthly budgets with over-budget state and savings goals. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .mo-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+  .mo-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+  .mo-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .mo-top,body[data-device=phone] .mo-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  body[data-device=phone] .mo-top{margin-bottom:12px}
+  body[data-device=phone] .mo-col{gap:12px}
+  .mo-stat{padding:18px 18px 16px;display:grid;gap:10px;align-content:start;min-width:0}
+  .mo-stat .lbl{font-size:13px;color:var(--mf);font-weight:500}
+  .mo-big{font-size:32px;font-weight:600;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+  .mo-big small{font-size:16px;color:var(--mf);font-weight:400;letter-spacing:0}
+  body[data-device=phone] .mo-big{font-size:28px}
+  .mo-split{display:flex;gap:28px;flex-wrap:wrap;font-size:13px;color:var(--mf);padding-top:6px;border-top:1px solid var(--border)}
+  .mo-split b{display:block;color:var(--fg);font-weight:500;font-size:15px;margin-top:2px}
+  .mo-delta{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:500}
+  .mo-delta.good{color:var(--ok)}.mo-delta.bad{color:var(--danger)}.mo-delta.flat{color:var(--mf)}
+  .mo-cmp{display:grid;gap:8px;margin-top:2px}
+  .mo-cmp div{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:12.5px;color:var(--mf)}
+  .mo-cmp .num{color:var(--fg)}
+  .mo-grp{padding:12px 18px 6px;font-size:12.5px;font-weight:500;color:var(--mf);display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--border)}
+  .mo-grp:first-of-type{border-top:0}
+  .mo-row{display:flex;align-items:center;gap:12px;padding:10px 18px}
+  .mo-row .t{flex:1;min-width:0}
+  .mo-row .t b{display:block;font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+  .mo-row .t small{display:block;color:var(--mf);font-size:12.5px}
+  .mo-row .amt{font-weight:500;font-size:14px;white-space:nowrap;text-align:right}
+  .mo-row .amt small{display:block;font-weight:400;color:var(--mf);font-size:12px}
+  .mo-line{border-top:1px solid var(--border)}
+  .mo-line:first-child{border-top:0}
+  .mo-cat{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 18px;font-size:13.5px}
+  body[data-device=phone] .mo-cat{grid-template-columns:92px minmax(0,1fr) auto;gap:10px}
+  .mo-cat .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mo-in{color:var(--ok)}
+  .mo-xf{color:var(--fg-2)}
+  .mo-tbl td.d{color:var(--mf);white-space:nowrap}
+  .mo-tbl td.ac{white-space:nowrap}
+  .mo-tbl td.ac span.nm{margin-left:8px}
+  .mo-tbl .mono-chip{width:26px;height:26px;font-size:10px;vertical-align:middle}
+  .mo-tbl td small{display:block;color:var(--mf);font-size:12.5px}
+  .mo-scroll{overflow:auto;max-height:420px}
+  .mo-scroll .tbl th{position:sticky;top:0;background:var(--card);z-index:1}
+  .mo-day{padding:10px 16px 6px;font-size:12.5px;font-weight:500;color:var(--mf);display:flex;justify-content:space-between;border-top:1px solid var(--border);background:var(--muted)}
+  .mo-day:first-child{border-top:0}
+  .mo-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .mo-tools .search{flex:1 1 220px;min-width:0}
+  .mo-tools .f{flex:0 1 160px;min-width:130px}
+  .mo-tools .dt{flex:0 1 250px;min-width:200px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mf)}
+  .mo-tools .dt>div{flex:1;min-width:0}
+  body[data-device=phone] .mo-tools .f{flex:1 1 calc(50% - 4px);min-width:0}
+  body[data-device=phone] .mo-tools .dt{flex:1 1 calc(50% - 4px);min-width:0}
+  body[data-device=phone] .mo-tools .dt>span{display:none}
+  body[data-device=phone] .mo-tools>.btn{flex:1 1 100%}
+  .mo-sum{font-size:13px;color:var(--mf);margin:0 0 10px;display:flex;gap:6px 14px;flex-wrap:wrap}
+  .mo-sum b{color:var(--fg);font-weight:500}
+  .mo-danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  .mo-danger:hover{background:var(--danger);opacity:.9}
+  .mo-prefix{display:flex;align-items:center;gap:8px}
+  .mo-prefix>b{font-weight:500;color:var(--mf)}
+  .mo-prefix .input{flex:1}
+  .mo-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  body[data-device=phone] .mo-two{grid-template-columns:minmax(0,1fr)}
+  .mo-bill{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--border)}
+  .mo-bill:first-child{border-top:0}
+  .mo-bill .t{flex:1;min-width:0}
+  .mo-bill .t b{display:block;font-weight:500;font-size:13.5px}
+  .mo-bill .t small{display:block;color:var(--mf);font-size:12.5px}
+  body[data-device=phone] .mo-bill{flex-wrap:wrap;gap:8px 12px}
+  body[data-device=phone] .mo-bill .t{flex:1 1 calc(100% - 52px)}
+  body[data-device=phone] .mo-bill .act{margin-left:44px}
+  .mo-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  body[data-device=phone] .mo-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mo-stats .card{padding:14px 16px;display:grid;gap:4px;min-width:0}
+  .mo-stats .card span{font-size:13px;color:var(--mf)}
+  .mo-stats .card b{font-size:19px;font-weight:600;letter-spacing:-.02em}
+  body[data-device=phone] .mo-stats .card b{font-size:16px}
+  .mo-sched .on{background:var(--hover)}
+  .mo-sched tr.paid td{color:var(--mf)}
+  .mo-inst{display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--border);font-size:13.5px}
+  .mo-inst:first-child{border-top:0}
+  .mo-inst.paid{color:var(--mf)}
+  .mo-inst.on{background:var(--hover)}
+  .mo-inst .t{flex:1;min-width:0}
+  .mo-inst .t small{display:block;font-size:12px;color:var(--mf)}
+  .mo-debt{padding:16px 18px;display:grid;gap:12px}
+  .mo-debt .hd{display:flex;align-items:center;gap:12px}
+  .mo-debt .hd .t{flex:1;min-width:0}
+  .mo-debt .hd .t b{display:block;font-weight:500;font-size:14.5px}
+  .mo-debt .hd .t small{color:var(--mf);font-size:12.5px}
+  .mo-debt .ft{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mf)}
+  .mo-bd{padding:12px 18px 14px;display:grid;gap:7px;border-top:1px solid var(--border)}
+  .mo-bd:first-of-type{border-top:0}
+  .mo-bd .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .mo-bd .hd b{font-weight:500;font-size:14px}
+  .mo-bd .ft{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mf);flex-wrap:wrap}
+  .mo-bd .over{color:var(--danger);font-weight:500}
+  .mo-goal{padding:16px 18px;display:grid;gap:10px;border-top:1px solid var(--border)}
+  .mo-goal:first-of-type{border-top:0}
+  .mo-goal .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .mo-goal .hd b{display:block;font-weight:500;font-size:14.5px}
+  .mo-goal .hd small{color:var(--mf);font-size:12.5px}
+  .mo-goal .ft{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mf);flex-wrap:wrap}
+  .mo-hh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .mo-grp .num,.mo-bd .num,.mo-goal span.num,.mo-goal .ft .num,.mo-debt .ft .num,.mo-sum .num{font-family:inherit;font-variant-numeric:tabular-nums}
+  .mo-pill{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;color:var(--mf)}
+</style>
+</head>
+<body data-page="money" data-notype="1">
+
+<section class="px-intro">
+  <h2>Money</h2>
+  <p>An accounts-based ledger: every peso sits in an account, and every entry moves money in, out or between accounts. Net worth is what you own minus what you owe. Transfers and credit card payments never count as spending. In Household, each entry records who paid. Institutions appear as monograms, with no logos and no bank connections.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#mo-ov">Overview</a><a href="#mo-tx">Transactions</a><a href="#mo-bl">Bills, loans and debts</a><a href="#mo-bu">Budgets and savings</a></nav>
+
+<section class="cmp" id="mo-ov">
+  <h3>Overview</h3>
+  <p class="lead">Things to try: <b>Add account</b> (pick a bank in the searchable list), <b>Mark paid</b> on a bill, or <b>Add transaction</b>. Views show the first-run empty state, the shared Household workspace and loading.</p>
+  <div class="viewrow"><span class="lbl" id="mo-ov-vl">View</span><div role="tablist" aria-labelledby="mo-ov-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Net worth leads because it is the one number that answers "where do I stand". Assets and what you owe sit under it, so the sum is visible.</li>
+      <li>Credit cards and BNPL are listed as liabilities with a minus sign and a "You owe" tag. Paying a card is a transfer, so it never inflates spending.</li>
+      <li>Spending compares this month with last month at the same point, with the change in words and colour used only for good or bad.</li>
+      <li>Money is not gamified. The only reward is a small +XP for logging an entry.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/money/page.tsx</code>. TanStack Query <code>GET /workspaces/:ws/money/overview</code> returns accounts grouped by type, net worth, month totals and upcoming bills. All amounts are integer centavos.</li>
+      <li>Add account is a shadcn <code>Dialog</code> (Sheet on phone) with <code>Select</code> for type and a cmdk <code>Command</code> combobox fed by <code>GET /institutions?q=</code>. <code>POST /workspaces/:ws/accounts</code> creates an opening-balance entry.</li>
+      <li>Category bars are shadcn <code>Progress</code>. Household reads <code>paid_by</code> from the transaction and nets "who owes whom" on the server.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="mo-tx">
+  <h3>Transactions</h3>
+  <p class="lead">Things to try: type in the search box, change a filter, pick a start date, open a row's <b>...</b> menu (edit, duplicate, delete with confirmation) or <b>Add transaction</b> and switch between Expense, Income and Transfer. On a phone the table becomes cards grouped by day.</p>
+  <div class="viewrow"><span class="lbl" id="mo-tx-vl">View</span><div role="tablist" aria-labelledby="mo-tx-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Amounts are right-aligned in tabular figures so columns add up by eye. Income is green, expenses stay neutral and transfers are labelled "Transfer" with the two accounts, so they are never mistaken for spending.</li>
+      <li>The summary line under the filters counts spending and income only, and says transfers are excluded.</li>
+      <li>The add dialog has one amount field and three tabs. A transfer asks for two accounts and no category. In Household, "Paid by" and an even split appear.</li>
+      <li>A search with no matches explains why and offers one action: clear filters.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/money/transactions/page.tsx</code>. <code>GET /workspaces/:ws/transactions?q=&amp;account=&amp;category=&amp;type=&amp;from=&amp;to=&amp;cursor=</code> with <code>useInfiniteQuery</code>. Filters live in the URL search params.</li>
+      <li>TanStack Table with a sticky header on desktop, a card list under <code>md</code>. shadcn <code>Select</code>, <code>Input</code>, <code>Popover</code> + <code>Calendar</code> (react-day-picker), <code>DropdownMenu</code> for the row menu and <code>AlertDialog</code> for delete.</li>
+      <li>Add and edit use react-hook-form + zod, <code>POST /workspaces/:ws/transactions</code> with <code>type</code>, <code>amountCentavos</code>, <code>accountId</code>, <code>toAccountId</code>, <code>paidBy</code> and <code>split</code>. Delete is soft, with an Undo toast.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="mo-bl">
+  <h3>Bills, loans and debts</h3>
+  <p class="lead">Things to try: <b>Mark paid</b> on Meralco (it asks for the actual amount and the account), open the Pag-IBIG loan schedule, or record a part payment on a debt. Each tab has its own empty state.</p>
+  <div class="viewrow"><span class="lbl" id="mo-bl-vl">View</span><div role="tablist" aria-labelledby="mo-bl-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Bills show the usual amount, because the real one changes. Mark paid asks for what you actually paid and from which account, then writes the expense.</li>
+      <li>A loan is one fixed payment over many months. The schedule marks what is paid, what is next and what is left, and the bar shows principal repaid, not time passed.</li>
+      <li>Debts between people allow part payments, so "Paolo owes you" can shrink over time instead of being all or nothing.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Bills and loan instalments come from the shared recurrence engine (rrule). <code>GET /workspaces/:ws/bills</code> returns the next occurrence, and confirming it calls <code>POST /bills/:id/occurrences/:date/pay</code> with <code>amountCentavos</code> and <code>accountId</code>.</li>
+      <li><code>GET /loans/:id</code> returns the amortisation schedule. Principal and interest per row are computed server-side and rounded to centavos, with the last payment absorbing the remainder.</li>
+      <li>Debts: <code>POST /debts/:id/payments</code>. shadcn <code>Dialog</code>, <code>Table</code>, <code>Progress</code>, <code>Tabs</code> and <code>Badge</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="mo-bu">
+  <h3>Budgets and savings</h3>
+  <p class="lead">Things to try: open the <b>Over budget example</b> view to see the over-limit state in words, edit a limit from a row's menu, or add to a savings goal.</p>
+  <div class="viewrow"><span class="lbl" id="mo-bu-vl">View</span><div role="tablist" aria-labelledby="mo-bu-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Each budget shows spent, limit and what is left. Over the limit, the bar turns red and the text says exactly how much, such as "₱420.00 over". Colour never carries the message alone.</li>
+      <li>Savings goals show amount saved of the target and the monthly amount needed to hit the date. No confetti: money stays calm.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>GET /workspaces/:ws/budgets?month=2026-12</code> returns limit and spent per category (transfers excluded). <code>PUT /budgets/:id</code> edits a limit.</li>
+      <li>Savings goals: <code>GET /goals</code>, <code>POST /goals/:id/contributions</code>, linked to an account so progress can follow its balance.</li>
+      <li>shadcn <code>Progress</code> with a <code>destructive</code> variant, <code>Dialog</code>, <code>Select</code>, <code>Switch</code> for the 80% alert.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L, bar } = GawiShell, G = GawiShell.state;
+  const P = c => PX.peso(c);
+  const NEG = c => '−' + PX.peso(Math.abs(c));
+  const mono = m => `<span class="mono-chip">${m}</span>`;
+  const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+  const hh = () => !GawiShell.isPersonal();
+  const D = iso => new Date(iso + 'T00:00:00');
+  const fD = iso => D(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const fDay = iso => D(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const toIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const cents = v => Math.round(parseFloat(String(v).replace(/,/g, '')) * 100) || 0;
+  const MONEY = 'var(--d-money)';
+
+  /* ---------- shared sample data (integer centavos) ---------- */
+  const ACC = [
+    { id: 'wallet', g: 'Cash', n: 'Wallet', m: 'WL', b: 234000 },
+    { id: 'gcash', g: 'E-wallets', n: 'GCash', m: 'GC', b: 892050 },
+    { id: 'maya', g: 'E-wallets', n: 'Maya', m: 'MY', b: 120000 },
+    { id: 'bdo', g: 'Banks', n: 'BDO Savings', m: 'BD', b: 6430000 },
+    { id: 'bpi', g: 'Banks', n: 'BPI Savings', m: 'BP', b: 1205000 },
+    { id: 'bpicc', g: 'Credit & BNPL', n: 'BPI Credit Card', m: 'BP', b: -987000 },
+    { id: 'spay', g: 'Credit & BNPL', n: 'SPayLater', m: 'SP', b: -240000 },
+    { id: 'jbdo', g: 'Banks', n: 'Joint BDO Savings', m: 'BD', b: 4120000, hh: 1 },
+    { id: 'jcash', g: 'Cash', n: 'Groceries envelope', m: 'GE', b: 350000, hh: 1 },
+  ];
+  const acc = id => ACC.find(a => a.id === id) || { n: id, m: '??' };
+  const GROUPS = ['Cash', 'E-wallets', 'Banks', 'Credit & BNPL'];
+  const CATS = ['Food', 'Transport', 'Bills & utilities', 'Shopping', 'Health', 'Fun', 'Other'];
+  const INC = ['Salary', 'Freelance', 'Gift', 'Other income'];
+  const sel = (name, opts, cur, id) => `<select class="input" ${id ? `id="${id}"` : ''} aria-label="${name}">${opts.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const accOpts = list => list.map(a => [a.id, a.n]);
+  const myAcc = () => ACC.filter(a => hh() ? a.hh : !a.hh);
+
+  let TX = [
+    { id: 1, date: '2026-12-25', d: 'Jollibee Chickenjoy', cat: 'Food', acct: 'gcash', amt: -32500, type: 'expense' },
+    { id: 2, date: '2026-12-25', d: 'Grab ride to Ayala', cat: 'Transport', acct: 'maya', amt: -21800, type: 'expense' },
+    { id: 3, date: '2026-12-24', d: 'Puregold groceries', cat: 'Food', acct: 'bdo', amt: -342075, type: 'expense' },
+    { id: 4, date: '2026-12-23', d: 'Logo design for Kuya Ben', cat: 'Freelance', acct: 'gcash', amt: 350000, type: 'income' },
+    { id: 5, date: '2026-12-23', d: 'Load GCash for the week', cat: 'Transfer', acct: 'bdo', to: 'gcash', amt: 500000, type: 'transfer' },
+    { id: 6, date: '2026-12-22', d: 'PLDT Fiber', cat: 'Bills & utilities', acct: 'bpi', amt: -169900, type: 'expense' },
+    { id: 7, date: '2026-12-22', d: 'Credit card payment', cat: 'Transfer', acct: 'bpi', to: 'bpicc', amt: 300000, type: 'transfer' },
+    { id: 8, date: '2026-12-21', d: 'Mercury Drug', cat: 'Health', acct: 'wallet', amt: -84550, type: 'expense' },
+    { id: 9, date: '2026-12-20', d: 'Netflix', cat: 'Fun', acct: 'bpicc', amt: -54900, type: 'expense' },
+    { id: 10, date: '2026-12-20', d: 'Shopee desk lamp', cat: 'Shopping', acct: 'spay', amt: -129900, type: 'expense' },
+  ];
+  let HTX = [
+    { id: 101, date: '2026-12-25', d: 'Jollibee family meal', cat: 'Food', acct: 'jcash', amt: -118500, type: 'expense', by: 'You' },
+    { id: 102, date: '2026-12-24', d: 'Puregold groceries', cat: 'Food', acct: 'jbdo', amt: -342075, type: 'expense', by: 'Paolo' },
+    { id: 103, date: '2026-12-23', d: 'Your share to the joint account', cat: 'Transfer', acct: 'bdo', to: 'jbdo', amt: 500000, type: 'transfer', by: 'You' },
+    { id: 104, date: '2026-12-22', d: 'PLDT Fiber', cat: 'Bills & utilities', acct: 'jbdo', amt: -169900, type: 'expense', by: 'You' },
+    { id: 105, date: '2026-12-20', d: 'Maynilad', cat: 'Bills & utilities', acct: 'jbdo', amt: -48850, type: 'expense', by: 'Paolo' },
+    { id: 106, date: '2026-12-20', d: 'Netflix', cat: 'Fun', acct: 'jbdo', amt: -54900, type: 'expense', by: 'You' },
+  ];
+  let BILLS = [
+    { id: 'b1', n: 'Meralco', m: 'ME', due: '2026-12-28', usual: 235000, repeat: 'Monthly', cat: 'Bills & utilities' },
+    { id: 'b2', n: 'Maynilad', m: 'MW', due: '2026-12-30', usual: 48850, repeat: 'Monthly', cat: 'Bills & utilities' },
+    { id: 'b3', n: 'PLDT Fiber', m: 'PL', due: '2027-01-03', usual: 169900, repeat: 'Monthly', cat: 'Bills & utilities' },
+    { id: 'b4', n: 'Netflix', m: 'NF', due: '2027-01-08', usual: 54900, repeat: 'Monthly', cat: 'Fun' },
+  ];
+  let XP = 0;
+  const logXp = (frame, el) => { G.xp += 5; if (el) GawiShell.float(frame, el, '+5 XP'); };
+
+  /* ---------- shared dialogs ---------- */
+  const amtField = (id, val, err) => `<div class="field"><label for="${id}">Amount</label><div class="mo-prefix"><b>₱</b><input class="input num" id="${id}" inputmode="decimal" placeholder="0.00" value="${val || ''}" aria-describedby="${id}-e" ${err ? 'aria-invalid="true"' : ''}></div><div class="err" id="${id}-e" ${err ? '' : 'hidden'}>${err || ''}</div></div>`;
+  const dateField = (lbl, iso) => `<div class="field"><label>${lbl}</label><div data-mx="date" data-value="${iso}" data-f="date"></div></div>`;
+  document.addEventListener('input', e => { if (e.target.id === 'mo-amt') { const h = document.getElementById('mo-half'); if (h) h.textContent = (cents(e.target.value) / 200).toLocaleString('en-PH', { minimumFractionDigits: 2 }); } });
+
+  function txDialog(frame, o = {}) {
+    const kind = o.kind || (o.edit ? o.edit.type : 'expense'), e = o.edit;
+    const mine = myAcc(), personal = !hh();
+    const cats = kind === 'income' ? INC : CATS;
+    const catCur = e && e.cat !== 'Transfer' ? e.cat : cats[0];
+    const w = GawiShell.dialog(frame, {
+      title: e ? 'Edit transaction' : 'Add transaction',
+      desc: personal ? 'Saved to your personal workspace.' : 'Saved to Household. Everyone sees who paid.',
+      body: `<div class="tabs" role="tablist" aria-label="Type">${['expense', 'income', 'transfer'].map(k => `<button role="tab" aria-selected="${k === kind}" data-txk="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
+        ${amtField('mo-amt', o.amount != null ? o.amount : e ? (Math.abs(e.amt) / 100).toFixed(2) : '', o.err)}
+        ${kind === 'transfer'
+          ? `<div class="mo-two"><div class="field"><label>From account</label>${sel('From account', accOpts(mine), e ? e.acct : mine[0].id, 'mo-from')}</div><div class="field"><label>To account</label>${sel('To account', accOpts(mine), e && e.to ? e.to : mine[2] ? mine[2].id : mine[1].id, 'mo-to')}</div></div>
+             <div class="help muted" style="margin:-6px 0 14px;font-size:12.5px">Transfers and card payments move money. They never count as spending.</div>`
+          : `<div class="mo-two"><div class="field"><label>${kind === 'income' ? 'Deposit to' : 'Account'}</label>${sel('Account', accOpts(mine), e ? e.acct : mine[0].id, 'mo-acct')}</div><div class="field"><label>Category</label>${sel('Category', cats.map(c => [c, c]), catCur, 'mo-cat')}</div></div>`}
+        ${!personal && kind === 'expense' ? `<div class="field"><label class="lbl">Paid by</label><div class="seg" role="group" aria-label="Paid by">${['You', 'Paolo'].map(p => `<button data-by="${p}" aria-pressed="${(e && e.by || 'You') === p}">${p}</button>`).join('')}</div></div>
+          <label class="row" style="padding:0 0 14px;border:0;gap:10px"><input type="checkbox" class="switch" id="mo-split" checked><span style="flex:1"><b style="font-weight:500;font-size:13.5px">Split evenly with Paolo</b><br><small class="muted">Each person's share is ₱<span class="num" id="mo-half">0.00</span>. The other person owes their half.</small></span></label>` : ''}
+        ${dateField('Date', e ? e.date : '2026-12-25')}
+        <div class="field"><label for="mo-note">Note <span class="muted" style="font-weight:400">(optional)</span></label><input class="input" id="mo-note" placeholder="${kind === 'transfer' ? 'For example, load GCash' : 'What was it for?'}" value="${e && e.d ? e.d : ''}"></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="tx-save" data-kind="${kind}" ${e ? `data-id="${e.id}"` : ''}>${e ? 'Save changes' : kind === 'transfer' ? 'Save transfer' : kind === 'income' ? 'Save income' : 'Save expense'}</button>`,
+    });
+    if (e && e.by) w.dataset.by = e.by; else w.dataset.by = 'You';
+    return w;
+  }
+  function saveTx(frame, btn, after) {
+    const w = btn.closest('[data-ov]'), kind = btn.dataset.kind, amt = cents(w.querySelector('#mo-amt').value);
+    if (amt <= 0) { const d = txDialog(frame, { kind, amount: w.querySelector('#mo-amt').value, err: 'Enter an amount greater than ₱0.00', edit: btn.dataset.id ? (hh() ? HTX : TX).find(t => t.id == btn.dataset.id) : null }); d.querySelector('#mo-amt').focus(); return; }
+    const iso = w.dataset.date || w.querySelector('[data-f=date]').dataset.value, note = w.querySelector('#mo-note').value.trim();
+    const list = hh() ? HTX : TX;
+    const rec = kind === 'transfer'
+      ? { date: iso, d: note || `${acc(w.querySelector('#mo-from').value).n} to ${acc(w.querySelector('#mo-to').value).n}`, cat: 'Transfer', acct: w.querySelector('#mo-from').value, to: w.querySelector('#mo-to').value, amt, type: 'transfer' }
+      : { date: iso, d: note || w.querySelector('#mo-cat').value, cat: w.querySelector('#mo-cat').value, acct: w.querySelector('#mo-acct').value, amt: kind === 'income' ? amt : -amt, type: kind };
+    if (hh()) rec.by = kind === 'expense' ? w.dataset.by : 'You';
+    if (btn.dataset.id) { const i = list.findIndex(t => t.id == btn.dataset.id); list[i] = { ...list[i], ...rec }; PX.toast('Transaction updated', frame); }
+    else { rec.id = Date.now(); list.push(rec); logXp(frame, btn); PX.toast(`${kind === 'transfer' ? 'Transfer' : kind === 'income' ? 'Income' : 'Expense'} of ${P(amt)} saved. +5 XP for logging`, frame); }
+    GawiShell.close(frame); if (after) after();
+  }
+  function payDialog(frame, bill, label) {
+    const acct = myAcc().filter(a => a.b >= 0 || true);
+    return GawiShell.dialog(frame, {
+      title: `Mark ${bill.n} as paid`, desc: `Usually ${P(bill.usual)}. Enter what you actually paid.`,
+      body: `${amtField('mo-pamt', (bill.usual / 100).toFixed(2))}
+        <div class="field"><label>Paid from</label>${sel('Paid from', accOpts(ACC.filter(a => !a.hh)), 'bdo', 'mo-pacc')}</div>
+        ${dateField('Paid on', '2026-12-25')}
+        <div class="alert"><span class="muted" style="font-size:13px">This saves one expense in ${bill.cat} and sets the next due date. If the amount differs from usual, Gawi remembers it for next time.</span></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="pay-save" data-id="${bill.id}">${label || 'Mark as paid'}</button>`,
+    });
+  }
+  function savePay(frame, btn, after) {
+    const w = btn.closest('[data-ov]'), amt = cents(w.querySelector('#mo-pamt').value);
+    if (amt <= 0) { w.querySelector('#mo-pamt-e').hidden = false; w.querySelector('#mo-pamt-e').textContent = 'Enter the amount you paid, more than ₱0.00'; return; }
+    const b = BILLS.find(x => x.id === btn.dataset.id), a = w.querySelector('#mo-pacc').value;
+    TX.push({ id: Date.now(), date: '2026-12-25', d: b.n, cat: b.cat, acct: a, amt: -amt, type: 'expense' });
+    b.paidAmt = amt; b.paidFrom = acc(a).n; b.paid = true;
+    logXp(frame, btn); GawiShell.close(frame);
+    PX.toast(`${b.n} marked paid: ${P(amt)} from ${acc(a).n}. +5 XP for logging`, frame, { label: 'Undo', onClick: () => { b.paid = false; TX.pop(); if (after) after(); } });
+    if (after) after();
+  }
+  const sheetNote = (frame, title, desc, body, fbtn, act) => GawiShell.dialog(frame, { title, desc, body, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="${act}">${fbtn}</button>` });
+
+  /* ---------- Section 1: Overview ---------- */
+  {
+    const sec = document.getElementById('mo-ov'); let view = 'overview'; let accAdded = null;
+    const personal = () => ACC.filter(a => !a.hh);
+    const delta = (txt, kind, dir) => `<span class="mo-delta ${kind}">${L(dir === 'down' ? 'trending-down' : dir === 'up' ? 'trending-up' : 'circle', 'ic sm')}${txt}</span>`;
+    const hdr = (t, p, extra) => `<div class="ph"><div><h1>${t}</h1><p>${p}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${extra}</div></div>`;
+    const actions = `<button class="btn" data-a="add-acc">${L('plus', 'ic sm')}Add account</button><button class="btn primary" data-a="add-tx">${L('plus', 'ic sm')}Add transaction</button>`;
+    const sum = (list, f) => list.filter(f).reduce((s, a) => s + a.b, 0);
+    function net() {
+      const l = personal(), assets = sum(l, a => a.b > 0), owe = -sum(l, a => a.b < 0);
+      return `<div class="card mo-stat"><span class="lbl">Net worth</span><div class="mo-big num">${P(assets - owe)}</div>
+        <div>${delta('₱3,120.00 more than last month', 'good', 'up')}</div>
+        <div class="mo-split"><span>Assets<b class="num">${P(assets)}</b></span><span>You owe<b class="num">${P(owe)}</b></span></div></div>`;
+    }
+    function spend() {
+      return `<div class="card mo-stat"><span class="lbl">Spent in December</span><div class="mo-big num">${P(3148025)}</div>
+        <div>${delta('8% less than November so far', 'good', 'down')}</div>
+        <div class="mo-cmp"><div><span>December</span>${bar(92, MONEY)}<span class="num">${P(3148025, true)}</span></div><div><span>November</span>${bar(100, 'var(--mf)')}<span class="num">${P(3421500, true)}</span></div></div>
+        <div class="muted" style="font-size:12.5px">Transfers and card payments are not counted.</div></div>`;
+    }
+    function accounts() {
+      const l = personal();
+      return `<div class="card"><div class="card-h"><div><h3>Accounts</h3><p>${l.length} accounts</p></div><button class="btn ghost sm" data-a="add-acc">${L('plus', 'ic sm')}Add</button></div>
+        ${GROUPS.map(g => { const items = l.filter(a => a.g === g); if (!items.length) return ''; const t = sum(items, () => 1);
+          return `<div class="mo-grp"><span>${g}</span><span class="num">${t < 0 ? NEG(t) : P(t)}</span></div>${items.map(a => `<div class="mo-row mo-line">${mono(a.m)}<div class="t"><b>${a.n}</b>${a.b < 0 ? '<small>You owe</small>' : ''}</div><span class="amt num">${a.b < 0 ? NEG(a.b) : P(a.b)}</span></div>`).join('')}`; }).join('')}</div>`;
+    }
+    function cats() {
+      const c = [['Food', 984000], ['Bills & utilities', 742025], ['Transport', 418000], ['Shopping', 396000], ['Fun', 238000], ['Health', 215000], ['Other', 155000]];
+      return `<div class="card"><div class="card-h"><div><h3>Spending by category</h3><p>December</p></div><a class="btn ghost sm" href="#mo-bu">Budgets</a></div><div style="padding-bottom:10px">${c.map(([n, v]) => `<div class="mo-cat"><span class="nm">${n}</span>${bar(Math.round(v / 984000 * 100), MONEY)}<span class="num">${P(v)}</span></div>`).join('')}</div></div>`;
+    }
+    function upcoming() {
+      const open = BILLS.filter(b => !b.paid).slice(0, 3);
+      return `<div class="card"><div class="card-h"><div><h3>Upcoming bills</h3><p>Next 14 days</p></div><a class="btn ghost sm" href="#mo-bl">View all</a></div>
+        ${open.length ? open.map(b => `<div class="mo-row mo-line">${mono(b.m)}<div class="t"><b>${b.n}</b><small>Due ${fD(b.due)} · usually ${P(b.usual)}</small></div><button class="btn sm" data-a="pay" data-id="${b.id}">Mark paid</button></div>`).join('')
+          : `<div class="empty"><b>All paid for now</b><span>Nothing due in the next 14 days.</span></div>`}</div>`;
+    }
+    function household() {
+      const l = ACC.filter(a => a.hh), tot = sum(l, () => 1);
+      return `${hdr('Household', 'Shared with Paolo · health, food and diary stay in Personal', `<button class="btn primary" data-a="add-tx">${L('plus', 'ic sm')}Add transaction</button>`)}
+        <div class="mo-top"><div class="card mo-stat"><span class="lbl">Shared accounts</span><div class="mo-big num">${P(tot)}</div><div class="muted" style="font-size:13px">${l.length} accounts in Household</div>
+          <div class="mo-split"><span>Spent in December<b class="num">${P(1824050)}</b></span></div></div>
+          <div class="card mo-stat"><span class="lbl">Who paid in December</span>
+            <div class="mo-cmp"><div><span>Paolo</span>${bar(57, MONEY)}<span class="num">${P(1040975)}</span></div><div><span>You</span>${bar(43, MONEY)}<span class="num">${P(783075)}</span></div></div>
+            <div class="alert"><span style="font-size:13px">Paolo paid ₱2,579.00 more. An even split means you owe Paolo <b class="num" style="font-weight:500">${P(128950)}</b>.</span></div></div></div>
+        <div class="mo-grid"><div class="card"><div class="card-h"><div><h3>Shared accounts</h3><p>Balances in Household</p></div><button class="btn ghost sm" data-a="add-acc">${L('plus', 'ic sm')}Add</button></div>
+          ${l.map(a => `<div class="mo-row mo-line">${mono(a.m)}<div class="t"><b>${a.n}</b><small>${a.g}</small></div><span class="amt num">${P(a.b)}</span></div>`).join('')}</div>
+        <div class="card"><div class="card-h"><div><h3>Recent shared spending</h3><p>Who paid what</p></div><a class="btn ghost sm" href="#mo-tx">View all</a></div>
+          ${HTX.filter(t => t.type === 'expense').slice(0, 4).map(t => `<div class="mo-row mo-line">${mono(acc(t.acct).m)}<div class="t"><b>${t.d}</b><small>${t.by} paid · ${fD(t.date)}</small></div><span class="amt num">${P(-t.amt)}</span></div>`).join('')}</div></div>`;
+    }
+    function empty() {
+      return `${hdr('Money', 'Add the places your money sits to see your net worth', '')}
+        <div class="card"><div class="empty" style="padding:56px 20px"><span class="ei">${L('wallet', 'ic lg')}</span><b>No accounts yet</b><span style="max-width:380px">Add your wallet, GCash, Maya or a bank account with its balance today. Then log what you spend, and Gawi keeps the totals. You earn a little XP for each entry you log.</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><button class="btn primary" data-a="add-acc">${L('plus', 'ic sm')}Add your first account</button><button class="btn" data-a="skip">Why accounts?</button></div></div></div>`;
+    }
+    function loading() {
+      const c = n => `<div class="card" style="padding:18px;display:grid;gap:12px">${sk('40%')}${Array.from({ length: n }, () => sk('100%', 14)).join('')}</div>`;
+      return `<div class="ph"><div style="display:grid;gap:8px;width:200px">${sk('70%', 22)}${sk('90%')}</div></div><div class="mo-top"><div class="card" style="padding:18px;display:grid;gap:12px">${sk('30%')}${sk('60%', 30)}${sk('80%')}</div><div class="card" style="padding:18px;display:grid;gap:12px">${sk('30%')}${sk('60%', 30)}${sk('80%')}</div></div><div class="mo-grid">${c(7)}${c(5)}</div>`;
+    }
+    function accDialog(frame) {
+      GawiShell.dialog(frame, { title: 'Add account', desc: hh() ? 'This account will be shared in Household.' : 'Only you can see this account.',
+        body: `<div class="field"><label>Type</label>${sel('Account type', [['Cash', 'Cash'], ['E-wallets', 'E-wallet'], ['Banks', 'Bank account'], ['Credit & BNPL', 'Credit card'], ['bnpl', 'Buy now, pay later']], 'Banks', 'mo-atype')}</div>
+          <div class="field"><label>Institution</label><div data-mx="institution"></div><div class="help">Search banks, e-wallets, card issuers and BNPL. Shown as a monogram, never a logo.</div></div>
+          <div class="field"><label for="mo-aname">Account name</label><input class="input" id="mo-aname" placeholder="For example, BDO Payroll"></div>
+          ${amtField('mo-abal', '')}
+          <div class="help muted" style="margin:-6px 0 4px;font-size:12.5px">Opening balance is what is in the account today. For a card or BNPL, enter what you owe as a positive number.</div>`,
+        footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="acc-save">Add account</button>` });
+    }
+    function render(id, frame) {
+      view = id;
+      if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; } else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+      let body;
+      if (id === 'loading') body = loading();
+      else if (!GawiShell.isPersonal()) body = household();
+      else if (id === 'empty') body = empty();
+      else body = `${hdr('Money', 'Friday, December 25', actions)}<div class="mo-top">${net()}${spend()}</div><div class="mo-grid"><div class="mo-col">${accounts()}</div><div class="mo-col">${cats()}${upcoming()}</div></div>`;
+      frame.innerHTML = GawiShell.html({ active: 'money', crumb: 'Money', body });
+      GawiShell.bind(frame, { rerender: () => render(view === 'household' ? 'overview' : view, frame) });
+      if (id === 'add') accDialog(frame);
+    }
+    const vr = PX.viewRow(sec, [{ id: 'overview', label: 'Overview' }, { id: 'add', label: 'Add account dialog' }, { id: 'empty', label: 'Empty' }, { id: 'household', label: 'Household' }, { id: 'loading', label: 'Loading' }], render);
+    const frame = sec.querySelector('.frame');
+    const again = () => vr.show(vr.current === 'add' ? 'overview' : vr.current);
+    frame.addEventListener('mx:institution', e => { frame.dataset.inst = e.detail && e.detail.name || ''; frame.dataset.m = e.detail && e.detail.short || ''; });
+    frame.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      const k = a.dataset.a;
+      if (k === 'add-acc') accDialog(frame);
+      else if (k === 'add-tx') txDialog(frame);
+      else if (k === 'tx-save') saveTx(frame, a, again);
+      else if (k === 'pay') payDialog(frame, BILLS.find(b => b.id === a.dataset.id));
+      else if (k === 'pay-save') savePay(frame, a, again);
+      else if (k === 'skip') PX.toast('An account is a place money sits: cash, GCash, a bank or a credit card. Every entry moves money in, out or between them', frame);
+      else if (k === 'acc-save') {
+        const w = a.closest('[data-ov]'), name = w.querySelector('#mo-aname').value.trim() || frame.dataset.inst || 'New account', type = w.querySelector('#mo-atype').value;
+        const v = cents(w.querySelector('#mo-abal').value), liab = type === 'Credit & BNPL' || type === 'bnpl';
+        ACC.push({ id: 'n' + Date.now(), g: type === 'bnpl' ? 'Credit & BNPL' : type, n: name, m: (frame.dataset.m || name.slice(0, 2)).toUpperCase().slice(0, 2), b: liab ? -v : v, hh: hh() ? 1 : 0 });
+        GawiShell.close(frame); PX.toast(`${name} added with ${liab ? 'a balance owed of ' : 'an opening balance of '}${P(v)}`, frame);
+        if (vr.current === 'empty') vr.show('overview'); else again();
+      }
+    });
+    // empty view uses the same account list; restore sample accounts when leaving it
+    document.addEventListener('px:render', () => {});
+  }
+
+  /* ---------- Section 2: Transactions ---------- */
+  {
+    const sec = document.getElementById('mo-tx'); let view = 'all';
+    let F = { q: '', acct: 'all', cat: 'all', type: 'all', from: '' };
+    const list = () => (hh() ? HTX : TX);
+    const match = t => (!F.q || (t.d + ' ' + t.cat + ' ' + acc(t.acct).n).toLowerCase().includes(F.q.toLowerCase()))
+      && (F.acct === 'all' || t.acct === F.acct || t.to === F.acct) && (F.cat === 'all' || t.cat === F.cat) && (F.type === 'all' || t.type === F.type) && (!F.from || t.date >= F.from);
+    const rows = () => list().filter(match).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    const amtCell = t => t.type === 'income' ? `<span class="mo-in num">+${P(t.amt)}</span>` : t.type === 'transfer' ? `<span class="mo-xf num">${P(t.amt)}</span>` : `<span class="num">${NEG(t.amt)}</span>`;
+    const sub = t => t.type === 'transfer' ? `${acc(t.acct).n} to ${acc(t.to).n}` : '';
+    const catCell = t => t.type === 'transfer' ? `<span class="badge">Transfer</span>` : t.cat;
+    const menuBtn = t => `<button class="btn ghost icon sm" data-menu="${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${t.d}">${L('ellipsis')}</button>`;
+    function results() {
+      const r = rows(); const spent = r.filter(t => t.type === 'expense').reduce((s, t) => s - t.amt, 0), inc = r.filter(t => t.type === 'income').reduce((s, t) => s + t.amt, 0);
+      if (!r.length) return `<div class="card"><div class="empty"><span class="ei">${L('search', 'ic lg')}</span><b>No transactions match</b><span>${F.q ? `Nothing found for "${F.q}" with these filters.` : 'Nothing matches these filters.'} Try a shorter search or remove a filter.</span><button class="btn" data-a="clear">Clear filters</button></div></div>`;
+      const h = hh();
+      const tbl = `<div class="card only-desktop"><table class="tbl mo-tbl"><thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Category</th><th scope="col">Account</th><th scope="col" class="r">Amount</th><th scope="col"><span class="sr" style="position:absolute;left:-9999px">Actions</span></th></tr></thead><tbody>
+        ${r.map(t => `<tr><td class="d">${fD(t.date)}</td><td>${t.d}${sub(t) ? `<small>${sub(t)}</small>` : ''}${h && t.by ? `<small>${t.by} paid</small>` : ''}</td><td>${catCell(t)}</td><td class="ac">${mono(acc(t.acct).m)}<span class="nm">${acc(t.acct).n}</span></td><td class="r">${amtCell(t)}</td><td class="r" style="width:44px;padding-left:0">${menuBtn(t)}</td></tr>`).join('')}</tbody></table></div>`;
+      const days = [...new Set(r.map(t => t.date))];
+      const cards = `<div class="card only-phone">${days.map(d => `<div class="mo-day"><span>${fDay(d)}</span></div>${r.filter(t => t.date === d).map(t => `<div class="mo-row mo-line" style="padding:11px 12px 11px 16px">${mono(acc(t.acct).m)}<div class="t"><b>${t.d}</b><small>${t.type === 'transfer' ? 'Transfer · ' + sub(t) : t.cat + ' · ' + acc(t.acct).n}${h && t.by ? ' · ' + t.by + ' paid' : ''}</small></div><span class="amt">${amtCell(t)}</span>${menuBtn(t)}</div>`).join('')}`).join('')}</div>`;
+      return `<p class="mo-sum"><span><b class="num">${r.length}</b> transactions</span><span>Spent <b class="num">${P(spent)}</b></span><span>Income <b class="num">${P(inc)}</b></span><span class="muted">Transfers are not counted</span></p>${tbl}${cards}`;
+    }
+    function toolbar() {
+      const accs = [['all', 'All accounts'], ...accOpts(myAcc())], cs = [['all', 'All categories'], ...[...CATS, ...INC].map(c => [c, c])];
+      return `<div class="mo-tools"><div class="search"><input class="input" type="search" data-f="q" placeholder="Search description, category or account" aria-label="Search transactions" value="${F.q}"></div>
+        <div class="f">${sel('Account', accs, F.acct).replace('<select', '<select data-f="acct"')}</div>
+        <div class="f">${sel('Category', cs, F.cat).replace('<select', '<select data-f="cat"')}</div>
+        <div class="f">${sel('Type', [['all', 'All types'], ['expense', 'Expenses'], ['income', 'Income'], ['transfer', 'Transfers']], F.type).replace('<select', '<select data-f="type"')}</div>
+        <div class="dt"><span>From</span><div data-mx="date" data-value="${F.from || '2026-12-01'}" data-dt="from"></div></div>
+        <button class="btn" data-a="export">${L('arrow-up-right', 'ic sm')}Export</button></div>`;
+    }
+    function loading() {
+      return `<div class="ph"><div style="display:grid;gap:8px;width:220px">${sk('70%', 22)}${sk('90%')}</div></div><div class="mo-tools">${sk('100%', 36)}</div><div class="card" style="padding:16px;display:grid;gap:16px">${Array.from({ length: 8 }, () => `<div style="display:flex;gap:12px;align-items:center">${sk('32px', 32)}${sk('55%', 14)}<span style="flex:1"></span>${sk('70px', 14)}</div>`).join('')}</div>`;
+    }
+    const paint = frame => { const c = frame.querySelector('.mo-res'); if (c) c.innerHTML = results(); };
+    function render(id, frame) {
+      view = id;
+      if (id === 'household') { G.ws = 'household'; frame.dataset.forced = '1'; } else if (frame.dataset.forced) { G.ws = 'personal'; frame.dataset.forced = ''; }
+      F = id === 'filtered' ? { q: 'lazada', acct: 'gcash', cat: 'all', type: 'all', from: '' } : { q: '', acct: 'all', cat: 'all', type: 'all', from: '' };
+      const body = id === 'loading' ? loading() : `<div class="ph"><div><h1>${hh() ? 'Household transactions' : 'Transactions'}</h1><p>${hh() ? 'Shared with Paolo · each entry shows who paid' : 'Everything that moved in, out or between your accounts'}</p></div><button class="btn primary" data-a="add">${L('plus', 'ic sm')}Add transaction</button></div>${toolbar()}<div class="mo-res">${results()}</div>`;
+      frame.innerHTML = GawiShell.html({ active: 'money', crumb: 'Money · Transactions', body });
+      GawiShell.bind(frame, { rerender: () => render(view === 'household' ? 'all' : view, frame) });
+      if (id === 'add') txDialog(frame);
+    }
+    const vr = PX.viewRow(sec, [{ id: 'all', label: 'All' }, { id: 'filtered', label: 'Filtered (no results)' }, { id: 'add', label: 'Add transaction dialog' }, { id: 'household', label: 'Household' }, { id: 'loading', label: 'Loading' }], render);
+    const frame = sec.querySelector('.frame');
+    const again = () => paint(frame);
+    frame.addEventListener('input', e => { if (e.target.dataset.f === 'q') { F.q = e.target.value; paint(frame); } });
+    frame.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.f; if (f && f !== 'q' && f !== 'date') { F[f] = e.target.value; paint(frame); } });
+    frame.addEventListener('mx:date', e => {
+      const host = e.target.closest('[data-mx=date]'); if (!host) return; const iso = toIso(e.detail);
+      if (host.dataset.dt === 'from') { F.from = iso; paint(frame); } else { const w = host.closest('[data-ov]'); if (w) w.dataset.date = iso; }
+    });
+    frame.addEventListener('click', e => {
+      const m = e.target.closest('[data-menu]');
+      if (m) { const t = list().find(x => x.id == m.dataset.menu);
+        GawiShell.menu(frame, m, `<button class="mi" role="menuitem" data-a="edit" data-id="${t.id}">Edit</button><button class="mi" role="menuitem" data-a="dup" data-id="${t.id}">Duplicate</button><hr><button class="mi danger" role="menuitem" data-a="del" data-id="${t.id}">Delete</button>`, 160); return; }
+      const tab = e.target.closest('[data-txk]');
+      if (tab) { const w = tab.closest('[data-ov]'), amt = w.querySelector('#mo-amt').value, ed = w.querySelector('[data-a=tx-save]').dataset.id; txDialog(frame, { kind: tab.dataset.txk, amount: amt, edit: ed ? list().find(t => t.id == ed) : null }); return; }
+      const by = e.target.closest('[data-by]');
+      if (by) { const w = by.closest('[data-ov]'); w.dataset.by = by.dataset.by; w.querySelectorAll('[data-by]').forEach(b => b.setAttribute('aria-pressed', b === by)); return; }
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      const k = a.dataset.a, t = a.dataset.id ? list().find(x => x.id == a.dataset.id) : null;
+      if (k === 'add') txDialog(frame);
+      else if (k === 'tx-save') saveTx(frame, a, again);
+      else if (k === 'export') PX.toast(`Exported ${rows().length} transactions to transactions-dec-2026.csv`, frame);
+      else if (k === 'clear') { F = { q: '', acct: 'all', cat: 'all', type: 'all', from: '' }; const keep = view; frame.querySelector('.mo-tools').outerHTML = toolbar(); paint(frame); }
+      else if (k === 'edit') txDialog(frame, { edit: t });
+      else if (k === 'dup') { const c = { ...t, id: Date.now(), date: '2026-12-25' }; list().push(c); GawiShell.close(frame); paint(frame); PX.toast(`Duplicated "${t.d}" with today's date`, frame, { label: 'Undo', onClick: () => { const l = list(), i = l.findIndex(x => x.id === c.id); if (i > -1) l.splice(i, 1); paint(frame); } }); }
+      else if (k === 'del') GawiShell.dialog(frame, { title: 'Delete this transaction?', desc: `${t.d}, ${P(Math.abs(t.amt))} on ${fD(t.date)}`, body: `<p style="margin:0;font-size:14px" class="muted">It is removed from ${acc(t.acct).n} and from your totals. You can undo it right after.</p>`, footer: `<button class="btn" data-x="close">Keep it</button><button class="btn mo-danger" data-a="del-ok" data-id="${t.id}">Delete transaction</button>` });
+      else if (k === 'del-ok') { const l = list(), i = l.findIndex(x => x.id == a.dataset.id), gone = l.splice(i, 1)[0]; GawiShell.close(frame); paint(frame); PX.toast('Transaction deleted', frame, { label: 'Undo', onClick: () => { l.push(gone); paint(frame); } }); }
+    });
+  }
+
+  /* ---------- Section 3: Bills, loans & debts ---------- */
+  {
+    const sec = document.getElementById('mo-bl'); let view = 'bills';
+    const LOAN = (() => { const r = .105 / 12, pay = 219350; let bal = 4730000; const out = [];
+      for (let i = 1; i <= 24; i++) { const int = Math.round(bal * r); let pr = pay - int, amt = pay; if (i === 24) { pr = bal; amt = bal + int; } bal -= pr; out.push({ n: i, date: new Date(2026, 4 + i, 5), pay: amt, pr, int, bal }); } return out; })();
+    const PAID = 7, fDt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    let DEBTS = [
+      { id: 'd1', who: 'Paolo', m: 'PA', dir: 'owes', total: 200000, paid: 75000, note: 'Concert tickets, you paid first', since: 'Dec 12' },
+      { id: 'd2', who: 'Ate Joy', m: 'AJ', dir: 'owe', total: 50000, paid: 0, note: 'Borrowed for fare and lunch', since: 'Dec 20' },
+    ];
+    const HIST = [['Payment from Paolo', 'Dec 18', 'Received in GCash', 'PA', 75000]];
+    const hdr = (t, p, a) => `<div class="ph"><div><h1>${t}</h1><p>${p}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${a || ''}</div></div>`;
+    const dueIn = iso => { const n = Math.round((D(iso) - D('2026-12-25')) / 864e5); return n <= 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`; };
+    function billsView() {
+      const open = BILLS.filter(b => !b.paid), tot = open.reduce((s, b) => s + b.usual, 0), left = LOAN[PAID - 1].bal;
+      return `${hdr('Bills, loans and debts', 'What is due, what you are paying off and who owes whom', `<button class="btn primary" data-a="add-bill">${L('plus', 'ic sm')}Add bill</button>`)}
+        <div class="mo-stats"><div class="card"><span>Due in 14 days</span><b class="num">${P(tot)}</b></div><div class="card"><span>Bills left to pay</span><b class="num">${open.length} of ${BILLS.length}</b></div><div class="card"><span>Loan balance</span><b class="num">${P(left)}</b></div><div class="card"><span>Net with people</span><b class="num">${P(DEBTS.reduce((s, d) => s + (d.dir === 'owes' ? 1 : -1) * (d.total - d.paid), 0))}</b></div></div>
+        <div class="mo-grid"><div class="card"><div class="card-h"><div><h3>Recurring bills</h3><p>Usual amounts. You confirm the real one.</p></div></div>
+          ${BILLS.map(b => `<div class="mo-bill">${mono(b.m)}<div class="t"><b>${b.n}</b><small>${b.paid ? `Paid ${P(b.paidAmt)} from ${b.paidFrom}` : `Due ${fD(b.due)}, ${dueIn(b.due)} · usually ${P(b.usual)}`}</small></div>${b.paid ? `<span class="badge ok">${L('check', 'ic sm')}Paid</span>` : `<span class="act"><button class="btn sm" data-a="pay" data-id="${b.id}">Mark paid</button></span>`}</div>`).join('')}</div>
+        <div class="mo-col"><div class="card"><div class="card-h"><div><h3>Loans</h3><p>Fixed payments</p></div></div><div class="mo-bill">${mono('PI')}<div class="t"><b>Pag-IBIG salary loan</b><small>Payment ${PAID + 1} of 24 due Jan 5 · ${P(219350)}</small></div><span class="act"><button class="btn sm" data-a="view" data-v="loan">View schedule</button></span></div></div>
+        <div class="card"><div class="card-h"><div><h3>Debts</h3><p>Between you and other people</p></div></div>${DEBTS.map(d => `<div class="mo-bill">${mono(d.m)}<div class="t"><b>${d.dir === 'owes' ? `${d.who} owes you` : `You owe ${d.who}`}</b><small>${d.total - d.paid ? P(d.total - d.paid) + ' left' : 'Settled'}</small></div><span class="act"><button class="btn sm" data-a="view" data-v="debts">Open</button></span></div>`).join('')}</div></div></div>`;
+    }
+    function loanView() {
+      const left = LOAN[PAID - 1].bal, repaid = 4730000 - left, paid = LOAN.slice(0, PAID).reduce((s, r) => s + r.pay, 0);
+      const row = r => { const st = r.n <= PAID ? 'paid' : r.n === PAID + 1 ? 'next' : 'up'; return { r, st }; };
+      const badge = st => st === 'paid' ? `<span class="badge ok">${L('check', 'ic sm')}Paid</span>` : st === 'next' ? `<span class="badge xp">Next</span>` : `<span class="badge">Upcoming</span>`;
+      return `${hdr('Pag-IBIG salary loan', 'Payment 8 of 24 · deducted by transfer on the 5th', `<button class="btn" data-a="view" data-v="bills">${L('chevron-right', 'ic sm')}All bills</button><button class="btn primary" data-a="pay-loan">Record payment</button>`)}
+        <div class="mo-stats"><div class="card"><span>Monthly payment</span><b class="num">${P(219350)}</b></div><div class="card"><span>Paid so far</span><b class="num">${P(paid)}</b></div><div class="card"><span>Remaining balance</span><b class="num">${P(left)}</b></div><div class="card"><span>Last payment</span><b>May 5, 2028</b></div></div>
+        <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:grid;gap:8px"><div style="display:flex;justify-content:space-between;font-size:13px;gap:8px;flex-wrap:wrap"><span><b style="font-weight:500">${PAID} of 24 payments made</b></span><span class="muted" style="font-variant-numeric:tabular-nums">${P(repaid)} of ${P(4730000)} principal repaid</span></div>${bar(Math.round(repaid / 4730000 * 100), MONEY)}<span class="muted" style="font-size:12.5px">Interest 10.5% a year, ${P(LOAN.reduce((s, r) => s + r.int, 0))} in total over the loan.</span></div></div>
+        <div class="card"><div class="card-h"><div><h3>Payment schedule</h3><p>Principal and interest for each payment</p></div></div>
+          <div class="mo-scroll only-desktop"><table class="tbl mo-sched"><thead><tr><th scope="col">#</th><th scope="col">Due</th><th scope="col" class="r">Payment</th><th scope="col" class="r">Principal</th><th scope="col" class="r">Interest</th><th scope="col" class="r">Balance after</th><th scope="col">Status</th></tr></thead><tbody>
+            ${LOAN.map(row).map(({ r, st }) => `<tr class="${st} ${st === 'next' ? 'on' : ''}"><td class="num">${r.n}</td><td>${fDt(r.date)}</td><td class="r num">${P(r.pay)}</td><td class="r num">${P(r.pr)}</td><td class="r num">${P(r.int)}</td><td class="r num">${P(r.bal)}</td><td>${badge(st)}</td></tr>`).join('')}</tbody></table></div>
+          <div class="mo-scroll only-phone">${LOAN.map(row).map(({ r, st }) => `<div class="mo-inst ${st} ${st === 'next' ? 'on' : ''}"><span class="num" style="width:22px;color:var(--mf)">${r.n}</span><div class="t"><b style="font-weight:500">${fDt(r.date)}</b><small>Principal ${P(r.pr)} · interest ${P(r.int)}</small></div><div style="text-align:right"><span class="num">${P(r.pay)}</span><div style="margin-top:3px">${badge(st)}</div></div></div>`).join('')}</div></div>`;
+    }
+    function debtsView() {
+      return `${hdr('Debts', 'Money between you and other people', `<button class="btn primary" data-a="add-debt">${L('plus', 'ic sm')}Add debt</button>`)}
+        <div class="mo-grid" style="grid-template-columns:${PX.isPhone() ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))'}">${DEBTS.map(d => { const left = d.total - d.paid, pct = Math.round(d.paid / d.total * 100);
+          return `<div class="card mo-debt"><div class="hd">${mono(d.m)}<div class="t"><b>${d.dir === 'owes' ? `${d.who} owes you` : `You owe ${d.who}`}</b><small>${d.note} · since ${d.since}</small></div>${left ? '' : '<span class="badge ok">Settled</span>'}</div>
+            <div class="num" style="font-size:26px;font-weight:600;letter-spacing:-.02em">${P(left)}<small class="muted" style="font-size:13px;font-weight:400;letter-spacing:0"> left</small></div>${bar(pct, MONEY)}
+            <div class="ft"><span class="num">${P(d.paid)} of ${P(d.total)} ${d.dir === 'owes' ? 'received' : 'paid'}</span>${left ? `<button class="btn sm" data-a="part" data-id="${d.id}">${d.dir === 'owes' ? 'Record payment received' : 'Record payment'}</button>` : ''}</div></div>`; }).join('')}</div>
+        <div class="card" style="margin-top:16px"><div class="card-h"><div><h3>Payment history</h3><p>Part payments so far</p></div></div>${HIST.map(h => `<div class="mo-bill">${mono(h[3])}<div class="t"><b>${h[0]}</b><small>${h[1]} · ${h[2]}</small></div><b class="num" style="font-weight:500">${P(h[4])}</b></div>`).join('')}</div>`;
+    }
+    function emptyView() {
+      const e = (ic, t, p, b, a) => `<div class="card"><div class="empty"><span class="ei">${L(ic, 'ic lg')}</span><b>${t}</b><span>${p}</span><button class="btn" data-a="${a}">${b}</button></div></div>`;
+      return `${hdr('Bills, loans and debts', 'Nothing set up yet', '')}<div class="mo-grid" style="grid-template-columns:${PX.isPhone() ? 'minmax(0,1fr)' : 'repeat(3,minmax(0,1fr))'}">
+        ${e('receipt', 'No recurring bills', 'Add Meralco, Maynilad, your internet or a subscription. Gawi reminds you before each due date.', 'Add a bill', 'add-bill')}
+        ${e('landmark', 'No loans', 'Add a salary loan or a car loan to see every payment and what is left.', 'Add a loan', 'add-loan')}
+        ${e('users', 'No debts with people', 'Track money you lent or borrowed, with part payments.', 'Add a debt', 'add-debt')}</div>`;
+    }
+    function render(id, frame) {
+      view = id;
+      const body = id === 'loan' ? loanView() : id === 'debts' ? debtsView() : id === 'empty' ? emptyView() : billsView();
+      frame.innerHTML = GawiShell.html({ active: 'money', crumb: 'Money · Bills, loans and debts', body });
+      GawiShell.bind(frame, { rerender: () => render(view, frame) });
+    }
+    const vr = PX.viewRow(sec, [{ id: 'bills', label: 'Bills' }, { id: 'loan', label: 'Loan detail' }, { id: 'debts', label: 'Debts' }, { id: 'empty', label: 'Empty' }], render);
+    const frame = sec.querySelector('.frame');
+    const again = () => vr.show(vr.current);
+    frame.addEventListener('mx:date', e => { const w = e.target.closest('[data-ov]'); if (w) w.dataset.date = toIso(e.detail); });
+    frame.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
+      if (k === 'view') vr.show(a.dataset.v);
+      else if (k === 'pay') payDialog(frame, BILLS.find(b => b.id === a.dataset.id));
+      else if (k === 'pay-save') savePay(frame, a, again);
+      else if (k === 'pay-loan') payDialog(frame, { id: 'loan', n: 'Pag-IBIG salary loan, payment 8', usual: 219350, cat: 'Bills & utilities' }, 'Record payment');
+      else if (k === 'add-bill') sheetNote(frame, 'Add bill', 'A recurring bill creates an upcoming item each period for you to confirm.', `<div class="field"><label for="mo-bn">Name</label><input class="input" id="mo-bn" placeholder="For example, Converge"></div>${amtField('mo-bu', '')}<div class="mo-two"><div class="field"><label>Repeats</label>${sel('Repeats', [['m', 'Monthly'], ['w', 'Weekly'], ['y', 'Yearly']], 'm')}</div>${dateField('First due date', '2027-01-10')}</div>`, 'Add bill', 'bill-save');
+      else if (k === 'bill-save') { const w = a.closest('[data-ov]'), n = w.querySelector('#mo-bn').value.trim() || 'New bill', v = cents(w.querySelector('#mo-bu').value); BILLS.push({ id: 'b' + Date.now(), n, m: n.slice(0, 2).toUpperCase(), due: w.dataset.date || '2027-01-10', usual: v || 100000, cat: 'Bills & utilities' }); GawiShell.close(frame); PX.toast(`${n} added. It will show up before it is due`, frame); vr.show('bills'); }
+      else if (k === 'add-loan') sheetNote(frame, 'Add loan', 'Gawi builds the payment schedule for you.', `<div class="field"><label for="mo-ln">Name</label><input class="input" id="mo-ln" placeholder="For example, Car loan"></div>${amtField('mo-lamt', '')}<div class="mo-two"><div class="field"><label for="mo-lr">Interest a year (%)</label><input class="input num" id="mo-lr" inputmode="decimal" placeholder="10.5"></div><div class="field"><label for="mo-lt">Number of payments</label><input class="input num" id="mo-lt" inputmode="numeric" placeholder="24"></div></div>`, 'Create schedule', 'loan-save');
+      else if (k === 'loan-save') { GawiShell.close(frame); PX.toast('Loan added. Schedule created', frame); vr.show('loan'); }
+      else if (k === 'add-debt') sheetNote(frame, 'Add debt', 'Track money between you and someone else.', `<div class="field"><label>Direction</label><div class="seg" role="group" aria-label="Direction"><button aria-pressed="true" data-dir="owes">They owe me</button><button aria-pressed="false" data-dir="owe">I owe them</button></div></div><div class="field"><label for="mo-dw">Person</label><input class="input" id="mo-dw" placeholder="For example, Kuya Ben"></div>${amtField('mo-damt', '')}<div class="field"><label for="mo-dn">Note</label><input class="input" id="mo-dn" placeholder="What was it for?"></div>`, 'Add debt', 'debt-save');
+      else if (k === 'debt-save') { const w = a.closest('[data-ov]'), who = w.querySelector('#mo-dw').value.trim() || 'Someone', v = cents(w.querySelector('#mo-damt').value) || 100000, dir = w.dataset.dir || 'owes'; DEBTS.push({ id: 'd' + Date.now(), who, m: who.slice(0, 2).toUpperCase(), dir, total: v, paid: 0, note: w.querySelector('#mo-dn').value || 'No note', since: 'Dec 25' }); GawiShell.close(frame); PX.toast(`${dir === 'owes' ? `${who} owes you` : `You owe ${who}`} ${P(v)}`, frame); vr.show('debts'); }
+      else if (k === 'part') { const d = DEBTS.find(x => x.id === a.dataset.id), left = d.total - d.paid, recv = d.dir === 'owes';
+        GawiShell.dialog(frame, { title: recv ? `Payment from ${d.who}` : `Payment to ${d.who}`, desc: `${P(left)} left of ${P(d.total)}. A part payment is fine.`,
+          body: `${amtField('mo-dp', (Math.min(left, 50000) / 100).toFixed(2))}<div class="seg" role="group" aria-label="Quick amount" style="margin:-4px 0 14px"><button data-q="${Math.round(left / 2)}" aria-pressed="false">Half</button><button data-q="${left}" aria-pressed="false">Full ${P(left)}</button></div>
+            <div class="field"><label>${recv ? 'Received in' : 'Paid from'}</label>${sel('Account', accOpts(ACC.filter(x => !x.hh)), 'gcash', 'mo-dacc')}</div>`,
+          footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="part-save" data-id="${d.id}">Save payment</button>` }); }
+      else if (k === 'part-save') { const w = a.closest('[data-ov]'), d = DEBTS.find(x => x.id === a.dataset.id), v = cents(w.querySelector('#mo-dp').value), left = d.total - d.paid;
+        if (v <= 0 || v > left) { const er = w.querySelector('#mo-dp-e'); er.hidden = false; er.textContent = v <= 0 ? 'Enter an amount greater than ₱0.00' : `That is more than the ${P(left)} left. Enter ${P(left)} or less`; return; }
+        d.paid += v; GawiShell.close(frame); logXp(frame, a); PX.toast(d.total === d.paid ? `${d.who} is settled. ${P(v)} saved` : `${P(v)} saved. ${P(d.total - d.paid)} left`, frame); vr.show('debts'); }
+    });
+    frame.addEventListener('click', e => {
+      const q = e.target.closest('[data-q]'); if (q) { q.closest('[data-ov]').querySelector('#mo-dp').value = (q.dataset.q / 100).toFixed(2); return; }
+      const d = e.target.closest('[data-dir]'); if (d) { const w = d.closest('[data-ov]'); w.dataset.dir = d.dataset.dir; w.querySelectorAll('[data-dir]').forEach(b => b.setAttribute('aria-pressed', b === d)); }
+    });
+  }
+
+  /* ---------- Section 4: Budgets & savings ---------- */
+  {
+    const sec = document.getElementById('mo-bu'); let view = 'month'; let over = false;
+    const base = () => [['Food', 1200000, 984000], ['Bills & utilities', 800000, 742025], ['Transport', 500000, 418000], ['Shopping', over ? 354000 : 500000, 396000], ['Fun', 300000, 238000], ['Health', 250000, 215000]].map(([c, lim, sp]) => ({ c, lim, sp }));
+    let B = base();
+    let GOALS = [{ id: 'g1', n: 'Emergency fund', saved: 6430000, target: 10000000, note: 'In BDO Savings · six months of bills', m: 'BD' }, { id: 'g2', n: 'Japan trip', saved: 1850000, target: 6000000, note: 'Target October 2027 · save ₱4,150 a month', m: 'BP' }];
+    const hdr = (a) => `<div class="ph"><div><h1>Budgets and savings</h1><p>December 2026 · 6 days left</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${a}</div></div>`;
+    function budgets() {
+      const ls = B.reduce((s, b) => s + b.lim, 0), sp = B.reduce((s, b) => s + b.sp, 0), ov = B.filter(b => b.sp > b.lim);
+      return `${ov.length ? `<div class="alert err" style="margin-bottom:16px" role="alert"><span style="font-size:13.5px"><b style="font-weight:500">${ov[0].c} is ${P(ov[0].sp - ov[0].lim)} over budget.</b> Move money from another category or raise the limit.</span><button class="btn sm" style="margin-left:auto" data-a="edit" data-c="${ov[0].c}">Raise limit</button></div>` : ''}
+        <div class="card" style="margin-bottom:16px"><div class="card-b" style="display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b class="num" style="font-size:20px;font-weight:600;letter-spacing:-.02em">${P(sp)}</b> <span class="muted">of ${P(ls)} budgeted</span></span><span class="muted num" style="font-size:13px">${sp > ls ? P(sp - ls) + ' over' : P(ls - sp) + ' left'}</span></div>${bar(Math.min(100, Math.round(sp / ls * 100)), sp > ls ? 'var(--danger)' : MONEY)}</div></div>
+        <div class="mo-grid"><div class="card"><div class="card-h"><div><h3>Monthly budgets</h3><p>Transfers are not counted</p></div></div>
+          ${B.map(b => { const o = b.sp > b.lim;
+            return `<div class="mo-bd"><div class="hd"><b>${b.c}</b><span style="display:flex;gap:6px;align-items:center"><span class="num ${o ? 'over' : 'muted'}" style="font-size:13px">${o ? P(b.sp - b.lim) + ' over' : P(b.lim - b.sp) + ' left'}</span><button class="btn ghost icon sm" data-menu="${b.c}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ${b.c} budget">${L('ellipsis')}</button></span></div>
+              ${bar(Math.min(100, Math.round(b.sp / b.lim * 100)), o ? 'var(--danger)' : MONEY)}<div class="ft"><span class="num">${P(b.sp)} spent</span><span class="num">of ${P(b.lim)}</span></div></div>`; }).join('')}</div>
+        ${goals()}</div>`;
+    }
+    function goals() {
+      return `<div class="card"><div class="card-h"><div><h3>Savings goals</h3><p>Money set aside on purpose</p></div><button class="btn ghost sm" data-a="new-goal">${L('plus', 'ic sm')}New goal</button></div>
+        ${GOALS.map(g => `<div class="mo-goal"><div class="hd"><div><b>${g.n}</b><small>${g.note}</small></div>${mono(g.m)}</div>
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="num" style="font-size:20px;font-weight:600;letter-spacing:-.02em">${P(g.saved, true)}</span><span class="muted num" style="font-size:13px;align-self:flex-end">of ${P(g.target, true)}</span></div>${bar(Math.round(g.saved / g.target * 100), 'var(--d-money)')}
+          <div class="ft"><span class="num">${Math.round(g.saved / g.target * 100)}% saved · ${P(g.target - g.saved, true)} to go</span><button class="btn sm" data-a="add-goal" data-id="${g.id}">Add to goal</button></div></div>`).join('')}</div>`;
+    }
+    function emptyV() { return `${hdr(`<button class="btn primary" data-a="new">${L('plus', 'ic sm')}New budget</button>`)}<div class="card"><div class="empty" style="padding:48px 20px"><span class="ei">${L('target', 'ic lg')}</span><b>No budgets for December</b><span style="max-width:380px">Set a monthly limit for a category such as Food. Gawi shows what is left as you log spending.</span><button class="btn primary" data-a="new">New budget</button></div></div>`; }
+    function newDialog(frame, edit) {
+      const used = new Set(B.map(b => b.c)), pick = edit ? [edit.c] : [...CATS.filter(c => !used.has(c)), 'Fun'].filter((c, i, a) => a.indexOf(c) === i).slice(0, 4);
+      GawiShell.dialog(frame, { title: edit ? `Edit ${edit.c} budget` : 'New budget', desc: 'Applies to every month until you change it.',
+        body: `<div class="field"><label>Category</label>${sel('Category', (edit ? [edit.c] : CATS.filter(c => !used.has(c))).map(c => [c, c]).concat(edit || CATS.filter(c => !used.has(c)).length ? [] : [['Other', 'Other']]), edit ? edit.c : (CATS.find(c => !used.has(c)) || 'Other'), 'mo-bcat')}</div>
+          ${amtField('mo-blim', edit ? (edit.lim / 100).toFixed(2) : '')}<div class="help muted" style="margin:-6px 0 14px;font-size:12.5px">Monthly limit</div>
+          <label class="row" style="padding:0;border:0;gap:10px"><input type="checkbox" class="switch" checked><span style="flex:1"><b style="font-weight:500;font-size:13.5px">Tell me at 80%</b><br><small class="muted">A reminder when you have used most of it.</small></span></label>`,
+        footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="b-save" ${edit ? `data-c="${edit.c}"` : ''}>${edit ? 'Save limit' : 'Save budget'}</button>` });
+    }
+    function render(id, frame) {
+      view = id; over = id === 'over'; if (id === 'month' || id === 'over') B = base();
+      const body = id === 'empty' ? emptyV() : `${hdr(`<button class="btn primary" data-a="new">${L('plus', 'ic sm')}New budget</button>`)}${budgets()}`;
+      frame.innerHTML = GawiShell.html({ active: 'money', crumb: 'Money · Budgets and savings', body });
+      GawiShell.bind(frame, { rerender: () => render(view, frame) });
+      if (id === 'newb') newDialog(frame);
+    }
+    const vr = PX.viewRow(sec, [{ id: 'month', label: 'This month' }, { id: 'over', label: 'Over budget example' }, { id: 'newb', label: 'New budget dialog' }, { id: 'empty', label: 'Empty' }], render);
+    const frame = sec.querySelector('.frame');
+    const again = () => { const keep = vr.current; B = B; const body = `${hdr(`<button class="btn primary" data-a="new">${L('plus', 'ic sm')}New budget</button>`)}${budgets()}`; frame.innerHTML = GawiShell.html({ active: 'money', crumb: 'Money · Budgets and savings', body }); GawiShell.bind(frame, { rerender: () => render(keep, frame) }); };
+    frame.addEventListener('click', e => {
+      const m = e.target.closest('[data-menu]');
+      if (m) { GawiShell.menu(frame, m, `<button class="mi" role="menuitem" data-a="edit" data-c="${m.dataset.menu}">Edit limit</button><button class="mi" role="menuitem" data-a="tx" data-c="${m.dataset.menu}">See transactions</button><hr><button class="mi danger" role="menuitem" data-a="rm" data-c="${m.dataset.menu}">Remove budget</button>`, 180); return; }
+      const a = e.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a;
+      if (k === 'new') newDialog(frame);
+      else if (k === 'edit') newDialog(frame, B.find(b => b.c === a.dataset.c));
+      else if (k === 'tx') { GawiShell.close(frame); PX.toast(`Opens Transactions filtered to ${a.dataset.c}`, frame); }
+      else if (k === 'rm') { const i = B.findIndex(b => b.c === a.dataset.c), gone = B.splice(i, 1)[0]; GawiShell.close(frame); again(); PX.toast(`${gone.c} budget removed`, frame, { label: 'Undo', onClick: () => { B.splice(i, 0, gone); again(); } }); }
+      else if (k === 'b-save') { const w = a.closest('[data-ov]'), lim = cents(w.querySelector('#mo-blim').value);
+        if (lim <= 0) { const er = w.querySelector('#mo-blim-e'); er.hidden = false; er.textContent = 'Enter a limit greater than ₱0.00'; return; }
+        const c = a.dataset.c || w.querySelector('#mo-bcat').value, ex = B.find(b => b.c === c);
+        if (ex) ex.lim = lim; else B.push({ c, lim, sp: 0 });
+        GawiShell.close(frame); again(); PX.toast(`${c} budget set to ${P(lim)} a month`, frame); }
+      else if (k === 'new-goal') GawiShell.dialog(frame, { title: 'New savings goal', desc: 'Pick a target and, if you like, a date.', body: `<div class="field"><label for="mo-gn">Name</label><input class="input" id="mo-gn" placeholder="For example, New laptop"></div>${amtField('mo-gt', '')}<div class="help muted" style="margin:-6px 0 14px;font-size:12.5px">Target amount</div>${dateField('Target date', '2027-06-30')}`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="g-save">Create goal</button>` });
+      else if (k === 'g-save') { const w = a.closest('[data-ov]'), t = cents(w.querySelector('#mo-gt').value); if (t <= 0) { const er = w.querySelector('#mo-gt-e'); er.hidden = false; er.textContent = 'Enter a target greater than ₱0.00'; return; } const n = w.querySelector('#mo-gn').value.trim() || 'New goal'; GOALS.push({ id: 'g' + Date.now(), n, saved: 0, target: t, note: 'Not linked to an account', m: 'GC' }); GawiShell.close(frame); again(); PX.toast(`${n} created`, frame); }
+      else if (k === 'add-goal') { const g = GOALS.find(x => x.id === a.dataset.id); GawiShell.dialog(frame, { title: `Add to ${g.n}`, desc: `${P(g.saved)} saved of ${P(g.target)}`, body: `${amtField('mo-ga', '')}<div class="field"><label>Take from</label>${sel('Account', accOpts(ACC.filter(x => !x.hh && x.b > 0)), 'bdo')}</div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-a="ga-save" data-id="${g.id}">Add to goal</button>` }); }
+      else if (k === 'ga-save') { const w = a.closest('[data-ov]'), v = cents(w.querySelector('#mo-ga').value); if (v <= 0) { const er = w.querySelector('#mo-ga-e'); er.hidden = false; er.textContent = 'Enter an amount greater than ₱0.00'; return; } const g = GOALS.find(x => x.id === a.dataset.id); g.saved = Math.min(g.target, g.saved + v); GawiShell.close(frame); again(); PX.toast(`${P(v)} added to ${g.n}`, frame); }
+    });
+    frame.addEventListener('mx:date', e => { const w = e.target.closest('[data-ov]'); if (w) w.dataset.date = toIso(e.detail); });
+  }
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

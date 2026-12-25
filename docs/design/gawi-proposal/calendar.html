@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Calendar screen, Direction A (clean with a subtle game layer): month, week, agenda and day views showing events, task due dates and bill due dates as distinct markers; new event dialog; staged Google Calendar connection (not connected, connected to a dedicated Gawi calendar, sync error with re-authorise). Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .cl-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .cl-nav{display:inline-flex;gap:4px}
+  .cl-lbl{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:0 6px;min-width:0}
+  .cl-flip{transform:scaleX(-1)}
+  .cl-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--mf);margin-bottom:12px}
+  .cl-legend span{display:inline-flex;align-items:center;gap:6px}
+  .cl-mk{width:9px;height:9px;flex:none;display:inline-block;box-sizing:border-box}
+  .cl-mk.ev{border-radius:50%;background:var(--fg)}
+  .cl-mk.tk{border:1.5px solid var(--d-task);border-radius:2px}
+  .cl-mk.bl{background:var(--d-money);transform:rotate(45deg) scale(.85)}
+  /* month */
+  .cl-month{border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--card)}
+  .cl-dow,.cl-cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+  .cl-dow{border-bottom:1px solid var(--border);background:var(--muted)}
+  .cl-dow div{padding:8px 10px;font-size:12.5px;font-weight:500;color:var(--mf)}
+  .cl-cell{min-height:112px;border-top:1px solid var(--border);border-left:1px solid var(--border);padding:6px;display:flex;flex-direction:column;gap:3px;min-width:0;background:transparent;text-align:left;border-right:0;border-bottom:0;border-radius:0}
+  .cl-cell:nth-child(-n+7){border-top:0}
+  .cl-cell:nth-child(7n+1){border-left:0}
+  .cl-cell.out{background:var(--muted)}
+  .cl-cell.out .cl-n{color:var(--mf)}
+  .cl-cell:hover{background:var(--hover)}
+  .cl-n{width:24px;height:24px;border-radius:999px;display:grid;place-items:center;font-size:12.5px;font-weight:500;margin-bottom:1px}
+  .cl-cell.today .cl-n{background:var(--primary);color:var(--on-primary)}
+  .cl-it{display:flex;align-items:center;gap:6px;height:20px;padding:0 4px;border:0;border-radius:4px;background:transparent;font-size:12px;color:var(--fg);min-width:0;width:100%;text-align:left}
+  .cl-it:hover{background:var(--muted)}
+  .cl-it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .cl-it b{font-weight:500;color:var(--mf);font-size:11.5px;margin-right:3px}
+  .cl-more{font-size:12px;color:var(--mf);padding:0 4px;border:0;background:none;text-align:left;height:18px}
+  .cl-more:hover{color:var(--fg)}
+  /* phone month */
+  .cl-pcell{height:48px;border:0;border-top:1px solid var(--border);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border-radius:0;font-size:13.5px}
+  .cl-pcell.out{color:var(--mf)}
+  .cl-pcell .d{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-weight:500}
+  .cl-pcell.today .d{background:var(--primary);color:var(--on-primary)}
+  .cl-pcell.sel .d{box-shadow:0 0 0 1.5px var(--fg)}
+  .cl-pcell.today.sel .d{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--fg)}
+  .cl-dots{display:flex;gap:3px;height:9px;align-items:center}
+  .cl-dots .cl-mk{width:6px;height:6px}
+  /* time grid */
+  .cl-tg{border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--card)}
+  .cl-gh,.cl-ad,.cl-gb{display:grid;grid-template-columns:52px repeat(var(--n),minmax(0,1fr))}
+  .cl-gh{border-bottom:1px solid var(--border);background:var(--muted)}
+  .cl-gh div{padding:8px 6px;text-align:center;font-size:12.5px;color:var(--mf)}
+  .cl-gh div b{display:grid;place-items:center;width:28px;height:28px;margin:2px auto 0;border-radius:999px;font-size:15px;font-weight:600;color:var(--fg)}
+  .cl-gh div.today b{background:var(--primary);color:var(--on-primary)}
+  .cl-ad{border-bottom:1px solid var(--border);min-height:34px}
+  .cl-ad>div{padding:4px;border-left:1px solid var(--border);display:grid;gap:2px;align-content:start;min-width:0}
+  .cl-ad>div:first-child{border-left:0;font-size:11.5px;color:var(--mf);padding:8px 6px 0}
+  .cl-gb{max-height:660px;overflow:auto}
+  .cl-gut div{height:44px;font-size:11.5px;color:var(--mf);text-align:right;padding:0 8px 0 0;transform:translateY(-8px)}
+  .cl-gut div:first-child{visibility:hidden}
+  .cl-col{position:relative;border-left:1px solid var(--border);min-width:0}
+  .cl-hr{height:44px;border-top:1px solid var(--border)}
+  .cl-hr:first-child{border-top:0}
+  .cl-blk{position:absolute;left:2px;right:3px;border:0;border-left:3px solid var(--fg);border-radius:4px;background:var(--muted);padding:3px 6px;font-size:12px;text-align:left;overflow:hidden;color:var(--fg);display:block;line-height:1.3}
+  .cl-blk:hover{background:var(--hover)}
+  .cl-blk.tk{border-left-color:var(--d-task);background:color-mix(in oklab,var(--d-task) 12%,var(--card))}
+  .cl-blk b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cl-blk small{color:var(--mf);font-size:11.5px}
+  .cl-now{position:absolute;left:0;right:0;height:0;border-top:2px solid var(--fg);z-index:2;pointer-events:none}
+  .cl-now::before{content:"";position:absolute;left:-4px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--fg)}
+  .cl-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:12px}
+  .cl-strip button{height:58px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--mf);padding:0}
+  .cl-strip button b{font-size:15px;color:var(--fg);font-weight:600}
+  .cl-strip button[aria-pressed=true]{border-color:var(--fg)}
+  .cl-strip button.today b{text-decoration:underline;text-underline-offset:3px}
+  /* agenda */
+  .cl-ag{display:grid;gap:18px}
+  .cl-ah{display:flex;gap:8px;align-items:baseline;font-size:13px;font-weight:500;padding:0 4px 8px}
+  .cl-ah small{color:var(--mf);font-weight:400;font-size:12.5px}
+  .cl-ar{display:grid;grid-template-columns:84px 14px minmax(0,1fr) auto;gap:10px;align-items:start;padding:11px 14px;border:0;border-top:1px solid var(--border);background:transparent;width:100%;text-align:left;border-radius:0}
+  .cl-ar:first-child{border-top:0}
+  .cl-ar:hover{background:var(--hover)}
+  .cl-ar .tm{font-size:12.5px;color:var(--mf);padding-top:1px}
+  .cl-ar .mkw{padding-top:5px}
+  .cl-ar b{font-weight:500;font-size:14px;display:block}
+  .cl-ar small{color:var(--mf);font-size:12.5px}
+  body[data-device=phone] .cl-ar{grid-template-columns:62px 12px minmax(0,1fr) auto;padding:11px 12px}
+  .cl-sel{margin-top:14px}
+  /* dialogs and google */
+  .cl-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .cl-g2[hidden]{display:none}
+  .cl-sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+  .cl-sw span small{display:block;color:var(--mf);font-size:12.5px}
+  .cl-gc{display:grid;gap:16px;padding:18px}
+  .cl-gh2{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .cl-gh2 .t{flex:1;min-width:160px}
+  .cl-gh2 .t b{display:block;font-size:15px;font-weight:600}
+  .cl-gh2 .t small{color:var(--mf);font-size:13px}
+  .cl-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  body[data-device=phone] .cl-facts{grid-template-columns:minmax(0,1fr)}
+  .cl-facts div{border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;font-size:13px;color:var(--mf)}
+  .cl-facts b{display:block;color:var(--fg);font-weight:500;font-size:14px;margin-top:2px}
+  .cl-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .cl-sc{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:10px;font-size:13.5px}
+  .cl-sc li{display:flex;gap:10px;align-items:flex-start}
+  .cl-sc code{font-size:12px;background:var(--muted);border-radius:4px;padding:1px 5px;word-break:break-all}
+  .cl-stage{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--border);font-size:13.5px}
+  .cl-stage:first-child{border-top:0}
+  .cl-stage .t{flex:1;min-width:0}
+  .cl-stage .t small{display:block;color:var(--mf);font-size:12.5px}
+  .cl-stage .no{width:22px;height:22px;border-radius:999px;border:1px solid var(--border);display:grid;place-items:center;font-size:12px;font-weight:500;flex:none}
+  .cl-gp{display:grid;gap:16px;max-width:760px}
+</style>
+</head>
+<body data-page="calendar" data-notype="1">
+
+<section class="px-intro">
+  <h2>Calendar</h2>
+  <p>Your events, the tasks that are due and the bills that are coming, all on one calendar. Events, tasks and bills each have their own marker shape, so you can tell them apart without relying on colour. Google Calendar comes in stages: first Gawi pushes your events to a separate calendar called Gawi, and reading from Google is planned for later.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#cl">Calendar</a><a href="#cle">Events and Google</a></nav>
+
+<section class="cmp" id="cl">
+  <h3>Calendar</h3>
+  <p class="lead">Things to try: step through months and weeks, press <b>Today</b>, click a day, a marker or <b>+2 more</b>, and add an event. On a phone Agenda is the default, Month shows shapes with the day's list below, and Week becomes a day strip with one timeline.</p>
+  <div class="viewrow"><span class="lbl" id="cl-vl">View</span><div role="tablist" aria-labelledby="cl-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>One calendar answers "what is on that day?" for three kinds of things. A circle is an event, an outlined square is a task due, and a diamond is a bill due. Colour helps, but the shape and the label carry the meaning.</li>
+      <li>Month gives the overview, Week shows time, Agenda is the quick read for a phone. The same data feeds all of them, so nothing disagrees.</li>
+      <li>Busy days stay tidy: three items, then a "+2 more" that opens the whole day. Today is the only filled circle on the page.</li>
+      <li>An empty day says so and offers the next step, instead of showing a blank grid.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/calendar/page.tsx</code> with <code>?view=month|week|agenda|day&amp;date=2026-12-25</code>. TanStack Query <code>GET /workspaces/:ws/calendar?from=&amp;to=</code> returns events, tasks with due dates and bill occurrences in one list, each with <code>kind</code>, so the client only draws.</li>
+      <li>Recurring events, bills and tasks are expanded on the server from the shared rrule engine for the requested range. Nothing repeating is stored as many rows.</li>
+      <li>Month and week are custom CSS grids over <code>date-fns</code>; the date picker is shadcn <code>Calendar</code> (react-day-picker). The view switch is <code>ToggleGroup</code>. Tapping a marker opens a <code>Dialog</code> on desktop and a <code>Drawer</code> on phone.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="cle">
+  <h3>Events and Google</h3>
+  <p class="lead">Things to try: fill in the event dialog and flip <b>All day</b>, then open the Google views. In <b>Not connected</b> press Connect to read what Gawi asks for. In <b>Connected</b> change what is pushed, or disconnect. In <b>Sync error</b> re-authorise.</p>
+  <div class="viewrow"><span class="lbl" id="cle-vl">View</span><div role="tablist" aria-labelledby="cle-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Google sync is shown as stages, with the current one marked. Nobody is promised two-way sync before it exists.</li>
+      <li>Before connecting, Gawi says exactly what it asks for: permission to create and edit one calendar named Gawi, and nothing else. Your other Google calendars stay invisible to Gawi.</li>
+      <li>When sync breaks, the card says what happened, how long ago it last worked, what is waiting, and gives one button to fix it.</li>
+      <li>Disconnecting is a clear, reversible-sounding choice that explains what stays in Google.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>OAuth through the API, not the browser: <code>POST /integrations/google-calendar/connect</code> returns the consent URL; the callback stores an encrypted refresh token. Scope is <code>calendar.app.created</code> only. Disconnect calls <code>DELETE /integrations/google-calendar</code>, which revokes and deletes the tokens.</li>
+      <li>A worker mirrors Gawi events to the dedicated calendar through a queue, using <code>extendedProperties.private.gawiId</code> to stay idempotent. A <code>401 invalid_grant</code> sets the integration to <code>needs_reauth</code>, which drives the error card.</li>
+      <li>shadcn <code>Card</code>, <code>Badge</code>, <code>Switch</code>, <code>Alert</code>, <code>Dialog</code>, <code>Select</code> and the day picker. Event form uses react-hook-form with zod; <code>POST /workspaces/:ws/events</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell, G = GawiShell.state;
+  const TODAY = '2026-12-25';
+  const dt = iso => new Date(iso + 'T00:00:00Z');
+  const add = (iso, n) => { const d = dt(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const fmt = (iso, o) => dt(iso).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, o));
+  const wdi = iso => dt(iso).getUTCDay();
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const md = iso => fmt(iso, { month: 'short', day: 'numeric' });
+  const long = iso => `${WDL[wdi(iso)]}, ${fmt(iso, { month: 'long', day: 'numeric' })}`;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const toMin = tm => { const m = tm.match(/(\d+):(\d+)\s?(AM|PM)/); return (+m[1] % 12) * 60 + +m[2] + (m[3] === 'PM' ? 720 : 0); };
+  const tmStr = min => { const h = Math.floor(min / 60), m = min % 60; return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+  const tmShort = tm => { const m = tm.match(/(\d+):(\d+)\s?(AM|PM)/); return m[1] + (m[2] === '00' ? '' : ':' + m[2]) + m[3][0].toLowerCase(); };
+
+  const D = {};
+  const A = (iso, k, t, tm, dur, extra) => (D[iso] = D[iso] || []).push(Object.assign({ k, t, tm: tm || '', dur: dur || 60 }, extra || {}));
+  A('2026-12-03', 'ev', 'Dentist cleaning', '2:00 PM', 60); A('2026-12-05', 'bl', 'Pag-IBIG salary loan', '', 0, { amt: '₱2,193.50' });
+  A('2026-12-07', 'ev', 'Team planning', '10:00 AM', 90); A('2026-12-10', 'bl', 'Globe postpaid', '', 0, { amt: '₱999.00' });
+  A('2026-12-14', 'ev', 'Office Christmas party', '6:00 PM', 180); A('2026-12-15', 'bl', 'Maynilad water', '', 0, { amt: '₱488.50' });
+  A('2026-12-17', 'tk', 'Submit year-end leave form'); A('2026-12-20', 'ev', 'Wrap gifts with Paolo', '4:00 PM', 60);
+  A('2026-12-22', 'tk', 'Renew car registration', '', 0, { od: 1 }); A('2026-12-23', 'tk', 'Book dentist for Paolo', '', 0, { od: 1 });
+  A('2026-12-24', 'ev', 'Noche Buena at home', '8:00 PM', 180);
+  A('2026-12-25', 'ev', "Christmas lunch at Tita Baby's", '12:00 PM', 180); A('2026-12-25', 'tk', 'Send Q4 report to Ana', '5:00 PM', 30); A('2026-12-25', 'tk', 'Water the plants', '', 0, { rep: 1 }); A('2026-12-25', 'tk', 'Buy groceries for the week');
+  A('2026-12-26', 'ev', "Paolo's flight to Cebu", '6:40 AM', 90, { ws: 'Household' }); A('2026-12-26', 'tk', 'Prepare meeting notes', '10:00 AM', 30);
+  A('2026-12-27', 'ev', 'Brunch with the parents', '10:00 AM', 120);
+  A('2026-12-28', 'bl', 'Meralco', '', 0, { amt: '₱2,350.00 usual', rep: 1 });
+  A('2026-12-29', 'tk', 'Take out recycling', '', 0, { rep: 1 });
+  A('2026-12-30', 'bl', 'PLDT internet', '', 0, { amt: '₱1,699.00' }); A('2026-12-30', 'ev', 'Dinner with Ana and Joel', '7:00 PM', 120);
+  A('2026-12-31', 'tk', 'Plan New Year dinner menu'); A('2026-12-31', 'ev', "New Year's Eve at home", '8:00 PM', 240);
+  A('2027-01-01', 'ev', "New Year's Day"); A('2027-01-05', 'bl', 'Pag-IBIG salary loan', '', 0, { amt: '₱2,193.50' });
+  const order = { ev: 0, tk: 1, bl: 2 };
+  const sortD = () => Object.values(D).forEach(a => a.sort((x, y) => (x.tm ? toMin(x.tm) : -1) - (y.tm ? toMin(y.tm) : -1) || order[x.k] - order[y.k]));
+  sortD();
+  const KIND = { ev: 'Event', tk: 'Task due', bl: 'Bill due' };
+  const items = iso => D[iso] || [];
+
+  const S = { view: 'month', y: 2026, mo: 11, wk: '2026-12-21', ag: TODAY, day: '2027-01-02', sel: TODAY, wsel: TODAY, g: 'off', push: { ev: 1, tk: 0, bl: 0 }, n: 0 };
+  const mk = k => `<i class="cl-mk ${k}"></i>`;
+  const legend = () => `<div class="cl-legend" aria-label="Legend">${['ev', 'tk', 'bl'].map(k => `<span>${mk(k)}${KIND[k]}</span>`).join('')}</div>`;
+  const first = () => `${S.y}-${String(S.mo + 1).padStart(2, '0')}-01`;
+
+  /* ---------- toolbar ---------- */
+  function label(v) {
+    if (v === 'month') return fmt(first(), { month: 'long', year: 'numeric' });
+    if (v === 'week') { const e = add(S.wk, 6); return `${md(S.wk)} to ${fmt(e, { month: S.wk.slice(5, 7) === e.slice(5, 7) ? undefined : 'short', day: 'numeric' })}, ${e.slice(0, 4)}`; }
+    if (v === 'agenda') return `${md(S.ag)} to ${md(add(S.ag, 13))}`;
+    return long(S.day);
+  }
+  function bar(v) {
+    return `<div class="cl-bar"><button class="btn sm" data-today>Today</button>
+      <span class="cl-nav"><button class="btn icon sm" data-step="-1" aria-label="Previous">${L('chevron-right', 'ic cl-flip')}</button><button class="btn icon sm" data-step="1" aria-label="Next">${L('chevron-right')}</button></span>
+      <h2 class="cl-lbl" aria-live="polite">${label(v)}</h2><span class="grow" style="flex:1"></span>
+      <div class="seg" role="group" aria-label="Calendar view">${[['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda'], ['day', 'Day']].map(([k, l]) => `<button data-view="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>
+      <button class="btn primary sm" data-add>${L('plus', 'ic sm')}Add event</button></div>`;
+  }
+
+  /* ---------- month ---------- */
+  function month() {
+    const f = first(), off = wdi(f), dim = new Date(Date.UTC(S.y, S.mo + 1, 0)).getUTCDate(), n = Math.ceil((off + dim) / 7) * 7, start = add(f, -off);
+    const cells = Array.from({ length: n }, (_, i) => add(start, i));
+    const ph = PX.isPhone();
+    const head = `<div class="cl-dow">${WD.map(d => `<div>${ph ? d[0] : d}</div>`).join('')}</div>`;
+    if (ph) {
+      return `<div class="cl-month">${head}<div class="cl-cells">${cells.map(iso => { const it = items(iso), out = iso.slice(5, 7) !== f.slice(5, 7);
+        return `<button class="cl-pcell ${out ? 'out' : ''} ${iso === TODAY ? 'today' : ''} ${iso === S.sel ? 'sel' : ''}" data-sel="${iso}" aria-label="${long(iso)}, ${it.length} items"><span class="d">${+iso.slice(8)}</span><span class="cl-dots">${[...new Set(it.map(x => x.k))].map(mk).join('')}</span></button>`; }).join('')}</div></div>
+        <div class="cl-sel"><div class="cl-ah"><span>${long(S.sel)}</span><small>${items(S.sel).length} items</small></div>${dayList(S.sel)}</div>`;
+    }
+    return `<div class="cl-month">${head}<div class="cl-cells">${cells.map(iso => { const it = items(iso), out = iso.slice(5, 7) !== f.slice(5, 7), show = it.length > 3 ? it.slice(0, 2) : it;
+      return `<div class="cl-cell ${out ? 'out' : ''} ${iso === TODAY ? 'today' : ''}" data-day="${iso}"><span class="cl-n" ${iso === TODAY ? 'aria-label="Today"' : ''}>${+iso.slice(8)}</span>
+        ${show.map(x => `<button class="cl-it" data-item="${iso}|${it.indexOf(x)}" title="${KIND[x.k]}: ${esc(x.t)}${x.tm ? ', ' + x.tm : ''}">${mk(x.k)}<span>${x.k === 'ev' && x.tm ? `<b>${tmShort(x.tm)}</b>` : ''}${x.k === 'bl' ? esc(x.t) + ' due' : esc(x.t)}</span></button>`).join('')}
+        ${it.length > 3 ? `<button class="cl-more" data-more="${iso}">+${it.length - 2} more</button>` : ''}</div>`; }).join('')}</div></div>`;
+  }
+  function dayList(iso) {
+    const it = items(iso);
+    if (!it.length) return `<div class="card"><div class="empty" style="padding:24px"><b>Nothing planned</b><span>Add an event for ${long(iso)}.</span><button class="btn sm" data-add data-on="${iso}">Add event</button></div></div>`;
+    return `<div class="card">${it.map((x, i) => arow(iso, x, i)).join('')}</div>`;
+  }
+  function arow(iso, x, i) {
+    return `<button class="cl-ar" data-item="${iso}|${i}"><span class="tm">${x.tm ? x.tm : 'All day'}</span><span class="mkw">${mk(x.k)}</span><span><b>${esc(x.t)}</b><small>${KIND[x.k]}${x.ws ? ', ' + x.ws : ''}${x.rep ? ', repeats' : ''}${x.od ? ', overdue' : ''}</small></span>${x.amt ? `<span class="num muted" style="font-size:12.5px">${x.amt}</span>` : '<span></span>'}</button>`;
+  }
+
+  /* ---------- week / day grid ---------- */
+  const H = 44, H0 = 6, H1 = 22;
+  function grid(days) {
+    const hrs = Array.from({ length: H1 - H0 }, (_, i) => H0 + i);
+    return `<div class="cl-tg" style="--n:${days.length}"><div class="cl-gh"><div></div>${days.map(d => `<div class="${d === TODAY ? 'today' : ''}">${WD[wdi(d)]}<b>${+d.slice(8)}</b></div>`).join('')}</div>
+      <div class="cl-ad"><div>All day</div>${days.map(d => `<div>${items(d).filter(x => !x.tm).map(x => `<button class="cl-it" data-item="${d}|${items(d).indexOf(x)}" title="${KIND[x.k]}">${mk(x.k)}<span>${x.k === 'bl' ? esc(x.t) + ' due' : esc(x.t)}</span></button>`).join('')}</div>`).join('')}</div>
+      <div class="cl-gb" data-scroll><div class="cl-gut"><div></div>${hrs.slice(1).map(h => `<div>${tmStr(h * 60).replace(':00', '')}</div>`).join('')}</div>
+      ${days.map(d => `<div class="cl-col">${hrs.map(() => '<div class="cl-hr"></div>').join('')}
+        ${items(d).filter(x => x.tm).map(x => { const s = toMin(x.tm), top = (s - H0 * 60) / 60 * H, h = Math.max(22, x.dur / 60 * H - 2);
+          return `<button class="cl-blk ${x.k}" style="top:${top}px;height:${h}px" data-item="${d}|${items(d).indexOf(x)}"><b>${esc(x.t)}</b>${h > 34 ? `<small>${x.tm} to ${tmStr(s + x.dur)}</small>` : ''}</button>`; }).join('')}
+        ${d === TODAY ? `<div class="cl-now" style="top:${(15 * 60 + 10 - H0 * 60) / 60 * H}px"></div>` : ''}</div>`).join('')}</div></div>`;
+  }
+  function week() {
+    const days = Array.from({ length: 7 }, (_, i) => add(S.wk, i));
+    if (!PX.isPhone()) return grid(days);
+    return `<div class="cl-strip" role="group" aria-label="Pick a day">${days.map(d => `<button class="${d === TODAY ? 'today' : ''}" data-wsel="${d}" aria-pressed="${d === S.wsel}" aria-label="${long(d)}">${WD[wdi(d)][0]}<b>${+d.slice(8)}</b><span class="cl-dots">${[...new Set(items(d).map(x => x.k))].map(mk).join('')}</span></button>`).join('')}</div>${grid([S.wsel])}`;
+  }
+  function dayView() {
+    const it = items(S.day);
+    return `${it.length ? '' : `<div class="card" style="margin-bottom:12px"><div class="empty" style="padding:28px 20px"><span class="ei">${L('calendar', 'ic lg')}</span><b>Nothing planned for ${long(S.day)}</b><span>No events, tasks or bills fall on this day.</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><button class="btn primary sm" data-add data-on="${S.day}">Add event</button><a class="btn sm" href="tasks.html">Add a task</a></div></div></div>`}${grid([S.day])}`;
+  }
+  function agenda() {
+    const days = Array.from({ length: 14 }, (_, i) => add(S.ag, i)).filter(d => items(d).length);
+    if (!days.length) return `<div class="card"><div class="empty"><span class="ei">${L('calendar', 'ic lg')}</span><b>Nothing in these two weeks</b><span>Add an event or give a task a due date.</span><button class="btn primary sm" data-add>Add event</button></div></div>`;
+    return `<div class="cl-ag">${days.map(d => `<div><div class="cl-ah"><span>${d === TODAY ? 'Today' : long(d)}</span><small>${d === TODAY ? long(d) : items(d).length + ' items'}</small></div><div class="card">${items(d).map((x, i) => arow(d, x, i)).join('')}</div></div>`).join('')}</div>`;
+  }
+  function loadingSk() {
+    const sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+    return `<div class="card" style="padding:16px;display:grid;gap:12px">${sk('30%', 18)}${[1, 2, 3, 4].map(() => sk('100%', 36)).join('')}</div>`;
+  }
+
+  /* ---------- google ---------- */
+  const STAGES = () => [['In-app calendar', 'Events, tasks and bills in Gawi.', 'Live', 'ok'], ['Push to Google', 'Gawi events appear in a separate Google calendar named Gawi.', S.g === 'on' ? 'Active' : S.g === 'err' ? 'Needs attention' : 'Available', S.g === 'on' ? 'ok' : S.g === 'err' ? 'warn' : ''], ['Read Google events', 'See your Google events inside Gawi.', 'Planned', ''], ['Two-way sync', 'Edits in either place update the other. Only if people ask for it.', 'Later', '']];
+  function gcard() {
+    const head = (badge, cls) => `<div class="cl-gh2"><span class="mono-chip">GC</span><div class="t"><b>Google Calendar</b><small>${S.g === 'off' ? 'Show your Gawi events in Google Calendar' : 'Signed in as mika@example.com'}</small></div><span class="badge ${cls}">${badge}</span></div>`;
+    if (S.g === 'off') return `<div class="card cl-gc">${head('Not connected', '')}
+      <p style="margin:0;font-size:13.5px;max-width:62ch" class="muted">Gawi creates one new calendar in your Google account, called Gawi, and copies your events into it. It cannot see or change your other calendars. You can disconnect at any time.</p>
+      <div class="cl-acts"><button class="btn primary" data-gconnect>Connect Google Calendar</button><button class="btn ghost" data-gwhat>What does Gawi ask for?</button></div></div>`;
+    if (S.g === 'on') return `<div class="card cl-gc">${head('Connected', 'ok')}
+      <div class="cl-facts"><div>Pushing to<b>Gawi (separate calendar)</b></div><div>Last sync<b>2 minutes ago</b></div><div>Events in Google<b class="num">14</b></div></div>
+      <div><div style="font-size:13px;font-weight:500">What to push</div>
+        ${[['ev', 'Events', 'Created in Gawi'], ['tk', 'Task due dates', 'As all-day items'], ['bl', 'Bill due dates', 'As all-day items, without amounts']].map(([k, a, b]) => `<label class="cl-sw"><span>${a}<small>${b}</small></span><input type="checkbox" class="switch" data-push="${k}" ${S.push[k] ? 'checked' : ''} aria-label="Push ${a.toLowerCase()}"></label>`).join('')}</div>
+      <div class="alert"><span>${L('lock', 'ic sm')}</span><span>Gawi only writes to the Gawi calendar. Changes made in Google are not read back yet.</span></div>
+      <div class="cl-acts"><button class="btn" data-gsync>Sync now</button><button class="btn ghost" data-gdisc style="color:var(--danger)">Disconnect</button></div></div>`;
+    return `<div class="card cl-gc">${head('Needs attention', 'warn')}
+      <div class="alert err"><span>${L('bell', 'ic sm')}</span><span><b style="font-weight:600">Sync stopped on Dec 22.</b> Google no longer accepts Gawi's access, usually because the permission was removed or your password changed. 2 changes are waiting and nothing has been lost.</span></div>
+      <div class="cl-facts"><div>Last good sync<b>Dec 22, 6:14 PM</b></div><div>Waiting to send<b class="num">2 events</b></div><div>Calendar<b>Gawi</b></div></div>
+      <div class="cl-acts"><button class="btn primary" data-greauth>Re-authorise Google</button><button class="btn ghost" data-gdisc style="color:var(--danger)">Disconnect</button></div></div>`;
+  }
+  function gpage() {
+    return `<div class="ph"><div><h1>Calendar</h1><p>Connections and how events leave Gawi</p></div><button class="btn primary sm" data-add>${L('plus', 'ic sm')}Add event</button></div>
+      <div class="cl-gp">${gcard()}
+      <div class="card"><div class="card-h"><div><h3>How Google sync is staged</h3><p>Each step ships on its own, and you only opt in to what exists.</p></div></div>
+        ${STAGES().map(([a, b, c, d], i) => `<div class="cl-stage"><span class="no num">${i + 1}</span><div class="t"><b style="font-weight:500">${a}</b><small>${b}</small></div><span class="badge ${d}">${c}</span></div>`).join('')}</div></div>`;
+  }
+  function scopes(frame, re) {
+    GawiShell.dialog(frame, { title: re ? 'Re-authorise Google Calendar' : 'Connect Google Calendar', desc: re ? 'Sign in again to let Gawi keep updating the Gawi calendar.' : "You'll sign in on Google's own page. Here is what Gawi asks for.",
+      body: `<ul class="cl-sc"><li>${L('check', 'ic sm')}<span><b style="font-weight:500">Create and edit one calendar named Gawi.</b><br><span class="muted">Scope <code>calendar.app.created</code>. Gawi can only touch calendars it created.</span></span></li>
+        <li>${L('lock', 'ic sm')}<span><b style="font-weight:500">Gawi cannot read your other calendars.</b><br><span class="muted">Your Google events stay private to Google for now.</span></span></li>
+        <li>${L('log-out', 'ic sm')}<span><b style="font-weight:500">Disconnect any time.</b><br><span class="muted">Gawi deletes its access token. Events already in Google stay until you delete the Gawi calendar.</span></span></li></ul>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-gok>Continue to Google</button>` });
+  }
+
+  /* ---------- event dialog ---------- */
+  const timeOpts = sel => Array.from({ length: 34 }, (_, i) => tmStr(6 * 60 + i * 30)).map(t => `<option ${t === sel ? 'selected' : ''}>${t}</option>`).join('');
+  function eventDialog(frame, iso, prefill) {
+    const u = 'cle' + frame._n;
+    GawiShell.dialog(frame, { title: 'New event', desc: S.g === 'on' && S.push.ev ? 'This event will also appear in your Gawi calendar in Google.' : '', label: 'New event',
+      body: `<div class="field"><label for="${u}-t">Title</label><input class="input" id="${u}-t" placeholder="Dinner with Ana and Joel" value="${esc(prefill || '')}"></div>
+        <div class="cl-g2"><div class="field"><div class="lbl">Date</div><div data-mx="date" data-value="${iso}" data-date></div></div>
+          <div class="field"><label>&nbsp;</label><label class="cl-sw" style="padding:6px 0"><span>All day</span><input type="checkbox" class="switch" data-allday aria-label="All day"></label></div></div>
+        <div class="cl-g2" data-times><div class="field"><label for="${u}-s">Starts</label><select class="input" id="${u}-s">${timeOpts('7:00 PM')}</select></div><div class="field"><label for="${u}-e">Ends</label><select class="input" id="${u}-e">${timeOpts('8:00 PM')}</select></div></div>
+        <div class="cl-g2"><div class="field"><label for="${u}-r">Repeat</label><select class="input" id="${u}-r"><option>Does not repeat</option><option>Every day</option><option>Every week</option><option>Every month</option><option>Every year</option><option>Custom rule</option></select></div>
+          <div class="field"><label for="${u}-m">Reminder</label><select class="input" id="${u}-m"><option>10 minutes before</option><option>1 hour before</option><option>1 day before</option><option>At time of event</option><option>No reminder</option></select></div></div>
+        <div class="field"><label for="${u}-w">Workspace</label><select class="input" id="${u}-w"><option>Personal</option><option ${G.ws === 'household' ? 'selected' : ''}>Household</option></select><span class="help">Household events are visible to Paolo.</span></div>`,
+      footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-save>Save event</button>` });
+  }
+  function itemDialog(frame, iso, i) {
+    const x = items(iso)[i]; if (!x) return;
+    const acts = x.k === 'ev' ? `<button class="btn" data-edit>Edit event</button><button class="btn ghost" data-del style="color:var(--danger)">Delete</button>`
+      : x.k === 'tk' ? `<a class="btn" href="tasks.html">Open in Tasks</a><button class="btn primary" data-xdone>Mark done</button>` : `<a class="btn" href="money.html">Open in Money</a><button class="btn primary" data-xpaid>Mark paid</button>`;
+    GawiShell.dialog(frame, { title: x.t, desc: `${KIND[x.k]}${x.od ? ', overdue' : ''}`, label: x.t,
+      body: `<div style="display:grid;gap:10px;font-size:14px"><div style="display:flex;gap:10px;align-items:center">${L('calendar', 'ic sm')}${long(iso)}</div>
+        <div style="display:flex;gap:10px;align-items:center">${L('clock', 'ic sm')}${x.tm ? `${x.tm}${x.dur ? ' to ' + tmStr(toMin(x.tm) + x.dur) : ''}` : 'All day'}</div>
+        ${x.amt ? `<div style="display:flex;gap:10px;align-items:center">${L('receipt', 'ic sm')}<span class="num">${x.amt}</span></div>` : ''}
+        ${x.rep ? `<div style="display:flex;gap:10px;align-items:center">${L('repeat', 'ic sm')}Repeats</div>` : ''}
+        ${x.ws ? `<div style="display:flex;gap:10px;align-items:center">${L('users', 'ic sm')}${x.ws} workspace</div>` : ''}</div>`,
+      footer: acts });
+    frame._it = [iso, i];
+  }
+  function dayDialog(frame, iso) {
+    GawiShell.dialog(frame, { title: long(iso), desc: `${items(iso).length} items`, body: `<div class="card" style="overflow:hidden">${items(iso).map((x, i) => arow(iso, x, i)).join('')}</div>`, footer: `<button class="btn primary" data-add data-on="${iso}">Add event</button>` });
+  }
+
+  /* ---------- render ---------- */
+  function render(id, frame) {
+    if (!frame._n) frame._n = ++S.n;
+    frame._v = id;
+    const g = ['g-off', 'g-on', 'g-err'].includes(id);
+    if (g) S.g = id.slice(2);
+    const v = ['month', 'week', 'agenda', 'day'].includes(id) ? id : 'month';
+    if (v !== 'month' || !['new'].includes(id)) { /* keep */ }
+    if (['month', 'week', 'agenda', 'day'].includes(id)) S.view = id;
+    const hh = G.ws === 'household';
+    const body = id === 'loading' ? `<div class="ph"><div><h1>Calendar</h1><p>Loading your events</p></div></div>${loadingSk()}`
+      : g ? gpage()
+      : `<div class="ph"><div><h1>Calendar</h1><p>${hh ? 'Household · shared with Paolo' : 'Friday, December 25'}</p></div></div>${bar(S.view)}${legend()}<div data-body>${S.view === 'month' ? month() : S.view === 'week' ? week() : S.view === 'agenda' ? agenda() : dayView()}</div>`;
+    frame.innerHTML = GawiShell.html({ active: 'calendar', crumb: 'Calendar', body });
+    GawiShell.bind(frame, { rerender: () => render(frame._v, frame) });
+    const sc = frame.querySelector('[data-scroll]'); if (sc) sc.scrollTop = 0;
+    if (id === 'new') eventDialog(frame, TODAY, '');
+  }
+  const refresh = frame => render(['new'].includes(frame._v) ? 'month' : frame._v, frame);
+  const setView = (frame, v) => frame._show1 ? frame._show1(v) : (S.view = v, render(v, frame));
+
+  function step(dir) {
+    const v = S.view;
+    if (v === 'month') { S.mo += dir; if (S.mo < 0) { S.mo = 11; S.y--; } if (S.mo > 11) { S.mo = 0; S.y++; } }
+    else if (v === 'week') { S.wk = add(S.wk, 7 * dir); S.wsel = S.wk > TODAY || add(S.wk, 6) < TODAY ? S.wk : TODAY; }
+    else if (v === 'agenda') S.ag = add(S.ag, 14 * dir);
+    else S.day = add(S.day, dir);
+  }
+
+  function wire(frame) {
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s); let el;
+      if ((el = q('[data-today]'))) { S.y = 2026; S.mo = 11; S.wk = '2026-12-21'; S.wsel = TODAY; S.ag = TODAY; S.day = TODAY; S.sel = TODAY; return refresh(frame); }
+      if ((el = q('[data-step]'))) { step(+el.dataset.step); return refresh(frame); }
+      if ((el = q('[data-view]'))) return setView(frame, el.dataset.view);
+      if ((el = q('[data-add]'))) return eventDialog(frame, el.dataset.on || (S.view === 'day' ? S.day : S.sel));
+      if ((el = q('[data-item]'))) { const [d, i] = el.dataset.item.split('|'); return itemDialog(frame, d, +i); }
+      if ((el = q('[data-more]'))) return dayDialog(frame, el.dataset.more);
+      if ((el = q('[data-sel]'))) { S.sel = el.dataset.sel; return refresh(frame); }
+      if ((el = q('[data-wsel]'))) { S.wsel = el.dataset.wsel; return refresh(frame); }
+      if ((el = q('[data-day]')) && !q('[data-item]')) return dayDialog(frame, el.dataset.day);
+      if (q('[data-save]')) {
+        const u = 'cle' + frame._n, t = frame.querySelector(`#${u}-t`).value.trim();
+        if (!t) return PX.toast('Add a title for the event', frame);
+        const d = frame.querySelector('[data-date]').dataset.value || TODAY, all = frame.querySelector('[data-allday]').checked;
+        const s = frame.querySelector(`#${u}-s`).value, en = frame.querySelector(`#${u}-e`).value;
+        const dur = Math.max(30, toMin(en) - toMin(s));
+        A(d, 'ev', t, all ? '' : s, all ? 0 : dur, { ws: frame.querySelector(`#${u}-w`).value === 'Household' ? 'Household' : '' }); sortD();
+        GawiShell.close(frame); PX.toast(`Event added on ${md(d)}${S.g === 'on' && S.push.ev ? ' and sent to Google' : ''}`, frame);
+        S.sel = d; return refresh(frame);
+      }
+      if (q('[data-edit]')) { const [d, i] = frame._it; return eventDialog(frame, d, items(d)[i].t); }
+      if (q('[data-del]')) { const [d, i] = frame._it, x = items(d)[i]; D[d].splice(i, 1); GawiShell.close(frame); PX.toast(`Deleted "${x.t}"`, frame, { label: 'Undo', onClick: () => { D[d].push(x); sortD(); refresh(frame); } }); return refresh(frame); }
+      if (q('[data-xdone]')) { GawiShell.close(frame); GawiShell.float(frame, frame.querySelector('.cl-lbl') || frame, '+10 XP'); G.xp += 10; return PX.toast('Task completed', frame); }
+      if (q('[data-xpaid]')) { GawiShell.close(frame); return PX.toast('Mark paid: enter the amount you paid and the account', frame); }
+      if (q('[data-gconnect]')) return scopes(frame, false);
+      if (q('[data-gwhat]')) return scopes(frame, false);
+      if (q('[data-greauth]')) return scopes(frame, true);
+      if (q('[data-gok]')) { S.g = 'on'; GawiShell.close(frame); PX.toast('Connected. Gawi will create the Gawi calendar in Google', frame); frame._show2 && frame._show2('g-on'); return; }
+      if (q('[data-gsync]')) return PX.toast('Synced 14 events to the Gawi calendar', frame);
+      if (q('[data-gdisc]')) return GawiShell.dialog(frame, { title: 'Disconnect Google Calendar?', desc: "Gawi deletes its access token and stops sending events. Events already in Google stay there until you delete the Gawi calendar in Google.", body: '', footer: `<button class="btn" data-x="close">Keep connected</button><button class="btn primary" data-gdo style="background:var(--danger);border-color:var(--danger);color:#fff">Disconnect</button>` });
+      if (q('[data-gdo]')) { GawiShell.close(frame); PX.toast('Disconnected. Access token deleted', frame); return frame._show2 && frame._show2('g-off'); }
+    });
+    frame.addEventListener('change', e => {
+      const a = e.target.closest('[data-allday]'); if (a) { const t = frame.querySelector('[data-times]'); if (t) t.hidden = a.checked; return; }
+      const p = e.target.closest('[data-push]'); if (p) { S.push[p.dataset.push] = p.checked ? 1 : 0; PX.toast(`${p.checked ? 'Now pushing' : 'Stopped pushing'} ${{ ev: 'events', tk: 'task due dates', bl: 'bill due dates' }[p.dataset.push]}`, frame); }
+    });
+  }
+
+  const s1 = document.getElementById('cl'), s2 = document.getElementById('cle');
+  const f1 = s1.querySelector('.frame'), f2 = s2.querySelector('.frame');
+  wire(f1); wire(f2);
+  const vr1 = PX.viewRow(s1, [{ id: 'month', label: 'Month' }, { id: 'week', label: 'Week' }, { id: 'agenda', label: 'Agenda' }, { id: 'day', label: 'Day with no events' }, { id: 'loading', label: 'Loading' }], (id, frame) => render(id === 'day' ? 'day' : id, frame));
+  f1._show1 = vr1.show;
+  const vr2 = PX.viewRow(s2, [{ id: 'new', label: 'New event' }, { id: 'g-off', label: 'Google not connected' }, { id: 'g-on', label: 'Google connected' }, { id: 'g-err', label: 'Sync error' }], (id, frame) => render(id, frame));
+  f2._show2 = vr2.show;
+  if (PX.isPhone()) vr1.show('agenda');
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>

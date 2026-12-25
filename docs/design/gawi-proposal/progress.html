@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi Progress screen: level ring with XP, current and longest streak, a GitHub-style contribution graph of the whole year with rest days, how XP works, level-up moment, XP last 14 days, year goals summary with sizes and steps, badge grid with earned and locked badges and badge detail. No quests or challenges. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .pg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
+  body[data-device=phone] .pg-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .pg-col{display:grid;gap:16px;min-width:0}
+  body[data-device=phone] .pg-col{gap:12px}
+  .pg-stack{display:grid;gap:16px}
+  body[data-device=phone] .pg-stack{gap:12px}
+  /* header row: ring + stats */
+  .pg-hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;padding:18px 20px}
+  body[data-device=phone] .pg-hero{grid-template-columns:minmax(0,1fr);gap:16px;padding:16px}
+  .pg-ring{display:flex;align-items:center;gap:16px}
+  .pg-ring svg{width:104px;height:104px;flex:none}
+  .pg-ring .trk{stroke:var(--muted)}
+  .pg-ring .val{stroke:var(--xp);stroke-linecap:round}
+  .pg-ring text{fill:var(--fg);font-family:inherit}
+  .pg-ring .t b{display:block;font-size:18px;font-weight:600;letter-spacing:-.02em}
+  .pg-ring .t span{display:block;color:var(--mf);font-size:13px;margin-top:2px}
+  .pg-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  body[data-device=phone] .pg-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pg-stat{padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);display:grid;gap:3px;min-width:0}
+  .pg-stat small{font-size:12.5px;color:var(--mf);display:flex;align-items:center;gap:5px}
+  .pg-stat b{font-size:21px;font-weight:600;letter-spacing:-.03em;white-space:nowrap}
+  .pg-stat b span{font-size:13px;font-weight:400;color:var(--mf);letter-spacing:0;margin-left:3px}
+  body[data-device=phone] .pg-stat b{font-size:18px}
+  .pg2-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+  body[data-device=phone] .pg2-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .pg2-goal{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--border);text-decoration:none;color:inherit}
+  .pg2-goal:hover{background:var(--hover)}
+  .pg2-goal .t{flex:1;min-width:0}.pg2-goal .t b{display:block;font-weight:500;font-size:13.5px}.pg2-goal .t small{color:var(--mf);font-size:12.5px}
+  .pg2-goal .progress{margin-top:6px}
+  .pg2-badges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:6px 18px 18px}
+  body[data-device=phone] .pg2-badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pg2-b{border:1px solid var(--border);border-radius:var(--r);background:var(--card);padding:12px;text-align:left;display:grid;gap:6px;color:var(--fg)}
+  .pg2-b:hover{background:var(--hover)}
+  .pg2-b.locked{border-style:dashed;color:var(--mf)}
+  .pg2-b b{font-weight:500;font-size:13px}.pg2-b small{font-size:12px;color:var(--mf)}
+  /* contribution graph */
+  .pg-stack>*,.pg-grid>*,.pg-col>*{min-width:0}
+  .pg-cg .seg{flex:none;flex-wrap:nowrap}
+  .pg-cg{--cs:11px;--gp:3px;min-width:0;overflow:hidden}
+  body[data-device=phone] .pg-cg{--cs:10px}
+  .pg-scroll{overflow-x:auto;padding-bottom:6px;max-width:100%}
+  .pg-hm{display:grid;grid-template-columns:26px max-content;column-gap:6px;width:max-content}
+  .pg-mon,.pg-wk,.pg-cells{display:grid;gap:var(--gp)}
+  .pg-mon{grid-column:2;grid-template-columns:repeat(var(--cols),var(--cs));margin-bottom:5px;height:14px}
+  .pg-mon span{font-size:11.5px;color:var(--mf);white-space:nowrap;line-height:14px}
+  .pg-wk{grid-template-rows:repeat(7,var(--cs));font-size:10.5px;color:var(--mf)}
+  .pg-wk span{line-height:var(--cs);white-space:nowrap}
+  .pg-cells{grid-template-columns:repeat(var(--cols),var(--cs));grid-template-rows:repeat(7,var(--cs));grid-auto-flow:column}
+  .pg-c{display:block;width:var(--cs);height:var(--cs);border-radius:2px;border:0;padding:0;background:var(--muted)}
+  button.pg-c{cursor:pointer}
+  .pg-c.l1{background:color-mix(in srgb,var(--d-habit) 30%,var(--muted))}
+  .pg-c.l2{background:color-mix(in srgb,var(--d-habit) 55%,var(--muted))}
+  .pg-c.l3{background:color-mix(in srgb,var(--d-habit) 78%,var(--muted))}
+  .pg-c.l4{background:var(--d-habit)}
+  .pg-c.rest{background:transparent;box-shadow:inset 0 0 0 1.5px var(--fg-2)}
+  .pg-c.fut{background:var(--muted);opacity:.4}
+  .pg-c.out{background:transparent;visibility:hidden}
+  .pg-c.today{box-shadow:0 0 0 1.5px var(--bg),0 0 0 3px var(--fg)}
+  .pg-c.sel{outline:2px solid var(--fg);outline-offset:1px}
+  .pg-c:focus-visible{outline:2px solid var(--ring,var(--fg));outline-offset:1px}
+  .pg-leg{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12.5px;color:var(--mf)}
+  .pg-leg .pg-c{flex:none;width:11px;height:11px}
+  .pg-foot{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;margin-top:12px}
+  .pg-line{font-size:13px;margin-top:12px;min-height:20px}
+  .pg-cgh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  /* unlocks, history, companion */
+  .pg-unlock{display:flex;align-items:center;gap:12px;padding:11px 18px;border-top:1px solid var(--border)}
+  .pg-unlock .t{flex:1;min-width:0}
+  .pg-unlock .t b{display:block;font-weight:500;font-size:13.5px}
+  .pg-unlock .t small{color:var(--mf);font-size:12.5px}
+  .pg-tile{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--muted);color:var(--fg-2);flex:none}
+  .pg-tile.xp{color:var(--xp)}
+  .pg-tile.earned{color:var(--fg)}
+  .pg-hist{width:100%;max-width:640px;height:auto;display:block;margin:0 auto}
+  .pg-hist text{font-size:11px;fill:var(--mf);font-family:inherit}
+  .pg-hist .bar{fill:var(--xp)}
+  body[data-device=phone] .pg-hist text{font-size:15px}
+  .pg-sum{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:8px}
+  .pg-sum div{display:grid;gap:2px}
+  .pg-sum b{font-size:20px;font-weight:600;letter-spacing:-.03em}
+  .pg-sum small{color:var(--mf);font-size:12.5px}
+  .pg-comp{display:flex;align-items:center;gap:12px}
+  .pg-comp .t b{display:block;font-weight:500;font-size:13.5px}
+  .pg-comp .t small{color:var(--mf);font-size:12.5px}
+  /* year goals */
+  .pg-goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:13px 18px;border-top:1px solid var(--border)}
+  .pg-goal:first-child{border-top:0}
+  .pg-goal .t{min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .pg-goal .t b{font-weight:500;font-size:13.5px}
+  .pg-goal .st{font-size:12.5px;color:var(--mf);text-align:right;white-space:nowrap}
+  .pg-goal .progress{grid-column:1 / -1}
+  /* badges */
+  .pg-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:12px}
+  body[data-device=phone] .pg-badges{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .pg-badge{display:grid;gap:8px;align-content:start;text-align:left;padding:14px;border:1px solid var(--border);border-radius:var(--r);background:var(--card);color:var(--fg);font:inherit;cursor:pointer;min-width:0}
+  .pg-badge:hover{background:var(--hover)}
+  .pg-badge b{font-weight:500;font-size:13.5px}
+  .pg-badge small{color:var(--mf);font-size:12.5px;line-height:1.4}
+  .pg-badge.locked{border-style:dashed}
+  .pg-badge.locked .pg-tile{background:transparent;border:1px dashed var(--border);color:var(--mf)}
+</style>
+</head>
+<body data-page="progress" data-notype="1">
+
+<section class="px-intro">
+  <h2>Progress</h2>
+  <p>Your level, your streak and the whole year at a glance. XP is added automatically when you log things, finish tasks, meet your own daily goals and tick off steps of your year goals. Gawi never hands out quests or challenges, and XP is never bought.</p>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#pg1">Progress</a><a href="#pg2">Year goals and badges</a></nav>
+
+<section class="cmp" id="pg1">
+  <h3>Progress</h3>
+  <p class="lead">Things to try: hover or tap a day in the contribution graph, switch the year, open <b>How XP works</b>, then look at <b>Level up moment</b> and <b>New user</b>.</p>
+  <div class="viewrow"><span class="lbl" id="pg1-vl">View</span><div role="tablist" aria-labelledby="pg1-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The contribution graph is the centrepiece because a year of small green squares shows consistency better than any number. A rest day is an outlined square, never a gap, so a protected day reads as intentional.</li>
+      <li>One amber ring answers how far to the next level. Amber is reserved for XP everywhere in the app; green belongs to habits and activity.</li>
+      <li>Nothing is assigned. XP simply appears when you do things you chose to do, so there is no Claim button and no daily to-do list from Gawi.</li>
+      <li>Level up is the one place confetti runs at full size. It can be turned off in Settings, and reduced motion is respected.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Route <code>apps/web/app/w/[ws]/progress/page.tsx</code>. TanStack Query <code>GET /me/player</code> returns <code>level</code>, <code>xp</code>, <code>nextLevelXp</code>, <code>unlocks</code>, <code>xpHistory</code> (14 days) and streak numbers. XP is written only by the server (<code>xp_events</code> ledger).</li>
+      <li><code>GET /me/activity?year=2026</code> returns one row per day: <code>entries</code> (0 to n), <code>restDay</code> and a server-computed <code>level</code> (0 to 4, quartiles of the year). The graph is a CSS grid of 53 columns by 7 rows (<code>grid-auto-flow: column</code>), each day a <code>button</code> with an <code>aria-label</code>, inside an <code>overflow-x: auto</code> wrapper. Colours use <code>color-mix</code> on the habit token.</li>
+      <li>Ring is an SVG <code>circle</code> with <code>stroke-dasharray</code>. Bars are plain SVG or a shadcn <code>Chart</code>. Dialogs are shadcn <code>Dialog</code> (<code>Drawer</code> on phone); year switch is a shadcn <code>ToggleGroup</code>.</li>
+      <li>Level up arrives in the response of <code>POST /trackers/:id/entries</code> as <code>levelUp</code>; the client fires <code>canvas-confetti</code> unless celebrations are off or <code>prefers-reduced-motion</code> is set.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="pg2">
+  <h3>Year goals and badges</h3>
+  <p class="lead">Things to try: open a goal to jump to the Goals page, then open any badge to see how it is earned. Locked badges show how far along you are.</p>
+  <div class="viewrow"><span class="lbl" id="pg2-vl">View</span><div role="tablist" aria-labelledby="pg2-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Goals show only what matters: size, steps done and a bar. Bigger goals pay more XP, so a Big goal is worth the long road, but every step along the way counts too.</li>
+      <li>Locked badges stay visible with a dashed outline and say exactly how to earn them, so they work as optional goals you pick for yourself.</li>
+      <li>Dropping or pausing a goal is neutral. Nothing is taken away and nothing is shown as failed.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>GET /me/goals?year=2026</code> returns each goal with <code>size</code>, <code>stepsDone</code>, <code>stepsTotal</code> and <code>status</code>; the card links to <code>apps/web/app/w/[ws]/goals/page.tsx</code>. XP per step is +20; finishing pays +100 Small, +300 Medium or +750 Big, awarded by the server and taken back if a step is unticked.</li>
+      <li><code>GET /me/badges</code> returns the catalogue with <code>earnedAt</code> or <code>progress</code>/<code>target</code>. Grid of <code>button</code>s that open a shadcn <code>Dialog</code>; progress uses shadcn <code>Progress</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+const PG = {};
+{
+  const { L } = GawiShell;
+  PG.HIST = [40, 55, 30, 0, 65, 80, 45, 25, 60, 70, 35, 90, 50, 40]; // Dec 12 to Dec 25
+  PG.sk = (w, h = 12) => `<div class="sk" style="width:${w};height:${h}px"></div>`;
+  PG.ring = (xp, next, lv) => { const r = 44, c = 2 * Math.PI * r, f = Math.min(1, xp / next);
+    return `<svg viewBox="0 0 104 104" role="img" aria-label="Level ${lv}, ${xp} of ${next} XP"><circle class="trk" cx="52" cy="52" r="${r}" fill="none" stroke-width="8"/>
+      <circle class="val" cx="52" cy="52" r="${r}" fill="none" stroke-width="8" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 52 52)"/>
+      <text x="52" y="49" text-anchor="middle" font-size="11" style="fill:var(--mf)">Level</text><text x="52" y="73" text-anchor="middle" font-size="26" font-weight="600" class="num">${lv}</text></svg>`; };
+  PG.rewards = [['Teal accent', 'Changes buttons and highlights across the app. Switch it on in Settings.', 'palette'], ['One rest day', 'Keeps your streak alive if you miss a day.', 'shield']];
+  PG.howXp = frame => GawiShell.dialog(frame, { title: 'How XP works', desc: 'XP is a small thank-you for using Gawi. It is added automatically and never bought.',
+    body: `<div style="display:grid;gap:14px"><div style="max-height:min(380px,50vh);overflow:auto"><table class="tbl"><thead><tr><th>You do this</th><th class="r">XP</th></tr></thead><tbody>
+      ${[['Log water, a meal, sleep, an expense or any tracker entry', '+5'], ['Finish a task', '+10'], ['Write today\u2019s diary entry or save a mood', '+10'], ['Meet one of your own daily goals', '+20'], ['Keep a 7-day streak, then every 7 days', '+25'], ['Tick a step of a year goal', '+20 each'], ['Finish a Small year goal', '+100'], ['Finish a Medium year goal', '+300'], ['Finish a Big year goal', '+750']].map(([a, b]) => `<tr><td>${a}</td><td class="r num">${b}</td></tr>`).join('')}</tbody></table></div>
+      <div class="alert">${L('lock')}<div><b>XP is never for sale.</b> There are no boosts, packs or paid levels. Gawi never assigns you tasks. Money is only rewarded for logging it, never for spending or saving more.</div></div>
+      <span class="muted" style="font-size:12.5px">Missing a day costs nothing. XP and levels never go down. Unticking a goal step takes its 20 XP back.</span></div>`,
+    footer: `<button class="btn primary" data-x="close">Got it</button>` });
+  PG.levelUp = (frame, lv = 8) => { setTimeout(() => PX.celebrate(frame, { big: true }), 200);
+    GawiShell.dialog(frame, { title: `You reached level ${lv}`, desc: 'Nice consistency. Here is what is new.',
+      body: `<div style="display:grid;gap:12px"><div style="display:flex;align-items:center;gap:12px"><span class="badge xp solid">Level ${lv}</span><span class="muted" style="font-size:13px">Unlocked just now</span></div>
+        ${PG.rewards.map(([n, d, ic]) => `<div class="pg-unlock" style="padding:10px 0;border-top:0"><span class="pg-tile xp">${L(ic)}</span><div class="t"><b>${n}</b><small>${d}</small></div><span class="badge ok">${L('check', 'ic sm')}Unlocked</span></div>`).join('')}</div>`,
+      footer: `<a class="btn" href="settings.html">Open Settings</a><button class="btn primary" data-x="close">Continue</button>` }); };
+}
+{
+  const sec = document.getElementById('pg1');
+  const { L } = GawiShell, G = GawiShell.state;
+  const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let view = 'overview', YR = 2026, SEL = null;
+  const hash = n => { let x = Math.imul(n ^ 0x9e3779b9, 2654435761); x ^= x >>> 15; x = Math.imul(x, 2246822519); x ^= x >>> 13; return x >>> 0; };
+  const dayIdx = (y, m, d) => Math.round((new Date(y, m, d) - new Date(y, 0, 1)) / 864e5);
+  const lvl = n => n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  const P = id => id === 'new' ? { lv: 1, xp: 0, next: 100 } : id === 'levelup' ? { lv: 8, xp: 40, next: 600 } : { lv: G.level, xp: G.xp, next: G.next };
+
+  /* Deterministic year of activity. 2026 is tuned to 1,284 entries over 301 active days of 359 so far. */
+  const memo = {};
+  const build = (y, fresh) => memo[y + ':' + fresh] || (memo[y + ':' + fresh] = build0(y, fresh));
+  function build0(y, fresh) {
+    const total = (new Date(y, 11, 31) - new Date(y, 0, 1)) / 864e5 + 1, elapsed = y === 2026 ? 359 : total;
+    const n = Array(total).fill(0), rest = {};
+    if (fresh) return { total, elapsed, n, rest, entries: 0, active: 0 };
+    if (y === 2026) {
+      const i = (m, d) => dayIdx(2026, m, d), forced = [i(11, 13), i(8, 4), i(9, 6)], prot = new Set();
+      for (let k = i(11, 14); k <= i(11, 25); k++) prot.add(k);
+      for (let k = i(8, 5); k <= i(9, 5); k++) prot.add(k);
+      rest[i(11, 18)] = 1; rest[i(9, 20)] = 1;
+      const cand = []; for (let k = 0; k < elapsed; k++) if (!prot.has(k) && !rest[k] && !forced.includes(k)) cand.push(k);
+      cand.sort((a, b) => hash(a * 7 + 3) - hash(b * 7 + 3));
+      const miss = new Set([...forced, ...cand.slice(0, 53)]);
+      for (let k = 0; k < elapsed; k++) if (!miss.has(k) && !rest[k]) n[k] = 1 + hash(k * 5 + 1) % 7;
+      let sum = n.reduce((a, b) => a + b, 0), k = 0;
+      while (sum !== 1284 && k < 4000) { const j = (k * 37 + 11) % elapsed; k++; if (!n[j]) continue; if (sum < 1284 && n[j] < 9) { n[j]++; sum++; } else if (sum > 1284 && n[j] > 1) { n[j]--; sum--; } }
+    } else {
+      rest[100] = 1; rest[212] = 1;
+      for (let k = 0; k < total; k++) if (!rest[k] && hash(k * 3 + 99) % 100 < 66) n[k] = 1 + hash(k * 5 + 2) % 6;
+    }
+    return { total, elapsed, n, rest, entries: n.reduce((a, b) => a + b, 0), active: n.filter(Boolean).length };
+  }
+  const dlabel = (y, k) => { const d = new Date(y, 0, 1 + k); return `${MON[d.getMonth()]} ${d.getDate()}`; };
+  const dtext = (y, k, D) => `${dlabel(y, k)} \u00b7 ${D.rest[k] ? 'No entries logged \u00b7 rest day used' : D.n[k] ? `${D.n[k]} ${D.n[k] === 1 ? 'entry' : 'entries'} logged` : 'No entries logged'}`;
+
+  function graph(id) {
+    const fresh = id === 'new', D = build(YR, fresh), off = (new Date(YR, 0, 1).getDay() + 6) % 7, cols = Math.ceil((off + D.total) / 7), today = YR === 2026 ? 358 : -1;
+    const months = MON.map((m, mi) => `<span style="grid-column:${Math.floor((off + dayIdx(YR, mi, 1)) / 7) + 1}">${m}</span>`).join('');
+    let cells = '';
+    for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
+      const k = c * 7 + r - off;
+      if (k < 0 || k >= D.total) { cells += `<span class="pg-c out" aria-hidden="true"></span>`; continue; }
+      if (k >= D.elapsed) { cells += `<span class="pg-c fut" aria-hidden="true"></span>`; continue; }
+      const cls = D.rest[k] ? 'rest' : 'l' + lvl(D.n[k]);
+      cells += `<button class="pg-c ${cls}${k === today ? ' today' : ''}" data-d="${k}" aria-label="${dtext(YR, k, D)}${k === today ? ' (today)' : ''}"></button>`;
+    }
+    const days = ['Mon', '', 'Wed', '', 'Fri', '', ''].map(s => `<span>${s}</span>`).join('');
+    const line = fresh ? 'Nothing logged yet. Your first entry turns today green.' : YR === 2026 ? `Today \u00b7 ${dtext(2026, 358, D).replace('Dec 25 \u00b7 ', '')}` : 'Hover or tap a day to see what you logged.';
+    return `<div class="card pg-cg" data-year="${YR}" data-fresh="${fresh ? 1 : 0}"><div class="card-h"><div><h3>Activity in ${YR}</h3><p>Every day you logged something, one square each</p></div>
+      <div class="seg" role="group" aria-label="Year"><button data-yr="2026" aria-pressed="${YR === 2026}">2026</button><button data-yr="2025" aria-pressed="${YR === 2025}">2025</button></div></div>
+      <div class="card-b"><div class="pg-scroll" tabindex="0" role="group" aria-label="Contribution graph for ${YR}, scrolls sideways"><div class="pg-hm" style="--cols:${cols}"><div class="pg-mon" aria-hidden="true">${months}</div><div class="pg-wk" aria-hidden="true">${days}</div><div class="pg-cells">${cells}</div></div></div>
+      <div class="pg-line" aria-live="polite" data-line="${line.replace(/"/g, '&quot;')}">${line}</div>
+      <div class="pg-foot"><div class="num" style="font-size:13px"><b style="font-weight:600">${PX.num(D.entries)}</b> entries in ${YR} <span class="muted">\u00b7 active ${D.active} of ${D.elapsed} days</span></div>
+        <div class="pg-leg" aria-label="Legend"><span class="pg-c rest" title="Rest day"></span><span style="margin-right:10px">Rest day</span><span>Less</span>${[0, 1, 2, 3, 4].map(l => `<span class="pg-c l${l}"></span>`).join('')}<span>More</span></div></div></div></div>`;
+  }
+  function hero(p, id) {
+    const nu = id === 'new', up = id === 'levelup';
+    const st = nu ? [['0', 'days', 'Current streak'], ['0', 'days', 'Longest streak'], ['0', 'XP', 'XP this year'], ['0', 'of 3', 'Rest days left']]
+      : [[12, 'days', 'Current streak'], [31, 'days', 'Longest streak'], [up ? '3,860' : '3,840', 'XP', 'XP this year'], [up ? 2 : 1, 'of 3', 'Rest days left']];
+    return `<div class="card pg-hero"><div class="pg-ring">${PG.ring(p.xp, p.next, p.lv)}<div class="t"><b class="num">${p.xp} / ${p.next} XP</b><span>${nu ? 'Your first XP comes from logging anything' : `${p.next - p.xp} XP to level ${p.lv + 1}`}</span><button class="btn sm" data-how style="margin-top:10px">How XP works</button></div></div>
+      <div class="pg-stats">${st.map(([v, u, l], i) => `<div class="pg-stat"><small>${i === 0 ? L('flame', 'ic sm') : i === 3 ? L('shield', 'ic sm') : ''}${l}</small><b class="num" ${i === 0 && !nu ? 'style="color:var(--streak)"' : ''}>${v}<span>${u}</span></b></div>`).join('')}</div></div>`;
+  }
+  function hist(h) {
+    const W = 560, H = 150, x0 = 30, top = 10, bot = 24, ph = H - top - bot, max = 100, bw = 28, gap = (W - x0 - 4 - bw * 14) / 13, y = k => top + ph * (1 - k / max);
+    const grid = [0, 50, 100].map(k => `<line x1="${x0}" x2="${W - 4}" y1="${y(k)}" y2="${y(k)}" stroke="var(--border)"/><text x="${x0 - 8}" y="${y(k) + 4}" text-anchor="end" class="num">${k}</text>`).join('');
+    const bars = h.map((k, i) => { const x = x0 + i * (bw + gap), d = 12 + i;
+      return `<g><title>Dec ${d}: ${k} XP</title><rect class="bar" x="${x}" y="${y(k)}" width="${bw}" height="${Math.max(2, y(0) - y(k))}" rx="3" opacity="${k ? 1 : .25}"/><text x="${x + bw / 2}" y="${H - 7}" text-anchor="middle" ${i === 13 ? 'style="fill:var(--fg);font-weight:600"' : ''}>${d}</text></g>`; }).join('');
+    return `<svg class="pg-hist" viewBox="0 0 ${W} ${H}" role="img" aria-label="XP earned each day, Dec 12 to Dec 25">${grid}${bars}</svg>`;
+  }
+  function history(id) {
+    if (id === 'new') return `<div class="card"><div class="card-h"><div><h3>XP, last 14 days</h3><p>Nothing earned yet</p></div></div><div class="empty"><div class="ei">${L('chart-column')}</div><b>Your first XP is one tap away</b>
+      <span>Log a glass of water, a meal or a task. Each earns a few XP.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px"><a class="btn primary" href="trackers.html">Log water</a><a class="btn" href="food.html">Log a meal</a><a class="btn" href="tasks.html">Finish a task</a></div></div></div>`;
+    const total = PG.HIST.reduce((a, b) => a + b, 0), best = Math.max(...PG.HIST);
+    return `<div class="card"><div class="card-h"><div><h3>XP, last 14 days</h3><p>December 12 to 25</p></div></div>
+      <div class="card-b"><div class="pg-sum"><div><b class="num">${total}</b><small>XP earned</small></div><div><b class="num">${Math.round(total / 14)}</b><small>XP a day on average</small></div><div><b class="num">${best}</b><small>Best day</small></div></div>${hist(PG.HIST)}</div></div>`;
+  }
+  function unlocks(p, id) {
+    const items = id === 'new' ? [['Weekly summary', 'A short recap of your week, every Monday.', 'calendar-days'], ['A second accent colour', 'Pick it in Settings.', 'palette']] : PG.rewards, got = id === 'levelup';
+    return `<div class="card"><div class="card-h"><div><h3>${got ? `Unlocked at level ${p.lv}` : `Level ${p.lv + 1} unlocks`}</h3><p>${got ? 'Yours now' : `${p.next - p.xp} XP away`}</p></div></div>
+      <div style="padding-top:6px">${items.map(([n, d, ic]) => `<div class="pg-unlock"><span class="pg-tile ${got ? 'xp' : ''}">${L(got ? 'check' : ic)}</span><div class="t"><b>${n}</b><small>${d}</small></div>${got ? `<span class="badge ok">Unlocked</span>` : `<span class="badge">${L('lock', 'ic sm')}Locked</span>`}</div>`).join('')}</div></div>`;
+  }
+  const comp = () => `<div class="card"><div class="card-b pg-comp"><span class="pg-tile">${L('egg')}</span><div class="t"><b>Companion arrives in a later update</b><small>Earned through play, never bought. Nothing to set up now.</small></div></div></div>`;
+  function loading() {
+    return `<div class="ph"><div style="display:grid;gap:8px;width:200px">${PG.sk('60%', 22)}${PG.sk('80%')}</div></div><div class="pg-stack"><div class="card" style="padding:18px;display:flex;gap:20px;align-items:center"><div class="sk" style="width:104px;height:104px;border-radius:50%"></div><div style="flex:1;display:grid;gap:10px">${PG.sk('60%', 18)}${PG.sk('40%')}</div></div>
+      <div class="card" style="padding:16px;display:grid;gap:12px">${PG.sk('30%')}${PG.sk('100%', 110)}${PG.sk('45%')}</div></div>`;
+  }
+  function render(id, frame) {
+    view = id; const p = P(id), nu = id === 'new';
+    const body = id === 'loading' ? loading() : `<div class="ph"><div><h1>Progress</h1><p>${nu ? 'Level 1, just getting started' : `Level ${p.lv} \u00b7 ${G.streak}-day streak`}</p></div></div>
+      <div class="pg-stack">${hero(p, id)}${graph(id)}<div class="pg-grid"><div class="pg-col">${unlocks(p, id)}${comp()}</div><div class="pg-col">${history(id)}</div></div></div>`;
+    frame.innerHTML = GawiShell.html({ active: 'progress', crumb: 'Progress', body });
+    GawiShell.bind(frame, { rerender: () => render(view, frame) });
+    const sc = frame.querySelector('.pg-scroll'); if (sc) { sc.scrollLeft = sc.scrollWidth; requestAnimationFrame(() => { sc.scrollLeft = sc.scrollWidth; }); setTimeout(() => { sc.scrollLeft = sc.scrollWidth; }, 120); }
+    if (id === 'levelup') PG.levelUp(frame);
+  }
+  PX.viewRow(sec, [{ id: 'overview', label: 'Overview' }, { id: 'levelup', label: 'Level up moment' }, { id: 'new', label: 'New user' }, { id: 'loading', label: 'Loading' }], render);
+  const frame = sec.querySelector('.frame');
+  const show = b => { const cg = b.closest('.pg-cg'), D = build(+cg.dataset.year, cg.dataset.fresh === '1'); cg.querySelector('.pg-line').textContent = dtext(+cg.dataset.year, +b.dataset.d, D); };
+  const reset = cg => { const l = cg.querySelector('.pg-line'), s = cg.querySelector('.pg-c.sel'); if (s) show(s); else l.textContent = l.dataset.line; };
+  frame.addEventListener('click', e => {
+    const y = e.target.closest('[data-yr]'), d = e.target.closest('[data-d]');
+    if (e.target.closest('[data-how]')) PG.howXp(frame);
+    else if (y) { YR = +y.dataset.yr; render(view, frame); }
+    else if (d) { d.closest('.pg-cg').querySelectorAll('.pg-c.sel').forEach(x => x.classList.remove('sel')); d.classList.add('sel'); show(d); }
+  });
+  frame.addEventListener('mouseover', e => { const d = e.target.closest('[data-d]'); if (d) show(d); });
+  frame.addEventListener('focusin', e => { const d = e.target.closest('[data-d]'); if (d) show(d); });
+  frame.addEventListener('mouseout', e => { const cg = e.target.closest('.pg-cg'); if (cg && !(e.relatedTarget && cg.contains(e.relatedTarget))) reset(cg); else if (cg && e.relatedTarget && !e.relatedTarget.closest('[data-d]')) reset(cg); });
+}
+{
+  const sec = document.getElementById('pg2');
+  const { L, bar } = GawiShell;
+  const GOALS = [['Reach 85 kg', 'Big', 750, 3, 4, 'Next: 85 kg · now 90.0 kg'], ['Save ₱100,000 emergency fund', 'Big', 750, 3, 5, 'Next: ₱80,000 · now ₱64,300'], ['Learn React', 'Medium', 300, 2, 4, 'Next: deploy to Vercel'], ['Read 24 books', 'Medium', 300, 24, 24, 'Done Nov 30'], ['Run a 5K', 'Small', 100, 4, 4, 'Done Apr 12']];
+  const BADGES = [['30-day logger', 'Logged something 30 days in a row.', 'Mar 14', 1], ['First 10 kg down', 'Weight 10 kg below your first entry.', 'Jun 2', 1], ['No soda 30', 'Kept "No soda" for 30 days.', 'Apr 2', 1], ['Budget keeper', 'Stayed within every budget for a month.', 'Sep 30', 1], ['Reader', 'Finished a year goal about books.', 'Nov 30', 1], ['Debt-free: phone loan', 'Paid off a loan in Money.', 'Aug 15', 1], ['Early riser', 'In bed by 11:30 PM for 14 nights.', 'Oct 3', 1], ['Big goal done', 'Finish a Big year goal.', '', 0, 75], ['100-day streak', 'Log something 100 days in a row.', '', 0, 12], ['Year in review', 'Use Gawi through a whole year.', '', 0, 98]];
+  let view = 'overview';
+  function goals(nu) {
+    if (nu) return `<div class="card"><div class="card-h"><div><h3>2026 goals</h3><p>None yet</p></div></div><div class="empty"><span class="ei">${L('flag')}</span><b>Set your first year goal</b><span>Break it into steps. Bigger goals earn more XP.</span><a class="btn primary sm" href="goals.html">${L('plus', 'ic sm')}New goal</a></div></div>`;
+    const done = GOALS.filter(g => g[3] >= g[4]).length;
+    return `<div class="card"><div class="card-h"><div><h3>2026 goals</h3><p>${done} of ${GOALS.length} done · 1,940 XP from goals</p></div><a class="btn ghost sm" href="goals.html">All goals</a></div>
+      <div style="padding-top:6px">${GOALS.map(([t, sz, xp, a, b, note]) => { const d = a >= b; return `<a class="pg2-goal" href="goals.html"><span class="pg-tile ${d ? 'earned' : ''}">${L(d ? 'circle-check' : 'flag')}</span><div class="t"><b>${t}</b><small>${a} of ${b} steps · ${note}</small>${bar(a / b * 100, d ? 'var(--ok)' : 'var(--fg-2)')}</div><span class="badge" title="+${xp} XP when done">${sz}</span></a>`; }).join('')}</div>
+      <p class="muted" style="font-size:12.5px;margin:0;padding:10px 18px 14px;border-top:1px solid var(--border)">Each step +20 XP. Finishing pays Small +100, Medium +300, Big +750.</p></div>`;
+  }
+  function badges(nu) {
+    const list = nu ? BADGES.map(b => [b[0], b[1], '', 0, 0]) : BADGES, n = list.filter(b => b[3]).length;
+    return `<div class="card"><div class="card-h"><div><h3>Badges</h3><p>${n} of ${list.length} earned</p></div></div>
+      <div class="pg2-badges">${list.map(([t, d, when, got, pr], i) => `<button class="pg2-b ${got ? '' : 'locked'}" data-badge="${i}"><span class="pg-tile ${got ? 'xp' : ''}">${L(got ? 'medal' : 'lock')}</span><b>${t}</b><small>${got ? `Earned ${when}` : pr ? `${pr}% there` : 'Not started'}</small></button>`).join('')}</div></div>`;
+  }
+  function detail(frame, i, nu) {
+    const [t, d, when, got, pr] = BADGES[i], g = got && !nu;
+    GawiShell.dialog(frame, { title: t, desc: g ? `Earned ${when}, 2026` : 'Locked',
+      body: `<div style="display:grid;gap:12px"><div style="display:flex;gap:12px;align-items:center"><span class="pg-tile ${g ? 'xp' : ''}" style="width:44px;height:44px">${L(g ? 'medal' : 'lock', 'ic lg')}</span><p style="margin:0">${d}</p></div>${g ? '' : `<div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span>How far along</span><span class="num muted">${nu ? 0 : pr || 0}%</span></div>${bar(nu ? 0 : pr || 0, 'var(--xp)')}</div>`}<span class="muted" style="font-size:12.5px">Badges are optional. They never expire and are never taken away.</span></div>`,
+      footer: `<button class="btn primary" data-x="close">Close</button>` });
+  }
+  function render(id, frame) {
+    view = id; const nu = id === 'new';
+    const body = `<div class="ph"><div><h1>Goals and badges</h1><p>Goals you set yourself, and badges you earn along the way</p></div></div><div class="pg2-grid">${goals(nu)}${badges(nu)}</div>`;
+    frame.innerHTML = GawiShell.html({ active: 'progress', crumb: 'Progress', body });
+    GawiShell.bind(frame, { rerender: () => render(view, frame) });
+    if (id === 'detail') setTimeout(() => detail(frame, 7, false), 50);
+  }
+  PX.viewRow(sec, [{ id: 'overview', label: 'Overview' }, { id: 'detail', label: 'Badge detail' }, { id: 'new', label: 'New user' }], render);
+  const frame = sec.querySelector('.frame');
+  frame.addEventListener('click', e => { const b = e.target.closest('[data-badge]'); if (b) detail(frame, +b.dataset.badge, view === 'new'); });
+}
+
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>
