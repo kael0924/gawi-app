@@ -1,4 +1,6 @@
+import { eq, schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
+import { outbox } from "../src/lib/mailer.ts";
 import { requireWorkspace } from "../src/middleware/auth.ts";
 import { setupApp, signUp } from "./helpers.ts";
 
@@ -17,6 +19,8 @@ const post = (path: string, headers: Record<string, string>, body: unknown) =>
     headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+const markVerified = (email: string) =>
+  db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.email, email));
 const personalOf = async (headers: Record<string, string>) =>
   ((await (await app.request("/api/me", { headers })).json()) as Me).workspaces.find((w) => w.kind === "personal")!.id;
 
@@ -42,6 +46,7 @@ describe("personal workspace privacy", () => {
 
   it("can still invite into a shared workspace", async () => {
     const a = await signUp(app, "owner3@example.com");
+    await markVerified("owner3@example.com");
     const created = await post("/organization/create", a.headers, { name: "Household", slug: "household-owner3" });
     expect(created.status).toBe(200);
     const org = (await created.json()) as { id: string; kind: string };
@@ -53,11 +58,34 @@ describe("personal workspace privacy", () => {
     });
     expect(res.status).toBe(200);
   });
+
+  it("an unverified account cannot send invites, and invite emails carry no names the inviter typed", async () => {
+    const a = await signUp(app, "owner4@example.com", "Click http://phish.example");
+    const org = (await (
+      await post("/organization/create", a.headers, { name: "Prize http://phish.example", slug: "prize-owner4" })
+    ).json()) as { id: string };
+    const invite = () =>
+      post("/organization/invite-member", a.headers, {
+        email: "target4@example.com",
+        role: "member",
+        organizationId: org.id,
+      });
+    const refused = await invite();
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { message?: string }).message).toMatch(/verify your email/i);
+    expect(outbox.some((m) => m.to === "target4@example.com")).toBe(false);
+
+    await markVerified("owner4@example.com");
+    expect((await invite()).status).toBe(200);
+    const mail = [...outbox].reverse().find((m) => m.to === "target4@example.com")!;
+    expect(`${mail.subject} ${mail.text}`).not.toMatch(/phish|Prize|Click/);
+  });
 });
 
 describe("invitations", () => {
   it("an unverified account cannot accept an invitation sent to its address", async () => {
     const owner = await signUp(app, "inviter@example.com");
+    await markVerified("inviter@example.com");
     const org = (await (
       await post("/organization/create", owner.headers, { name: "Team", slug: "team-inviter" })
     ).json()) as {

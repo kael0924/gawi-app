@@ -12,7 +12,11 @@ const auth = (u: U, path: string, body: unknown) => req(app, "POST", `/api/auth$
 const authGet = (u: U, path: string) => req(app, "GET", `/api/auth${path}`, u.headers);
 const lastMailTo = (email: string) => [...outbox].reverse().find((m) => m.to === email);
 
+// Only verified accounts can send invites; mark the owner as verified the way the email link would.
+const markVerified = (u: U) => db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, u.userId));
+
 async function create(owner: U, name = "Home") {
+  await markVerified(owner);
   const r = await auth(owner, "/organization/create", {
     name,
     slug: `home-${uniq()}`,

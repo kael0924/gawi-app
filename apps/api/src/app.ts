@@ -7,6 +7,7 @@ import { type Auth, CLIENT_IP_HEADER } from "./auth.ts";
 import { sessionMiddleware } from "./middleware/auth.ts";
 import {
   clientIp,
+  inviteLimit,
   limitBody,
   logError,
   passwordEndpointLimit,
@@ -40,6 +41,7 @@ import type { AppEnv } from "./types.ts";
 export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
   const push = deps.push === undefined ? webPushSender() : deps.push;
   const pwLimit = passwordEndpointLimit(deps.auth);
+  const invLimit = inviteLimit(deps.auth);
   const app = new Hono<AppEnv>()
     .use(secureHeaders())
     .use(async (c, next) => {
@@ -54,6 +56,7 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .use("/api/auth/sign-in/email", signInPerIp)
     .use("/api/auth/sign-in/email", signInPerAccountAndIp)
     .use("/api/auth/sign-in/email", signInPerAccount)
+    .use("/api/auth/organization/invite-member", invLimit)
     .use("/api/auth/change-password", pwLimit)
     .use("/api/auth/two-factor/enable", pwLimit)
     .use("/api/auth/two-factor/disable", pwLimit)

@@ -30,7 +30,11 @@ class SharedStore<E extends Env> implements Store<E> {
     this.shared.init?.(options);
   }
   private fallback(e: unknown) {
-    if (!this.warned) console.error(`[rate-limit] Redis unavailable, counting in memory: ${String(e)}`);
+    // Only the error's kind: Upstash messages can quote the command, and with it the limiter key.
+    if (!this.warned)
+      console.error(
+        `[rate-limit] Redis unavailable, counting in memory (${e instanceof Error ? e.name : "unknown error"})`,
+      );
     this.warned = true;
   }
   async increment(key: string) {

@@ -25,6 +25,7 @@ Resend for email. Google sign-in and Google Calendar push are not built yet, so 
 | Vercel | Project `gawi` in team "Kael's projects" (personal account, not the ai-officer team) | Created, empty, not connected to GitHub. Framework Next.js, root `apps/web`, functions in `sin1` |
 | Vercel | Domain `gawi.forgeplayground.com` on the project | Verified. HTTPS certificate is issued once something is deployed |
 | GoDaddy | `CNAME gawi → c1cde5996f94fee2.vercel-dns-017.com` | Live |
+| Neon | Project `gawi-db` via the Vercel integration, Free plan, AWS Singapore (`ap-southeast-1`), no Neon Auth | Created; `DATABASE_URL` and the other Postgres vars set on the Vercel project for all environments; 18 migrations applied, no data |
 | Resend | Domain `gawi.forgeplayground.com`, set up with Resend's GoDaddy auto-configure | Verified. DKIM at `resend._domainkey.gawi`; `send.gawi` points at Resend for bounces and SPF |
 
 Resend settings for the domain: click tracking and open tracking **off** (click tracking rewrites the reset and verify links).
@@ -42,6 +43,8 @@ Resend settings for the domain: click tracking and open tracking **off** (click 
 | Reminders ticked inside the server process | `apps/web/vercel.json` schedule (above); `REMINDERS_TICK=off` |
 | Migrations folder and a CJS-only `rrule` import broke the Vercel bundle | `runMigrations` moved to `@gawi/db/migrate`; namespace import for `rrule` |
 | Client IP for rate limits | `TRUSTED_IP_HEADER=x-real-ip` (Vercel overwrites it) |
+| Invites could email any address with text the inviter typed (phishing through Gawi's domain) | Only verified accounts can invite; invite emails carry no user-typed names; 20 invites an hour per account and per address. Verification emails: 3 per 5 minutes |
+| Rate-limit keys held plain email addresses (stored in Redis) | Keyed hash of the address; Redis errors log only the error kind |
 
 Checked before commit: API typecheck and 140 tests, web typecheck, Biome, the 20 Playwright specs in split mode, a
 password-reset run through the browser (email, link, new password works, old one refused, reused link refused), and
@@ -57,8 +60,7 @@ password-reset run through the browser (email, link, new password works, old one
 
 ## Remaining steps (each cloud step waits for a go-ahead)
 
-1. **Neon**: project in AWS Singapore, Free plan; pooled connection string; run migrations from this machine
-   (`DATABASE_URL=<neon> pnpm --filter @gawi/db migrate`), never in the build. No demo seed in production.
+1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build.
 2. **Upstash Redis**: database in Singapore, Free plan; REST URL and token.
 3. **Env vars** in the Vercel project (table below). Secrets are generated on this machine or pasted by you into
    Vercel directly; none go in the repo or the chat.

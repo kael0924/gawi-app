@@ -158,7 +158,7 @@ export function ProfileView() {
             </div>
             <p className="text-muted-foreground text-xs">
               You sign in with this email.
-              {!user.emailVerified && " Verify it to join shared workspaces you're invited to."}
+              {!user.emailVerified && " Verify it to invite people or join shared workspaces."}
             </p>
             {!user.emailVerified && (
               <div>

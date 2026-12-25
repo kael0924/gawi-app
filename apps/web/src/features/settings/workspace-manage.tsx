@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VerifyEmailButton } from "@/features/workspaces/invite-view";
 import { useMe } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -109,10 +110,19 @@ function Invite({ ws, myRole }: { ws: string; myRole: Role }) {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<{ id: string; email: string } | null>(null);
   const options: Role[] = myRole === "owner" ? ["admin", "member", "viewer"] : ["member", "viewer", "admin"];
+  const me = useMe().data;
+  if (me && !me.user.emailVerified)
+    return (
+      <Section title="Invite someone" description="Invites are sent by email, so verify your own email first.">
+        <div className="px-5 py-4">
+          <VerifyEmailButton email={me.user.email} callbackURL={`/settings/workspaces/${ws}`} />
+        </div>
+      </Section>
+    );
   return (
     <Section
       title="Invite someone"
-      description="They sign in with that email to join. Email isn't set up yet, so send them the link yourself."
+      description="We email them a link, and they sign in with that address to join. You can also copy the link and send it yourself."
     >
       <form
         className="flex flex-wrap items-end gap-2 px-5 py-4"
@@ -158,7 +168,7 @@ function Invite({ ws, myRole }: { ws: string; myRole: Role }) {
       {sent && (
         <div className="grid gap-2 border-t bg-muted/40 px-5 py-3">
           <p className="text-sm">
-            Invitation for <span className="font-medium">{sent.email}</span> is ready. Send them this link:
+            Invitation emailed to <span className="font-medium">{sent.email}</span>. The link, if they can't find it:
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-md border bg-background px-2 py-1.5 font-mono text-xs">

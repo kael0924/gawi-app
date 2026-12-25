@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
@@ -62,6 +63,14 @@ export const requireJsonSignIn = createMiddleware(async (c, next) => {
 const signInEnabled = () =>
   process.env.NODE_ENV === "production" || process.env.RATE_LIMIT === "1" || process.env.RATE_LIMIT_TEST === "1";
 
+/** Limiter keys never hold an address in plain text (they live in Redis in production): a keyed hash instead. */
+function emailKey(email: string) {
+  return createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "gawi-rate-limit")
+    .update(email)
+    .digest("base64url")
+    .slice(0, 22);
+}
+
 /** Account email from a JSON sign-in body (requireJsonSignIn runs first, so the body is always JSON). */
 async function signInEmail(c: Context) {
   const body = (await c.req.raw
@@ -108,7 +117,7 @@ export const signInPerAccountAndIp = rateLimiter({
   standardHeaders: "draft-7",
   skipSuccessfulRequests: true,
   skip: () => !signInEnabled(),
-  keyGenerator: async (c) => `signin:${await signInEmail(c)}:${clientIp(c)}`,
+  keyGenerator: async (c) => `signin:${emailKey(await signInEmail(c))}:${clientIp(c)}`,
   message: signInMessage,
 });
 export const signInPerAccount = rateLimiter({
@@ -118,7 +127,7 @@ export const signInPerAccount = rateLimiter({
   standardHeaders: "draft-7",
   skipSuccessfulRequests: true,
   skip: () => !signInEnabled(),
-  keyGenerator: async (c) => `signin:${await signInEmail(c)}`,
+  keyGenerator: async (c) => `signin:${emailKey(await signInEmail(c))}`,
   message: signInMessage,
 });
 
@@ -210,3 +219,21 @@ export const passwordCheckLimit = rateLimiter<AppEnv>({
   skip: () => !enabled(),
   message: tooMany,
 });
+
+/**
+ * Workspace invites send email to any address: cap them per account on top of Better Auth's per-address rule.
+ * Same session lookup as passwordEndpointLimit, since /api/auth runs before the session middleware.
+ */
+export const inviteLimit = (auth: Pick<Auth, "api">) =>
+  rateLimiter<AppEnv>({
+    store: limitStore<AppEnv>("invite"),
+    windowMs: 60 * 60_000,
+    limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 20),
+    standardHeaders: "draft-7",
+    keyGenerator: async (c) => {
+      const s = await auth.api.getSession({ headers: c.req.raw.headers }).catch(() => null);
+      return s ? `inv:u:${s.user.id}` : `inv:ip:${clientIp(c).slice(0, 64)}`;
+    },
+    skip: () => !enabled(),
+    message: tooMany,
+  });

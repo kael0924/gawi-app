@@ -74,6 +74,9 @@ export function createAuth(db: Db) {
         "/sign-in/email": { window: 60, max: 5 },
         "/sign-up/email": { window: 60, max: 3 },
         "/request-password-reset": { window: 300, max: 3 },
+        // These send email to an address the caller chooses.
+        "/send-verification-email": { window: 300, max: 3 },
+        "/organization/invite-member": { window: 3600, max: 20 },
         "/forget-password": { window: 300, max: 3 },
         "/reset-password": { window: 300, max: 5 },
         "/change-password": { window: 300, max: 5 },
@@ -170,12 +173,14 @@ export function createAuth(db: Db) {
         requireEmailVerificationOnInvitation: true,
         invitationExpiresIn: 7 * 24 * 60 * 60,
         // Email is stubbed: owners can also copy the link from the workspace's settings page.
-        sendInvitationEmail: async ({ id, email, organization, inviter }) => {
+        sendInvitationEmail: async ({ id, email }) => {
+          // Names are typed by the inviter, so they stay out of the email (it goes out from Gawi's domain to an
+          // address the inviter chose): the invite page shows who invited you, after you sign in.
           await sendMail({
             kind: "invite",
             to: email,
-            subject: `${inviter.user.name} invited you to ${organization.name} on Gawi`,
-            text: `Open this link to join ${organization.name}: ${inviteLink(id)}`,
+            subject: "You're invited to a shared workspace on Gawi",
+            text: `Someone invited you to a shared workspace on Gawi. Open this link to see the invite: ${inviteLink(id)}\n\nIf you weren't expecting this, you can ignore this email.`,
             link: inviteLink(id),
           });
         },
@@ -189,11 +194,15 @@ export function createAuth(db: Db) {
             if ("name" in organization) data.name = cleanWorkspaceName(organization.name);
             return { data };
           },
-          beforeCreateInvitation: async ({ organization }) =>
+          beforeCreateInvitation: async ({ organization, inviter }) => {
             keepPersonalPrivate(
               organization,
               "Your personal workspace is private. Create a shared workspace to invite people.",
-            ),
+            );
+            // Invites send email to any address: only accounts that proved their own address can send them.
+            if (!inviter.emailVerified)
+              throw new APIError("FORBIDDEN", { message: "Verify your email before inviting people." });
+          },
           beforeAcceptInvitation: async ({ organization, user }) => {
             keepPersonalPrivate(organization, "This workspace is private.");
             // Otherwise anyone could sign up with the invitee's address and take their seat.

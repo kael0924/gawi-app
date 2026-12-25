@@ -70,9 +70,16 @@ test("workspaces", async () => {
   });
   await step("invite", async () => {
     const p = A.p;
+    // Invites go out by email, so the inviter verifies their own address first.
+    await vis(p.getByText("verify your own email first")).waitFor({ timeout: 10000 });
+    ok("unverified owner asked to verify before inviting", (await p.locator("#inv-email").count()) === 0);
+    await vis(p.getByRole("button", { name: "Send verification link" })).click();
+    await p.waitForTimeout(800);
+    await p.goto(await mailLink(aEmail));
+    await p.waitForURL(`**/settings/workspaces/${wsId}`, { timeout: 20000 });
     await p.fill("#inv-email", bEmail);
     await vis(p.getByRole("button", { name: "Invite", exact: true })).click();
-    await vis(p.getByText("is ready. Send them this link")).waitFor({ timeout: 10000 });
+    await vis(p.getByText("Invitation emailed to")).waitFor({ timeout: 10000 });
     link = (await vis(p.locator("code")).first().innerText()).trim();
     ok(`invite link (${link.replace(B, "")})`, link.startsWith(`${B}/invite/`));
     ok("emailed link matches", (await mailLink(bEmail)) === link);
