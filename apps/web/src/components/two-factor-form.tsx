@@ -27,9 +27,14 @@ export function TwoFactorForm() {
       : await authClient.twoFactor.verifyTotp({ code });
     setPending(false);
     if (error) {
-      // The sign-in attempt expired or used up its tries: start again from the password.
-      if (error.status === 401 && /cookie|session/i.test(error.message ?? ""))
-        return setError("This sign-in timed out. Go back and enter your password again.");
+      if (error.status === 429)
+        return setError("Too many wrong codes. Sign-in is locked for 15 minutes; try again after that.");
+      // The sign-in attempt expired or used up its 5 tries: start again from the password.
+      if (
+        /TOO_MANY_ATTEMPTS|INVALID_TWO_FACTOR_COOKIE/.test(error.code ?? "") ||
+        /cookie|session/i.test(error.message ?? "")
+      )
+        return setError("That sign-in attempt has ended. Go back and enter your password again.");
       return setError(error.message ?? "That code didn't work. Try again.");
     }
     router.replace(safeNext(next));

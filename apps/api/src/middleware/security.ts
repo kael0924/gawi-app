@@ -172,6 +172,22 @@ export const exportLimit = rateLimiter<AppEnv>({
   message: tooMany,
 });
 
+/**
+ * Two-step settings that check the password (/api/auth runs before the session middleware, so key on the session
+ * cookie: a stolen session can't keep guessing from new addresses).
+ */
+export const twoFactorPasswordLimit = rateLimiter<AppEnv>({
+  windowMs: 15 * 60_000,
+  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => {
+    const token = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/.exec(c.req.header("cookie") ?? "")?.[1];
+    return `tf:${token ? token.slice(0, 64) : `ip:${clientIp(c)}`}`;
+  },
+  skip: () => !enabled(),
+  message: tooMany,
+});
+
 /** Password re-checks (delete account): slow down guessing from a stolen session. */
 export const passwordCheckLimit = rateLimiter<AppEnv>({
   windowMs: 15 * 60_000,

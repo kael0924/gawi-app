@@ -2,7 +2,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { createDb, type Db, schema } from "@gawi/db";
 import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
@@ -69,6 +69,11 @@ export function createAuth(db: Db) {
         "/forget-password": { window: 300, max: 3 },
         "/reset-password": { window: 300, max: 5 },
         "/change-password": { window: 300, max: 5 },
+        // Each of these checks the password.
+        "/two-factor/enable": { window: 300, max: 5 },
+        "/two-factor/disable": { window: 300, max: 5 },
+        "/two-factor/generate-backup-codes": { window: 300, max: 5 },
+        "/two-factor/get-totp-uri": { window: 300, max: 5 },
         "/get-session": false,
       },
     },
@@ -95,6 +100,13 @@ export function createAuth(db: Db) {
         timezone: { type: "string", required: false, defaultValue: "Asia/Manila", input: true },
       },
     },
+    hooks: {
+      // "Trust this device" is not offered: enforce it here, not only by leaving it out of the UI.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path.startsWith("/two-factor/verify-") && ctx.body?.trustDevice)
+          return { context: { ...ctx, body: { ...ctx.body, trustDevice: false } } };
+      }),
+    },
     databaseHooks: {
       user: {
         // Sign-up and /update-user both take name, image and timezone from any client: same rules for both.
@@ -111,7 +123,7 @@ export function createAuth(db: Db) {
       // Two-step sign-in with an authenticator app (TOTP) plus one-time backup codes. The secret is stored
       // encrypted; 10 wrong codes lock sign-in for 15 minutes (the plugin's built-in lockout).
       // Email codes and "trust this device" are left off for now.
-      twoFactor({ issuer: "Gawi" }),
+      twoFactor({ issuer: "Gawi", trustDeviceMaxAge: 1 }),
       // Rejects passwords found in known breaches (k-anonymity: only a 5-char hash prefix leaves the server).
       haveIBeenPwned({
         enabled: PROD,

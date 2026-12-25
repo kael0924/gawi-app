@@ -16,6 +16,7 @@ import {
   signInPerAccount,
   signInPerAccountAndIp,
   signInPerIp,
+  twoFactorPasswordLimit,
   writeLimit,
 } from "./middleware/security.ts";
 import { calendarRoutes } from "./modules/calendar/routes.ts";
@@ -52,6 +53,10 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .use("/api/auth/sign-in/email", signInPerIp)
     .use("/api/auth/sign-in/email", signInPerAccountAndIp)
     .use("/api/auth/sign-in/email", signInPerAccount)
+    .use("/api/auth/two-factor/enable", twoFactorPasswordLimit)
+    .use("/api/auth/two-factor/disable", twoFactorPasswordLimit)
+    .use("/api/auth/two-factor/generate-backup-codes", twoFactorPasswordLimit)
+    .use("/api/auth/two-factor/get-totp-uri", twoFactorPasswordLimit)
     // The web app proxies /api/* here, so requests are same-origin and need no CORS.
     // Better Auth reads the client IP (for its rate limits) only from a header this server sets.
     .on(["GET", "POST"], "/api/auth/*", (c) => {

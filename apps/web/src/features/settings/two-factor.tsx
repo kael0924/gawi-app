@@ -1,7 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, Download } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { QrCode } from "@/components/common/qr-code";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -91,6 +91,10 @@ function TurnOn({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
       } else if (step.kind === "scan") {
         const r = await authClient.twoFactor.verifyTotp({ code: value.replace(/\s+/g, "") });
         if (r.error) throw new Error(r.error.message ?? "That code didn't work");
+        // A password alone could have opened other sessions; end them now that a code is needed.
+        const out = await authClient.revokeOtherSessions();
+        if (out.error)
+          toast.error("Two-step sign-in is on, but other devices are still signed in. Sign them out below.");
         await resyncPush(); // turning it on gives this device a new session
         qc.invalidateQueries({ queryKey: ["me"] });
         qc.invalidateQueries({ queryKey: ["sessions"] });
@@ -114,7 +118,7 @@ function TurnOn({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
       ? "Enter your password to start."
       : step.kind === "scan"
         ? "Use an app like Google Authenticator, 1Password or Authy, then enter the 6-digit code it shows."
-        : "Save your backup codes before you close this.";
+        : "Other devices were signed out. Save your backup codes before you close this.";
   return (
     <ResponsiveDialog
       open={open}
@@ -289,38 +293,52 @@ function PasswordAction({
   );
 }
 
+const noop = () => () => {};
+/** False on the server and during hydration, true after: keeps account-dependent markup out of the first render. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+
 export function TwoFactorSection() {
   const me = useMe().data;
+  const ready = useHydrated() && Boolean(me);
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<"on" | "off" | "codes" | null>(null);
   const on = me?.user.twoFactorEnabled ?? false;
   return (
     <Section title="Two-step sign-in" description="Ask for a code from your phone as well as your password.">
-      <Row
-        label="Authenticator app"
-        hint={
-          on
-            ? "On. Signing in needs a 6-digit code from your app."
-            : "Off. Turn it on so a stolen password alone can't get into your account."
-        }
-        control={
-          on ? (
-            <>
-              <Badge variant="outline" className="text-[var(--ok)]">
-                On
-              </Badge>
-              <Button variant="outline" size="sm" onClick={() => setDialog("off")}>
-                Turn off
+      {!ready ? (
+        <Row label="Authenticator app" hint="Checking…" control={<span className="h-8 w-20" />} />
+      ) : (
+        <Row
+          label="Authenticator app"
+          hint={
+            on
+              ? "On. Signing in needs a 6-digit code from your app."
+              : "Off. Turn it on so a stolen password alone can't get into your account."
+          }
+          control={
+            on ? (
+              <>
+                <Badge variant="outline" className="text-[var(--ok)]">
+                  On
+                </Badge>
+                <Button variant="outline" size="sm" onClick={() => setDialog("off")}>
+                  Turn off
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" onClick={() => setDialog("on")}>
+                Turn on
               </Button>
-            </>
-          ) : (
-            <Button size="sm" onClick={() => setDialog("on")}>
-              Turn on
-            </Button>
-          )
-        }
-      />
-      {on && (
+            )
+          }
+        />
+      )}
+      {ready && on && (
         <Row
           label="Backup codes"
           hint="For when you don't have your phone. Making new ones replaces the old set."

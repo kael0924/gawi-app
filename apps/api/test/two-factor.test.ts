@@ -131,3 +131,24 @@ describe("two-step sign-in", () => {
     expect(await db.select().from(schema.twoFactor).where(eq(schema.twoFactor.userId, u.userId))).toHaveLength(0);
   });
 });
+
+describe("trust this device", () => {
+  it("is refused by the server even if a client asks for it", async () => {
+    const email = `tf-${uniq()}@example.com`;
+    const on = await enable(await signUpWithWorkspace(app, email));
+    const pending = cookieOf(await signIn(email));
+    const r = await req(app, "POST", "/api/auth/two-factor/verify-totp", withCookie(pending), {
+      code: totp(on.totpURI),
+      trustDevice: true,
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers.getSetCookie().some((c) => /trust_device=[^;]+/.test(c) && !/trust_device=;/.test(c))).toBe(false);
+    // Signing in again from the same browser still asks for a code.
+    const again = await app.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000", cookie: cookieOf(r) },
+      body: JSON.stringify({ email, password: PW }),
+    });
+    expect(((await again.json()) as { twoFactorRedirect?: boolean }).twoFactorRedirect).toBe(true);
+  });
+});

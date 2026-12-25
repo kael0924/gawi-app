@@ -5,7 +5,7 @@ import { encode } from "uqr";
 /** A QR code drawn on this device (the value never leaves the browser). Black on white so any camera reads it. */
 export function QrCode({ value, size = 184, label }: { value: string; size?: number; label: string }) {
   const { path, n } = useMemo(() => {
-    const qr = encode(value, { ecc: "M", border: 2 });
+    const qr = encode(value, { ecc: "M", border: 4 });
     let d = "";
     qr.data.forEach((row, y) => {
       row.forEach((dark, x) => {
