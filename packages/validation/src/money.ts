@@ -1,0 +1,174 @@
+import { z } from "zod";
+
+/** Up to ₱10 billion, in centavos. */
+const MAX = 1_000_000_000_000;
+export const centavos = z.number().int().min(1, "Enter an amount").max(MAX, "That amount is too large");
+const signedCentavos = z.number().int().min(-MAX).max(MAX);
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "Not a real date");
+
+export const ACCOUNT_KINDS = ["cash", "ewallet", "bank", "savings", "credit_card", "bnpl", "loan", "other"] as const;
+export const LIABILITY_KINDS = ["credit_card", "bnpl", "loan"] as const;
+export const ACCOUNT_KIND_LABEL: Record<(typeof ACCOUNT_KINDS)[number], string> = {
+  cash: "Cash",
+  ewallet: "E-wallet",
+  bank: "Bank account",
+  savings: "Savings",
+  credit_card: "Credit card",
+  bnpl: "Buy now, pay later",
+  loan: "Loan",
+  other: "Other",
+};
+export const isLiability = (kind: string) => (LIABILITY_KINDS as readonly string[]).includes(kind);
+
+/**
+ * Institutions are labels only (no bank connections). Names of well-known Philippine banks, digital banks,
+ * e-wallets, BNPL providers and government funds. TODO: admin-managed list seeded from the BSP directory and
+ * InstaPay/PESONet participants (PLAN §7); "Other" covers anything missing meanwhile.
+ */
+export type Institution = { id: string; name: string; short: string; type: string; aliases: string[] };
+const I = (id: string, name: string, short: string, type: string, aliases: string[] = []): Institution => ({
+  id,
+  name,
+  short,
+  type,
+  aliases,
+});
+export const INSTITUTIONS: Institution[] = [
+  I("gcash", "GCash", "GC", "ewallet", ["g-cash", "mynt"]),
+  I("maya", "Maya", "MY", "ewallet", ["paymaya"]),
+  I("shopeepay", "ShopeePay", "SP", "ewallet", ["shopee"]),
+  I("grabpay", "GrabPay", "GP", "ewallet", ["grab"]),
+  I("coinsph", "Coins.ph", "CO", "ewallet", ["coins"]),
+  I("gotyme", "GoTyme Bank", "GT", "digital", ["go tyme"]),
+  I("mayabank", "Maya Bank", "MB", "digital", ["maya savings"]),
+  I("tonik", "Tonik", "TN", "digital"),
+  I("uniondigital", "UnionDigital Bank", "UD", "digital", ["union digital"]),
+  I("seabank", "SeaBank", "SB", "digital", ["sea bank"]),
+  I("cimb", "CIMB Bank Philippines", "CI", "digital", ["cimb"]),
+  I("bdo", "BDO Unibank", "BDO", "bank", ["banco de oro"]),
+  I("bpi", "Bank of the Philippine Islands", "BPI", "bank", ["bpi"]),
+  I("metrobank", "Metrobank", "MBT", "bank", ["metropolitan bank"]),
+  I("landbank", "Land Bank of the Philippines", "LBP", "bank", ["landbank"]),
+  I("pnb", "Philippine National Bank", "PNB", "bank"),
+  I("securitybank", "Security Bank", "SEC", "bank", ["secb"]),
+  I("unionbank", "UnionBank of the Philippines", "UB", "bank", ["ubp"]),
+  I("rcbc", "RCBC", "RC", "bank", ["rizal commercial banking"]),
+  I("chinabank", "China Banking Corporation", "CBC", "bank", ["chinabank"]),
+  I("eastwest", "EastWest Bank", "EW", "bank", ["east west"]),
+  I("psbank", "PSBank", "PS", "bank", ["philippine savings bank"]),
+  I("aub", "Asia United Bank", "AUB", "bank"),
+  I("billease", "BillEase", "BE", "bnpl"),
+  I("atome", "Atome", "AT", "bnpl"),
+  I("homecredit", "Home Credit", "HC", "bnpl"),
+  I("sss", "SSS", "SSS", "gov", ["social security system"]),
+  I("pagibig", "Pag-IBIG Fund", "PI", "gov", ["hdmf"]),
+  I("gsis", "GSIS", "GS", "gov"),
+];
+
+export const DEFAULT_CATEGORIES = {
+  expense: [
+    "Groceries",
+    "Dining out",
+    "Transport",
+    "Bills and utilities",
+    "Rent and housing",
+    "Shopping",
+    "Health",
+    "Education",
+    "Entertainment",
+    "Personal care",
+    "Family and gifts",
+    "Fees and charges",
+    "Other",
+  ],
+  income: ["Salary", "Business", "Freelance", "Gifts", "Interest", "Other income"],
+} as const;
+
+export const accountInput = z.object({
+  name: z.string().trim().min(1, "Name the account").max(60),
+  kind: z.enum(ACCOUNT_KINDS),
+  institutionId: z.string().max(40).nullable().optional(),
+  institutionOther: z.string().trim().max(60).nullable().optional(),
+  openingBalance: signedCentavos.default(0),
+});
+export const accountUpdate = accountInput.partial().extend({ archived: z.boolean().optional() });
+
+export const categoryInput = z.object({
+  name: z.string().trim().min(1).max(40),
+  kind: z.enum(["expense", "income"]),
+  parentId: z.uuid().nullable().optional(),
+});
+
+export const transactionInput = z
+  .object({
+    type: z.enum(["expense", "income", "transfer"]),
+    amount: centavos,
+    accountId: z.uuid(),
+    toAccountId: z.uuid().nullable().optional(),
+    categoryId: z.uuid().nullable().optional(),
+    occurredOn: day.optional(),
+    payee: z.string().trim().max(80).nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    paidBy: z.uuid().nullable().optional(),
+  })
+  .refine((t) => t.type !== "transfer" || (!!t.toAccountId && t.toAccountId !== t.accountId), {
+    message: "Pick two different accounts for a transfer",
+    path: ["toAccountId"],
+  });
+export const transactionUpdate = z.object({
+  type: z.enum(["expense", "income", "transfer"]).optional(),
+  amount: centavos.optional(),
+  accountId: z.uuid().optional(),
+  toAccountId: z.uuid().nullable().optional(),
+  categoryId: z.uuid().nullable().optional(),
+  occurredOn: day.optional(),
+  payee: z.string().trim().max(80).nullable().optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+  paidBy: z.uuid().nullable().optional(),
+});
+export const transactionQuery = z
+  .object({
+    q: z.string().trim().max(100).optional(),
+    account: z.uuid().optional(),
+    category: z.uuid().optional(),
+    type: z.enum(["expense", "income", "transfer"]).optional(),
+    from: day.optional(),
+    to: day.optional(),
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: "From must be before To", path: ["from"] });
+export const monthQuery = z.object({
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM")
+    .optional(),
+});
+export const budgetInput = z.object({
+  categoryId: z.uuid(),
+  monthlyLimit: centavos,
+  alertAt80: z.boolean().optional(),
+});
+export const budgetUpdate = z.object({ monthlyLimit: centavos.optional(), alertAt80: z.boolean().optional() });
+
+export type AccountInput = z.input<typeof accountInput>;
+export type TransactionInput = z.input<typeof transactionInput>;
+
+/** "1,234.50" or "₱1234.5" → 123450 centavos; null if it isn't a positive amount. */
+export function parsePesos(text: string): number | null {
+  const clean = text.replace(/[₱,\s]/g, "");
+  if (!/^\d+(\.\d{0,2})?$/.test(clean)) return null;
+  const [whole, frac = ""] = clean.split(".");
+  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+}
+
+/** 123450 → "₱1,234.50" (negative values get a real minus sign). */
+export function formatPesos(c: number, opts: { sign?: boolean; currency?: string } = {}) {
+  const abs = Math.abs(c);
+  const s = `${opts.currency && opts.currency !== "PHP" ? `${opts.currency} ` : "₱"}${Math.floor(abs / 100).toLocaleString("en-US")}.${String(abs % 100).padStart(2, "0")}`;
+  if (c < 0) return `\u2212${s}`;
+  return opts.sign && c > 0 ? `+${s}` : s;
+}

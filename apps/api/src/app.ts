@@ -18,6 +18,7 @@ import {
   writeLimit,
 } from "./middleware/security.ts";
 import { diaryRoutes } from "./modules/diary/routes.ts";
+import { moneyRoutes } from "./modules/money/routes.ts";
 import { noteRoutes, noteTagRoutes } from "./modules/notes/routes.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
 import { trackerRoutes } from "./modules/trackers/routes.ts";
@@ -60,7 +61,8 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .route("/api/w/:workspaceId/tasks", taskRoutes)
     .route("/api/w/:workspaceId/notes", noteRoutes)
     .route("/api/w/:workspaceId/note-tags", noteTagRoutes)
-    .route("/api/w/:workspaceId/diary", diaryRoutes);
+    .route("/api/w/:workspaceId/diary", diaryRoutes)
+    .route("/api/w/:workspaceId/money", moneyRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

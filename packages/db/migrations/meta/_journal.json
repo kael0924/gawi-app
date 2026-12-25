@@ -43,6 +43,13 @@
       "when": 1798187053830,
       "tag": "0005_diary",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798189631320,
+      "tag": "0006_money",
+      "breakpoints": true
     }
   ]
 }

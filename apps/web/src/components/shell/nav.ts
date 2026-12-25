@@ -50,7 +50,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
       { slug: "calendar", label: "Calendar", icon: CalendarDays, phase: "1b" },
     ],
   },
-  { group: "Money", items: [{ slug: "money", label: "Money", icon: Wallet, phase: "1b" }] },
+  { group: "Money", items: [{ slug: "money", label: "Money", icon: Wallet, phase: "1b", built: true }] },
   {
     group: "Write",
     items: [

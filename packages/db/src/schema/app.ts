@@ -2,6 +2,7 @@
 
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -212,4 +213,85 @@ export const diaryEntries = pgTable(
     uniqueIndex("diary_workspace_date_uq").on(t.workspaceId, t.localDate),
     index("diary_search_idx").using("gin", sql`to_tsvector('simple', ${t.bodyText})`),
   ],
+);
+
+/* ---------- Money (PLAN §7: accounts-based ledger; integer centavos; transfers never count as spending) ---------- */
+const centavos = (name?: string) => (name ? bigint(name, { mode: "number" }) : bigint({ mode: "number" }));
+
+export const moneyAccounts = pgTable(
+  "money_accounts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+    /** cash | ewallet | bank | savings | credit_card | bnpl | loan | other. Cards, BNPL and loans are liabilities. */
+    kind: text().notNull(),
+    institutionId: text(),
+    institutionOther: text(),
+    currency: text().notNull().default("PHP"),
+    /** Signed balance at creation: negative for what you owe on a card or loan. */
+    openingBalance: centavos().notNull().default(0),
+    sortOrder: integer().notNull().default(0),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("money_accounts_ws_idx").on(t.workspaceId)],
+);
+
+export const moneyCategories = pgTable(
+  "money_categories",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+    kind: text().notNull(), // expense | income
+    parentId: uuid(),
+    color: text(),
+    sortOrder: integer().notNull().default(0),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [uniqueIndex("money_categories_ws_name_uq").on(t.workspaceId, t.kind, sql`lower(${t.name})`)],
+);
+
+export const moneyTransactions = pgTable(
+  "money_transactions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    type: text().notNull(), // expense | income | transfer
+    /** Always positive; the type says which way it moves. */
+    amount: centavos().notNull(),
+    accountId: uuid()
+      .notNull()
+      .references(() => moneyAccounts.id, { onDelete: "cascade" }),
+    toAccountId: uuid().references(() => moneyAccounts.id, { onDelete: "cascade" }),
+    categoryId: uuid().references(() => moneyCategories.id, { onDelete: "set null" }),
+    occurredOn: date({ mode: "string" }).notNull(),
+    payee: text(),
+    note: text(),
+    /** Shared workspaces: who paid. Defaults to whoever recorded it. */
+    paidBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** Where it came from: manual | bill | loan | debt | goal (and the id there). */
+    source: text().notNull().default("manual"),
+    sourceRef: text(),
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index("money_tx_ws_date_idx").on(t.workspaceId, t.occurredOn, t.createdAt),
+    index("money_tx_account_idx").on(t.accountId),
+    index("money_tx_to_account_idx").on(t.toAccountId),
+  ],
+);
+
+export const moneyBudgets = pgTable(
+  "money_budgets",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    categoryId: uuid()
+      .notNull()
+      .references(() => moneyCategories.id, { onDelete: "cascade" }),
+    monthlyLimit: centavos().notNull(),
+    alertAt80: boolean().notNull().default(true),
+  },
+  (t) => [uniqueIndex("money_budgets_ws_cat_uq").on(t.workspaceId, t.categoryId)],
 );

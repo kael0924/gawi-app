@@ -1,0 +1,603 @@
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, schema, sql, sum } from "@gawi/db";
+import {
+  type accountInput,
+  type accountUpdate,
+  type budgetInput,
+  type budgetUpdate,
+  type categoryInput,
+  DEFAULT_CATEGORIES,
+  INSTITUTIONS,
+  isLiability,
+  type transactionInput,
+  type transactionQuery,
+  type transactionUpdate,
+} from "@gawi/validation";
+import { HTTPException } from "hono/http-exception";
+import type { z } from "zod";
+import type { Ctx } from "../../lib/ctx.ts";
+import { addDays } from "../../lib/dates.ts";
+import { isMember, listMembers } from "../../lib/workspaces.ts";
+import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
+
+const A = schema.moneyAccounts;
+const C = schema.moneyCategories;
+const X = schema.moneyTransactions;
+const B = schema.moneyBudgets;
+type Db = Ctx["db"];
+const bad = (message: string) => new HTTPException(400, { message });
+
+/** Money logs per day that earn XP. Money is never gamified beyond a small reward for keeping records. */
+export const MONEY_XP_PER_DAY = 5;
+
+/* ---------- Categories ---------- */
+export async function ensureCategories(ctx: Ctx) {
+  const [has] = await ctx.db.select({ n: count() }).from(C).where(eq(C.workspaceId, ctx.workspaceId));
+  if ((has?.n ?? 0) > 0) return;
+  const rows = (["expense", "income"] as const).flatMap((kind) =>
+    DEFAULT_CATEGORIES[kind].map((name, i) => ({
+      workspaceId: ctx.workspaceId,
+      createdBy: ctx.userId,
+      name,
+      kind,
+      sortOrder: i,
+    })),
+  );
+  await ctx.db.insert(C).values(rows).onConflictDoNothing();
+}
+
+export async function listCategories(ctx: Ctx) {
+  await ensureCategories(ctx);
+  return ctx.db
+    .select({ id: C.id, name: C.name, kind: C.kind, parentId: C.parentId })
+    .from(C)
+    .where(and(eq(C.workspaceId, ctx.workspaceId), isNull(C.archivedAt)))
+    .orderBy(asc(C.kind), asc(C.sortOrder), asc(C.name));
+}
+
+export async function createCategory(ctx: Ctx, input: z.infer<typeof categoryInput>) {
+  if (input.parentId) {
+    const [p] = await ctx.db
+      .select({ kind: C.kind })
+      .from(C)
+      .where(and(eq(C.id, input.parentId), eq(C.workspaceId, ctx.workspaceId)));
+    if (!p || p.kind !== input.kind) throw bad("Pick a parent category of the same kind");
+  }
+  const [row] = await ctx.db
+    .insert(C)
+    .values({ ...input, workspaceId: ctx.workspaceId, createdBy: ctx.userId, sortOrder: 100 })
+    .onConflictDoNothing()
+    .returning({ id: C.id, name: C.name, kind: C.kind, parentId: C.parentId });
+  if (!row) throw new HTTPException(409, { message: `There's already a category called ${input.name}` });
+  return row;
+}
+
+/* ---------- Accounts ---------- */
+async function balances(db: Db, workspaceId: string) {
+  const out = await db
+    .select({
+      id: X.accountId,
+      total: sql<string>`sum(case when ${X.type} = 'income' then ${X.amount} else -${X.amount} end)`,
+    })
+    .from(X)
+    .where(and(eq(X.workspaceId, workspaceId), isNull(X.deletedAt)))
+    .groupBy(X.accountId);
+  const into = await db
+    .select({ id: X.toAccountId, total: sum(X.amount) })
+    .from(X)
+    .where(and(eq(X.workspaceId, workspaceId), isNull(X.deletedAt), eq(X.type, "transfer")))
+    .groupBy(X.toAccountId);
+  const map = new Map<string, number>();
+  for (const r of out) map.set(r.id, (map.get(r.id) ?? 0) + Number(r.total ?? 0));
+  for (const r of into) if (r.id) map.set(r.id, (map.get(r.id) ?? 0) + Number(r.total ?? 0));
+  return map;
+}
+
+const institution = (id: string | null) => INSTITUTIONS.find((i) => i.id === id) ?? null;
+
+export async function listAccounts(ctx: Ctx, opts: { includeArchived?: boolean } = {}) {
+  const rows = await ctx.db
+    .select()
+    .from(A)
+    .where(and(eq(A.workspaceId, ctx.workspaceId), opts.includeArchived ? undefined : isNull(A.archivedAt)))
+    .orderBy(asc(A.sortOrder), asc(A.createdAt));
+  const moved = await balances(ctx.db, ctx.workspaceId);
+  return rows.map((a) => {
+    const inst = institution(a.institutionId);
+    return {
+      id: a.id,
+      name: a.name,
+      kind: a.kind,
+      liability: isLiability(a.kind),
+      institution: inst
+        ? { id: inst.id, name: inst.name, short: inst.short }
+        : a.institutionOther
+          ? { id: null, name: a.institutionOther, short: a.institutionOther.slice(0, 2).toUpperCase() }
+          : null,
+      currency: a.currency,
+      openingBalance: a.openingBalance,
+      balance: a.openingBalance + (moved.get(a.id) ?? 0),
+      archived: !!a.archivedAt,
+    };
+  });
+}
+
+async function account(db: Db, ctx: Ctx, id: string) {
+  const [a] = await db
+    .select()
+    .from(A)
+    .where(and(eq(A.id, id), eq(A.workspaceId, ctx.workspaceId)));
+  return a ?? null;
+}
+
+export async function createAccount(ctx: Ctx, input: z.infer<typeof accountInput>) {
+  if (input.institutionId && !institution(input.institutionId)) throw bad("Unknown institution");
+  const [row] = await ctx.db
+    .insert(A)
+    .values({
+      workspaceId: ctx.workspaceId,
+      createdBy: ctx.userId,
+      name: input.name,
+      kind: input.kind,
+      institutionId: input.institutionId ?? null,
+      institutionOther: input.institutionId ? null : (input.institutionOther ?? null),
+      // Liabilities are stored as a negative balance (what you owe).
+      openingBalance: isLiability(input.kind) ? -Math.abs(input.openingBalance) : input.openingBalance,
+    })
+    .returning({ id: A.id });
+  return (await listAccounts(ctx)).find((a) => a.id === row!.id)!;
+}
+
+export async function updateAccount(ctx: Ctx, id: string, patch: z.infer<typeof accountUpdate>) {
+  const cur = await account(ctx.db, ctx, id);
+  if (!cur) return null;
+  if (patch.institutionId && !institution(patch.institutionId)) throw bad("Unknown institution");
+  const { archived, ...rest } = patch;
+  const kind = rest.kind ?? cur.kind;
+  const set: Partial<typeof A.$inferInsert> = { ...rest };
+  if (rest.openingBalance !== undefined)
+    set.openingBalance = isLiability(kind) ? -Math.abs(rest.openingBalance) : rest.openingBalance;
+  if (archived !== undefined) set.archivedAt = archived ? new Date() : null;
+  await ctx.db.update(A).set(set).where(eq(A.id, id));
+  return (await listAccounts(ctx, { includeArchived: true })).find((a) => a.id === id)!;
+}
+
+/** Deleting an account removes its transactions; only allowed when it has none, otherwise archive it. */
+export async function deleteAccount(ctx: Ctx, id: string) {
+  const cur = await account(ctx.db, ctx, id);
+  if (!cur) return false;
+  const [used] = await ctx.db
+    .select({ n: count() })
+    .from(X)
+    .where(and(eq(X.workspaceId, ctx.workspaceId), or(eq(X.accountId, id), eq(X.toAccountId, id))));
+  if ((used?.n ?? 0) > 0)
+    throw new HTTPException(409, { message: "This account has transactions. Archive it instead." });
+  await ctx.db.delete(A).where(eq(A.id, id));
+  return true;
+}
+
+/* ---------- Transactions ---------- */
+type TxIn = z.infer<typeof transactionInput>;
+
+async function checkTx(
+  ctx: Ctx,
+  t: {
+    type: string;
+    accountId: string;
+    toAccountId?: string | null;
+    categoryId?: string | null;
+    paidBy?: string | null;
+  },
+) {
+  const ids = [t.accountId, ...(t.toAccountId ? [t.toAccountId] : [])];
+  const accts = await ctx.db
+    .select({ id: A.id })
+    .from(A)
+    .where(and(eq(A.workspaceId, ctx.workspaceId), inArray(A.id, ids)));
+  if (accts.length !== new Set(ids).size) throw bad("Pick an account in this workspace");
+  if (t.type === "transfer") {
+    if (!t.toAccountId || t.toAccountId === t.accountId) throw bad("Pick two different accounts for a transfer");
+  }
+  if (t.categoryId && t.type !== "transfer") {
+    const [c] = await ctx.db
+      .select({ kind: C.kind })
+      .from(C)
+      .where(and(eq(C.id, t.categoryId), eq(C.workspaceId, ctx.workspaceId)));
+    if (!c) throw bad("Pick a category in this workspace");
+    if (c.kind !== t.type) throw bad(`That's an ${c.kind} category`);
+  }
+  if (t.paidBy && t.paidBy !== ctx.userId && !(await isMember(ctx.db, ctx.workspaceId, t.paidBy)))
+    throw bad("Paid by must be a member of this workspace");
+}
+
+async function moneyXpToday(db: Db, ctx: Ctx) {
+  const [r] = await db
+    .select({ n: count() })
+    .from(schema.xpEvents)
+    .where(
+      and(
+        eq(schema.xpEvents.userId, ctx.userId),
+        eq(schema.xpEvents.sourceType, "money_tx"),
+        eq(schema.xpEvents.localDate, ctx.today),
+      ),
+    );
+  return r?.n ?? 0;
+}
+
+const txCols = {
+  id: X.id,
+  type: X.type,
+  amount: X.amount,
+  accountId: X.accountId,
+  toAccountId: X.toAccountId,
+  categoryId: X.categoryId,
+  occurredOn: X.occurredOn,
+  payee: X.payee,
+  note: X.note,
+  paidBy: X.paidBy,
+  source: X.source,
+  createdAt: X.createdAt,
+};
+
+async function decorate(ctx: Ctx, rows: (typeof X.$inferSelect | Pick<typeof X.$inferSelect, keyof typeof txCols>)[]) {
+  const [accts, cats, members] = await Promise.all([
+    ctx.db.select({ id: A.id, name: A.name, kind: A.kind }).from(A).where(eq(A.workspaceId, ctx.workspaceId)),
+    ctx.db.select({ id: C.id, name: C.name }).from(C).where(eq(C.workspaceId, ctx.workspaceId)),
+    listMembers(ctx.db, ctx.workspaceId),
+  ]);
+  const an = new Map(accts.map((a) => [a.id, a]));
+  const cn = new Map(cats.map((c) => [c.id, c.name]));
+  const mn = new Map(members.map((m) => [m.id, m.name]));
+  return rows.map((r) => ({
+    id: r.id,
+    type: r.type as "expense" | "income" | "transfer",
+    amount: r.amount,
+    occurredOn: r.occurredOn,
+    payee: r.payee,
+    note: r.note,
+    source: r.source,
+    account: { id: r.accountId, name: an.get(r.accountId)?.name ?? "Deleted account" },
+    toAccount: r.toAccountId ? { id: r.toAccountId, name: an.get(r.toAccountId)?.name ?? "Deleted account" } : null,
+    category: r.categoryId ? { id: r.categoryId, name: cn.get(r.categoryId) ?? "Other" } : null,
+    paidBy: r.paidBy ? { id: r.paidBy, name: mn.get(r.paidBy) ?? "Former member" } : null,
+    /** Paying a card or loan is a transfer into a liability: still never spending. */
+    isCardPayment: r.type === "transfer" && !!r.toAccountId && isLiability(an.get(r.toAccountId)?.kind ?? ""),
+  }));
+}
+
+export async function createTransaction(
+  ctx: Ctx,
+  input: TxIn,
+  opts: { source?: string; sourceRef?: string; db?: Db } = {},
+) {
+  const db = opts.db ?? ctx.db;
+  await checkTx({ ...ctx, db }, input);
+  const occurredOn = input.occurredOn ?? ctx.today;
+  if (occurredOn > addDays(ctx.today, 366)) throw bad("That date is too far ahead");
+  const [row] = await db
+    .insert(X)
+    .values({
+      workspaceId: ctx.workspaceId,
+      createdBy: ctx.userId,
+      type: input.type,
+      amount: input.amount,
+      accountId: input.accountId,
+      toAccountId: input.type === "transfer" ? input.toAccountId! : null,
+      categoryId: input.type === "transfer" ? null : (input.categoryId ?? null),
+      occurredOn,
+      payee: input.payee || null,
+      note: input.note || null,
+      paidBy: input.paidBy ?? ctx.userId,
+      source: opts.source ?? "manual",
+      sourceRef: opts.sourceRef ?? null,
+    })
+    .returning();
+  let xp = 0;
+  if (input.type !== "transfer" && occurredOn === ctx.today && (await moneyXpToday(db, ctx)) < MONEY_XP_PER_DAY) {
+    if (
+      await awardXp(db, {
+        userId: ctx.userId,
+        amount: XP.log,
+        sourceType: "money_tx",
+        sourceId: row!.id,
+        localDate: ctx.today,
+      })
+    )
+      xp = XP.log;
+  }
+  const [tx] = await decorate({ ...ctx, db }, [row!]);
+  return { transaction: tx!, xp, progress: xp ? await getProgress(db, ctx.userId, ctx.today) : null };
+}
+
+export async function updateTransaction(ctx: Ctx, id: string, patch: z.infer<typeof transactionUpdate>) {
+  const [cur] = await ctx.db
+    .select()
+    .from(X)
+    .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)));
+  if (!cur) return null;
+  const next = {
+    ...cur,
+    ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
+  } as typeof cur;
+  await checkTx(ctx, next);
+  await ctx.db
+    .update(X)
+    .set({
+      type: next.type,
+      amount: next.amount,
+      accountId: next.accountId,
+      toAccountId: next.type === "transfer" ? next.toAccountId : null,
+      categoryId: next.type === "transfer" ? null : next.categoryId,
+      occurredOn: next.occurredOn,
+      payee: next.payee || null,
+      note: next.note || null,
+      paidBy: next.paidBy,
+    })
+    .where(eq(X.id, id));
+  const [row] = await ctx.db.select().from(X).where(eq(X.id, id));
+  return (await decorate(ctx, [row!]))[0]!;
+}
+
+/** Soft delete so the web app can offer Undo; today's XP for it is taken back. */
+export async function deleteTransaction(ctx: Ctx, id: string) {
+  return ctx.db.transaction(async (tx) => {
+    const rows = await tx
+      .update(X)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)))
+      .returning({ id: X.id });
+    if (rows.length) await revokeTodayXp(tx, "money_tx", [id], ctx.today);
+    return rows.length > 0;
+  });
+}
+
+export async function restoreTransaction(ctx: Ctx, id: string) {
+  const rows = await ctx.db
+    .update(X)
+    .set({ deletedAt: null })
+    .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), sql`${X.deletedAt} is not null`))
+    .returning();
+  return rows.length ? (await decorate(ctx, rows))[0]! : null;
+}
+
+function cursorOf(r: { occurredOn: string; createdAt: Date; id: string }) {
+  return Buffer.from(`${r.occurredOn}|${r.createdAt.toISOString()}|${r.id}`).toString("base64url");
+}
+function parseCursor(c: string) {
+  const [d, t, id] = Buffer.from(c, "base64url").toString().split("|");
+  if (!d || !t || !id || !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(t)) || !/^[0-9a-f-]{36}$/.test(id))
+    throw bad("Bad cursor");
+  return { d, t: new Date(t), id };
+}
+
+export async function listTransactions(ctx: Ctx, q: z.infer<typeof transactionQuery>) {
+  const conds = [eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)];
+  if (q.account) conds.push(or(eq(X.accountId, q.account), eq(X.toAccountId, q.account))!);
+  if (q.category) conds.push(eq(X.categoryId, q.category));
+  if (q.type) conds.push(eq(X.type, q.type));
+  if (q.from) conds.push(gte(X.occurredOn, q.from));
+  if (q.to) conds.push(lte(X.occurredOn, q.to));
+  if (q.q) {
+    const like = `%${q.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+    conds.push(or(ilike(X.payee, like), ilike(X.note, like))!);
+  }
+  const [totals] = await ctx.db
+    .select({
+      spent: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'expense'), 0)`,
+      income: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'income'), 0)`,
+      transfers: sql<string>`count(*) filter (where ${X.type} = 'transfer')`,
+      n: count(),
+    })
+    .from(X)
+    .where(and(...conds));
+  const page = [...conds];
+  if (q.cursor) {
+    const c = parseCursor(q.cursor);
+    page.push(sql`(${X.occurredOn}, ${X.createdAt}, ${X.id}) < (${c.d}::date, ${c.t}, ${c.id}::uuid)`);
+  }
+  const rows = await ctx.db
+    .select(txCols)
+    .from(X)
+    .where(and(...page))
+    .orderBy(desc(X.occurredOn), desc(X.createdAt), desc(X.id))
+    .limit(q.limit + 1);
+  const more = rows.length > q.limit;
+  const items = await decorate(ctx, rows.slice(0, q.limit));
+  return {
+    items,
+    nextCursor: more ? cursorOf(rows[q.limit - 1]!) : null,
+    summary: {
+      spent: Number(totals?.spent ?? 0),
+      income: Number(totals?.income ?? 0),
+      transfers: Number(totals?.transfers ?? 0),
+      count: totals?.n ?? 0,
+    },
+  };
+}
+
+/* ---------- Overview & budgets ---------- */
+const monthRange = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  return { from: `${ym}-01`, toExcl: `${next}-01` };
+};
+const prevMonth = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+
+async function spentByCategory(ctx: Ctx, from: string, toExcl: string) {
+  return ctx.db
+    .select({ categoryId: X.categoryId, spent: sql<string>`sum(${X.amount})` })
+    .from(X)
+    .where(
+      and(
+        eq(X.workspaceId, ctx.workspaceId),
+        isNull(X.deletedAt),
+        eq(X.type, "expense"),
+        gte(X.occurredOn, from),
+        sql`${X.occurredOn} < ${toExcl}::date`,
+      ),
+    )
+    .groupBy(X.categoryId);
+}
+
+export async function listBudgets(ctx: Ctx, ym: string) {
+  await ensureCategories(ctx);
+  const { from, toExcl } = monthRange(ym);
+  const [budgets, spent, cats] = await Promise.all([
+    ctx.db.select().from(B).where(eq(B.workspaceId, ctx.workspaceId)),
+    spentByCategory(ctx, from, toExcl),
+    ctx.db.select({ id: C.id, name: C.name }).from(C).where(eq(C.workspaceId, ctx.workspaceId)),
+  ]);
+  const sm = new Map(spent.map((s) => [s.categoryId, Number(s.spent)]));
+  const cn = new Map(cats.map((c) => [c.id, c.name]));
+  return budgets
+    .map((b) => ({
+      id: b.id,
+      categoryId: b.categoryId,
+      category: cn.get(b.categoryId) ?? "Other",
+      limit: b.monthlyLimit,
+      spent: sm.get(b.categoryId) ?? 0,
+      alertAt80: b.alertAt80,
+    }))
+    .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
+}
+
+export async function createBudget(ctx: Ctx, input: z.infer<typeof budgetInput>) {
+  const [c] = await ctx.db
+    .select({ kind: C.kind })
+    .from(C)
+    .where(and(eq(C.id, input.categoryId), eq(C.workspaceId, ctx.workspaceId)));
+  if (c?.kind !== "expense") throw bad("Budgets are for expense categories");
+  const [row] = await ctx.db
+    .insert(B)
+    .values({
+      workspaceId: ctx.workspaceId,
+      createdBy: ctx.userId,
+      categoryId: input.categoryId,
+      monthlyLimit: input.monthlyLimit,
+      alertAt80: input.alertAt80 ?? true,
+    })
+    .onConflictDoNothing()
+    .returning({ id: B.id });
+  if (!row) throw new HTTPException(409, { message: "That category already has a budget" });
+  return row;
+}
+
+export async function updateBudget(ctx: Ctx, id: string, patch: z.infer<typeof budgetUpdate>) {
+  const rows = await ctx.db
+    .update(B)
+    .set(patch)
+    .where(and(eq(B.id, id), eq(B.workspaceId, ctx.workspaceId)))
+    .returning({ id: B.id });
+  return rows[0] ?? null;
+}
+
+export async function deleteBudget(ctx: Ctx, id: string) {
+  const rows = await ctx.db
+    .delete(B)
+    .where(and(eq(B.id, id), eq(B.workspaceId, ctx.workspaceId)))
+    .returning({ id: B.id });
+  return rows.length > 0;
+}
+
+export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
+  await ensureCategories(ctx);
+  const accounts = await listAccounts(ctx);
+  const assets = accounts.filter((a) => !a.liability).reduce((s, a) => s + a.balance, 0);
+  const owed = accounts.filter((a) => a.liability).reduce((s, a) => s + a.balance, 0);
+  const { from, toExcl } = monthRange(ym);
+  const isCurrent = ym === ctx.today.slice(0, 7);
+  // Last month up to the same day, so a half-finished month is compared fairly.
+  const lm = monthRange(prevMonth(ym));
+  const lmLast = addDays(lm.toExcl, -1);
+  const sameDay = addDays(lm.from, Number(ctx.today.slice(8)) - 1);
+  const lmEnd = isCurrent && sameDay < lmLast ? sameDay : lmLast; // inclusive
+  const sums = async (f: string, tEx: string) => {
+    const [r] = await ctx.db
+      .select({
+        spent: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'expense'), 0)`,
+        income: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'income'), 0)`,
+      })
+      .from(X)
+      .where(
+        and(
+          eq(X.workspaceId, ctx.workspaceId),
+          isNull(X.deletedAt),
+          gte(X.occurredOn, f),
+          sql`${X.occurredOn} < ${tEx}::date`,
+        ),
+      );
+    return { spent: Number(r?.spent ?? 0), income: Number(r?.income ?? 0) };
+  };
+  const [cur, last, byCat, budgets, recentRows] = await Promise.all([
+    sums(from, toExcl),
+    sums(lm.from, addDays(lmEnd, 1)),
+    spentByCategory(ctx, from, toExcl),
+    listBudgets(ctx, ym),
+    ctx.db
+      .select(txCols)
+      .from(X)
+      .where(and(eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)))
+      .orderBy(desc(X.occurredOn), desc(X.createdAt))
+      .limit(6),
+  ]);
+  const cats = await ctx.db.select({ id: C.id, name: C.name }).from(C).where(eq(C.workspaceId, ctx.workspaceId));
+  const cn = new Map(cats.map((c) => [c.id, c.name]));
+  const limits = new Map(budgets.map((b) => [b.categoryId, b.limit]));
+  const categories = byCat
+    .map((r) => ({
+      categoryId: r.categoryId,
+      name: r.categoryId ? (cn.get(r.categoryId) ?? "Other") : "Uncategorised",
+      spent: Number(r.spent),
+      limit: r.categoryId ? (limits.get(r.categoryId) ?? null) : null,
+    }))
+    .sort((a, b) => b.spent - a.spent);
+
+  let shared: { members: { id: string; name: string; paid: number; net: number }[] } | null = null;
+  const [ws] = await ctx.db
+    .select({ kind: schema.organization.kind })
+    .from(schema.organization)
+    .where(eq(schema.organization.id, ctx.workspaceId));
+  if (ws?.kind === "shared") {
+    const members = await listMembers(ctx.db, ctx.workspaceId);
+    const paid = await ctx.db
+      .select({ who: X.paidBy, total: sql<string>`sum(${X.amount})` })
+      .from(X)
+      .where(
+        and(
+          eq(X.workspaceId, ctx.workspaceId),
+          isNull(X.deletedAt),
+          eq(X.type, "expense"),
+          gte(X.occurredOn, from),
+          sql`${X.occurredOn} < ${toExcl}::date`,
+        ),
+      )
+      .groupBy(X.paidBy);
+    const pm = new Map(paid.map((p) => [p.who, Number(p.total)]));
+    const share = members.length ? cur.spent / members.length : 0;
+    // Even split: positive net means the others owe this member.
+    shared = {
+      members: members.map((m) => ({
+        id: m.id,
+        name: m.name,
+        paid: pm.get(m.id) ?? 0,
+        net: Math.round((pm.get(m.id) ?? 0) - share),
+      })),
+    };
+  }
+
+  return {
+    month: ym,
+    today: ctx.today,
+    netWorth: assets + owed,
+    assets,
+    owed: -owed,
+    accounts,
+    totals: { ...cur, lastMonthSpentToDate: last.spent },
+    categories,
+    budgets,
+    recent: await decorate(ctx, recentRows),
+    shared,
+  };
+}
