@@ -45,7 +45,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Plan",
     items: [
-      { slug: "goals", label: "Goals", icon: Flag, phase: "1b" },
+      { slug: "goals", label: "Goals", icon: Flag, phase: "1b", built: true },
       { slug: "tasks", label: "Tasks", icon: ListTodo, phase: "1b", built: true },
       { slug: "calendar", label: "Calendar", icon: CalendarDays, phase: "1b" },
     ],

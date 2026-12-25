@@ -1,6 +1,7 @@
 export * from "./common.ts";
 export * from "./diary.ts";
 export * from "./food.ts";
+export * from "./goals.ts";
 export * from "./loan.ts";
 export * from "./money.ts";
 export * from "./notes.ts";

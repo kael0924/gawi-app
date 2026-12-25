@@ -20,6 +20,8 @@ import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
+import { getProgress } from "../../lib/xp.ts";
+import { syncGoals } from "../goals/service.ts";
 import { assertCanChange, createTransaction, listAccounts } from "./service.ts";
 
 const A = schema.moneyAccounts;
@@ -557,7 +559,9 @@ export async function addContribution(ctx: Ctx, id: string, input: z.infer<typeo
     .insert(SC)
     .values({ workspaceId: ctx.workspaceId, createdBy: ctx.userId, goalId: id, amount: input.amount, madeOn: on })
     .returning({ id: SC.id });
-  return row!;
+  // A savings-linked goal step may now be reached.
+  const xp = await syncGoals(ctx);
+  return { ...row!, xp, progress: xp ? await getProgress(ctx.db, ctx.userId, ctx.today) : null };
 }
 
 /* ---------- Upcoming (overview) ---------- */

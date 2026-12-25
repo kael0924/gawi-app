@@ -523,3 +523,52 @@ export const foodSavedMealItems = pgTable("food_saved_meal_items", {
   carbs: doublePrecision(),
   fat: doublePrecision(),
 });
+
+/* ---------- Year goals (PLAN §7 year goals): a checklist of steps; linked steps tick themselves ---------- */
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    title: text().notNull(),
+    why: text(),
+    /** small | medium | big — sets the finishing bonus */
+    size: text().notNull(),
+    startDate: date({ mode: "string" }).notNull(),
+    dueDate: date({ mode: "string" }).notNull(),
+    /** active | done | paused | dropped. done is derived from the steps; pausing and dropping are neutral. */
+    status: text().notNull().default("active"),
+    statusOn: date({ mode: "string" }),
+    /** Who finished it (ticked the last step); the bonus goes to them. */
+    doneBy: uuid().references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [index("goals_ws_due_idx").on(t.workspaceId, t.dueDate)],
+);
+
+export const goalSteps = pgTable(
+  "goal_steps",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    goalId: uuid()
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    sortOrder: integer().notNull().default(0),
+    dueDate: date({ mode: "string" }),
+    /** tracker | savings, or null for a step ticked by hand. No FK: it points at different tables. */
+    linkType: text(),
+    linkId: uuid(),
+    /** In the tracker's unit, or centavos for savings. */
+    targetValue: doublePrecision(),
+    doneAt: timestamp({ withTimezone: true }),
+    doneOn: date({ mode: "string" }),
+    doneBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** Ticked itself from a linked number. */
+    auto: boolean().notNull().default(false),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("goal_steps_goal_idx").on(t.goalId), index("goal_steps_link_idx").on(t.linkType, t.linkId)],
+);

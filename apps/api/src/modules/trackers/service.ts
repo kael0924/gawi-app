@@ -8,6 +8,7 @@ const T = schema.trackerDefinitions;
 const E = schema.trackerEntries;
 
 import type { Ctx } from "../../lib/ctx.ts";
+import { syncGoals } from "../goals/service.ts";
 
 export type { Ctx };
 
@@ -244,6 +245,8 @@ export async function addEntry(
       xp += XP.log;
   }
   xp += await syncDailyGoalXp(ctx, def, localDate);
+  // A goal step linked to this tracker may now be reached.
+  xp += await syncGoals(ctx);
   const progress = await getProgress(ctx.db, ctx.userId, ctx.today);
   return { entry: entry!, xp, progress };
 }

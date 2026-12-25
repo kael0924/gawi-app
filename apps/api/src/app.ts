@@ -19,6 +19,7 @@ import {
 } from "./middleware/security.ts";
 import { diaryRoutes } from "./modules/diary/routes.ts";
 import { foodRoutes } from "./modules/food/routes.ts";
+import { goalRoutes } from "./modules/goals/routes.ts";
 import { moneyRoutes } from "./modules/money/routes.ts";
 import { noteRoutes, noteTagRoutes } from "./modules/notes/routes.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
@@ -64,7 +65,8 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .route("/api/w/:workspaceId/note-tags", noteTagRoutes)
     .route("/api/w/:workspaceId/diary", diaryRoutes)
     .route("/api/w/:workspaceId/money", moneyRoutes)
-    .route("/api/w/:workspaceId/food", foodRoutes);
+    .route("/api/w/:workspaceId/food", foodRoutes)
+    .route("/api/w/:workspaceId/goals", goalRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
