@@ -178,3 +178,27 @@ describe("two-step password limit", () => {
     }
   });
 });
+
+describe("password oracle", () => {
+  it("verify-password is not reachable over HTTP; change-password shares the per-person limit", async () => {
+    const u = await signUpWithWorkspace(app, `vp-${uniq()}`);
+    expect(
+      (await req(app, "POST", "/api/auth/verify-password", u.headers, { password: "wrong-password-1" })).status,
+    ).toBe(404);
+    process.env.RATE_LIMIT_TEST = "1";
+    try {
+      const change = () =>
+        req(app, "POST", "/api/auth/change-password", u.headers, {
+          currentPassword: "wrong-password-1",
+          newPassword: "battery-staple-2",
+        });
+      expect((await change()).status).toBe(400);
+      expect(
+        (await req(app, "POST", "/api/auth/two-factor/enable", u.headers, { password: "wrong-password-1" })).status,
+      ).toBe(400);
+      expect((await change()).status).toBe(429);
+    } finally {
+      delete process.env.RATE_LIMIT_TEST;
+    }
+  });
+});

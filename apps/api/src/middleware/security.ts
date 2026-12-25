@@ -174,11 +174,11 @@ export const exportLimit = rateLimiter<AppEnv>({
 });
 
 /**
- * Two-step settings that check the password. /api/auth runs before the session middleware, so verify the session
+ * Better Auth endpoints that check the password (change password, two-step settings). /api/auth runs before the session middleware, so verify the session
  * here and key on the user (raw cookie text would let a caller pick a fresh key each time); no session: the address.
- * One instance per app so all four endpoints share the count.
+ * One instance per app so they all share one count.
  */
-export const twoFactorPasswordLimit = (auth: Pick<Auth, "api">) =>
+export const passwordEndpointLimit = (auth: Pick<Auth, "api">) =>
   rateLimiter<AppEnv>({
     windowMs: 15 * 60_000,
     limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),

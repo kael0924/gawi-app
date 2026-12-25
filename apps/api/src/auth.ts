@@ -100,6 +100,8 @@ export function createAuth(db: Db) {
         timezone: { type: "string", required: false, defaultValue: "Asia/Manila", input: true },
       },
     },
+    // Only our own server calls this (delete account, behind its own limit); not a public password oracle.
+    disabledPaths: ["/verify-password"],
     hooks: {
       // "Trust this device" is not offered: enforce it here, not only by leaving it out of the UI.
       before: createAuthMiddleware(async (ctx) => {
