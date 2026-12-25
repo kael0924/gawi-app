@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { Db } from "@gawi/db";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -23,6 +24,9 @@ import { foodRoutes } from "./modules/food/routes.ts";
 import { goalRoutes } from "./modules/goals/routes.ts";
 import { moneyRoutes } from "./modules/money/routes.ts";
 import { noteRoutes, noteTagRoutes } from "./modules/notes/routes.ts";
+import { type Sender, webPushSender } from "./modules/reminders/push.ts";
+import { notificationRoutes, reminderRoutes } from "./modules/reminders/routes.ts";
+import { runDue } from "./modules/reminders/run.ts";
 import { reviewRoutes } from "./modules/review/routes.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
 import { todayRoutes } from "./modules/today/routes.ts";
@@ -32,12 +36,14 @@ import { progressRoutes } from "./routes/progress.ts";
 import { workspaceRoutes } from "./routes/workspace.ts";
 import type { AppEnv } from "./types.ts";
 
-export function createApp(deps: { db: Db; auth: Auth }) {
+export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
+  const push = deps.push === undefined ? webPushSender() : deps.push;
   const app = new Hono<AppEnv>()
     .use(secureHeaders())
     .use(async (c, next) => {
       c.set("db", deps.db);
       c.set("auth", deps.auth);
+      c.set("push", push);
       await next();
     })
     .use("/api/*", limitBody)
@@ -54,12 +60,19 @@ export function createApp(deps: { db: Db; auth: Auth }) {
       return deps.auth.handler(new Request(c.req.raw, { headers }));
     })
     .get("/api/health", (c) => c.json({ ok: true }))
+    // For a hosted scheduler (e.g. a cron job). Off unless CRON_SECRET is set; it bypasses sessions.
+    .post("/api/internal/reminders/run", async (c) => {
+      const secret = process.env.CRON_SECRET;
+      if (!secret || !bearerMatches(c.req.header("authorization"), secret)) return c.json({ error: "Not found" }, 404);
+      return c.json(await runDue(deps.db, new Date(), push));
+    })
     .use("/api/*", sameOrigin([process.env.BETTER_AUTH_URL ?? "http://localhost:3000"]))
     .use("/api/*", sessionMiddleware)
     .use("/api/*", readLimit)
     .use("/api/*", writeLimit)
     .route("/api/me", meRoutes)
     .route("/api/progress", progressRoutes)
+    .route("/api/notifications", notificationRoutes)
     .route("/api/w/:workspaceId", workspaceRoutes)
     .route("/api/w/:workspaceId/trackers", trackerRoutes)
     .route("/api/w/:workspaceId/task-lists", taskListRoutes)
@@ -72,7 +85,8 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .route("/api/w/:workspaceId/goals", goalRoutes)
     .route("/api/w/:workspaceId/calendar", calendarRoutes)
     .route("/api/w/:workspaceId/today", todayRoutes)
-    .route("/api/w/:workspaceId/review", reviewRoutes);
+    .route("/api/w/:workspaceId/review", reviewRoutes)
+    .route("/api/w/:workspaceId/reminders", reminderRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
@@ -83,3 +97,9 @@ export function createApp(deps: { db: Db; auth: Auth }) {
 }
 
 export type AppType = ReturnType<typeof createApp>;
+
+function bearerMatches(header: string | undefined, secret: string) {
+  const got = Buffer.from(header ?? "");
+  const want = Buffer.from(`Bearer ${secret}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}

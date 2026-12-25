@@ -1,0 +1,315 @@
+import { and, eq, schema } from "@gawi/db";
+import { afterAll, describe, expect, it } from "vitest";
+import type { Payload, PushResult, PushTarget } from "../src/modules/reminders/push.ts";
+import { runDue } from "../src/modules/reminders/run.ts";
+import { decide, deliverAt, inQuiet, localToInstant } from "../src/modules/reminders/schedule.ts";
+import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
+
+const { app, db } = setupApp();
+afterAll(() => db.$pool.end());
+const uniq = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const json = async <T>(r: Promise<Response> | Response) => (await (await r).json()) as T;
+const TZ = "Asia/Manila";
+const at = (day: string, time: string) => localToInstant(day, time, TZ);
+const quiet = { quietEnabled: true, quietFrom: "22:00", quietTo: "07:00" };
+
+/** Records what would have been pushed; answers with `result`. */
+function fakeSender(result: PushResult = "ok") {
+  const calls: { endpoint: string; payload: Payload }[] = [];
+  const send = async (sub: PushTarget, payload: Payload) => {
+    calls.push({ endpoint: sub.endpoint, payload });
+    return result;
+  };
+  return { calls, send };
+}
+
+async function userWithBrowser() {
+  const u = await signUpWithWorkspace(app, `rm-${uniq()}@example.com`);
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${uniq()}`;
+  const r = await req(app, "POST", "/api/notifications/push/subscribe", u.headers, {
+    endpoint,
+    keys: { p256dh: "fake-p256dh-for-tests", auth: "fake-auth-for-tests" },
+    label: "Chrome on macOS",
+  });
+  expect(r.status).toBe(201);
+  return { ...u, w: `/api/w/${u.personalId}`, endpoint };
+}
+
+const notes = (userId: string) => db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId));
+
+describe("reminder timing", () => {
+  it("resolves local times, quiet hours that cross midnight, and lateness", () => {
+    expect(at("2099-03-10", "15:00").toISOString()).toBe("2099-03-10T07:00:00.000Z");
+    expect(inQuiet("23:30", "22:00", "07:00")).toBe(true);
+    expect(inQuiet("06:59", "22:00", "07:00")).toBe(true);
+    expect(inQuiet("07:00", "22:00", "07:00")).toBe(false);
+    expect(inQuiet("13:00", "12:00", "14:00")).toBe(true);
+    // Evening part waits until tomorrow morning; early-morning part waits until this morning.
+    expect(deliverAt(at("2099-03-10", "23:30"), TZ, quiet).toISOString()).toBe(at("2099-03-11", "07:00").toISOString());
+    expect(deliverAt(at("2099-03-11", "05:00"), TZ, quiet).toISOString()).toBe(at("2099-03-11", "07:00").toISOString());
+    expect(deliverAt(at("2099-03-11", "05:00"), TZ, { ...quiet, quietEnabled: false }).toISOString()).toBe(
+      at("2099-03-11", "05:00").toISOString(),
+    );
+    const due = at("2099-03-10", "15:00");
+    const plus = (m: number) => new Date(due.getTime() + m * 60_000);
+    expect(decide(plus(-1), due)).toBe("wait");
+    expect(decide(plus(5), due)).toBe("push");
+    expect(decide(plus(60), due)).toBe("inbox");
+    expect(decide(plus(13 * 60), due)).toBe("skip");
+  });
+});
+
+describe("reminders", () => {
+  it("pushes a task reminder once, on time, and keeps late ones in the bell only", async () => {
+    const u = await userWithBrowser();
+    const task = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Pay rent", dueDate: "2099-03-10", dueTime: "15:00" }),
+    );
+    const r = await req(app, "POST", `${u.w}/reminders`, u.headers, {
+      kind: "task",
+      targetId: task.id,
+      offsetMinutes: 30,
+    });
+    expect(r.status).toBe(201);
+    // Same reminder twice is one reminder.
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: task.id, offsetMinutes: 30 });
+    const list = await json<unknown[]>(req(app, "GET", `${u.w}/reminders?kind=task&targetId=${task.id}`, u.headers));
+    expect(list).toHaveLength(1);
+
+    const fake = fakeSender();
+    await runDue(db, at("2099-03-10", "14:20"), fake.send);
+    expect(await notes(u.userId)).toHaveLength(0);
+
+    await runDue(db, at("2099-03-10", "14:31"), fake.send);
+    const mine = fake.calls.filter((c) => c.endpoint === u.endpoint);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.payload).toMatchObject({
+      title: "Pay rent",
+      body: "Due in 30 minutes",
+      url: `/tasks?task=${task.id}`,
+    });
+    await runDue(db, at("2099-03-10", "14:33"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint)).toHaveLength(1);
+    const [n] = await notes(u.userId);
+    expect(n!.pushedAt).not.toBeNull();
+
+    // Missed by an hour (server was down): recorded, not pushed.
+    const late = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Water plants", dueDate: "2099-03-10", dueTime: "13:00" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: late.id, offsetMinutes: 0 });
+    await runDue(db, at("2099-03-10", "14:05"), fake.send);
+    const lateRow = (await notes(u.userId)).find((x) => x.title === "Water plants");
+    expect(lateRow?.pushedAt).toBeNull();
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint)).toHaveLength(1);
+
+    // The bell lists both, newest first; marking read clears the count.
+    const bell = await json<{ items: { title: string }[]; unread: number }>(
+      req(app, "GET", "/api/notifications", u.headers),
+    );
+    expect(bell.unread).toBe(2);
+    expect(bell.items.map((i) => i.title)).toEqual(["Pay rent", "Water plants"]);
+    await req(app, "POST", "/api/notifications/read", u.headers, {});
+    expect((await json<{ unread: number }>(req(app, "GET", "/api/notifications", u.headers))).unread).toBe(0);
+  });
+
+  it("holds reminders through quiet hours, skips done tasks and switched-off types", async () => {
+    const u = await userWithBrowser();
+    const night = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Night task", dueDate: "2099-04-10", dueTime: "23:30" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: night.id, offsetMinutes: 0 });
+    const done = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Finished", dueDate: "2099-04-11", dueTime: "08:00" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: done.id, offsetMinutes: 0 });
+    await req(app, "PATCH", `${u.w}/tasks/${done.id}`, u.headers, { status: "done" });
+
+    const fake = fakeSender();
+    // In the bell at its time, but no buzz until quiet hours end.
+    await runDue(db, at("2099-04-10", "23:31"), fake.send);
+    const [held] = await notes(u.userId);
+    expect(held).toMatchObject({ title: "Night task", pushedAt: null });
+    await runDue(db, at("2099-04-11", "03:00"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint)).toHaveLength(0);
+    await runDue(db, at("2099-04-11", "07:01"), fake.send);
+    await runDue(db, at("2099-04-11", "07:03"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint).map((c) => c.payload.title)).toEqual(["Night task"]);
+    await runDue(db, at("2099-04-11", "08:01"), fake.send);
+    expect((await notes(u.userId)).map((n) => n.title)).toEqual(["Night task"]);
+
+    // Reminders switched off: nothing recorded.
+    const off = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Muted", dueDate: "2099-04-12", dueTime: "10:00" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: off.id, offsetMinutes: 0 });
+    const s = await req(app, "PUT", "/api/notifications/settings", u.headers, {
+      reminders: false,
+      bills: true,
+      quietEnabled: true,
+      quietFrom: "22:00",
+      quietTo: "07:00",
+    });
+    expect(s.status).toBe(200);
+    await runDue(db, at("2099-04-12", "10:01"), fake.send);
+    expect((await notes(u.userId)).map((n) => n.title)).not.toContain("Muted");
+  });
+
+  it("still pushes after the longest quiet hours", async () => {
+    const u = await userWithBrowser();
+    await req(app, "PUT", "/api/notifications/settings", u.headers, {
+      reminders: true,
+      bills: true,
+      quietEnabled: true,
+      quietFrom: "20:00",
+      quietTo: "09:00",
+    });
+    const t = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Evening", dueDate: "2099-09-01", dueTime: "20:00" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: t.id, offsetMinutes: 0 });
+    const fake = fakeSender();
+    await runDue(db, at("2099-09-01", "20:01"), fake.send);
+    await runDue(db, at("2099-09-02", "09:01"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint).map((c) => c.payload.title)).toEqual(["Evening"]);
+  });
+
+  it("reminds about trackers unless already done, and bills 3 days ahead", async () => {
+    const u = await userWithBrowser();
+    const water = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/trackers`, u.headers, {
+        name: "Water",
+        type: "number",
+        unit: "ml",
+        aggregation: "sum",
+        goalValue: 2000,
+      }),
+    );
+    const r = await req(app, "POST", `${u.w}/reminders`, u.headers, {
+      kind: "tracker",
+      targetId: water.id,
+      time: "15:00",
+    });
+    expect(r.status).toBe(201);
+    await db.insert(schema.trackerEntries).values({
+      workspaceId: u.personalId,
+      createdBy: u.userId,
+      trackerId: water.id,
+      value: 2500,
+      occurredAt: at("2099-05-01", "09:00"),
+      localDate: "2099-05-01",
+    });
+    const fake = fakeSender();
+    await runDue(db, at("2099-05-01", "15:01"), fake.send); // goal met → quiet
+    await runDue(db, at("2099-05-02", "15:01"), fake.send); // nothing logged → reminded
+    const mine = fake.calls.filter((c) => c.endpoint === u.endpoint);
+    expect(mine.map((c) => c.payload)).toEqual([
+      expect.objectContaining({ title: "Water", url: `/trackers/${water.id}` }),
+    ]);
+
+    await req(app, "POST", `${u.w}/money/bills`, u.headers, {
+      name: "Internet",
+      amount: 169900,
+      recurrence: "FREQ=MONTHLY",
+      nextDue: "2099-05-13",
+    });
+    await runDue(db, at("2099-05-10", "09:02"), fake.send);
+    const bill = fake.calls.filter((c) => c.endpoint === u.endpoint && c.payload.title === "Internet");
+    expect(bill).toHaveLength(1);
+    expect(bill[0]!.payload.body).toMatch(/due in 3 days/);
+  });
+
+  it("drops browsers the push service says are gone, and refuses unsafe endpoints", async () => {
+    const u = await userWithBrowser();
+    const t = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Gone", dueDate: "2099-06-01", dueTime: "12:00" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: t.id, offsetMinutes: 0 });
+    await runDue(db, at("2099-06-01", "12:01"), fakeSender("gone").send);
+    const subs = await db.select().from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, u.userId));
+    expect(subs).toHaveLength(0);
+
+    for (const endpoint of [
+      "http://fcm.googleapis.com/fcm/send/x",
+      "https://169.254.169.254/latest",
+      "https://fcm.googleapis.com.evil.example/x",
+      "https://fcm.googleapis.com:8443/x",
+      "https://localhost/x",
+    ]) {
+      const r = await req(app, "POST", "/api/notifications/push/subscribe", u.headers, {
+        endpoint,
+        keys: { p256dh: "abc", auth: "def" },
+      });
+      expect(r.status, endpoint).toBe(400);
+    }
+  });
+
+  it("keeps reminders private and tidy", async () => {
+    const a = await userWithBrowser();
+    const b = await userWithBrowser();
+    const t = await json<{ id: string }>(
+      req(app, "POST", `${a.w}/tasks`, a.headers, { title: "Mine", dueDate: "2099-07-01" }),
+    );
+    // Someone else can't remind themselves about a task in a workspace they're not in.
+    expect(
+      (await req(app, "POST", `${a.w}/reminders`, b.headers, { kind: "task", targetId: t.id, offsetMinutes: 0 }))
+        .status,
+    ).toBe(404);
+    expect(
+      (await req(app, "POST", `${b.w}/reminders`, b.headers, { kind: "task", targetId: t.id, offsetMinutes: 0 }))
+        .status,
+    ).toBe(404);
+    const rem = await json<{ id: string }>(
+      req(app, "POST", `${a.w}/reminders`, a.headers, { kind: "task", targetId: t.id, offsetMinutes: 60 }),
+    );
+    expect((await req(app, "DELETE", `${b.w}/reminders/${rem.id}`, b.headers)).status).toBe(404);
+    // Deleting the task takes its reminders.
+    await req(app, "DELETE", `${a.w}/tasks/${t.id}`, a.headers);
+    const left = await db
+      .select()
+      .from(schema.reminders)
+      .where(and(eq(schema.reminders.targetId, t.id)));
+    expect(left).toHaveLength(0);
+
+    // A test send goes in the bell even without push configured, and can't be spammed.
+    const test = await json<{ pushed: boolean; browsers: number }>(
+      req(app, "POST", "/api/notifications/push/test", a.headers),
+    );
+    expect(test).toEqual({ pushed: false, browsers: 1 });
+    expect((await req(app, "POST", "/api/notifications/push/test", a.headers)).status).toBe(429);
+    const push = await json<{ publicKey: string | null; browsers: { label: string }[] }>(
+      req(app, "GET", "/api/notifications/push", a.headers),
+    );
+    expect(push.browsers.map((x) => x.label)).toEqual(["Chrome on macOS"]);
+
+    // Quiet hours need two different times.
+    const bad = await req(app, "PUT", "/api/notifications/settings", a.headers, {
+      reminders: true,
+      bills: true,
+      quietEnabled: true,
+      quietFrom: "22:00",
+      quietTo: "22:00",
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it("repeating tasks carry their reminders to the next one", async () => {
+    const u = await userWithBrowser();
+    const t = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, {
+        title: "Weekly",
+        dueDate: "2099-08-01",
+        recurrence: "FREQ=WEEKLY",
+      }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: t.id, offsetMinutes: 1440 });
+    const done = await json<{ next: { id: string } | null }>(
+      req(app, "PATCH", `${u.w}/tasks/${t.id}`, u.headers, { status: "done" }),
+    );
+    expect(done.next).not.toBeNull();
+    const carried = await json<{ offsetMinutes: number }[]>(
+      req(app, "GET", `${u.w}/reminders?kind=task&targetId=${done.next!.id}`, u.headers),
+    );
+    expect(carried.map((r) => r.offsetMinutes)).toEqual([1440]);
+  });
+});

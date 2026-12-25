@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, schema, sql } from "@g
 import type { EntryInput, TrackerInput } from "@gawi/validation";
 import { addDays, daysBetween, localDateOf } from "../../lib/dates.ts";
 import { awardXp, getProgress, LOG_XP_PER_TRACKER_PER_DAY, revokeTodayXp, revokeXp, XP } from "../../lib/xp.ts";
+import { deleteRemindersFor } from "../reminders/service.ts";
 import { dayValue, type Entry, goalMet, hasDailyGoal, round, streak, thenVsNow } from "./logic.ts";
 
 const T = schema.trackerDefinitions;
@@ -105,6 +106,7 @@ export async function deleteTracker(ctx: Ctx, id: string) {
       .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))
       .returning({ id: T.id });
     if (rows.length === 0) return false;
+    await deleteRemindersFor(tx, "tracker", [id]);
     await revokeTodayXp(
       tx,
       "tracker_entry",

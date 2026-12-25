@@ -11,7 +11,8 @@ import {
   Search,
   Sun,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Empty } from "@/components/common/empty";
 import { NameDialog } from "@/components/common/name-dialog";
@@ -71,6 +72,16 @@ export function TasksView() {
   const [layout, setLayout] = useState<"list" | "board">("list");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const params = useSearchParams();
+  const router = useRouter();
+  const linked = params.get("task");
+  // Opened from a reminder (/tasks?task=…): show every task so it's found, open it, tidy the URL.
+  useEffect(() => {
+    if (!linked || !/^[0-9a-f-]{36}$/i.test(linked)) return;
+    setSel({ view: "all" });
+    setOpenId(linked);
+    router.replace("/tasks", { scroll: false });
+  }, [linked, router]);
   const today = useToday();
   const lists = useTaskLists(ws);
   const members = useMembers(shared ? ws : undefined);

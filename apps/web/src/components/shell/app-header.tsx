@@ -6,6 +6,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useProgress } from "@/lib/progress";
 import { useCurrentPath } from "./current-path";
 import { findItem } from "./nav";
+import { NotificationBell } from "./notification-bell";
 import { openQuickLog } from "./quick-log";
 import { useWorkspace } from "./workspace-context";
 
@@ -40,6 +41,7 @@ export function AppHeader() {
           <span className="block h-full bg-xp transition-[width]" style={{ width: `${pctToNext}%` }} />
         </span>
       </Link>
+      <NotificationBell />
       <Button size="sm" onClick={openQuickLog}>
         <Plus />
         <span className="hidden md:inline">Quick log</span>

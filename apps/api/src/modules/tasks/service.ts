@@ -6,6 +6,7 @@ import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
 import { isMember } from "../../lib/workspaces.ts";
 import { awardXp, getProgress, revokeTodayXp, revokeXp, XP } from "../../lib/xp.ts";
+import { copyTaskReminders, deleteRemindersFor } from "../reminders/service.ts";
 
 const T = schema.tasks;
 const L = schema.taskLists;
@@ -185,6 +186,7 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
               .returning();
             next = n!;
             set.spawnedTaskId = n!.id;
+            await copyTaskReminders(tx, task.id, n!.id);
           }
         }
       } else if (task.status === "done") {
@@ -195,10 +197,17 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
         set.completedBy = null;
         set.spawnedTaskId = null;
         xp -= await revokeXp(tx, task.completedBy ?? ctx.userId, "task_done", task.id);
-        if (task.spawnedTaskId)
-          await tx
+        if (task.spawnedTaskId) {
+          const gone = await tx
             .delete(T)
-            .where(and(eq(T.id, task.spawnedTaskId), eq(T.workspaceId, ctx.workspaceId), ne(T.status, "done")));
+            .where(and(eq(T.id, task.spawnedTaskId), eq(T.workspaceId, ctx.workspaceId), ne(T.status, "done")))
+            .returning({ id: T.id });
+          await deleteRemindersFor(
+            tx,
+            "task",
+            gone.map((g) => g.id),
+          );
+        }
       }
     }
     const [row] = await tx
@@ -225,7 +234,10 @@ export async function deleteTask(ctx: Ctx, id: string) {
       .delete(T)
       .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))
       .returning({ id: T.id });
-    if (rows.length > 0) await revokeTodayXp(tx, "task_done", [id], ctx.today);
+    if (rows.length > 0) {
+      await revokeTodayXp(tx, "task_done", [id], ctx.today);
+      await deleteRemindersFor(tx, "task", [id]);
+    }
     return rows.length > 0;
   });
 }

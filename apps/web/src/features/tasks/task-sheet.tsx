@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { TaskReminders } from "@/features/reminders/reminders";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToday } from "@/lib/use-today";
 import { type Member, type Task, useDeleteTask, useUpdateTask } from "./api";
@@ -269,6 +270,15 @@ function Editor({
           </Button>
         </form>
       </div>
+
+      <TaskReminders
+        ws={ws}
+        taskId={t.id}
+        dueDate={t.dueDate}
+        dueTime={t.dueTime}
+        done={t.status === "done"}
+        shared={shared}
+      />
 
       <div className="flex items-center justify-between border-t pt-4">
         <span className="text-muted-foreground text-xs">

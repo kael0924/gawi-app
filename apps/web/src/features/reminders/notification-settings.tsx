@@ -1,0 +1,247 @@
+"use client";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { useMe } from "@/lib/api";
+import { call, client } from "@/lib/client";
+import { currentSubscription, disablePush, enablePush, type PushState, pushState } from "@/lib/push";
+import { type NotificationSettings, useNotificationSettings, usePushInfo, useSaveNotificationSettings } from "./api";
+import { time12 } from "./reminders";
+
+const FROM = ["20:00", "21:00", "22:00", "23:00"];
+const TO = ["05:00", "06:00", "07:00", "08:00", "09:00"];
+
+function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <Card className="gap-0 p-0">
+      <div className="px-5 pt-4 pb-2">
+        <h2 className="font-medium">{title}</h2>
+        {description && <p className="text-muted-foreground text-sm">{description}</p>}
+      </div>
+      <div className="divide-y">{children}</div>
+    </Card>
+  );
+}
+
+function Row({
+  label,
+  hint,
+  control,
+  htmlFor,
+}: {
+  label: string;
+  hint?: ReactNode;
+  control: ReactNode;
+  htmlFor?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5">
+      <div className="min-w-0 flex-1 basis-60">
+        <label htmlFor={htmlFor} className="font-medium text-sm">
+          {label}
+        </label>
+        {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
+      </div>
+      <div className="ml-auto flex items-center gap-2">{control}</div>
+    </div>
+  );
+}
+
+const STATE_TEXT: Record<PushState, string> = {
+  unsupported: "This browser can't receive push notifications. Reminders still show in the bell.",
+  "ios-install":
+    "On iPhone and iPad, add Gawi to your Home Screen first (Share, then Add to Home Screen), then turn this on there.",
+  denied: "Blocked for this site. Allow notifications in your browser's site settings, then come back.",
+  off: "Off. Nothing is sent to this browser.",
+  on: "On for this browser.",
+};
+
+function PushCard() {
+  const info = usePushInfo();
+  const qc = useQueryClient();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [mine, setMine] = useState<string | null>(null);
+  const id = useId();
+  useEffect(() => {
+    pushState().then(setState);
+    currentSubscription().then((s) => setMine(s?.endpoint ?? null));
+  }, []);
+  const refresh = async () => {
+    setState(await pushState());
+    setMine((await currentSubscription())?.endpoint ?? null);
+    qc.invalidateQueries({ queryKey: ["notifications", "push"] });
+  };
+  const serverReady = !!info.data?.publicKey;
+  const canToggle = serverReady && (state === "on" || state === "off");
+
+  const toggle = async (on: boolean) => {
+    setBusy(true);
+    try {
+      if (on) await enablePush(info.data!.publicKey!);
+      else await disablePush();
+      toast.success(on ? "Push notifications on" : "Push notifications off");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't change push notifications");
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  };
+  const test = async () => {
+    try {
+      const r = await call(client.api.notifications.push.test.$post());
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+      toast.success(
+        r.pushed
+          ? "Test sent. It should appear in a moment."
+          : "Test added to the bell. Turn on push to get it here too.",
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't send a test");
+    }
+  };
+  const others = (info.data?.browsers ?? []).filter((b) => b.endpoint !== mine);
+
+  return (
+    <Section title="Web push">
+      <Row
+        label="Push notifications on this browser"
+        htmlFor={id}
+        hint={
+          state === null || info.isPending
+            ? "Checking this browser…"
+            : !serverReady
+              ? "Push isn't set up on this server yet. Reminders still show in the bell."
+              : STATE_TEXT[state]
+        }
+        control={
+          <>
+            <Button size="sm" variant="outline" onClick={test}>
+              Send a test
+            </Button>
+            <Switch id={id} checked={state === "on"} disabled={!canToggle || busy} onCheckedChange={toggle} />
+          </>
+        }
+      />
+      {others.length > 0 && (
+        <div className="px-5 py-3.5">
+          <p className="mb-2 font-medium text-sm">Other browsers</p>
+          <ul className="grid gap-2">
+            {others.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-3 text-sm">
+                <span>
+                  {b.label || "Browser"}
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · added {new Date(b.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    await call(client.api.notifications.push.unsubscribe.$post({ json: { endpoint: b.endpoint } }));
+                    qc.invalidateQueries({ queryKey: ["notifications", "push"] });
+                    toast.success(`Push off for ${b.label || "that browser"}`);
+                  }}
+                >
+                  Turn off
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+export function NotificationSettingsView() {
+  const settings = useNotificationSettings();
+  const save = useSaveNotificationSettings();
+  const me = useMe();
+  const ids = { reminders: useId(), bills: useId(), quiet: useId() };
+  const s = settings.data;
+  const set = (patch: Partial<NotificationSettings>) => s && save.mutate({ ...s, ...patch });
+  const tz = me.data?.user.timezone ?? "your time zone";
+
+  return (
+    <div className="mx-auto grid w-full max-w-2xl gap-5">
+      <div>
+        <h1 className="font-semibold text-2xl tracking-tight">Notifications</h1>
+        <p className="text-muted-foreground text-sm">
+          Gawi only sends what you turn on here, and never anything you did not ask for.
+        </p>
+      </div>
+      <PushCard />
+      {!s ? (
+        <Skeleton className="h-56 rounded-xl" />
+      ) : (
+        <>
+          <Section title="What to send" description="These apply to the bell and to push.">
+            <Row
+              label="Reminders"
+              htmlFor={ids.reminders}
+              hint="Reminders you set on tasks and trackers, such as water at 3:00 PM."
+              control={
+                <Switch id={ids.reminders} checked={s.reminders} onCheckedChange={(v) => set({ reminders: v })} />
+              }
+            />
+            <Row
+              label="Bills due"
+              htmlFor={ids.bills}
+              hint="3 days before and on the due day, at 9:00 AM."
+              control={<Switch id={ids.bills} checked={s.bills} onCheckedChange={(v) => set({ bills: v })} />}
+            />
+          </Section>
+          <Section title="Quiet hours" description="Push notifications wait until quiet hours end. Nothing is lost.">
+            <Row
+              label="Pause overnight"
+              htmlFor={ids.quiet}
+              hint={`Between ${time12(s.quietFrom)} and ${time12(s.quietTo)} (${tz}).`}
+              control={
+                <Switch id={ids.quiet} checked={s.quietEnabled} onCheckedChange={(v) => set({ quietEnabled: v })} />
+              }
+            />
+            {s.quietEnabled && (
+              <div className="flex flex-wrap items-center gap-2 px-5 py-3.5 text-sm">
+                Quiet from
+                <Select value={s.quietFrom} onValueChange={(v) => set({ quietFrom: v })}>
+                  <SelectTrigger size="sm" className="w-28" aria-label="Quiet hours start">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[...new Set([...FROM, s.quietFrom])].sort().map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {time12(t)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                to
+                <Select value={s.quietTo} onValueChange={(v) => set({ quietTo: v })}>
+                  <SelectTrigger size="sm" className="w-28" aria-label="Quiet hours end">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[...new Set([...TO, s.quietTo])].sort().map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {time12(t)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </Section>
+        </>
+      )}
+    </div>
+  );
+}

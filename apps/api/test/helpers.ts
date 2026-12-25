@@ -4,7 +4,7 @@ import { createAuth } from "../src/auth.ts";
 
 export function setupApp() {
   const db = createDb();
-  const app = createApp({ db, auth: createAuth(db) });
+  const app = createApp({ db, auth: createAuth(db), push: null });
   return { db, app };
 }
 

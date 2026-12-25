@@ -615,3 +615,91 @@ export const calendarEvents = pgTable(
   },
   (t) => [index("calendar_events_ws_start_idx").on(t.workspaceId, t.startDate)],
 );
+
+/* ---------- Reminders and notifications (PLAN §1b web notifications) ---------- */
+
+/** A reminder belongs to the person who set it; only they are notified. Offsets, not times, so it follows edits. */
+export const reminders = pgTable(
+  "reminders",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    /** task | tracker */
+    kind: text().notNull(),
+    targetId: uuid().notNull(),
+    /** Task: minutes before it's due (date-only tasks count from 9:00 AM on the day). */
+    offsetMinutes: integer(),
+    /** Tracker: time of day "HH:MM" in the owner's timezone. */
+    time: text(),
+    /** Tracker: weekdays 0-6 (Sunday 0); empty means every day. */
+    days: jsonb().$type<number[]>().notNull().default([]),
+    /** Tracker: skip when today's goal is already met (or, with no goal, something was logged). */
+    onlyIfNotDone: boolean().notNull().default(true),
+  },
+  (t) => [index("reminders_target_idx").on(t.kind, t.targetId), index("reminders_owner_idx").on(t.createdBy)],
+);
+
+/** The in-app list behind the bell. One row per occurrence: the unique key makes sending idempotent. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    workspaceId: uuid().references(() => organization.id, { onDelete: "cascade" }),
+    /** reminder | bill | test */
+    kind: text().notNull(),
+    title: text().notNull(),
+    body: text().notNull().default(""),
+    /** Same-origin path to open, e.g. /tasks?task=… */
+    url: text().notNull().default("/today"),
+    occurrenceKey: text().notNull(),
+    fireAt: timestamp({ withTimezone: true }).notNull(),
+    pushedAt: timestamp({ withTimezone: true }),
+    readAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("notifications_occurrence_uq").on(t.userId, t.occurrenceKey),
+    index("notifications_user_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+/** One per browser that allowed push. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text().notNull(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    /** "Chrome on macOS", shown in Settings. */
+    label: text().notNull().default(""),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastSuccessAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint),
+    index("push_subscriptions_user_idx").on(t.userId),
+  ],
+);
+
+/** What a person wants sent, and when to hold it. Missing row = defaults. */
+export const notificationSettings = pgTable("notification_settings", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  reminders: boolean().notNull().default(true),
+  bills: boolean().notNull().default(true),
+  quietEnabled: boolean().notNull().default(true),
+  quietFrom: text().notNull().default("22:00"),
+  quietTo: text().notNull().default("07:00"),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});

@@ -30,6 +30,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TrackerReminders } from "@/features/reminders/reminders";
 import { longDate, shortDate, signed, time } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useDeleteEntry, useDeleteTracker, useTrackerDetail, useUpdateTracker } from "./api";
@@ -315,6 +316,18 @@ export function TrackerDetailView() {
         <Stat label={isMeasure ? "Highest" : "Best day"} value={stats.best === null ? "—" : fmt(t, stats.best)} />
         <Stat label="Average" value={stats.average === null ? "—" : fmt(t, stats.average)} />
       </div>
+
+      {/* Reminders */}
+      <Card className="gap-0 p-0">
+        <h2 className="px-5 pt-4 pb-1 font-medium">Reminders</h2>
+        <div className="px-5 pb-5">
+          <TrackerReminders
+            ws={ws}
+            trackerId={t.id}
+            hasGoal={t.goalValue !== null && (t.type === "yes_no" || t.aggregation !== "latest")}
+          />
+        </div>
+      </Card>
 
       {/* Entries */}
       <Card className="gap-0 p-0">

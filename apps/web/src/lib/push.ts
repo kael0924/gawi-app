@@ -1,0 +1,96 @@
+"use client";
+// Browser side of web push: the service worker, permission and the subscription.
+import { call, client } from "./client";
+
+const p = client.api.notifications.push;
+
+export type PushState = "unsupported" | "ios-install" | "denied" | "off" | "on";
+
+export const pushSupported = () =>
+  typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+const isIos = () => typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
+const standalone = () =>
+  typeof window !== "undefined" &&
+  (window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as { standalone?: boolean }).standalone === true);
+
+export async function currentSubscription() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration("/");
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+export async function pushState(): Promise<PushState> {
+  // iPhone and iPad only allow push for a site added to the Home Screen.
+  if (isIos() && !standalone()) return "ios-install";
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  return (await currentSubscription()) ? "on" : "off";
+}
+
+function keyBytes(base64url: string) {
+  const pad = "=".repeat((4 - (base64url.length % 4)) % 4);
+  const raw = atob((base64url + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+export function browserLabel() {
+  const ua = navigator.userAgent;
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\//.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : "Browser";
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? "iOS"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Mac OS X/.test(ua)
+        ? "macOS"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
+/** Asks permission (must follow a click), subscribes this browser and tells the server. */
+export async function enablePush(publicKey: string) {
+  const permission = await Notification.requestPermission();
+  if (permission === "denied")
+    throw new Error("Notifications are blocked for this site. Allow them in your browser's site settings.");
+  if (permission !== "granted") throw new Error("Notifications weren't allowed.");
+  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+  await navigator.serviceWorker.ready;
+  const sub =
+    (await reg.pushManager.getSubscription()) ??
+    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
+  const j = sub.toJSON();
+  try {
+    await call(
+      p.subscribe.$post({
+        json: {
+          endpoint: sub.endpoint,
+          keys: { p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" },
+          label: browserLabel(),
+        },
+      }),
+    );
+  } catch (e) {
+    await sub.unsubscribe(); // don't leave a subscription the server refused
+    throw e;
+  }
+}
+
+export async function disablePush() {
+  const sub = await currentSubscription();
+  if (!sub) return;
+  await call(p.unsubscribe.$post({ json: { endpoint: sub.endpoint } }));
+  await sub.unsubscribe();
+}
