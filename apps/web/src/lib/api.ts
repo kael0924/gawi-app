@@ -30,6 +30,7 @@ export type Me = {
     timezone: string;
     createdAt: string;
     twoFactorEnabled: boolean;
+    emailVerified: boolean;
   };
   preferences: Preferences;
   workspaces: Workspace[];

@@ -1,95 +1,129 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
-import { Check, Minus } from "lucide-react";
-import { initials } from "@/components/shell/app-sidebar";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronRight, Minus, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useMe, type Workspace } from "@/lib/api";
-import { call, client } from "@/lib/client";
+import { CreateWorkspaceDialog } from "@/features/workspaces/create-workspace";
+import { useMe } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
+import { useHydrated } from "@/lib/use-hydrated";
+import { ROLE_LABEL, roleOf, unwrap, useAcceptInvitation, useMyInvitations } from "@/lib/workspaces";
 import { Section, SettingsHeader } from "./parts";
 
-const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member", viewer: "Viewer" };
 const CAN: [string, boolean, boolean, boolean, boolean][] = [
-  ["View shared items", true, true, true, true],
-  ["Add and edit items", true, true, true, false],
+  ["See shared money, tasks, notes and goals", true, true, true, true],
+  ["Add and edit them", true, true, true, false],
   ["Invite people and change roles", true, true, false, false],
+  ["Rename the workspace", true, true, false, false],
   ["Delete the workspace", true, false, false, false],
 ];
 
-const useMembers = (ws: string) =>
-  useQuery({
-    queryKey: ["members", ws],
-    queryFn: () => call(client.api.w[":workspaceId"].members.$get({ param: { workspaceId: ws } })),
-  });
-
-function Members({ ws }: { ws: Workspace }) {
-  const members = useMembers(ws.id);
-  const me = useMe().data?.user.id;
+function MyInvitations() {
+  const invites = useMyInvitations();
+  const accept = useAcceptInvitation();
+  const qc = useQueryClient();
+  if (!invites.data?.length) return null;
   return (
-    <Section
-      title={`${ws.name} members`}
-      description={members.data ? `${members.data.length} member${members.data.length === 1 ? "" : "s"}` : undefined}
-    >
-      {members.isPending ? (
-        <Skeleton className="m-5 h-16" />
-      ) : (
-        <ul className="divide-y">
-          {members.data?.map((m) => (
-            <li key={m.id} className="flex items-center gap-3 px-5 py-3">
-              <span className="grid size-8 place-items-center rounded-full border bg-muted font-semibold text-fg-2 text-xs">
-                {initials(m.name)}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {m.name}
-                {m.id === me && <span className="text-muted-foreground"> (you)</span>}
-              </span>
-              <Badge variant="outline">{ROLE[m.role.trim()] ?? m.role}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Section title="Invitations for you">
+      {invites.data.map((i) => (
+        <div key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+          <span className="grid min-w-0 flex-1 basis-52">
+            <span className="font-medium text-sm">
+              {(i as { organizationName?: string }).organizationName ?? "A workspace"}
+            </span>
+            <span className="text-muted-foreground text-sm">As {ROLE_LABEL[roleOf(i.role)].toLowerCase()}</span>
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              try {
+                await unwrap(authClient.organization.rejectInvitation({ invitationId: i.id }));
+                qc.invalidateQueries({ queryKey: ["my-invitations"] });
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          >
+            Decline
+          </Button>
+          <Button size="sm" asChild>
+            <Link href={`/invite/${i.id}`}>Open</Link>
+          </Button>
+        </div>
+      ))}
+      {accept.isError && <p className="px-5 pb-3 text-destructive text-sm">{accept.error.message}</p>}
     </Section>
   );
 }
 
 export function WorkspacesView() {
-  const me = useMe().data;
-  const shared = me?.workspaces.filter((w) => w.kind !== "personal") ?? [];
+  const hydrated = useHydrated();
+  const loaded = useMe().data;
+  const me = hydrated ? loaded : undefined;
+  const [creating, setCreating] = useState(false);
   return (
     <div className="grid gap-5">
       <SettingsHeader
         title="Workspaces"
         description="Personal is yours alone. Shared workspaces hold money, tasks, notes and goals you share with others."
       />
-      <Section title="Your workspaces">
+      <MyInvitations />
+      <Section
+        title="Your workspaces"
+        footer={
+          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+            <Plus /> New shared workspace
+          </Button>
+        }
+      >
         {!me ? (
           <Skeleton className="m-5 h-14" />
         ) : (
-          me.workspaces.map((w) => (
-            <div key={w.id} className="flex items-center gap-3 px-5 py-3.5">
-              <span className="grid size-9 shrink-0 place-items-center rounded-md border bg-muted font-semibold text-sm">
-                {w.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="grid min-w-0 flex-1">
-                <span className="font-medium text-sm">{w.name}</span>
-                <span className="text-muted-foreground text-sm">
-                  {w.kind === "personal"
-                    ? "Private. Health, food and diary live here and are never shared."
-                    : "Shared money, tasks, notes and goals."}
+          me.workspaces.map((w) => {
+            const personal = w.kind === "personal";
+            const body = (
+              <>
+                <span className="grid size-9 shrink-0 place-items-center rounded-md border bg-muted font-semibold text-sm">
+                  {w.name.slice(0, 1).toUpperCase()}
                 </span>
-              </span>
-              <Badge variant="outline">{w.kind === "personal" ? "Only you" : (ROLE[w.role.trim()] ?? w.role)}</Badge>
-            </div>
-          ))
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium text-sm">{w.name}</span>
+                  <span className="text-muted-foreground text-sm">
+                    {personal
+                      ? "Private. Health, food and diary live here and are never shared."
+                      : "Shared money, tasks, notes and goals."}
+                  </span>
+                </span>
+                <Badge variant="outline">{personal ? "Only you" : ROLE_LABEL[roleOf(w.role)]}</Badge>
+              </>
+            );
+            return personal ? (
+              <div key={w.id} className="flex items-center gap-3 px-5 py-3.5">
+                {body}
+                <span className="size-4" />
+              </div>
+            ) : (
+              <Link
+                key={w.id}
+                href={`/settings/workspaces/${w.id}`}
+                className="flex items-center gap-3 px-5 py-3.5 hover:bg-accent"
+              >
+                {body}
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </Link>
+            );
+          })
         )}
       </Section>
-      {shared.map((w) => (
-        <Members key={w.id} ws={w} />
-      ))}
       <Section
         title="What each role can do"
-        description="Admins see who is in a workspace, never your diary, notes or money in Personal."
+        description="App admins can see who is in a workspace, never what's in it."
       >
         <div className="overflow-x-auto px-2 pb-2">
           <Table>
@@ -122,6 +156,7 @@ export function WorkspacesView() {
           </Table>
         </div>
       </Section>
+      <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
     </div>
   );
 }

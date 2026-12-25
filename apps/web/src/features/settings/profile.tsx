@@ -4,11 +4,13 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { initials } from "@/components/shell/app-sidebar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VerifyEmailButton } from "@/features/workspaces/invite-view";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
 import { cn } from "@/lib/utils";
@@ -143,8 +145,25 @@ export function ProfileView() {
           </div>
           <div className="grid gap-1.5">
             <span className="font-medium text-sm">Email</span>
-            <p className="text-sm">{user.email}</p>
-            <p className="text-muted-foreground text-xs">You sign in with this email.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm">{user.email}</p>
+              {user.emailVerified ? (
+                <Badge variant="outline" className="text-[var(--ok)]">
+                  Verified
+                </Badge>
+              ) : (
+                <Badge variant="outline">Not verified</Badge>
+              )}
+            </div>
+            <p className="text-muted-foreground text-xs">
+              You sign in with this email.
+              {!user.emailVerified && " Verify it to join shared workspaces you're invited to."}
+            </p>
+            {!user.emailVerified && (
+              <div>
+                <VerifyEmailButton email={user.email} callbackURL="/settings/profile" />
+              </div>
+            )}
           </div>
           <div className="grid gap-1.5">
             <label htmlFor="pf-tz" className="font-medium text-sm">

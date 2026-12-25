@@ -6,6 +6,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
+import { inviteLink, sendMail } from "./lib/mailer.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
@@ -18,6 +19,13 @@ const keepPersonalPrivate = (org: OrgLike, message: string) => {
 const PROD = process.env.NODE_ENV === "production";
 /** Header the API sets itself (see app.ts) with the client IP, so Better Auth never trusts client-sent headers. */
 export const CLIENT_IP_HEADER = "x-gawi-client-ip";
+
+function cleanWorkspaceName(input: unknown) {
+  const name = String(input ?? "").trim();
+  if (!name || name.length > NAME_MAX)
+    throw new APIError("BAD_REQUEST", { message: `Workspace name must be 1 to ${NAME_MAX} characters` });
+  return name;
+}
 
 /**
  * Keeps client-supplied profile fields sane: a real IANA zone, a name of 1 to NAME_MAX characters, and no image
@@ -82,6 +90,21 @@ export function createAuth(db: Db) {
       updateAge: 60 * 60 * 24, // refreshed at most once a day
       freshAge: 60 * 60 * 24, // sensitive actions need a sign-in from the last day
     },
+    // Needed before joining a shared workspace (an invite goes to an address; prove you own it). Sent from
+    // Settings → Profile. Email is stubbed for now (lib/mailer.ts).
+    emailVerification: {
+      sendOnSignUp: false,
+      autoSignInAfterVerification: true,
+      expiresIn: 60 * 60,
+      sendVerificationEmail: async ({ user, url }) => {
+        await sendMail({
+          to: user.email,
+          subject: "Verify your email for Gawi",
+          text: `Open this link to verify your email: ${url}\nIt works for one hour.`,
+          link: url,
+        });
+      },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 10,
@@ -138,7 +161,26 @@ export function createAuth(db: Db) {
         membershipLimit: 20,
         invitationLimit: 50,
         requireEmailVerificationOnInvitation: true,
+        invitationExpiresIn: 7 * 24 * 60 * 60,
+        // Email is stubbed: owners can also copy the link from the workspace's settings page.
+        sendInvitationEmail: async ({ id, email, organization, inviter }) => {
+          await sendMail({
+            to: email,
+            subject: `${inviter.user.name} invited you to ${organization.name} on Gawi`,
+            text: `Open this link to join ${organization.name}: ${inviteLink(id)}`,
+            link: inviteLink(id),
+          });
+        },
         organizationHooks: {
+          // Names come from the client: same rule as people's names; no logo URLs (shown to every member).
+          beforeCreateOrganization: async ({ organization }) => ({
+            data: { ...organization, name: cleanWorkspaceName(organization.name), logo: null, metadata: undefined },
+          }),
+          beforeUpdateOrganization: async ({ organization }) => {
+            const data: Record<string, unknown> = { ...organization, logo: undefined, metadata: undefined };
+            if ("name" in organization) data.name = cleanWorkspaceName(organization.name);
+            return { data };
+          },
           beforeCreateInvitation: async ({ organization }) =>
             keepPersonalPrivate(
               organization,

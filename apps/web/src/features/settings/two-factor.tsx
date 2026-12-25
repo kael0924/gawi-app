@@ -1,7 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy, Download } from "lucide-react";
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { QrCode } from "@/components/common/qr-code";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { useMe } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { resyncPush } from "@/lib/push";
+import { useHydrated } from "@/lib/use-hydrated";
 import { Row, Section } from "./parts";
 
 type Step = { kind: "password" } | { kind: "scan"; uri: string; codes: string[] } | { kind: "codes"; codes: string[] };
@@ -292,15 +293,6 @@ function PasswordAction({
     </ResponsiveDialog>
   );
 }
-
-const noop = () => () => {};
-/** False on the server and during hydration, true after: keeps account-dependent markup out of the first render. */
-const useHydrated = () =>
-  useSyncExternalStore(
-    noop,
-    () => true,
-    () => false,
-  );
 
 export function TwoFactorSection() {
   const me = useMe().data;

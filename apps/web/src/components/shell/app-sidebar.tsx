@@ -1,7 +1,8 @@
 "use client";
-import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
+import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Plus, Settings, Sun } from "lucide-react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
+import { useState } from "react";
 import { GawiTile } from "@/components/brand/gawi-mark";
 import {
   DropdownMenu,
@@ -25,6 +26,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CreateWorkspaceDialog } from "@/features/workspaces/create-workspace";
 import type { Me } from "@/lib/api";
 import { useSetTheme, useShowXp } from "@/lib/preferences";
 import { signOutAndLeave } from "@/lib/sign-out";
@@ -42,6 +44,7 @@ export const initials = (name: string) =>
 
 function WorkspaceSwitcher() {
   const { workspace, workspaces, setWorkspaceId } = useWorkspace();
+  const [creating, setCreating] = useState(false);
   if (!workspace) return <Skeleton className="h-12 w-full" />;
   const personal = workspace.kind === "personal";
   return (
@@ -72,7 +75,17 @@ function WorkspaceSwitcher() {
             {w.id === workspace.id && <Check className="size-4" />}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setCreating(true)}>
+          <Plus /> New shared workspace
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/settings/workspaces">
+            <Settings /> Manage workspaces
+          </Link>
+        </DropdownMenuItem>
       </DropdownMenuContent>
+      <CreateWorkspaceDialog open={creating} onOpenChange={setCreating} />
     </DropdownMenu>
   );
 }
