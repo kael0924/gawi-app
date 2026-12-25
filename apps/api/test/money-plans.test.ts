@@ -1,9 +1,10 @@
+import { schema } from "@gawi/db";
 import { addMonthsClamped, loanSchedule, monthlyPayment } from "@gawi/validation";
 import { describe, expect, it } from "vitest";
 import { addDays, todayIn } from "../src/lib/dates.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
-const { app } = setupApp();
+const { app, db } = setupApp();
 const uniq = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
 const today = todayIn("Asia/Manila");
 const json = async <T>(r: Promise<Response> | Response) => (await (await r).json()) as T;
@@ -181,5 +182,40 @@ describe("savings goals", () => {
       req(app, "GET", `${m}/savings`, u.headers),
     );
     expect(list.find((g) => g.id === manual.id)).toMatchObject({ saved: 1_000_000, perMonth: null });
+  });
+});
+
+describe("shared debts", () => {
+  it("only the recorder or an admin can delete a debt or its payments", async () => {
+    const owner = await signUpWithWorkspace(app, `sdo-${uniq()}`);
+    const member = await signUpWithWorkspace(app, `sdm-${uniq()}`);
+    const org = await json<{ id: string }>(
+      req(app, "POST", "/api/auth/organization/create", owner.headers, { name: "Home", slug: `home-d-${Date.now()}` }),
+    );
+    await db
+      .insert(schema.member)
+      .values({ organizationId: org.id, userId: member.userId, role: "member", createdAt: new Date() });
+    const m = `/api/w/${org.id}/money`;
+    const a = await json<Acct>(
+      req(app, "POST", `${m}/accounts`, owner.headers, { name: "Cash", kind: "cash", openingBalance: 100000 }),
+    );
+    const d = await json<{ id: string }>(
+      req(app, "POST", `${m}/debts`, owner.headers, {
+        person: "Ana",
+        direction: "they_owe",
+        total: 5000,
+        accountId: a.id,
+      }),
+    );
+    const p = await json<{ id: string }>(
+      req(app, "POST", `${m}/debts/${d.id}/payments`, owner.headers, { amount: 1000, accountId: a.id }),
+    );
+    expect((await req(app, "DELETE", `${m}/debts/${d.id}/payments/${p.id}`, member.headers)).status).toBe(403);
+    expect((await req(app, "DELETE", `${m}/debts/${d.id}`, member.headers)).status).toBe(403);
+    const mine = await json<{ id: string }>(
+      req(app, "POST", `${m}/debts`, member.headers, { person: "Joy", direction: "i_owe", total: 500 }),
+    );
+    expect((await req(app, "DELETE", `${m}/debts/${mine.id}`, member.headers)).status).toBe(204);
+    expect((await req(app, "DELETE", `${m}/debts/${d.id}`, owner.headers)).status).toBe(204);
   });
 });

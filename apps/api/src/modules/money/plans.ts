@@ -20,7 +20,7 @@ import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
-import { createTransaction, listAccounts } from "./service.ts";
+import { assertCanChange, createTransaction, listAccounts } from "./service.ts";
 
 const A = schema.moneyAccounts;
 const C = schema.moneyCategories;
@@ -380,10 +380,14 @@ export async function updateDebt(ctx: Ctx, id: string, patch: z.infer<typeof deb
 export async function deleteDebt(ctx: Ctx, id: string) {
   return ctx.db.transaction(async (tx) => {
     const [d] = await tx
-      .select({ id: DB.id })
+      .select({ id: DB.id, createdBy: DB.createdBy })
       .from(DB)
       .where(and(eq(DB.id, id), eq(DB.workspaceId, ctx.workspaceId)));
     if (!d) return false;
+    // It removes ledger entries too, so everything in it must be the caller's (or the caller an admin).
+    assertCanChange(ctx, d.createdBy);
+    for (const p of await tx.select({ createdBy: DP.createdBy }).from(DP).where(eq(DP.debtId, id)))
+      assertCanChange(ctx, p.createdBy);
     const txIds = (await tx.select({ t: DP.transactionId }).from(DP).where(eq(DP.debtId, id)))
       .map((r) => r.t)
       .filter((t): t is string => !!t);
@@ -445,6 +449,12 @@ export async function addDebtPayment(ctx: Ctx, id: string, input: z.infer<typeof
 
 export async function deleteDebtPayment(ctx: Ctx, debtId: string, paymentId: string) {
   return ctx.db.transaction(async (tx) => {
+    const [cur] = await tx
+      .select({ createdBy: DP.createdBy })
+      .from(DP)
+      .where(and(eq(DP.id, paymentId), eq(DP.debtId, debtId), eq(DP.workspaceId, ctx.workspaceId)));
+    if (!cur) return false;
+    assertCanChange(ctx, cur.createdBy);
     const [p] = await tx
       .delete(DP)
       .where(and(eq(DP.id, paymentId), eq(DP.debtId, debtId), eq(DP.workspaceId, ctx.workspaceId)))

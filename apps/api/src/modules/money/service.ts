@@ -270,7 +270,7 @@ async function decorate(ctx: Ctx, rows: (typeof X.$inferSelect | Pick<typeof X.$
 const fromDebts = () => new HTTPException(409, { message: "This came from Debts. Change it there." });
 
 /** In a shared workspace, a transaction (and the XP it earned) is its recorder's or an admin's to change. */
-function assertCanChange(ctx: Ctx, createdBy: string | null) {
+export function assertCanChange(ctx: Ctx, createdBy: string | null) {
   if (createdBy && createdBy !== ctx.userId && !ctx.isAdmin)
     throw new HTTPException(403, { message: "Only the person who recorded this, or an admin, can change it" });
 }
