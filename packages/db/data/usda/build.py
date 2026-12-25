@@ -5,6 +5,8 @@ Source: USDA FoodData Central, SR Legacy (April 2018), public domain (CC0 1.0).
 Credit: U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, 2019. fdc.nal.usda.gov
 
 Usage: python3 -I build.py <unzipped csv dir> <output .sql>
+Once a database outside this machine has run it, write changes into a NEW migration: drizzle never re-runs an
+applied one.
 Values are per 100 g. Portions come only from food_portion.csv (gram weights measured by USDA).
 """
 import csv

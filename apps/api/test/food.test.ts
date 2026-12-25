@@ -156,6 +156,7 @@ describe("food", () => {
 
     // Changing the food later never rewrites the logged day.
     await req(app, "PATCH", `${base}/foods/${food.id}`, a.headers, { kcal: 300 });
+    expect((await req(app, "PATCH", `${base}/foods/${food.id}`, a.headers, {})).status).toBe(200);
     const again = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, a.headers));
     expect(again.totals.kcal).toBe(900);
 
@@ -210,6 +211,43 @@ describe("food", () => {
     const d = await json<Day>(req(app, "GET", `${base}/day?date=${today}`, u.headers));
     expect(d.count).toBe(1);
     expect(d.goals.calorieGoal).toBe(1800);
+    // No future days, and no runaway copies.
+    const tomorrow = addDays(today, 1);
+    expect(
+      (
+        await req(app, "POST", `${base}/logs`, u.headers, {
+          date: tomorrow,
+          meal: "lunch",
+          foodId: banana.id,
+          quantity: 1,
+        })
+      ).status,
+    ).toBe(400);
+    expect((await req(app, "POST", `${base}/copy`, u.headers, { from: today, to: tomorrow })).status).toBe(400);
+    await db.insert(schema.foodLogs).values(
+      Array.from({ length: 99 }, () => ({
+        workspaceId: u.personalId,
+        createdBy: u.userId,
+        localDate: yesterday,
+        meal: "snack",
+        name: "Filler",
+        source: "usda",
+        quantity: 1,
+        unitLabel: "g",
+        kcal: 1,
+      })),
+    );
+    expect((await req(app, "POST", `${base}/copy`, u.headers, { from: yesterday, to: today })).status).toBe(400);
+    expect(
+      (
+        await req(app, "POST", `${base}/logs`, u.headers, {
+          date: yesterday,
+          meal: "lunch",
+          foodId: banana.id,
+          quantity: 1,
+        })
+      ).status,
+    ).toBe(400);
     await req(app, "POST", `${base}/logs/remove`, u.headers, { ids: copy.ids });
     expect((await json<Day>(req(app, "GET", `${base}/day?date=${today}`, u.headers))).count).toBe(0);
   });

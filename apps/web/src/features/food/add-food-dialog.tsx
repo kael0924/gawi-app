@@ -47,13 +47,15 @@ function useDebounced<T>(value: T, ms = 200) {
   return v;
 }
 
-const defaultUnit = (f: Food) => (f.basis === "per_serving" ? SERVING : (f.portions[0]?.id ?? GRAMS));
+/** A whole "medium" item reads more naturally than USDA's first row (often "1 cup, mashed"). */
+const mainPortion = (f: Food) => f.portions.find((p) => /^1 medium\b/.test(p.label)) ?? f.portions[0];
+const defaultUnit = (f: Food) => (f.basis === "per_serving" ? SERVING : (mainPortion(f)?.id ?? GRAMS));
 const defaultQty = (unit: string) => (unit === GRAMS ? "100" : "1");
 const kcalPreview = (f: Food) =>
   f.basis === "per_serving"
     ? `${num(Math.round(f.kcal))} kcal · ${f.servingLabel}`
-    : f.portions[0]
-      ? `${num(Math.round((f.kcal * f.portions[0].grams) / 100))} kcal · ${f.portions[0].label}`
+    : mainPortion(f)
+      ? `${num(Math.round((f.kcal * mainPortion(f)!.grams) / 100))} kcal · ${mainPortion(f)!.label}`
       : `${num(Math.round(f.kcal))} kcal · 100 g`;
 
 type Step = { kind: "search" } | { kind: "portion"; food: Food } | { kind: "custom" };

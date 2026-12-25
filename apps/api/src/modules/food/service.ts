@@ -28,6 +28,18 @@ const S = schema.foodSettings;
 type Db = Ctx["db"];
 const bad = (message: string) => new HTTPException(400, { message });
 const XP_SOURCE = "food_log";
+/** Entries one day can hold. Far above any real day; stops copy-a-day from doubling rows without end. */
+export const FOOD_MAX_PER_DAY = 100;
+const notFuture = (ctx: Ctx, date: string) => {
+  if (date > ctx.today) throw bad("That day hasn't happened yet");
+};
+async function liveCount(db: Db, ctx: Ctx, date: string) {
+  const [r] = await db
+    .select({ n: count() })
+    .from(L)
+    .where(and(eq(L.workspaceId, ctx.workspaceId), eq(L.localDate, date), isNull(L.deletedAt)));
+  return r?.n ?? 0;
+}
 
 /** A food this workspace may use: shared dataset food, or its own (not archived unless asked). */
 const usable = (ctx: Ctx) => or(isNull(F.workspaceId), eq(F.workspaceId, ctx.workspaceId))!;
@@ -153,6 +165,10 @@ export async function createFood(ctx: Ctx, input: CustomFoodInput) {
 }
 
 export async function updateFood(ctx: Ctx, id: string, patch: z.infer<typeof customFoodUpdate>) {
+  if (!Object.keys(patch).length) {
+    const f = await getFood(ctx, id);
+    return f?.mine ? f : null;
+  }
   const [row] = await ctx.db
     .update(F)
     .set({ ...patch })
@@ -287,6 +303,9 @@ async function xpToday(db: Db, ctx: Ctx) {
 }
 
 export async function addLog(ctx: Ctx, input: FoodLogInput) {
+  notFuture(ctx, input.date);
+  if ((await liveCount(ctx.db, ctx, input.date)) >= FOOD_MAX_PER_DAY)
+    throw bad(`A day holds up to ${FOOD_MAX_PER_DAY} entries`);
   const [food] = await ctx.db
     .select()
     .from(F)
@@ -405,12 +424,16 @@ export async function restoreLog(ctx: Ctx, id: string) {
 
 /** Copies one day's items to another (for "Copy yesterday"). No XP: it isn't a new record of effort. */
 export async function copyDay(ctx: Ctx, from: string, to: string) {
+  notFuture(ctx, to);
   const rows = await ctx.db
     .select()
     .from(L)
     .where(and(eq(L.workspaceId, ctx.workspaceId), eq(L.localDate, from), isNull(L.deletedAt)))
-    .orderBy(asc(L.createdAt));
+    .orderBy(asc(L.createdAt))
+    .limit(FOOD_MAX_PER_DAY + 1);
   if (!rows.length) return { copied: 0, ids: [] as string[] };
+  if (rows.length + (await liveCount(ctx.db, ctx, to)) > FOOD_MAX_PER_DAY)
+    throw bad(`A day holds up to ${FOOD_MAX_PER_DAY} entries, so this copy would not fit`);
   const inserted = await ctx.db
     .insert(L)
     .values(
