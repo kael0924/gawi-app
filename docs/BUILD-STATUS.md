@@ -15,7 +15,8 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] XP ledger service (`lib/xp.ts`): idempotent per source, reversible; levels and streaks. Rest days still to do
 - [x] Recurrence (rrule) helper (`lib/recurrence.ts`) + quick-add parser (`@gawi/validation` `parseQuickAdd`, English + a few Filipino words)
 - [x] Workspace scoping: every service query filters by `ctx.workspaceId` (`lib/ctx.ts`); cross-workspace tests per module
-- [ ] Local demo data seed for Mika (idempotent, local only)
+- [x] Local demo data seed for Mika (2026-12-26): `pnpm db:seed` (once; `--reset` rebuilds). Goes through the real API as Mika: 120 days of water, weight, sleep, exercise, a reading habit and guitar (with a sick weekend so streaks reset once), diary, money from the 1st of a month (salary, rent, groceries on the card paid monthly, top-ups, budgets, bills, two savings goals), tasks, notes, three goals (one due this year), events, five days of food from the reference dataset, a reminder, and "Santos Home" shared with Paolo. Past days' XP is written by the app's rules (the app gives none for back-filling); badges follow. Local databases only.
+  - Found and fixed while seeding: Review counted a habit only from the day the tracker was made, ignoring back-filled history.
 
 ## Phase 1b modules (dependency order)
 - [x] Trackers (2026-12-25): presets (water, weight, sleep, exercise, habits), custom trackers, skills (rating 1-10), entries, goals, streaks, then vs now, charts. Web: `/trackers`, `/trackers/[id]`; HUD shows real XP. Not yet: sleep bed/wake times, rest days, reordering

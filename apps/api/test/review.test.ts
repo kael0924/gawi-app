@@ -2,6 +2,7 @@ import { schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
 import { addDays } from "../src/lib/dates.ts";
 import { dailyChange, habitStats, measureChange, monthsIn, verdict } from "../src/modules/review/logic.ts";
+import { habitSince } from "../src/modules/review/service.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -51,6 +52,20 @@ describe("review logic", () => {
     expect(monthsIn("2025-02-01", "2025-02-28")).toBe(1);
     expect(monthsIn("2025-01-01", "2025-12-31")).toBe(12);
     expect(monthsIn("2025-01-16", "2025-02-14")).toBeCloseTo(16 / 31 + 14 / 28);
+  });
+
+  it("counts a habit from its first logged day when history was back-filled", () => {
+    const made = new Date("2026-03-10T09:00:00Z");
+    expect(habitSince(made, new Map([["2026-03-12", 1]]))).toBe("2026-03-10");
+    expect(
+      habitSince(
+        made,
+        new Map([
+          ["2026-03-12", 1],
+          ["2026-02-20", 1],
+        ]),
+      ),
+    ).toBe("2026-02-20");
   });
 
   it("counts habit days only when scheduled", () => {

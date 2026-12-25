@@ -35,6 +35,13 @@ const TK = schema.tasks;
 const DI = schema.diaryEntries;
 const XE = schema.xpEvents;
 
+/** A habit counts from the day it was made, or from its first logged day if earlier history was back-filled. */
+export function habitSince(createdAt: Date, values: Map<string, number>) {
+  let since = createdAt.toISOString().slice(0, 10);
+  for (const d of values.keys()) if (d < since) since = d;
+  return since;
+}
+
 export type Kind = "number" | "duration" | "rating" | "percent" | "count" | "days" | "money" | "mood";
 
 /** Everything both pages need for one period, read once. */
@@ -236,9 +243,9 @@ export async function review(ctx: Ctx, personal: boolean, fromIn: string, to: st
   const habits = p.trackers
     .filter((t) => t.def.type === "yes_no")
     .map((t) => {
-      const created = t.def.createdAt.toISOString().slice(0, 10);
+      const since = habitSince(t.def.createdAt, t.values);
       // biome-ignore lint/complexity/useMathMinMax: ISO date strings
-      const start = created > from ? created : from;
+      const start = since > from ? since : from;
       return { id: t.def.id, name: t.def.name, ...habitStats(t.def, t.values, start, end) };
     });
 
@@ -470,9 +477,9 @@ function metrics(p: Period, perWeek: boolean): Metric[] {
         value: last,
       });
     else if (t.def.type === "yes_no") {
-      const created = t.def.createdAt.toISOString().slice(0, 10);
+      const since = habitSince(t.def.createdAt, t.values);
       // biome-ignore lint/complexity/useMathMinMax: ISO date strings
-      const h = habitStats(t.def, t.values, created > p.from ? created : p.from, p.to);
+      const h = habitStats(t.def, t.values, since > p.from ? since : p.from, p.to);
       out.push({
         ...base,
         group: "Habits",

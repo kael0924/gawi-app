@@ -12,11 +12,11 @@ pnpm install
 cp .env.example .env          # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 createdb gawi_dev && createdb gawi_test   # or: docker compose up -d (see .env.example)
 pnpm db:migrate
-pnpm db:seed                  # demo accounts below
+pnpm db:seed                  # demo accounts and data below (pnpm db:seed --reset rebuilds the data)
 pnpm dev                      # web on :3000, API on :3001
 ```
 
-Demo accounts (local databases only): `mika@example.com` / `gawi-demo-2026`, and `admin@example.com`, whose password is printed once when it is created (or set `SEED_ADMIN_PASSWORD`). The seed refuses non-local databases and never changes an existing account.
+Demo accounts (local databases only): `mika@example.com` / `gawi-demo-2026` (120 days of trackers, money, diary and XP, plus tasks, notes, goals, events, food and a shared "Santos Home" workspace), `paolo@example.com` / `gawi-demo-2026` (a member of Santos Home), and `admin@example.com`, whose password is printed once when it is created (or set `SEED_ADMIN_PASSWORD`). The seed refuses non-local databases and never changes an existing account. Demo data is added once; `--reset` clears only the demo accounts' data and builds it again, dated from today.
 
 ## Checks
 
