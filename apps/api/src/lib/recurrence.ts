@@ -71,3 +71,19 @@ export function describeRule(rule: string): string {
     return "Repeats";
   }
 }
+
+/**
+ * Occurrence dates of a rule that starts on `start`, between `from` and `to` (inclusive), at most `limit`.
+ * The start date itself counts as the first occurrence, like a calendar event's first day.
+ */
+export function occurrencesBetween(rule: string, start: string, from: string, to: string, limit = 400): string[] {
+  if (!isValidRule(rule) || to < start) return [];
+  const opts = RRule.parseString(rule);
+  const r = new RRule({ ...opts, dtstart: new Date(`${start}T00:00:00Z`) });
+  const lo = from > start ? from : start;
+  const out = new Set<string>();
+  if (start >= from && start <= to) out.add(start);
+  for (const d of r.between(new Date(`${lo}T00:00:00Z`), new Date(`${to}T00:00:00Z`), true, (_d, i) => i < limit))
+    out.add(d.toISOString().slice(0, 10));
+  return [...out].sort().slice(0, limit);
+}

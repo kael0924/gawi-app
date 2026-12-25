@@ -17,6 +17,7 @@ import {
   signInPerIp,
   writeLimit,
 } from "./middleware/security.ts";
+import { calendarRoutes } from "./modules/calendar/routes.ts";
 import { diaryRoutes } from "./modules/diary/routes.ts";
 import { foodRoutes } from "./modules/food/routes.ts";
 import { goalRoutes } from "./modules/goals/routes.ts";
@@ -66,7 +67,8 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .route("/api/w/:workspaceId/diary", diaryRoutes)
     .route("/api/w/:workspaceId/money", moneyRoutes)
     .route("/api/w/:workspaceId/food", foodRoutes)
-    .route("/api/w/:workspaceId/goals", goalRoutes);
+    .route("/api/w/:workspaceId/goals", goalRoutes)
+    .route("/api/w/:workspaceId/calendar", calendarRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

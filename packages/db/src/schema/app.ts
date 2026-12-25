@@ -572,3 +572,29 @@ export const goalSteps = pgTable(
   },
   (t) => [index("goal_steps_goal_idx").on(t.goalId), index("goal_steps_link_idx").on(t.linkType, t.linkId)],
 );
+
+/* ---------- Calendar ---------- */
+
+/** In-app events. Repeating events store one row with an RRULE; occurrences are expanded per request. */
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    title: text().notNull(),
+    notes: text(),
+    location: text(),
+    startDate: date({ mode: "string" }).notNull(),
+    /** Inclusive last day of a multi-day all-day event; null = one day. */
+    endDate: date({ mode: "string" }),
+    allDay: boolean().notNull().default(true),
+    /** "HH:MM", local time */
+    startTime: text(),
+    endTime: text(),
+    /** RFC 5545 RRULE body */
+    recurrence: text(),
+    /** Occurrences removed from a repeating event ("delete this day only"). */
+    skipDates: jsonb().$type<string[]>().notNull().default([]),
+  },
+  (t) => [index("calendar_events_ws_start_idx").on(t.workspaceId, t.startDate)],
+);
