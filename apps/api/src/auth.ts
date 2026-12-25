@@ -99,6 +99,7 @@ export function createAuth(db: Db) {
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
         await sendMail({
+          kind: "verify-email",
           to: user.email,
           subject: "Verify your email for Gawi",
           text: `Open this link to verify your email: ${url}\nIt works for one hour.`,
@@ -125,7 +126,9 @@ export function createAuth(db: Db) {
       },
     },
     // Only our own server calls this (delete account, behind its own limit); not a public password oracle.
-    disabledPaths: ["/verify-password"],
+    // verify-password: server-only. The two organization reads return every member's email to any member;
+    // the app's own /api/w/:id/members shows emails to owners and admins only.
+    disabledPaths: ["/verify-password", "/organization/list-members", "/organization/get-full-organization"],
     hooks: {
       // "Trust this device" is not offered: enforce it here, not only by leaving it out of the UI.
       before: createAuthMiddleware(async (ctx) => {
@@ -166,6 +169,7 @@ export function createAuth(db: Db) {
         // Email is stubbed: owners can also copy the link from the workspace's settings page.
         sendInvitationEmail: async ({ id, email, organization, inviter }) => {
           await sendMail({
+            kind: "invite",
             to: email,
             subject: `${inviter.user.name} invited you to ${organization.name} on Gawi`,
             text: `Open this link to join ${organization.name}: ${inviteLink(id)}`,

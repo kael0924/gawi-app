@@ -97,6 +97,13 @@ describe("shared workspaces", () => {
     const asMember = await json<M>(req(app, "GET", `/api/w/${ws.id}/members`, member.headers));
     expect(asOwner.every((m) => m.email && m.memberId)).toBe(true);
     expect(asMember.every((m) => m.email === null)).toBe(true);
+    // Better Auth's own member reads would hand out every address; they're off.
+    for (const path of [
+      `/organization/list-members?organizationId=${ws.id}`,
+      `/organization/get-full-organization?organizationId=${ws.id}`,
+    ])
+      expect((await authGet(member, path)).status).toBe(404);
+    expect((await authGet(member, `/organization/list-invitations?organizationId=${ws.id}`)).status).toBe(403);
   });
 
   it("roles limit who can invite whom; members can leave; the only owner can't", async () => {
