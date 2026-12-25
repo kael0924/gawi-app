@@ -21,7 +21,8 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] Trackers (2026-12-25): presets (water, weight, sleep, exercise, habits), custom trackers, skills (rating 1-10), entries, goals, streaks, then vs now, charts. Web: `/trackers`, `/trackers/[id]`; HUD shows real XP. Not yet: sleep bed/wake times, rest days, reordering
 - [ ] Quick log + Today cards wired to trackers
 - [x] Tasks (2026-12-25): lists, due date/time, priority, steps, notes, repeat (next one made on completion, undo removes it), assignee in shared workspaces, Today/Upcoming/Inbox/Completed/per-list, board, search, quick add, +10 XP. Not yet: reminders, drag to reorder, activity log
-- [ ] Notes: Tiptap JSON, tags, search, templates
+- [x] Notes (2026-12-25): Tiptap editor (headings, lists, checklists, quote, code, links), autosave, tags (rename/merge/delete), full-text search, sort, pin, 4 templates, Markdown export, last-edited-by in shared workspaces, phone full-screen editor. Content sanitised server-side. Not yet: move note to another workspace, images, version history
+- [x] Security pass (2026-12-25): rate limits, CSRF, headers, session/password rules, XP anti-farming. See docs/SECURITY.md
 - [ ] Diary: one entry per day + mood, backfill (no XP for past days), personal only
 - [ ] Money: accounts, transactions (income/expense/transfer), categories, budgets, bills, loans (amortisation, tested), debts, savings goals, reports; centavos
 - [ ] Food: public dataset with source per food, portions, meals, daily calories, custom foods, barcode (Open Food Facts)

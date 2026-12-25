@@ -17,6 +17,7 @@ import {
   signInPerIp,
   writeLimit,
 } from "./middleware/security.ts";
+import { noteRoutes, noteTagRoutes } from "./modules/notes/routes.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
 import { trackerRoutes } from "./modules/trackers/routes.ts";
 import { meRoutes } from "./routes/me.ts";
@@ -55,7 +56,9 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .route("/api/w/:workspaceId", workspaceRoutes)
     .route("/api/w/:workspaceId/trackers", trackerRoutes)
     .route("/api/w/:workspaceId/task-lists", taskListRoutes)
-    .route("/api/w/:workspaceId/tasks", taskRoutes);
+    .route("/api/w/:workspaceId/tasks", taskRoutes)
+    .route("/api/w/:workspaceId/notes", noteRoutes)
+    .route("/api/w/:workspaceId/note-tags", noteTagRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

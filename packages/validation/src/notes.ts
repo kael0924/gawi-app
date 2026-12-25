@@ -91,3 +91,6 @@ export const NOTE_TEMPLATES = {
     },
   },
 };
+
+export type NoteInput = z.input<typeof noteInput>;
+export type NoteUpdate = z.input<typeof noteUpdate>;
