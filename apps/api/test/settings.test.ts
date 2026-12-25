@@ -66,3 +66,28 @@ describe("profile", () => {
     expect((await req(app, "POST", "/api/auth/update-user", u.headers, { name: "y".repeat(200) })).status).toBe(400);
   });
 });
+
+describe("sign-up", () => {
+  it("applies the same name and photo rules as update-user", async () => {
+    const email = `st-${uniq()}@example.com`;
+    const ok = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({
+        email,
+        password: "correct-horse-1",
+        name: "  Spaced  ",
+        image: "https://tracker.example/p.gif",
+      }),
+    });
+    expect(ok.status).toBe(200);
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+    expect(row).toMatchObject({ name: "Spaced", image: null });
+    const long = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({ email: `st-${uniq()}@example.com`, password: "correct-horse-1", name: "z".repeat(200) }),
+    });
+    expect(long.status).toBe(400);
+  });
+});

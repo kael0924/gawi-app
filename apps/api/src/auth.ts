@@ -19,6 +19,25 @@ const PROD = process.env.NODE_ENV === "production";
 /** Header the API sets itself (see app.ts) with the client IP, so Better Auth never trusts client-sent headers. */
 export const CLIENT_IP_HEADER = "x-gawi-client-ip";
 
+/**
+ * Keeps client-supplied profile fields sane: a real IANA zone, a name of 1 to NAME_MAX characters, and no image
+ * (no photo uploads yet; an arbitrary image URL would be shown to everyone you share with).
+ */
+function cleanProfile(input: Record<string, unknown>, creating: boolean) {
+  const out: Record<string, unknown> = {};
+  if (creating || "timezone" in input) out.timezone = safeTimeZone(input.timezone as string | undefined);
+  if (creating || "name" in input) {
+    const name = String(input.name ?? "").trim();
+    if (!name || name.length > NAME_MAX)
+      throw new APIError("BAD_REQUEST", { message: `Name must be 1 to ${NAME_MAX} characters` });
+    out.name = name;
+  }
+  // Overwrite rather than delete: hooks' data is merged over the request.
+  if (creating) out.image = null;
+  else if ("image" in input) out.image = undefined;
+  return out;
+}
+
 export function createAuth(db: Db) {
   // Fail closed: production must have a real secret and an https URL (so cookies get Secure + __Secure-).
   if (PROD && (!process.env.BETTER_AUTH_SECRET || !process.env.BETTER_AUTH_URL?.startsWith("https://")))
@@ -78,26 +97,13 @@ export function createAuth(db: Db) {
     },
     databaseHooks: {
       user: {
-        // Timezone is user input: keep only real IANA zones.
+        // Sign-up and /update-user both take name, image and timezone from any client: same rules for both.
         create: {
-          before: async (user) => ({ data: { ...user, timezone: safeTimeZone(user.timezone as string | undefined) } }),
+          before: async (user) => ({ data: { ...user, ...cleanProfile(user, true) } as typeof user }),
           after: async (user) => createPersonalWorkspace(db, user),
         },
         update: {
-          // Better Auth's /update-user takes name, image and timezone from any client: keep them sane.
-          before: async (user) => {
-            const data: Record<string, unknown> = { ...user };
-            if ("timezone" in data) data.timezone = safeTimeZone(data.timezone as string | undefined);
-            if ("name" in data) {
-              const name = String(data.name ?? "").trim();
-              if (!name || name.length > NAME_MAX)
-                throw new APIError("BAD_REQUEST", { message: `Name must be 1 to ${NAME_MAX} characters` });
-              data.name = name;
-            }
-            // No photo uploads yet; an arbitrary image URL would be shown to everyone you share with.
-            if ("image" in data) data.image = undefined; // merged over the request, so overwrite, not delete
-            return { data: data as typeof user };
-          },
+          before: async (user) => ({ data: { ...user, ...cleanProfile(user, false) } as typeof user }),
         },
       },
     },
