@@ -14,6 +14,8 @@ const E = schema.calendarEvents;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const T = schema.tasks;
 export const CALENDAR_MAX_ITEMS = 3000;
+/** Each kind gets its own share of the items, so a flood of one can't hide the others. */
+const BUDGET = { event: 2000, task: 400, bill: 300, loan: 300 } as const;
 /** Rows read per kind for one request, and events kept per workspace. */
 const MAX_ROWS = 2000;
 export const MAX_EVENTS_PER_WORKSPACE = 5000;
@@ -107,10 +109,18 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   const { from, to } = q;
   const items: CalendarItem[] = [];
   let truncated = false;
-  const full = () => {
-    if (items.length >= CALENDAR_MAX_ITEMS) truncated = true;
-    return truncated;
+  const used = { event: 0, task: 0, bill: 0, loan: 0 };
+  /** Adds within the kind's share; returns false (and marks the answer truncated) once it's spent. */
+  const push = (i: CalendarItem) => {
+    if (used[i.kind] >= BUDGET[i.kind]) {
+      truncated = true;
+      return false;
+    }
+    used[i.kind]++;
+    items.push(i);
+    return true;
   };
+  const spent = (k: keyof typeof used) => used[k] >= BUDGET[k];
 
   const events = await ctx.db
     .select()
@@ -122,11 +132,12 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
         or(isNotNull(E.recurrence), gte(sql`coalesce(${E.endDate}, ${E.startDate})`, from)),
       ),
     )
+    .orderBy(asc(E.startDate), asc(E.id))
     .limit(MAX_ROWS + 1);
   if (events.length > MAX_ROWS) truncated = true;
   for (const e of events.slice(0, MAX_ROWS)) {
-    if (full()) break;
-    items.push(...expandEvent(e, from, to));
+    for (const i of expandEvent(e, from, to)) if (!push(i)) break;
+    if (spent("event")) break;
   }
 
   const tasks = await ctx.db
@@ -141,11 +152,11 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
         or(gte(T.dueDate, from), and(isNotNull(T.recurrence), ne(T.status, "done"))),
       ),
     )
-    .orderBy(asc(T.dueDate), asc(T.dueTime))
+    .orderBy(asc(T.dueDate), asc(T.dueTime), asc(T.id))
     .limit(MAX_ROWS + 1);
   if (tasks.length > MAX_ROWS) truncated = true;
   for (const t of tasks.slice(0, MAX_ROWS)) {
-    if (full()) break;
+    if (spent("task")) break;
     const due = t.dueDate!;
     const done = t.status === "done";
     const common = {
@@ -157,20 +168,21 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       notes: t.notes,
       repeatText: t.recurrence ? describeRule(t.recurrence) : null,
     };
-    if (due >= from) items.push(base({ ...common, date: due, done, overdue: !done && due < ctx.today }));
+    if (due >= from) push(base({ ...common, date: due, done, overdue: !done && due < ctx.today }));
     if (t.recurrence && !done && isValidRule(t.recurrence))
       for (const d of occurrencesBetween(t.recurrence, due, from, to, 100))
-        if (d !== due) items.push(base({ ...common, date: d, projected: true }));
+        if (d !== due && !push(base({ ...common, date: d, projected: true }))) break;
   }
 
   const bills = await ctx.db
     .select()
     .from(BL)
     .where(and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt), isNotNull(BL.nextDue), lte(BL.nextDue, to)))
+    .orderBy(asc(BL.nextDue), asc(BL.id))
     .limit(MAX_ROWS + 1);
   if (bills.length > MAX_ROWS) truncated = true;
   for (const b of bills.slice(0, MAX_ROWS)) {
-    if (full()) break;
+    if (spent("bill")) break;
     const next = b.nextDue!;
     const common = {
       kind: "bill" as const,
@@ -179,17 +191,17 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       amount: b.amount,
       repeatText: describeRule(b.recurrence),
     };
-    if (next >= from) items.push(base({ ...common, date: next, overdue: next < ctx.today }));
+    if (next >= from) push(base({ ...common, date: next, overdue: next < ctx.today }));
     for (const d of occurrencesBetween(b.recurrence, next, from, to, 100))
-      if (d !== next) items.push(base({ ...common, date: d, projected: true }));
+      if (d !== next && !push(base({ ...common, date: d, projected: true }))) break;
   }
 
   for (const l of await listLoans(ctx)) {
-    if (full()) break;
+    if (spent("loan")) break;
     for (const row of l.schedule.slice(l.paidCount)) {
       if (row.due > to) break;
       if (row.due < from) continue;
-      items.push(
+      push(
         base({
           kind: "loan",
           id: l.id,
@@ -204,8 +216,6 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   }
 
   const order = { event: 0, task: 1, bill: 2, loan: 3 };
-  // A bounded answer even for a workspace full of daily repeats.
-  if (items.length > CALENDAR_MAX_ITEMS) truncated = true;
   items.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -214,7 +224,7 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       order[a.kind] - order[b.kind] ||
       a.title.localeCompare(b.title),
   );
-  return { from, to, items: truncated ? items.slice(0, CALENDAR_MAX_ITEMS) : items, truncated };
+  return { from, to, items, truncated };
 }
 
 async function eventRow(ctx: Ctx, id: string) {

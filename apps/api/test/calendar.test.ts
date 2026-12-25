@@ -227,6 +227,49 @@ describe("calendar", () => {
     expect(new Set(feed.items.map((i) => i.key)).size).toBe(feed.items.length);
   });
 
+  it("stays bounded with thousands of events and still shows tasks and bills", async () => {
+    const u = await signUpWithWorkspace(app, `c4-${uniq()}`);
+    const w = `/api/w/${u.personalId}`;
+    await db.insert(schema.calendarEvents).values(
+      Array.from({ length: 2100 }, (_, i) => ({
+        workspaceId: u.personalId,
+        createdBy: u.userId,
+        title: `Daily ${i}`,
+        startDate: "2027-01-01",
+        recurrence: "FREQ=DAILY",
+      })),
+    );
+    await req(app, "POST", `${w}/tasks`, u.headers, { title: "File taxes", dueDate: "2027-01-15" });
+    await req(app, "POST", `${w}/money/bills`, u.headers, {
+      name: "Meralco",
+      amount: 250000,
+      recurrence: "FREQ=MONTHLY",
+      nextDue: "2027-01-05",
+    });
+    const feed = await json<Feed & { truncated: boolean }>(
+      req(app, "GET", `${w}/calendar?from=2027-01-01&to=2027-01-31`, u.headers),
+    );
+    expect(feed.truncated).toBe(true);
+    expect(feed.items.filter((i) => i.kind === "event").length).toBe(2000);
+    expect(feed.items.some((i) => i.title === "File taxes")).toBe(true);
+    expect(feed.items.some((i) => i.title === "Meralco")).toBe(true);
+    // The per-workspace event limit refuses more.
+    await db
+      .insert(schema.calendarEvents)
+      .values(
+        Array.from({ length: 2900 }, (_, i) => ({
+          workspaceId: u.personalId,
+          createdBy: u.userId,
+          title: `One-off ${i}`,
+          startDate: "2027-03-01",
+        })),
+      );
+    expect(
+      (await req(app, "POST", `${w}/calendar/events`, u.headers, { title: "One more", startDate: "2027-03-02" }))
+        .status,
+    ).toBe(409);
+  });
+
   it("is shared with workspace members; viewers can read but not write", async () => {
     const owner = await signUpWithWorkspace(app, `c3o-${uniq()}`);
     const viewer = await signUpWithWorkspace(app, `c3v-${uniq()}`);

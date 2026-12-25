@@ -134,6 +134,11 @@ export function CalendarView() {
         <Legend />
       </div>
 
+      {q.data?.truncated && (
+        <p role="status" className="text-muted-foreground text-sm">
+          There's too much to show at once here, so some items are left out. Try a shorter view, like Week.
+        </p>
+      )}
       {q.isPending ? (
         <Skeleton className="h-[60svh] w-full rounded-xl" />
       ) : q.isError ? (
