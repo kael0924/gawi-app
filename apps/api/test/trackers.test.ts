@@ -96,3 +96,34 @@ describe("trackers", () => {
     expect(((await r.json()) as { error: string }).error).toMatch(/10/);
   });
 });
+
+describe("tracker detail limits", () => {
+  it("rejects huge or backwards ranges", async () => {
+    const u = await signUpWithWorkspace(app, "trk-range@example.com");
+    const base = `/api/w/${u.personalId}/trackers`;
+    const t = (await (await req(app, "POST", base, u.headers, PRESETS.water)).json()) as { id: string };
+    expect((await req(app, "GET", `${base}/${t.id}?from=1900-01-01&to=2100-01-01`, u.headers)).status).toBe(400);
+    expect((await req(app, "GET", `${base}/${t.id}?from=2026-12-25&to=2026-01-01`, u.headers)).status).toBe(400);
+    expect((await req(app, "GET", `${base}/${t.id}?from=2026-02-30`, u.headers)).status).toBe(400);
+    expect((await req(app, "GET", `${base}/${t.id}?days=5000`, u.headers)).status).toBe(400);
+  });
+  it("stores only a real timezone at sign-up", async () => {
+    const r = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost:3000" },
+      body: JSON.stringify({
+        email: "tz-bad@example.com",
+        password: "correct-horse-1",
+        name: "Tz",
+        timezone: "x".repeat(500),
+      }),
+    });
+    expect(r.status).toBe(200);
+    const { eq, schema } = await import("@gawi/db");
+    const [row] = await db
+      .select({ tz: schema.user.timezone })
+      .from(schema.user)
+      .where(eq(schema.user.email, "tz-bad@example.com"));
+    expect(row?.tz).toBe("Asia/Manila");
+  });
+});

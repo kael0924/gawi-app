@@ -54,14 +54,23 @@ export const entryInput = z.object({
 });
 export type EntryInput = z.infer<typeof entryInput>;
 
-export const trackerDetailQuery = z.object({
-  from: localDateSchema.optional(),
-  to: localDateSchema.optional(),
-  /** Days of history ending today, used when `from` is not given. */
-  days: z.coerce.number().int().min(7).max(400).default(90),
-  /** Baseline for "then vs now": first entry, start of year, or a date. */
-  baseline: z.union([z.enum(["first", "year"]), localDateSchema]).default("first"),
-});
+const realDate = localDateSchema.refine(
+  (d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d),
+  "Not a real date",
+);
+export const trackerDetailQuery = z
+  .object({
+    from: realDate.optional(),
+    to: realDate.optional(),
+    /** Days of history ending today, used when `from` is not given. */
+    days: z.coerce.number().int().min(7).max(400).default(90),
+    /** Baseline for "then vs now": first entry, start of year, or a date. */
+    baseline: z.union([z.enum(["first", "year"]), realDate]).default("first"),
+  })
+  .refine((q) => !q.from || !q.to || (q.from <= q.to && (Date.parse(q.to) - Date.parse(q.from)) / 864e5 < 400), {
+    path: ["from"],
+    message: "Pick a range of up to 400 days",
+  });
 
 /** Presets offered when creating a tracker (PLAN §7). */
 export const PRESETS: Record<(typeof PRESET_KEYS)[number], TrackerInput> = {

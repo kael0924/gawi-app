@@ -37,3 +37,13 @@ describe("levels and streaks", () => {
     expect(streakFromDays(days, "2026-12-27")).toBe(0);
   });
 });
+
+describe("input limits", () => {
+  it("only accepts real timezones and caps day ranges", async () => {
+    const { safeTimeZone, daysBetween } = await import("../src/lib/dates.ts");
+    expect(safeTimeZone("Asia/Tokyo")).toBe("Asia/Tokyo");
+    expect(safeTimeZone("Not/AZone")).toBe("Asia/Manila");
+    expect(safeTimeZone("asia/manila ")).toBe("Asia/Manila");
+    expect(daysBetween("2000-01-01", "2099-01-01")).toHaveLength(400);
+  });
+});

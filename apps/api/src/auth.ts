@@ -4,6 +4,7 @@ import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
+import { safeTimeZone } from "./lib/dates.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
@@ -37,7 +38,17 @@ export function createAuth(db: Db) {
     },
     databaseHooks: {
       user: {
-        create: { after: async (user) => createPersonalWorkspace(db, user) },
+        // Timezone is user input: keep only real IANA zones.
+        create: {
+          before: async (user) => ({ data: { ...user, timezone: safeTimeZone(user.timezone as string | undefined) } }),
+          after: async (user) => createPersonalWorkspace(db, user),
+        },
+        update: {
+          before: async (user) =>
+            "timezone" in user
+              ? { data: { ...user, timezone: safeTimeZone(user.timezone as string | undefined) } }
+              : { data: user },
+        },
       },
     },
     plugins: [
