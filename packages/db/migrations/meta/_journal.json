@@ -71,6 +71,13 @@
       "when": 1798194963814,
       "tag": "0009_food_usda_data",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798196548561,
+      "tag": "0010_food_meals",
+      "breakpoints": true
     }
   ]
 }

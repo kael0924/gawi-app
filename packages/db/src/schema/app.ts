@@ -462,6 +462,8 @@ export const foodLogs = pgTable(
     /** breakfast | lunch | dinner | snack */
     meal: text().notNull(),
     foodId: uuid().references(() => foodItems.id, { onDelete: "set null" }),
+    /** The dataset portion used, so "log again" repeats it exactly. */
+    portionId: uuid().references(() => foodPortions.id, { onDelete: "set null" }),
     /** Snapshot, so editing or deleting a food never rewrites past days. */
     name: text().notNull(),
     source: text().notNull(),
@@ -490,4 +492,34 @@ export const foodSettings = pgTable("food_settings", {
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
+});
+
+/** A group of items logged together often ("Usual breakfast"). Items are snapshots, like log rows. */
+export const foodSavedMeals = pgTable(
+  "food_saved_meals",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+  },
+  (t) => [index("food_saved_meals_ws_idx").on(t.workspaceId)],
+);
+
+export const foodSavedMealItems = pgTable("food_saved_meal_items", {
+  id: uuid().primaryKey().defaultRandom(),
+  savedMealId: uuid()
+    .notNull()
+    .references(() => foodSavedMeals.id, { onDelete: "cascade" }),
+  sortOrder: integer().notNull().default(0),
+  foodId: uuid().references(() => foodItems.id, { onDelete: "set null" }),
+  portionId: uuid().references(() => foodPortions.id, { onDelete: "set null" }),
+  name: text().notNull(),
+  source: text().notNull(),
+  quantity: doublePrecision().notNull(),
+  unitLabel: text().notNull(),
+  grams: doublePrecision(),
+  kcal: doublePrecision().notNull(),
+  protein: doublePrecision(),
+  carbs: doublePrecision(),
+  fat: doublePrecision(),
 });

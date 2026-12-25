@@ -8,7 +8,7 @@ import {
   qtyText,
   scaleNutrition,
 } from "@gawi/validation";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, ScanBarcode, Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { num } from "@/lib/format";
-import { type Food, useAddLog, useCreateFood, useFoodSearch } from "./api";
+import {
+  type Food,
+  lookupBarcode,
+  useAddLog,
+  useCreateFood,
+  useFoodSearch,
+  useLogSavedMeal,
+  useSavedMeals,
+} from "./api";
 
 const GRAMS = "grams";
 const SERVING = "serving";
@@ -33,7 +41,7 @@ export function SourceBadge({ source }: { source: string }) {
 }
 
 /** A guess at the meal from the time of day, so the common case needs no choice. */
-function mealNow(): Meal {
+export function mealNow(): Meal {
   const h = new Date().getHours();
   return h < 10 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack";
 }
@@ -58,7 +66,7 @@ const kcalPreview = (f: Food) =>
       ? `${num(Math.round((f.kcal * mainPortion(f)!.grams) / 100))} kcal · ${mainPortion(f)!.label}`
       : `${num(Math.round(f.kcal))} kcal · 100 g`;
 
-type Step = { kind: "search" } | { kind: "portion"; food: Food } | { kind: "custom" };
+type Step = { kind: "search" } | { kind: "portion"; food: Food } | { kind: "custom" } | { kind: "barcode" };
 
 export function AddFoodDialog({
   ws,
@@ -99,6 +107,17 @@ export function AddFoodDialog({
         onDone={close}
       />
     );
+  if (step.kind === "barcode")
+    return (
+      <BarcodeStep
+        ws={ws}
+        open={open}
+        onOpenChange={onOpenChange}
+        onBack={() => setStep({ kind: "search" })}
+        onFound={(food) => setStep({ kind: "portion", food })}
+        onCustom={() => setStep({ kind: "custom" })}
+      />
+    );
   if (step.kind === "custom")
     return (
       <CustomStep
@@ -119,7 +138,28 @@ export function AddFoodDialog({
       onOpenChange={onOpenChange}
       onPick={(food) => setStep({ kind: "portion", food })}
       onCustom={() => setStep({ kind: "custom" })}
+      onBarcode={() => setStep({ kind: "barcode" })}
+      date={date}
+      meal={chosenMeal}
+      onMeal={setChosenMeal}
     />
+  );
+}
+
+function MealSelect({ id, meal, onMeal }: { id: string; meal: Meal; onMeal: (m: Meal) => void }) {
+  return (
+    <Select value={meal} onValueChange={(v) => onMeal(v as Meal)}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {MEALS.map((m) => (
+          <SelectItem key={m} value={m}>
+            {MEAL_LABEL[m]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -131,6 +171,10 @@ function SearchStep({
   onOpenChange,
   onPick,
   onCustom,
+  onBarcode,
+  date,
+  meal,
+  onMeal,
 }: {
   ws: string;
   q: string;
@@ -139,9 +183,16 @@ function SearchStep({
   onOpenChange: (o: boolean) => void;
   onPick: (f: Food) => void;
   onCustom: () => void;
+  onBarcode: () => void;
+  date: string;
+  meal: Meal;
+  onMeal: (m: Meal) => void;
 }) {
   const dq = useDebounced(q.trim());
   const res = useFoodSearch(ws, dq, open);
+  const saved = useSavedMeals(ws, open);
+  const logSaved = useLogSavedMeal(ws);
+  const meals = !dq ? (saved.data ?? []) : [];
   const foods = res.data?.foods ?? [];
   const recent = res.data?.recent;
   return (
@@ -152,6 +203,9 @@ function SearchStep({
       description="Search first, then pick a portion. Logging earns 5 XP, up to 5 times a day."
       footer={
         <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={onBarcode}>
+            <ScanBarcode /> Barcode
+          </Button>
           <Button variant="outline" onClick={onCustom}>
             Create custom food
           </Button>
@@ -162,18 +216,50 @@ function SearchStep({
       }
     >
       <div className="grid gap-3 pb-1">
-        <div className="relative">
-          <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
-          <Input
-            aria-label="Search foods"
-            placeholder="Search foods, for example rice or banana"
-            className="pl-8"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            autoFocus
-            autoComplete="off"
-          />
+        <div className="grid grid-cols-[minmax(0,1fr)_9rem] items-end gap-2">
+          <div className="relative">
+            <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
+            <Input
+              aria-label="Search foods"
+              placeholder="Search foods, for example rice or banana"
+              className="pl-8"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              autoFocus
+              autoComplete="off"
+            />
+          </div>
+          <div className="grid gap-1">
+            <Label htmlFor="search-meal" className="text-muted-foreground text-xs">
+              Adding to
+            </Label>
+            <MealSelect id="search-meal" meal={meal} onMeal={onMeal} />
+          </div>
         </div>
+        {meals.length > 0 && (
+          <div className="grid gap-1">
+            <p className="text-muted-foreground text-xs">Saved meals, added in one tap</p>
+            {meals.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                disabled={logSaved.isPending}
+                onClick={() => logSaved.mutate({ id: m.id, date, meal }, { onSuccess: () => onOpenChange(false) })}
+                className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+              >
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium text-sm">{m.name}</span>
+                  <span className="truncate text-muted-foreground text-xs">
+                    {num(m.kcal)} kcal · {m.items.map((i) => i.name).join(", ")}
+                  </span>
+                </span>
+                <span className="shrink-0 text-muted-foreground text-xs">
+                  {m.items.length} {m.items.length === 1 ? "item" : "items"}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
         {res.isPending ? (
           <div className="grid gap-2">
             {[0, 1, 2, 3].map((i) => (
@@ -293,6 +379,20 @@ function PortionStep({
           if (valid) save();
         }}
       >
+        {food.source === "off" && (
+          <p className="text-muted-foreground text-xs">
+            Data from{" "}
+            <a
+              className="underline underline-offset-2"
+              href={`https://world.openfoodfacts.org/product/${food.sourceRef}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open Food Facts
+            </a>{" "}
+            (ODbL), added by its community. Check it against the label.
+          </p>
+        )}
         <div className="grid gap-2">
           <Label>Portion</Label>
           <ToggleGroup
@@ -461,6 +561,91 @@ function CustomStep({
         <p className="text-muted-foreground text-xs">
           Leave a macro empty if you don't know it. Foods you create are always labelled My food.
         </p>
+        <button type="submit" hidden />
+      </form>
+    </ResponsiveDialog>
+  );
+}
+
+function BarcodeStep({
+  ws,
+  open,
+  onOpenChange,
+  onBack,
+  onFound,
+  onCustom,
+}: {
+  ws: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onBack: () => void;
+  onFound: (f: Food) => void;
+  onCustom: () => void;
+}) {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const digits = code.replace(/\s+/g, "");
+  const valid = /^\d{8,14}$/.test(digits);
+  const look = async () => {
+    if (!valid) return setErr("A barcode is 8 to 14 digits, the numbers printed under the bars");
+    setBusy(true);
+    setErr(null);
+    try {
+      onFound((await lookupBarcode(ws, digits)) as Food);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Look up a barcode"
+      description="Type the numbers under the barcode. Products come from Open Food Facts, a free database built by its community."
+      footer={
+        <div className="flex flex-wrap justify-between gap-2">
+          <Button variant="ghost" onClick={onBack}>
+            <ChevronLeft /> Back
+          </Button>
+          <Button onClick={look} disabled={busy}>
+            {busy ? "Looking up" : "Look up"}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        className="grid gap-3 pb-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void look();
+        }}
+      >
+        <div className="grid gap-2">
+          <Label htmlFor="barcode">Barcode number</Label>
+          <Input
+            id="barcode"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="8 to 14 digits"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            aria-invalid={!!err}
+            autoFocus
+          />
+        </div>
+        {err && (
+          <div className="grid gap-2 rounded-md border p-3 text-sm" role="alert">
+            <p>{err}</p>
+            <div>
+              <Button type="button" variant="outline" size="sm" onClick={onCustom}>
+                Create custom food
+              </Button>
+            </div>
+          </div>
+        )}
         <button type="submit" hidden />
       </form>
     </ResponsiveDialog>

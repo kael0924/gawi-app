@@ -142,6 +142,16 @@ export const writeLimit = rateLimiter<AppEnv>({
   message: tooMany,
 });
 
+/** Barcode lookups call Open Food Facts, a free community service: keep each user's share small. */
+export const barcodeLimit = rateLimiter<AppEnv>({
+  windowMs: 60_000,
+  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 3 : 20),
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => `bc:${userKey(c)}`,
+  skip: () => !enabled(),
+  message: tooMany,
+});
+
 /** Logs errors without their details: database errors include query parameters (note and diary text). */
 export function logError(err: unknown) {
   const e = err as { name?: string; message?: string; code?: string; cause?: { code?: string; message?: string } };

@@ -87,3 +87,15 @@ export function scaleNutrition(food: FoodValues, amount: number): Nutrition {
 
 /** "1.5", "2", "0.25": quantities read like a person wrote them. */
 export const qtyText = (n: number) => String(Math.round(n * 100) / 100);
+
+/** EAN-8, UPC-A, EAN-13, GTIN-14: digits only, so the lookup URL can't be steered. */
+export const barcodeParam = z.object({ code: z.string().regex(/^\d{8,14}$/, "A barcode is 8 to 14 digits") });
+export const foodWeekQuery = z.object({ end: localDateSchema });
+export const savedMealInput = z.object({
+  name: z.string().trim().min(1, "Give it a name").max(60),
+  /** The day and meal whose items become the saved meal. */
+  date: localDateSchema,
+  meal: z.enum(MEALS),
+});
+export const savedMealLog = z.object({ date: localDateSchema, meal: z.enum(MEALS) });
+export const repeatLogInput = z.object({ date: localDateSchema, meal: z.enum(MEALS) });

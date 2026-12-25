@@ -119,3 +119,94 @@ export function useSaveGoals(ws: string) {
     onError: fail,
   });
 }
+
+export type FoodWeek = InferResponseType<typeof f.week.$get, 200>;
+export type SavedMeal = InferResponseType<typeof f.meals.$get, 200>[number];
+
+export const useFoodWeek = (ws: string | undefined, end: string | undefined) =>
+  useQuery({
+    queryKey: ["food", ws, "week", end],
+    queryFn: () => call(f.week.$get({ param: { workspaceId: ws! }, query: { end: end! } })),
+    enabled: !!ws && !!end,
+    placeholderData: keepPreviousData,
+  });
+
+export const useSavedMeals = (ws: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ["food", ws, "meals"],
+    queryFn: () => call(f.meals.$get({ param: { workspaceId: ws! } })),
+    enabled: !!ws && enabled,
+  });
+
+/** Barcode lookups are one-off reads; errors carry the server's plain message. */
+export const lookupBarcode = (ws: string, code: string) =>
+  call(f.barcode[":code"].$get({ param: { workspaceId: ws, code } }));
+
+export function useLogSavedMeal(ws: string) {
+  const refresh = useRefresh(ws);
+  const xp = useXpFeedback();
+  return useMutation({
+    mutationFn: ({ id, ...json }: { id: string; date: string; meal: Meal }) =>
+      call(f.meals[":id"].log.$post({ param: { workspaceId: ws, id }, json })),
+    onSuccess: (r) => {
+      refresh();
+      const label = `Added ${r.name} (${r.items.length} ${r.items.length === 1 ? "item" : "items"})`;
+      if (r.xp > 0) xp(r.xp, r.progress ?? undefined, label);
+      else
+        toast.success(label, {
+          action: {
+            label: "Undo",
+            onClick: () =>
+              remove(
+                ws,
+                r.items.map((i) => i.id),
+              ).then(refresh, fail),
+          },
+        });
+    },
+    onError: fail,
+  });
+}
+
+export function useCreateSavedMeal(ws: string) {
+  const refresh = useRefresh(ws);
+  return useMutation({
+    mutationFn: (json: { name: string; date: string; meal: Meal }) =>
+      call(f.meals.$post({ param: { workspaceId: ws }, json })),
+    onSuccess: (r) => {
+      refresh();
+      toast.success(`Saved “${r.name}”. Find it under Add food`);
+    },
+    onError: fail,
+  });
+}
+
+export function useDeleteSavedMeal(ws: string) {
+  const refresh = useRefresh(ws);
+  return useMutation({
+    mutationFn: (id: string) => call(f.meals[":id"].$delete({ param: { workspaceId: ws, id } })),
+    onSuccess: () => {
+      refresh();
+      toast("Saved meal removed");
+    },
+    onError: fail,
+  });
+}
+
+export function useRepeatLog(ws: string) {
+  const refresh = useRefresh(ws);
+  const xp = useXpFeedback();
+  return useMutation({
+    mutationFn: ({ id, ...json }: { id: string; date: string; meal: Meal }) =>
+      call(f.logs[":id"].repeat.$post({ param: { workspaceId: ws, id }, json })),
+    onSuccess: (r) => {
+      refresh();
+      if (r.xp > 0) xp(r.xp, r.progress ?? undefined, `Added ${r.item.name}`);
+      else
+        toast.success(`Added ${r.item.name}`, {
+          action: { label: "Undo", onClick: () => remove(ws, [r.item.id]).then(refresh, fail) },
+        });
+    },
+    onError: fail,
+  });
+}

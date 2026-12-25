@@ -1,6 +1,6 @@
 import { schema } from "@gawi/db";
 import { scaleNutrition } from "@gawi/validation";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { addDays, todayIn } from "../src/lib/dates.ts";
 import { amountText } from "../src/modules/food/service.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
@@ -258,5 +258,135 @@ describe("food", () => {
       req(app, "POST", "/api/auth/organization/create", owner.headers, { name: "Home", slug: `home-f-${Date.now()}` }),
     );
     expect((await req(app, "GET", `/api/w/${org.id}/food/day?date=${today}`, owner.headers)).status).toBe(403);
+  });
+});
+
+describe("food, part 2", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const off = (body: unknown, status = 200) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(body), { status }));
+
+  it("looks up a barcode once, caches it with its source, and only trusts label servings in grams", async () => {
+    const u = await signUpWithWorkspace(app, `fbc-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    const code = `48${Date.now().toString().slice(-11)}`;
+    const spy = off({
+      code,
+      status: 1,
+      product: {
+        product_name: "Test crackers",
+        brands: "Acme, Acme Foods",
+        serving_size: "25 g",
+        serving_quantity: 25,
+        nutriments: { "energy-kcal_100g": 480, proteins_100g: 9, carbohydrates_100g: 70, fat_100g: 18 },
+      },
+    });
+    const f = await json<Food & { brand: string; sourceRef: string }>(
+      req(app, "GET", `${base}/barcode/${code}`, u.headers),
+    );
+    expect(f.source).toBe("off");
+    expect(f.brand).toBe("Acme");
+    expect(f.sourceRef).toBe(code);
+    expect(f.portions).toEqual([expect.objectContaining({ label: "1 serving (25 g)", grams: 25 })]);
+    const url = String(spy.mock.calls[0]![0]);
+    expect(url.startsWith(`https://world.openfoodfacts.org/api/v2/product/${code}.json`)).toBe(true);
+    expect((spy.mock.calls[0]![1]!.headers as Record<string, string>)["User-Agent"]).toMatch(/^Gawi\//);
+    // Second lookup comes from the cache.
+    await req(app, "GET", `${base}/barcode/${code}`, u.headers);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const log = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs`, u.headers, {
+        date: today,
+        meal: "snack",
+        foodId: f.id,
+        portionId: f.portions[0]!.id,
+        quantity: 2,
+      }),
+    );
+    expect(log.item.kcal).toBe(240);
+  });
+
+  it("says plainly when a barcode is unknown, lacks calories, or the service is down", async () => {
+    const u = await signUpWithWorkspace(app, `fbd-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    expect((await req(app, "GET", `${base}/barcode/12ab`, u.headers)).status).toBe(400);
+    off({ status: 0, status_verbose: "product not found" });
+    expect((await req(app, "GET", `${base}/barcode/00000000017`, u.headers)).status).toBe(404);
+    vi.restoreAllMocks();
+    off({ status: 1, code: "4800000000019", product: { product_name: "No numbers", nutriments: {} } });
+    const r = await req(app, "GET", `${base}/barcode/4800000000019`, u.headers);
+    expect(r.status).toBe(404);
+    expect(await r.text()).toContain("not its calories");
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    expect((await req(app, "GET", `${base}/barcode/4800000000026`, u.headers)).status).toBe(502);
+  });
+
+  it("saved meals, log again, and the week", async () => {
+    const u = await signUpWithWorkspace(app, `fsm-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    const rice = (await json<{ foods: Food[] }>(req(app, "GET", `${base}/search?q=rice%20white%20cooked`, u.headers)))
+      .foods[0]!;
+    const egg = (await json<{ foods: Food[] }>(req(app, "GET", `${base}/search?q=egg%20fried`, u.headers))).foods[0]!;
+    const y = addDays(today, -1);
+    const first = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs`, u.headers, {
+        date: y,
+        meal: "breakfast",
+        foodId: rice.id,
+        portionId: rice.portions[0]!.id,
+        quantity: 1,
+      }),
+    );
+    await req(app, "POST", `${base}/logs`, u.headers, {
+      date: y,
+      meal: "breakfast",
+      foodId: egg.id,
+      portionId: egg.portions[0]!.id,
+      quantity: 2,
+    });
+    expect(
+      (await req(app, "POST", `${base}/meals`, u.headers, { name: "Empty", date: y, meal: "dinner" })).status,
+    ).toBe(400);
+    const saved = await json<{ id: string; count: number }>(
+      req(app, "POST", `${base}/meals`, u.headers, { name: "Silog breakfast", date: y, meal: "breakfast" }),
+    );
+    expect(saved.count).toBe(2);
+    const list = await json<{ name: string; kcal: number }[]>(req(app, "GET", `${base}/meals`, u.headers));
+    expect(list[0]!.name).toBe("Silog breakfast");
+    const logged = await json<{ items: Item[]; xp: number }>(
+      req(app, "POST", `${base}/meals/${saved.id}/log`, u.headers, { date: today, meal: "breakfast" }),
+    );
+    expect(logged.items.length).toBe(2);
+    expect(logged.xp).toBe(5); // one action, one award
+    expect(logged.items.reduce((s, i) => s + i.kcal, 0)).toBeCloseTo(list[0]!.kcal, 0);
+
+    // Log again repeats the same portion and amount.
+    const again = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs/${first.item.id}/repeat`, u.headers, { date: today, meal: "lunch" }),
+    );
+    expect(again.item.amountText).toBe("1 cup");
+    expect(again.item.grams).toBe(158);
+
+    const w = await json<{ days: { date: string; kcal: number }[]; average: number | null; top: { times: number }[] }>(
+      req(app, "GET", `${base}/week?end=${today}`, u.headers),
+    );
+    expect(w.days.length).toBe(7);
+    expect(w.days[6]!.date).toBe(today);
+    // Today is still in progress, so only yesterday counts toward the average.
+    expect(w.average).toBe(w.days[5]!.kcal);
+    expect(w.top[0]!.times).toBeGreaterThanOrEqual(2);
+
+    // Another user can't touch the saved meal.
+    const other = await signUpWithWorkspace(app, `fso-${uniq()}`);
+    expect(
+      (
+        await req(app, "POST", `/api/w/${other.personalId}/food/meals/${saved.id}/log`, other.headers, {
+          date: today,
+          meal: "lunch",
+        })
+      ).status,
+    ).toBe(404);
+    expect((await req(app, "DELETE", `${base}/meals/${saved.id}`, u.headers)).status).toBe(204);
   });
 });

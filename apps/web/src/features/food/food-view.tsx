@@ -1,6 +1,7 @@
 "use client";
 import { type FoodSettingsInput, MEAL_LABEL, MEALS, type Meal } from "@gawi/validation";
-import { ChevronLeft, ChevronRight, Plus, Utensils, X } from "lucide-react";
+import { BookmarkPlus, ChevronLeft, ChevronRight, Plus, Utensils, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PersonalOnly } from "@/components/common/personal-only";
@@ -21,6 +22,7 @@ import {
   type FoodGoals,
   type LogItem,
   useCopyDay,
+  useCreateSavedMeal,
   useDeleteLog,
   useFoodDay,
   useSaveGoals,
@@ -62,6 +64,7 @@ function FoodDayPage({ ws, date, today, go }: { ws: string; date: string; today:
           <h1 className="font-semibold text-2xl tracking-tight">Food</h1>
           <p className="text-muted-foreground text-sm">{longDate(date)}</p>
         </div>
+        <FoodTabs active="day" />
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" aria-label="Previous day" onClick={() => go(yesterday)}>
             <ChevronLeft />
@@ -128,7 +131,109 @@ function FoodDayPage({ ws, date, today, go }: { ws: string; date: string; today:
       />
       {q.data && <GoalsDialog ws={ws} goals={q.data.goals} open={goalsOpen} onOpenChange={setGoalsOpen} />}
       <EditDialog ws={ws} item={edit} onClose={() => setEdit(null)} />
+      <FoodCredits />
     </div>
+  );
+}
+
+/** Day and Week, as links so each view has its own address. */
+export function FoodTabs({ active }: { active: "day" | "week" }) {
+  const tab = (href: string, label: string, on: boolean) => (
+    <Link
+      href={href}
+      aria-current={on ? "page" : undefined}
+      className={cn(
+        "rounded-md px-3 py-1.5 font-medium text-sm",
+        on ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {label}
+    </Link>
+  );
+  return (
+    <nav
+      aria-label="Food views"
+      className="order-last flex w-full gap-1 border-b pb-2 md:order-none md:w-auto md:border-0 md:pb-0"
+    >
+      {tab("/food", "Day", active === "day")}
+      {tab("/food/week", "Week", active === "week")}
+    </nav>
+  );
+}
+
+/** Credit for the data sources, as their licences ask. */
+export function FoodCredits() {
+  return (
+    <p className="text-muted-foreground text-xs">
+      Food data:{" "}
+      <a
+        className="underline underline-offset-2"
+        href="https://fdc.nal.usda.gov"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        USDA FoodData Central
+      </a>{" "}
+      (public domain) and{" "}
+      <a
+        className="underline underline-offset-2"
+        href="https://world.openfoodfacts.org"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open Food Facts
+      </a>{" "}
+      (ODbL). Numbers are averages; real portions vary.
+    </p>
+  );
+}
+
+function SaveMealDialog({
+  ws,
+  date,
+  meal,
+  onClose,
+}: {
+  ws: string;
+  date: string;
+  meal: Meal | null;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const create = useCreateSavedMeal(ws);
+  useEffect(() => {
+    if (meal) setName(`Usual ${MEAL_LABEL[meal].toLowerCase()}`);
+  }, [meal]);
+  if (!meal) return null;
+  const save = () => name.trim() && create.mutate({ name: name.trim(), date, meal }, { onSuccess: onClose });
+  return (
+    <ResponsiveDialog
+      open={!!meal}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Save ${MEAL_LABEL[meal].toLowerCase()} as a meal`}
+      description="Its items, with these amounts, are added in one tap from Add food."
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={!name.trim() || create.isPending}>
+            Save meal
+          </Button>
+        </div>
+      }
+    >
+      <form
+        className="grid gap-2 pb-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <Label htmlFor="meal-name">Name</Label>
+        <Input id="meal-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoFocus />
+      </form>
+    </ResponsiveDialog>
   );
 }
 
@@ -235,6 +340,7 @@ function MealsCard({
   onEdit: (i: LogItem) => void;
 }) {
   const del = useDeleteLog(ws);
+  const [saving, setSaving] = useState<Meal | null>(null);
   return (
     <Card className="gap-0 p-0">
       <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
@@ -255,6 +361,18 @@ function MealsCard({
                 <span className="text-muted-foreground text-xs tabular-nums">
                   {meal.items.length ? `${r0(meal.kcal)} kcal` : "No items"}
                 </span>
+                {meal.items.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    aria-label={`Save ${MEAL_LABEL[m]} as a meal`}
+                    title="Save as a meal"
+                    onClick={() => setSaving(m)}
+                  >
+                    <BookmarkPlus className="size-4" />
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -298,6 +416,7 @@ function MealsCard({
           </section>
         );
       })}
+      <SaveMealDialog ws={ws} date={day.date} meal={saving} onClose={() => setSaving(null)} />
     </Card>
   );
 }

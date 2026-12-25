@@ -30,10 +30,10 @@ const bad = (message: string) => new HTTPException(400, { message });
 const XP_SOURCE = "food_log";
 /** Entries one day can hold. Far above any real day; stops copy-a-day from doubling rows without end. */
 export const FOOD_MAX_PER_DAY = 100;
-const notFuture = (ctx: Ctx, date: string) => {
+export const notFuture = (ctx: Ctx, date: string) => {
   if (date > ctx.today) throw bad("That day hasn't happened yet");
 };
-async function liveCount(db: Db, ctx: Ctx, date: string) {
+export async function liveCount(db: Db, ctx: Ctx, date: string) {
   const [r] = await db
     .select({ n: count() })
     .from(L)
@@ -47,7 +47,7 @@ const usable = (ctx: Ctx) => or(isNull(F.workspaceId), eq(F.workspaceId, ctx.wor
 /* ---------- Foods ---------- */
 type FoodRow = typeof F.$inferSelect;
 
-async function withPortions(db: Db, foods: FoodRow[]) {
+export async function withPortions(db: Db, foods: FoodRow[]) {
   const ids = foods.map((f) => f.id);
   const ps = ids.length
     ? await db
@@ -218,7 +218,7 @@ export function amountText(quantity: number, unitLabel: string) {
 }
 
 type LogRow = typeof L.$inferSelect;
-const logView = (r: LogRow) => ({
+export const logView = (r: LogRow) => ({
   id: r.id,
   date: r.localDate,
   meal: r.meal as Meal,
@@ -302,6 +302,24 @@ async function xpToday(db: Db, ctx: Ctx) {
   return r?.n ?? 0;
 }
 
+/** +5 XP for a log dated today, up to FOOD_XP_PER_DAY a day. Keyed by the row, so delete can take it back. */
+export async function awardLogXp(ctx: Ctx, rowId: string, date: string) {
+  let xp = 0;
+  if (date === ctx.today && (await xpToday(ctx.db, ctx)) < FOOD_XP_PER_DAY) {
+    if (
+      await awardXp(ctx.db, {
+        userId: ctx.userId,
+        amount: XP.log,
+        sourceType: XP_SOURCE,
+        sourceId: rowId,
+        localDate: ctx.today,
+      })
+    )
+      xp = XP.log;
+  }
+  return { xp, progress: xp ? await getProgress(ctx.db, ctx.userId, ctx.today) : null };
+}
+
 export async function addLog(ctx: Ctx, input: FoodLogInput) {
   notFuture(ctx, input.date);
   if ((await liveCount(ctx.db, ctx, input.date)) >= FOOD_MAX_PER_DAY)
@@ -326,23 +344,11 @@ export async function addLog(ctx: Ctx, input: FoodLogInput) {
       quantity: input.portionId || food.basis === "per_serving" ? input.quantity : a.grams!,
       unitLabel: a.unitLabel,
       grams: a.grams,
+      portionId: food.basis === "per_100g" ? input.portionId : null,
       ...n,
     })
     .returning();
-  let xp = 0;
-  if (input.date === ctx.today && (await xpToday(ctx.db, ctx)) < FOOD_XP_PER_DAY) {
-    if (
-      await awardXp(ctx.db, {
-        userId: ctx.userId,
-        amount: XP.log,
-        sourceType: XP_SOURCE,
-        sourceId: row!.id,
-        localDate: ctx.today,
-      })
-    )
-      xp = XP.log;
-  }
-  return { item: logView(row!), xp, progress: xp ? await getProgress(ctx.db, ctx.userId, ctx.today) : null };
+  return { item: logView(row!), ...(await awardLogXp(ctx, row!.id, input.date)) };
 }
 
 /**
@@ -373,8 +379,10 @@ export async function updateLog(ctx: Ctx, id: string, patch: z.infer<typeof food
           throw new HTTPException(409, { message: "This food is no longer available, so only grams can change" });
         const r = await resolveAmount(ctx.db, food, patch.portionId, quantity);
         a = { ...r, quantity };
+        next.portionId = patch.portionId;
       } else if (portionChanged || cur.unitLabel === "g") {
         a = { amount: quantity, grams: quantity, unitLabel: "g", quantity };
+        next.portionId = null;
       } else {
         // Same dataset portion, new count: grams per one portion stay as logged.
         const per = cur.grams / cur.quantity;

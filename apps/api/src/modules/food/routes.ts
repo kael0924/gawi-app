@@ -1,4 +1,5 @@
 import {
+  barcodeParam,
   customFoodInput,
   customFoodUpdate,
   foodCopyInput,
@@ -7,14 +8,20 @@ import {
   foodLogUpdate,
   foodSearchQuery,
   foodSettingsInput,
+  foodWeekQuery,
   idParam,
+  repeatLogInput,
+  savedMealInput,
+  savedMealLog,
 } from "@gawi/validation";
 import { Hono } from "hono";
 import { z } from "zod";
 import { ctxOf, notFound } from "../../lib/ctx.ts";
 import { v } from "../../lib/validate.ts";
 import { requireWorkspace } from "../../middleware/auth.ts";
+import { barcodeLimit } from "../../middleware/security.ts";
 import type { AppEnv } from "../../types.ts";
+import * as extra from "./extras.ts";
 import * as svc from "./service.ts";
 
 // Food is personal-only: shared workspaces get 403 (PLAN §5).
@@ -71,6 +78,32 @@ export const foodRoutes = new Hono<AppEnv>()
   .post("/copy", write, v("json", foodCopyInput), async (c) => {
     const { from, to } = c.req.valid("json");
     return c.json(await svc.copyDay(ctxOf(c), from, to));
+  })
+  .post("/logs/:id/repeat", write, v("param", idParam), v("json", repeatLogInput), async (c) => {
+    const { date, meal } = c.req.valid("json");
+    const r = await extra.repeatLog(ctxOf(c), c.req.valid("param").id, date, meal);
+    if (!r) throw notFound("Entry not found");
+    return c.json(r, 201);
+  })
+  .get("/week", read, v("query", foodWeekQuery), async (c) =>
+    c.json(await extra.week(ctxOf(c), c.req.valid("query").end)),
+  )
+  .get("/barcode/:code", read, barcodeLimit, v("param", barcodeParam), async (c) =>
+    c.json(await extra.lookupBarcode(ctxOf(c), c.req.valid("param").code)),
+  )
+  .get("/meals", read, async (c) => c.json(await extra.listSavedMeals(ctxOf(c))))
+  .post("/meals", write, v("json", savedMealInput), async (c) =>
+    c.json(await extra.createSavedMeal(ctxOf(c), c.req.valid("json")), 201),
+  )
+  .delete("/meals/:id", write, v("param", idParam), async (c) => {
+    if (!(await extra.deleteSavedMeal(ctxOf(c), c.req.valid("param").id))) throw notFound("Saved meal not found");
+    return c.body(null, 204);
+  })
+  .post("/meals/:id/log", write, v("param", idParam), v("json", savedMealLog), async (c) => {
+    const { date, meal } = c.req.valid("json");
+    const r = await extra.logSavedMeal(ctxOf(c), c.req.valid("param").id, date, meal);
+    if (!r) throw notFound("Saved meal not found");
+    return c.json(r, 201);
   })
   .post("/logs/remove", write, v("json", z.object({ ids: z.array(z.uuid()).max(200) })), async (c) =>
     c.json({ removed: await svc.removeLogs(ctxOf(c), c.req.valid("json").ids) }),
