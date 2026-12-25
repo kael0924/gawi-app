@@ -102,7 +102,7 @@ describe("XP can't be farmed", () => {
 });
 
 describe("sign-in limit", () => {
-  it("locks an account after repeated attempts from any address", async () => {
+  it("slows repeated failures per account and address, without blocking other addresses", async () => {
     process.env.RATE_LIMIT_TEST = "1";
     try {
       const email = `lock-${uniq()}`;
@@ -116,7 +116,7 @@ describe("sign-in limit", () => {
               headers: {
                 "content-type": "application/json",
                 origin: "http://localhost:3000",
-                "x-forwarded-for": `10.0.0.${i}`,
+                "x-forwarded-for": "10.0.0.1",
               },
               body: JSON.stringify({ email, password: "wrong-password-1" }),
             })
@@ -124,6 +124,31 @@ describe("sign-in limit", () => {
         );
       expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
       expect(codes.at(-1)).toBe(429);
+      // The owner on another address can still sign in.
+      const owner = await app.request("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost:3000", "x-forwarded-for": "10.9.9.9" },
+        body: JSON.stringify({ email, password: "correct-horse-1" }),
+      });
+      expect(owner.status).toBe(200);
+    } finally {
+      delete process.env.RATE_LIMIT_TEST;
+    }
+  });
+});
+
+describe("sign-in body", () => {
+  it("only accepts JSON with an email", async () => {
+    const send = (type: string, body: string) =>
+      app.request("/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": type, origin: "http://localhost:3000" },
+        body,
+      });
+    expect((await send("application/x-www-form-urlencoded", "email=a%40example.com&password=x")).status).toBe(415);
+    process.env.RATE_LIMIT_TEST = "1";
+    try {
+      expect((await send("application/json", JSON.stringify({ password: "x" }))).status).toBe(400);
     } finally {
       delete process.env.RATE_LIMIT_TEST;
     }

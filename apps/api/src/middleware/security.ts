@@ -50,25 +50,51 @@ export function clientIp(c: Context) {
   return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
 
+/** Sign-in must be JSON, so the per-account limiter and Better Auth read the same body. */
+export const requireJsonSignIn = createMiddleware(async (c, next) => {
+  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (c.req.method === "POST" && type !== "application/json") throw new HTTPException(415, { message: "Send JSON" });
+  await next();
+});
+
+const signInEnabled = () =>
+  process.env.NODE_ENV === "production" || process.env.RATE_LIMIT === "1" || process.env.RATE_LIMIT_TEST === "1";
+
+/** Account email from a JSON sign-in body (requireJsonSignIn runs first, so the body is always JSON). */
+async function signInEmail(c: Context) {
+  const body = (await c.req.raw
+    .clone()
+    .json()
+    .catch(() => null)) as { email?: unknown } | null;
+  if (typeof body?.email !== "string" || !body.email.trim())
+    throw new HTTPException(400, { message: "Email and password are required" });
+  return body.email.trim().toLowerCase();
+}
+
+const signInMessage = { error: "Too many sign-in attempts. Try again in a few minutes or reset your password." };
+
 /**
- * Sign-in attempts per account, whatever address they come from (IP limits alone are dodged by rotating
- * addresses). Generous enough that a real person never meets it; slows password guessing to a crawl.
+ * Failed sign-ins only (a successful one doesn't count). Strict per account + address, so one guesser is slowed
+ * without locking the real owner out from their own device; a looser cap per account stops guessing spread
+ * across many addresses. Better Auth's own per-IP limit sits on top.
  */
-export const signInPerAccount = rateLimiter({
+export const signInPerAccountAndIp = rateLimiter({
   windowMs: 15 * 60_000,
   limit: 10,
   standardHeaders: "draft-7",
-  skip: (_c) =>
-    !(process.env.NODE_ENV === "production" || process.env.RATE_LIMIT === "1" || process.env.RATE_LIMIT_TEST === "1"),
-  keyGenerator: async (c) => {
-    try {
-      const body = (await c.req.raw.clone().json()) as { email?: unknown };
-      return typeof body.email === "string" ? `signin:${body.email.trim().toLowerCase()}` : `signin-ip:${clientIp(c)}`;
-    } catch {
-      return `signin-ip:${clientIp(c)}`;
-    }
-  },
-  message: { error: "Too many sign-in attempts. Try again in a few minutes or reset your password." },
+  skipSuccessfulRequests: true,
+  skip: () => !signInEnabled(),
+  keyGenerator: async (c) => `signin:${await signInEmail(c)}:${clientIp(c)}`,
+  message: signInMessage,
+});
+export const signInPerAccount = rateLimiter({
+  windowMs: 15 * 60_000,
+  limit: 50,
+  standardHeaders: "draft-7",
+  skipSuccessfulRequests: true,
+  skip: () => !signInEnabled(),
+  keyGenerator: async (c) => `signin:${await signInEmail(c)}`,
+  message: signInMessage,
 });
 
 const tooMany = { error: "Too many requests. Please wait a moment and try again." };

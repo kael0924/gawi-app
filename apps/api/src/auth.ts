@@ -22,6 +22,9 @@ export function createAuth(db: Db) {
   // Fail closed: production must have a real secret and an https URL (so cookies get Secure + __Secure-).
   if (PROD && (!process.env.BETTER_AUTH_SECRET || !process.env.BETTER_AUTH_URL?.startsWith("https://")))
     throw new Error("BETTER_AUTH_SECRET and an https BETTER_AUTH_URL are required in production");
+  // Without a header the edge overwrites, client IPs (and so IP rate limits) could be faked.
+  if (PROD && !process.env.TRUSTED_IP_HEADER)
+    throw new Error("TRUSTED_IP_HEADER is required in production (e.g. x-real-ip on Vercel)");
   const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL,
     secret: process.env.BETTER_AUTH_SECRET,

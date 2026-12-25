@@ -213,6 +213,14 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
 
 export async function deleteTask(ctx: Ctx, id: string) {
   return ctx.db.transaction(async (tx) => {
+    const [task] = await tx
+      .select({ status: T.status, completedBy: T.completedBy })
+      .from(T)
+      .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)));
+    if (!task) return false;
+    // Same rule as reopening: someone else's finished task (and its XP) is theirs or an admin's to remove.
+    if (task.status === "done" && task.completedBy && task.completedBy !== ctx.userId && !ctx.isAdmin)
+      throw new HTTPException(403, { message: "Only the person who finished this task can delete it" });
     const rows = await tx
       .delete(T)
       .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))

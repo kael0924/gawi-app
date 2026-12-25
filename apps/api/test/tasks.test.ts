@@ -120,6 +120,7 @@ describe("tasks", () => {
     const t2 = (await (await req(app, "POST", base, owner.headers, { title: "Laundry" })).json()) as { id: string };
     await req(app, "PATCH", `${base}/${t2.id}`, owner.headers, { status: "done" });
     expect((await req(app, "PATCH", `${base}/${t2.id}`, member.headers, { status: "todo" })).status).toBe(403);
+    expect((await req(app, "DELETE", `${base}/${t2.id}`, member.headers)).status).toBe(403);
     expect((await req(app, "PATCH", `${base}/${t.id}`, owner.headers, { status: "todo" })).status).toBe(200);
   });
 });
