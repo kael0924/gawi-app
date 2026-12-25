@@ -610,6 +610,11 @@ export async function updateStep(
     if (patch.dueDate !== undefined) set.dueDate = patch.dueDate;
     let delta = 0;
     const takeBack = async () => {
+      // Unticking someone else's step takes their XP: only they, the goal's creator or an admin may.
+      if (s.doneAt && s.doneBy && s.doneBy !== ctx.userId && g.createdBy !== ctx.userId && !ctx.isAdmin)
+        throw new HTTPException(403, {
+          message: "Only the person who ticked this, the goal's creator or an admin can undo it",
+        });
       if (s.doneAt && s.doneBy) {
         const back = await revokeXp(t.db, s.doneBy, "goal_step", s.id);
         if (s.doneBy === ctx.userId) delta -= back;
@@ -653,6 +658,8 @@ export async function updateStep(
 export async function deleteStep(ctx: Ctx, goalId: string, stepId: string) {
   const g = await editable(ctx, goalId);
   if (!g) return null;
+  // Removing a step can take XP from whoever ticked it, like deleting the goal.
+  assertCanChange(ctx, g.createdBy);
   const xp = await ctx.db.transaction(async (tx) => {
     const t = { ...ctx, db: tx as unknown as Ctx["db"] };
     await t.db.select({ id: G.id }).from(G).where(eq(G.id, goalId)).for("update");

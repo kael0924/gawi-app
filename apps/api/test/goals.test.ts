@@ -277,9 +277,23 @@ describe("goals", () => {
     expect(c.xp).toBe(0);
     expect((await xpOf(owner.userId, "goal_step", linked!.id))?.amount).toBe(20);
 
+    // The member can't undo or remove steps that earned someone else XP.
+    const ownerStep = await json<Res>(
+      req(app, "POST", `${base}/${g.goal.id}/steps`, owner.headers, { title: "Pick a bank" }),
+    );
+    const pick = ownerStep.goal.steps.find((x) => x.title === "Pick a bank")!;
+    await req(app, "PATCH", `${base}/${g.goal.id}/steps/${pick.id}`, owner.headers, { done: true });
+    expect(
+      (await req(app, "PATCH", `${base}/${g.goal.id}/steps/${pick.id}`, member.headers, { done: false })).status,
+    ).toBe(403);
+    expect((await req(app, "DELETE", `${base}/${g.goal.id}/steps/${pick.id}`, member.headers)).status).toBe(403);
+    expect(
+      (await req(app, "PATCH", `${base}/${g.goal.id}/steps/${manual!.id}`, member.headers, { done: false })).status,
+    ).toBe(200);
+    await req(app, "PATCH", `${base}/${g.goal.id}/steps/${manual!.id}`, member.headers, { done: true });
     expect((await req(app, "DELETE", `${base}/${g.goal.id}`, member.headers)).status).toBe(403);
     const del = await json<{ xp: number }>(req(app, "DELETE", `${base}/${g.goal.id}`, owner.headers));
-    expect(del.xp).toBe(-20);
+    expect(del.xp).toBe(-40);
     expect(await xpOf(member.userId, "goal_step", manual!.id)).toBeUndefined();
   });
 });

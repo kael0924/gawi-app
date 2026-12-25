@@ -335,7 +335,7 @@ function Steps({
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
-                      disabled={goal.steps.length === 1}
+                      disabled={goal.steps.length === 1 || !goal.mine}
                       onSelect={() => del.mutate({ id: goal.id, stepId: s.id })}
                     >
                       Remove step
