@@ -1,8 +1,9 @@
 "use client";
 import type { NoteInput, NoteUpdate } from "@gawi/validation";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
+import { useQuery } from "@/lib/query";
 
 const w = client.api.w[":workspaceId"];
 export type NoteSummary = InferResponseType<typeof w.notes.$get, 200>[number];

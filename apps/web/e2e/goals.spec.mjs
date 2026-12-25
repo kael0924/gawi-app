@@ -17,7 +17,7 @@ test("goals", async () => {
   };
   const watch = (p) => {
     p.on("console", (m) => m.type() === "error" && errs.push(m.text().split("\n")[0].slice(0, 200)));
-    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("dialog", (d) => {
       errs.push(`native dialog: ${d.message()}`);
       d.dismiss();

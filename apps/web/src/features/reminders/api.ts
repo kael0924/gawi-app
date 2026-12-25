@@ -1,7 +1,8 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferRequestType, type InferResponseType } from "@/lib/client";
+import { useQuery } from "@/lib/query";
 
 const w = client.api.w[":workspaceId"];
 const n = client.api.notifications;

@@ -10,7 +10,7 @@ test("trackers", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   p.on("console", (m) => m.type() === "error" && errs.push(m.text().split("\n")[0].slice(0, 200)));
-  p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+  p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
   const email = `smoke-${Date.now()}@example.com`;
   await p.goto(`${B}/sign-up`);
   await p.fill("#name", "Smoke Test");

@@ -1,7 +1,8 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useWorkspace } from "@/components/shell/workspace-context";
+import { useQuery } from "@/lib/query";
 import { type Me, useMe } from "./api";
 import { authClient } from "./auth-client";
 import { call, client } from "./client";

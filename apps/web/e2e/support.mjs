@@ -36,11 +36,11 @@ export async function mailLink(to, subject = "") {
 /** Fails the test on any FAIL line or console error, after printing them all. */
 export function verdict(results, errs) {
   console.log(results.join("\n"));
-  expect(
-    results.filter((r) => r.startsWith("FAIL")),
-    "failed checks",
-  ).toEqual([]);
-  expect(errs, "console errors").toEqual([]);
+  // One assertion, so a failed check also shows the console and network errors that usually explain it.
+  expect({ failed: results.filter((r) => r.startsWith("FAIL")), errors: errs }, "failed checks or errors").toEqual({
+    failed: [],
+    errors: [],
+  });
 }
 
 /**

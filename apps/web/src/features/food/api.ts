@@ -1,9 +1,10 @@
 "use client";
 import type { CustomFoodInput, FoodLogInput, FoodSettingsInput, Meal } from "@gawi/validation";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useXpFeedback } from "@/lib/progress";
+import { useQuery } from "@/lib/query";
 
 const f = client.api.w[":workspaceId"].food;
 export type FoodDay = InferResponseType<typeof f.day.$get, 200>;

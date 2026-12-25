@@ -1,10 +1,11 @@
 "use client";
 import type { GoalInput, GoalStepInput } from "@gawi/validation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useXpFeedback } from "@/lib/progress";
+import { useQuery } from "@/lib/query";
 
 const g = client.api.w[":workspaceId"].goals;
 export type GoalList = InferResponseType<typeof g.$get, 200>;

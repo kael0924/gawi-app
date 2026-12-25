@@ -23,7 +23,7 @@ test("status", async () => {
       "console",
       (m) => m.type() === "error" && !/404|Failed to load resource/.test(m.text()) && errs.push(m.text().slice(0, 200)),
     );
-    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     await p.goto(`${B}/sign-up`);
     await p.fill("#name", "Status Tester");
     await p.fill("#email", `status-${scheme}-${Date.now()}@example.com`);

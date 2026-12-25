@@ -1,5 +1,5 @@
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { useQuery } from "@/lib/query";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ROLE_HINT, ROLE_LABEL, roleOf, unwrap, useAcceptInvitation } from "@/lib/workspaces";
 

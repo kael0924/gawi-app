@@ -1,6 +1,6 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
 import { call, client, type InferResponseType } from "@/lib/client";
+import { useQuery } from "@/lib/query";
 
 const p = client.api.progress.page;
 export type ProgressPage = InferResponseType<typeof p.$get, 200>;

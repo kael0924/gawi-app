@@ -1,6 +1,6 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
 import { call, client, type InferResponseType } from "@/lib/client";
+import { useQuery } from "@/lib/query";
 
 const t = client.api.w[":workspaceId"].today;
 export type TodayData = InferResponseType<typeof t.$get, 200>;

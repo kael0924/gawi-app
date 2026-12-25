@@ -8,11 +8,13 @@ test("settings", async () => {
   const errs = [],
     results = [];
   const ok = (n, c) => results.push(`${c ? "PASS" : "FAIL"} ${n}`);
+  let p;
   const step = async (n, fn) => {
     try {
       await fn();
     } catch (e) {
       ok(`${n}: ${e.message.split("\n").slice(0, 4).join(" / ")}`, false);
+      await p?.screenshot({ path: `${SS}/FAIL-settings-${n.replace(/\W+/g, "-")}.png` }).catch(() => {});
     }
   };
   const watch = (p) => {
@@ -23,12 +25,12 @@ test("settings", async () => {
         !m.location().url.includes("favicon") &&
         errs.push(m.text().split("\n")[0].slice(0, 200)),
     );
-    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("response", (r) => r.status() >= 400 && !r.url().includes("favicon") && errs.push(`${r.status()} ${r.url()}`));
   };
   const vis = (l) => l.filter({ visible: true });
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 }, colorScheme: "light" });
-  const p = await ctx.newPage();
+  p = await ctx.newPage();
   watch(p);
   await p.goto(`${B}/sign-up`);
   await p.fill("#name", "Mika Santos");

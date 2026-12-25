@@ -25,7 +25,7 @@ test("security", async () => {
         !/favicon|status of 4\d\d/.test(m.text()) &&
         errs.push(m.text().split("\n")[0].slice(0, 200)),
     );
-    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on(
       "response",
       (r) =>

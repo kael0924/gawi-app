@@ -1,6 +1,7 @@
 "use client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useQuery } from "@/lib/query";
 import { celebrate } from "./celebrate";
 import { call, client } from "./client";
 

@@ -11,7 +11,7 @@ test("demo-tour", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   p.on("console", (m) => m.type() === "error" && !/favicon/.test(m.text()) && errs.push(m.text().slice(0, 200)));
-  p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+  p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
   p.on("response", (r) => r.status() >= 400 && errs.push(`${r.status()} ${r.url()}`));
   await p.goto(`${B}/sign-in`);
   await p.fill("#email", "mika@example.com");

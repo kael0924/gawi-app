@@ -1,9 +1,10 @@
 "use client";
 import type { EntryInput, TrackerInput } from "@gawi/validation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useXpFeedback } from "@/lib/progress";
+import { useQuery } from "@/lib/query";
 
 const t = client.api.w[":workspaceId"].trackers;
 export type TrackerCard = InferResponseType<typeof t.$get, 200>[number];

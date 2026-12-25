@@ -1,5 +1,5 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
 import { resyncPush } from "@/lib/push";
+import { useQuery } from "@/lib/query";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { Section, SettingsHeader } from "./parts";
 import { TwoFactorSection } from "./two-factor";

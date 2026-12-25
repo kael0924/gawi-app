@@ -1,9 +1,10 @@
 "use client";
 import type { AccountInput, BillInput, DebtInput, LoanInput, SavingsInput, TransactionInput } from "@gawi/validation";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useXpFeedback } from "@/lib/progress";
+import { useQuery } from "@/lib/query";
 
 const m = client.api.w[":workspaceId"].money;
 export type Overview = InferResponseType<typeof m.overview.$get, 200>;

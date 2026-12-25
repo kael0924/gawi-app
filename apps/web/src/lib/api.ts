@@ -1,5 +1,5 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery } from "@/lib/query";
 
 export class ApiError extends Error {
   constructor(

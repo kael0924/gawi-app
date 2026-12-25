@@ -23,7 +23,7 @@ test("today", async () => {
         !m.location().url.includes("favicon") &&
         errs.push(m.text().split("\n")[0].slice(0, 200)),
     );
-    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)}`));
+    p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("response", (r) => r.status() >= 400 && !r.url().includes("favicon") && errs.push(`${r.status()} ${r.url()}`));
   };
   const vis = (l) => l.filter({ visible: true });

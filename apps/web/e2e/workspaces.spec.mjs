@@ -24,7 +24,7 @@ test("workspaces", async () => {
         !/favicon|status of 4\d\d/.test(m.text()) &&
         errs.push(`${who}: ${m.text().split("\n")[0].slice(0, 200)}`),
     );
-    p.on("pageerror", (e) => errs.push(`${who} pageerror ${e.message.slice(0, 200)}`));
+    p.on("pageerror", (e) => errs.push(`${who} pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("response", (r) => {
       const t = `${r.status()} ${r.url()}`;
       r.status() >= 400 && !allowed.some((a) => a.test(t)) && errs.push(`${who}: ${t}`);

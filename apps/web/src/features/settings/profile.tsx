@@ -1,5 +1,5 @@
 "use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { VerifyEmailButton } from "@/features/workspaces/invite-view";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
+import { useQuery } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { Section, SettingsHeader } from "./parts";
 

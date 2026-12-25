@@ -1,8 +1,9 @@
 "use client";
 import type { EventInput, EventUpdate } from "@gawi/validation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
+import { useQuery } from "@/lib/query";
 
 const c = client.api.w[":workspaceId"].calendar;
 export type CalendarFeed = InferResponseType<typeof c.$get, 200>;
