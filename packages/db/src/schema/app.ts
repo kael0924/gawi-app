@@ -1,12 +1,15 @@
 // Gawi domain tables. Every tenant table spreads `tenantColumns` (PLAN §5).
 
+import { sql } from "drizzle-orm";
 import {
+  boolean,
   date,
   doublePrecision,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -144,4 +147,49 @@ export const tasks = pgTable(
     index("tasks_workspace_status_idx").on(t.workspaceId, t.status),
     index("tasks_workspace_due_idx").on(t.workspaceId, t.dueDate),
   ],
+);
+
+/* ---------- Notes (PLAN §7) ---------- */
+export type TiptapDoc = { type: "doc"; content?: unknown[] };
+
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    title: text().notNull().default(""),
+    /** Tiptap JSON. Never HTML: rendering stays in the editor, so stored content can't inject markup. */
+    content: jsonb().$type<TiptapDoc>().notNull().default({ type: "doc", content: [] }),
+    /** Plain text extracted on the server from `content`, for preview, search and word count. */
+    bodyText: text().notNull().default(""),
+    pinned: boolean().notNull().default(false),
+    lastEditedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    index("notes_workspace_updated_idx").on(t.workspaceId, t.updatedAt),
+    index("notes_search_idx").using("gin", sql`to_tsvector('simple', ${t.title} || ' ' || ${t.bodyText})`),
+  ],
+);
+
+export const noteTags = pgTable(
+  "note_tags",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+  },
+  (t) => [uniqueIndex("note_tags_workspace_name_uq").on(t.workspaceId, sql`lower(${t.name})`)],
+);
+
+export const noteTagLinks = pgTable(
+  "note_tag_links",
+  {
+    noteId: uuid()
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    tagId: uuid()
+      .notNull()
+      .references(() => noteTags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.noteId, t.tagId] }), index("note_tag_links_tag_idx").on(t.tagId)],
 );
