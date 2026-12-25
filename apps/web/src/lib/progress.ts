@@ -1,6 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { celebrate } from "./celebrate";
 import { call, client } from "./client";
 
 export const useProgress = () => useQuery({ queryKey: ["progress"], queryFn: () => call(client.api.progress.$get()) });
@@ -15,6 +16,7 @@ export function useXpFeedback() {
     qc.invalidateQueries({ queryKey: ["progress"] });
     if (xp > 0) {
       const levelUp = before && progress && progress.level > before.level;
+      if (levelUp) celebrate();
       toast.success(levelUp ? `Level ${progress.level}` : `+${xp} XP`, {
         description: levelUp ? `You reached level ${progress.level}. +${xp} XP` : label,
       });

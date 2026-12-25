@@ -103,6 +103,23 @@ export const xpEvents = pgTable(
   ],
 );
 
+/** Badges a user has earned. Kept for good once earned (PLAN §8: never expire, never taken away). */
+export const userBadges = pgTable(
+  "user_badges",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** Key from the catalogue in apps/api/src/modules/progress/badges.ts */
+    badge: text().notNull(),
+    /** The user's local day the requirement was first met. */
+    earnedOn: date({ mode: "string" }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("user_badges_uq").on(t.userId, t.badge)],
+);
+
 /* ---------- Tasks (PLAN §7) ---------- */
 export const taskLists = pgTable(
   "task_lists",

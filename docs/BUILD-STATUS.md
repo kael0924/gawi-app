@@ -34,7 +34,9 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] Status pictures: habit-grid SVGs (`StatusArt`, `StatusPanel`) for empty states, the 404 page, the app error page, an offline notice, "personal only" and "goal isn't here"
 - [x] Calendar (2026-12-25): month, week (time grid, overlaps side by side) and agenda views; events (all-day, multi-day up to 31 days, timed, repeating, location, notes; delete one day of a repeat or all); tasks with due dates (mark done from the calendar), repeating tasks' next dates, bill due dates and loan payments on one feed; shape markers (circle event, square task, diamond bill/loan); phone opens on Agenda, month shows markers with the day's list, week becomes a day strip; personal and shared workspaces (viewers read only)
 - [ ] Calendar, later: Google Calendar push (needs Google OAuth approval), drag to move events, editing a single day of a repeat (now: the whole series, or remove that day)
-- [ ] Progress page (level ring, activity grid, badges), Year in review
+- [x] Progress (2026-12-25): /progress with level ring, streak and longest streak, XP this year, active days, best day, last 14 days of XP, full-year activity grid (Monday rows, quartile shades, year switch), How XP works, 14 badges worked out from the XP ledger (kept for good once earned, dated the day they were reached, locked ones show progress), year goals. Confetti on level up.
+- [ ] Progress, later: +25 XP per 7-day streak milestone and rest days (PLAN §7, not awarded yet), level-up dialog
+- [ ] Year in review
 - [ ] Reminders (web notifications), Settings (profile, timezone, appearance, game, notifications, workspaces & members, security, data)
 - [ ] Shared workspaces: create, switch, invite (email stubbed)
 

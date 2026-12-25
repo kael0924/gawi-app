@@ -428,7 +428,11 @@ function MoodCard({ ws, date, mood }: { ws: string; date: string; mood: number |
         disabled={save.isPending}
       >
         {MOODS.map((m, i) => (
-          <ToggleGroupItem key={m} value={String(i + 1)} className="flex-1 px-1 text-xs data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
+          <ToggleGroupItem
+            key={m}
+            value={String(i + 1)}
+            className="flex-1 px-1 text-xs data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
+          >
             {m}
           </ToggleGroupItem>
         ))}

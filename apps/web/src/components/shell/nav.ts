@@ -31,7 +31,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     group: "Overview",
     items: [
       { slug: "today", label: "Today", icon: House, phase: "1a" },
-      { slug: "progress", label: "Progress", icon: Trophy, phase: "1b" },
+      { slug: "progress", label: "Progress", icon: Trophy, phase: "1b", built: true },
       { slug: "review", label: "Review", icon: ChartColumn, phase: "1b" },
     ],
   },
