@@ -83,7 +83,23 @@ test("food", async () => {
     await vis(p.getByRole("button", { name: "Save food" })).click();
     await vis(p.getByRole("button", { name: "Add to log" })).click();
     await vis(p.getByText("1 serving (1 bowl)")).waitFor({ timeout: 5000 });
-    ok("custom logged with My food label", await vis(p.getByText("My food")).first().isVisible());
+    ok("custom food logged", await vis(p.getByText("kare-kare ni mama")).first().isVisible());
+    // The source label lives in the food search now, not on every logged row.
+    await vis(p.getByRole("button", { name: "Add food" }))
+      .first()
+      .click();
+    await vis(p.getByLabel("Search foods")).fill("kare-kare");
+    ok(
+      "search shows My food label",
+      await vis(p.getByRole("dialog").getByText("My food"))
+        .first()
+        .waitFor({ timeout: 8000 })
+        .then(
+          () => true,
+          () => false,
+        ),
+    );
+    await p.keyboard.press("Escape");
     ok("macros marked as floor", await vis(p.getByText(/these are a floor/)).isVisible());
   });
   await step("edit and remove with undo", async () => {

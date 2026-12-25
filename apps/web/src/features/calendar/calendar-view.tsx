@@ -70,10 +70,10 @@ export function CalendarView() {
     setEventTarget({ mode: "new", date: d ?? selected ?? (date === today || !today ? date : date) });
   };
 
-  if (!ws || !today || !date) return <Skeleton className="mx-auto h-[70svh] w-full max-w-6xl rounded-xl" />;
+  if (!ws || !today || !date) return <Skeleton className="mx-auto h-[70svh] w-full max-w-5xl rounded-xl" />;
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-4">
+    <div className="mx-auto grid w-full max-w-5xl gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-semibold text-2xl tracking-tight">Calendar</h1>
@@ -260,8 +260,8 @@ function MonthView({
               <span
                 className={cn(
                   "grid size-6 place-items-center rounded-full text-xs tabular-nums",
-                  isToday && "bg-brand font-semibold text-white",
-                  out && !isToday && "text-muted-foreground/60",
+                  isToday && "bg-foreground font-semibold text-background",
+                  out && !isToday && "text-muted-foreground",
                 )}
               >
                 {Number(d.slice(8))}
@@ -316,8 +316,8 @@ function MonthView({
                     onClick={() => onOpen(i)}
                     title={`${i.title} · ${timeText(i)}`}
                     className={cn(
-                      "flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs hover:bg-muted",
-                      i.projected && "opacity-70",
+                      "flex min-h-6 min-w-0 items-center gap-1.5 rounded px-1 text-left text-xs hover:bg-muted",
+                      i.projected && "text-muted-foreground",
                     )}
                   >
                     <Marker kind={i.kind} className="size-2 text-muted-foreground" />
@@ -333,7 +333,7 @@ function MonthView({
                   <button
                     type="button"
                     onClick={() => onMore(d)}
-                    className="rounded px-1 py-0.5 text-left text-muted-foreground text-xs hover:bg-muted"
+                    className="min-h-6 rounded px-1 text-left text-muted-foreground text-xs hover:bg-muted"
                   >
                     +{list.length - shown.length} more
                   </button>
@@ -515,7 +515,12 @@ function WeekView({
               )}
             >
               <span>{WEEKDAYS[i]![0]}</span>
-              <span className={cn("font-medium tabular-nums", d === today && sel !== d && "text-brand")}>
+              <span
+                className={cn(
+                  "font-medium tabular-nums",
+                  d === today && sel !== d && "text-foreground underline decoration-2 underline-offset-4",
+                )}
+              >
                 {Number(d.slice(8))}
               </span>
             </button>
@@ -531,7 +536,7 @@ function WeekView({
               <span
                 className={cn(
                   "grid size-6 place-items-center rounded-full font-medium tabular-nums",
-                  d === today && "bg-brand text-white",
+                  d === today && "bg-foreground text-background",
                 )}
               >
                 {Number(d.slice(8))}
@@ -552,7 +557,7 @@ function WeekView({
                     onClick={() => onOpen(x)}
                     className={cn(
                       "flex min-w-0 items-center gap-1.5 rounded bg-muted/60 px-1.5 py-0.5 text-left text-xs hover:bg-muted",
-                      x.projected && "opacity-70",
+                      x.projected && "text-muted-foreground",
                     )}
                   >
                     <Marker kind={x.kind} className="size-2 text-muted-foreground" />
@@ -588,7 +593,7 @@ function WeekView({
                     onClick={() => onOpen(p.item)}
                     className={cn(
                       "absolute overflow-hidden rounded-md border bg-background px-1.5 py-0.5 text-left text-xs shadow-xs hover:bg-muted",
-                      p.item.projected && "opacity-70",
+                      p.item.projected && "text-muted-foreground",
                     )}
                     style={{
                       top: p.top,
@@ -654,7 +659,14 @@ function AgendaView({
     <Card className="gap-0 p-0">
       {[...groups.entries()].map(([d, list], gi) => (
         <section key={d} className={cn("grid gap-0.5 p-3", gi > 0 && "border-t")} aria-label={dayHeading(d, today)}>
-          <h2 className={cn("px-2 pb-1 font-medium text-sm", d === today && "text-brand")}>{dayHeading(d, today)}</h2>
+          <h2
+            className={cn(
+              "px-2 pb-1 font-medium text-sm",
+              d === today && "text-foreground underline decoration-2 underline-offset-4",
+            )}
+          >
+            {dayHeading(d, today)}
+          </h2>
           {list.map((i) => (
             <ItemRow key={i.key} item={i} onOpen={() => onOpen(i)} />
           ))}

@@ -38,7 +38,7 @@ export function SavingsView() {
     setOpen(true);
   };
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
       <MoneyHeader
         title="Savings goals"
         sub="Money set aside on purpose"

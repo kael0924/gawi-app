@@ -45,11 +45,11 @@ export function LoanView() {
         </Link>
       </div>
     );
-  if (!l) return <Skeleton className="mx-auto h-[60svh] w-full max-w-4xl rounded-xl" />;
+  if (!l) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
   const n = l.schedule.length;
   const status = (r: number) => (r <= l.paidCount ? "paid" : r === l.paidCount + 1 ? "next" : "upcoming");
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-4xl grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
       {back}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
@@ -132,7 +132,7 @@ export function LoanView() {
                     key={r.n}
                     className={cn(st === "next" && "bg-muted/50", st === "paid" && "text-muted-foreground")}
                   >
-                    <td className="px-4 py-2 font-mono tabular-nums">{r.n}</td>
+                    <td className="px-4 py-2 tabular-nums">{r.n}</td>
                     <td className="px-4 py-2">{dueDate(r.due)}</td>
                     <td className="px-4 py-2 text-right">
                       <Amount value={r.payment} />
@@ -166,7 +166,7 @@ export function LoanView() {
             const st = status(r.n);
             return (
               <li key={r.n} className={cn("flex items-center gap-3 px-4 py-2.5", st === "next" && "bg-muted/50")}>
-                <span className="w-6 font-mono text-muted-foreground text-xs tabular-nums">{r.n}</span>
+                <span className="w-6 text-muted-foreground text-xs tabular-nums">{r.n}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm">{dueDate(r.due)}</span>
                   <span className="block truncate text-muted-foreground text-xs">

@@ -51,7 +51,7 @@ export function PesoInput({
         autoFocus={autoFocus}
         inputMode="decimal"
         placeholder="0.00"
-        className="pl-7 font-mono tabular-nums"
+        className="pl-7 tabular-nums"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />

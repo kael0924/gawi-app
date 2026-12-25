@@ -5,7 +5,7 @@ export const pesos = formatPesos;
 
 /** Tabular figure, right-aligned by the caller; negatives get a real minus sign. */
 export function Amount({ value, className, sign }: { value: number; className?: string; sign?: boolean }) {
-  return <span className={cn("font-mono tabular-nums", className)}>{formatPesos(value, { sign })}</span>;
+  return <span className={cn("tabular-nums", className)}>{formatPesos(value, { sign })}</span>;
 }
 
 /** Two-letter monogram for an institution: labels only, never a logo (PLAN §7). */
@@ -14,7 +14,7 @@ export function Monogram({ text, className }: { text?: string | null; className?
     <span
       aria-hidden
       className={cn(
-        "grid size-8 shrink-0 place-items-center rounded-md border bg-muted font-medium font-mono text-[10.5px] text-muted-foreground tracking-tight",
+        "grid size-8 shrink-0 place-items-center rounded-md border bg-muted font-medium tabular-nums text-[10.5px] text-muted-foreground tracking-tight",
         className,
       )}
     >

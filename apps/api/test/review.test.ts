@@ -250,6 +250,52 @@ describe("review", () => {
     expect(xpRow.b).toBeCloseTo(100 / (20 / 7), 1);
   });
 
+  it("leaves the month in progress out of the savings rate change", async () => {
+    const u = await signUpWithWorkspace(app, `rvm-${uniq()}`);
+    const ws = u.personalId;
+    const tenant = { workspaceId: ws, createdBy: u.userId };
+    const me = await json<{ user: { timezone: string } }>(req(app, "GET", "/api/me", u.headers));
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: me.user.timezone });
+    const monthStart = (back: number) => {
+      const d = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() - back);
+      return d.toISOString().slice(0, 10);
+    };
+    await db.insert(schema.xpEvents).values(
+      Array.from({ length: 14 }, (_, i) => ({
+        userId: u.userId,
+        amount: 5,
+        sourceType: "seed",
+        sourceId: `m${i}`,
+        localDate: addDays(monthStart(2), i),
+      })),
+    );
+    const [acct] = await db
+      .insert(schema.moneyAccounts)
+      .values({ ...tenant, name: "Wallet", kind: "cash" })
+      .returning();
+    const tx = (type: string, amount: number, occurredOn: string) => ({
+      ...tenant,
+      type,
+      amount,
+      occurredOn,
+      accountId: acct!.id,
+    });
+    await db.insert(schema.moneyTransactions).values([
+      tx("income", 100_000, monthStart(2)),
+      tx("expense", 90_000, monthStart(2)),
+      tx("income", 100_000, monthStart(1)),
+      tx("expense", 60_000, monthStart(1)),
+      // This month so far: half the income is in, most of the spending already.
+      tx("income", 50_000, monthStart(0)),
+      tx("expense", 90_000, monthStart(0)),
+    ]);
+    const r = await json<Review & { money: { rateChange: { start: number; end: number } | null } }>(
+      req(app, "GET", `/api/w/${ws}/review?from=${monthStart(2)}&to=${today}`, u.headers),
+    );
+    expect(r.money.rateChange).toMatchObject({ start: 10, end: 40, verdict: "good" });
+  });
+
   it("waits for 14 logged days, keeps shared workspaces to shared areas, and checks ranges", async () => {
     const fresh = await signUpWithWorkspace(app, `rvn-${uniq()}`);
     const nr = await json<Review>(

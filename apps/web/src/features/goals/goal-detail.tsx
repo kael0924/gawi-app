@@ -187,7 +187,7 @@ function Detail({ ws, today, goal, canWrite }: { ws: string; today: string; goal
               </div>
               <SizeBadge goal={goal} />
             </div>
-            <Bar value={goal.done} total={goal.total} done={goal.status === "done"} />
+            <Bar value={goal.done} total={goal.total} />
             {showXp && (
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-xs">
                 <span>

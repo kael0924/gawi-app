@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Calendar" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-[70svh] w-full max-w-6xl rounded-xl" />}>
+    <Suspense fallback={<Skeleton className="mx-auto h-[70svh] w-full max-w-5xl rounded-xl" />}>
       <CalendarView />
     </Suspense>
   );

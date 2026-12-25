@@ -153,7 +153,8 @@ function Body({
         <Card className="gap-3 p-5">
           <p className="text-muted-foreground text-sm">Net worth</p>
           <Amount value={data.netWorth} className="font-sans font-semibold text-3xl tracking-tight" />
-          <div className="grid grid-cols-2 gap-3 border-t pt-3 text-sm">
+          {/* Pinned to the bottom so it lines up with the income line in the card beside it. */}
+          <div className="mt-auto grid grid-cols-2 gap-3 border-t pt-3 text-sm">
             <div>
               <p className="text-muted-foreground">Assets</p>
               <Amount value={data.assets} className="font-medium" />
@@ -221,7 +222,39 @@ function Body({
       {data.shared && <WhoPaid data={data} ym={ym} />}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Accounts ws={ws} accounts={data.accounts} onEdit={onEditAccount} />
+        {/* Accounts with recent activity on the left, this month's picture on the right: two even columns. */}
+        <div className="grid min-w-0 gap-4">
+          <Accounts ws={ws} accounts={data.accounts} onEdit={onEditAccount} />
+          <Card className="gap-0 p-0">
+            <div className="flex items-center justify-between gap-2 p-4 pb-1">
+              <h2 className="font-medium">Recent</h2>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/money/transactions">View all</Link>
+              </Button>
+            </div>
+            {data.recent.length === 0 ? (
+              <div className="grid justify-items-start gap-2 px-4 pb-5 text-muted-foreground text-sm">
+                Nothing logged yet.
+                <Button size="sm" variant="outline" onClick={onAddTx}>
+                  <Plus /> Add transaction
+                </Button>
+              </div>
+            ) : (
+              <ul className="divide-y pb-1">
+                {data.recent.map((t) => (
+                  <TxRow
+                    key={t.id}
+                    tx={t}
+                    today={data.today}
+                    onOpen={() => onOpenTx(t)}
+                    compact
+                    shared={!!data.shared}
+                  />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
         <div className="grid min-w-0 gap-4">
           <Card className="gap-0 p-0">
             <div className="flex items-center justify-between gap-2 p-4 pb-2">
@@ -286,38 +319,9 @@ function Body({
                     </span>
                     <span className="text-right text-sm">
                       <Amount value={u.amount} />
-                      {u.usual && <span className="block text-muted-foreground text-xs">usually</span>}
+                      {u.usual && <span className="block text-muted-foreground text-xs">usual amount</span>}
                     </span>
                   </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card className="gap-0 p-0">
-            <div className="flex items-center justify-between gap-2 p-4 pb-1">
-              <h2 className="font-medium">Recent</h2>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/money/transactions">View all</Link>
-              </Button>
-            </div>
-            {data.recent.length === 0 ? (
-              <div className="grid justify-items-start gap-2 px-4 pb-5 text-muted-foreground text-sm">
-                Nothing logged yet.
-                <Button size="sm" variant="outline" onClick={onAddTx}>
-                  <Plus /> Add transaction
-                </Button>
-              </div>
-            ) : (
-              <ul className="divide-y pb-1">
-                {data.recent.map((t) => (
-                  <TxRow
-                    key={t.id}
-                    tx={t}
-                    today={data.today}
-                    onOpen={() => onOpenTx(t)}
-                    compact
-                    shared={!!data.shared}
-                  />
                 ))}
               </ul>
             )}

@@ -11,7 +11,7 @@ import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysLocal, longDate, num, shortDate } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
-import { mealNow, SourceBadge } from "./add-food-dialog";
+import { mealNow } from "./add-food-dialog";
 import { type FoodWeek, useFoodWeek, useRepeatLog } from "./api";
 import { FoodCredits, FoodTabs } from "./food-view";
 
@@ -161,7 +161,6 @@ function TopFoods({ ws, w, today }: { ws: string; w: FoodWeek; today: string }) 
               <span className="truncate text-sm">{t.last.name}</span>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
                 {t.times}× · last {t.last.amountText}
-                <SourceBadge source={t.last.source} />
               </span>
             </span>
             <Button

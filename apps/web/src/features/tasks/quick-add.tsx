@@ -64,7 +64,7 @@ export function QuickAdd({
           aria-label="New task"
           maxLength={200}
         />
-        <Button type="submit" disabled={!p.title || create.isPending}>
+        <Button type="submit" aria-label="Add task" disabled={!p.title || create.isPending}>
           <Plus /> <span className="hidden sm:inline">Add</span>
         </Button>
       </div>

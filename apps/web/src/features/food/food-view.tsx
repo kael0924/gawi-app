@@ -18,7 +18,7 @@ import { addDaysLocal, longDate, num } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
-import { AddFoodDialog, SourceBadge } from "./add-food-dialog";
+import { AddFoodDialog } from "./add-food-dialog";
 import {
   type FoodDay,
   type FoodGoals,
@@ -397,7 +397,6 @@ function MealsCard({
                       <span className="truncate text-sm">{i.name}</span>
                       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
                         {i.amountText}
-                        <SourceBadge source={i.source} />
                       </span>
                     </span>
                     <span className="shrink-0 text-sm tabular-nums">{r0(i.kcal)} kcal</span>

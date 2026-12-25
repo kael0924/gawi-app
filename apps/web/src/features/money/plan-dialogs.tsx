@@ -343,7 +343,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
             id="loan-rate"
             inputMode="decimal"
             placeholder="10.5"
-            className="font-mono tabular-nums"
+            className="tabular-nums"
             value={rate}
             onChange={(e) => {
               setRate(e.target.value);
@@ -356,7 +356,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
             id="loan-months"
             inputMode="numeric"
             placeholder="24"
-            className="font-mono tabular-nums"
+            className="tabular-nums"
             value={months}
             onChange={(e) => {
               setMonths(e.target.value);
@@ -383,7 +383,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
       <p className="rounded-md bg-muted px-3 py-2 text-sm" aria-live="polite">
         {preview ? (
           <>
-            Monthly payment <span className="font-medium font-mono tabular-nums">{formatPesos(preview)}</span>
+            Monthly payment <span className="font-medium tabular-nums">{formatPesos(preview)}</span>
           </>
         ) : (
           <span className="text-muted-foreground">Fill in the amount, rate and months to see the monthly payment.</span>

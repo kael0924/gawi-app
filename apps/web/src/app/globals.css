@@ -16,6 +16,8 @@
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
   --color-danger-bg: var(--danger-bg);
+  /* Red text on a pale red fill: darker than --destructive so it passes 4.5:1. */
+  --color-destructive-text: var(--destructive-text);
   --color-xp: var(--xp);
   --color-streak: var(--streak);
   --color-water: var(--d-water);
@@ -78,10 +80,11 @@
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
   --muted: #f4f4f5;
-  --muted-foreground: #71717a;
+  --muted-foreground: #67676f;
   --accent: #f4f4f5;
   --accent-foreground: #18181b;
   --destructive: #dc2626;
+  --destructive-text: #b91c1c;
   --border: #e4e4e7;
   --input: #e4e4e7;
   --ring: #a1a1aa;
@@ -140,6 +143,7 @@
   --accent: #1a1a1d;
   --accent-foreground: #fafafa;
   --destructive: #f87171;
+  --destructive-text: #f87171;
   --border: #232326;
   --input: #2a2a2e;
   --ring: #52525b;

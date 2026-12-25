@@ -59,10 +59,12 @@ export function Row({
 }) {
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5 ${muted ? "opacity-60" : ""}`}
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5"
+      data-muted={muted || undefined}
     >
+      {/* Muted rows grey the label instead of fading the whole row, so the hint stays readable. */}
       <div className="min-w-0 flex-1 basis-60">
-        <label htmlFor={htmlFor} className="font-medium text-sm">
+        <label htmlFor={htmlFor} className={`font-medium text-sm ${muted ? "text-muted-foreground" : ""}`}>
           {label}
         </label>
         {hint && <p className="text-muted-foreground text-sm">{hint}</p>}

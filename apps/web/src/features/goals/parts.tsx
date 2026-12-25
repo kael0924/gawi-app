@@ -91,7 +91,7 @@ export function XpPill({ earned }: { earned: number }) {
   );
 }
 
-export function Bar({ value, total, done }: { value: number; total: number; done?: boolean }) {
+export function Bar({ value, total }: { value: number; total: number }) {
   const pct = total ? Math.round((value / total) * 100) : 0;
   return (
     <div className="flex items-center gap-3">
@@ -103,10 +103,7 @@ export function Bar({ value, total, done }: { value: number; total: number; done
         aria-valuemax={total}
         aria-label={`${value} of ${total} steps`}
       >
-        <div
-          className={cn("h-full rounded-full", done ? "bg-[var(--ok)]" : "bg-foreground")}
-          style={{ width: `${pct}%` }}
-        />
+        <div className="h-full rounded-full bg-[var(--ok)]" style={{ width: `${pct}%` }} />
       </div>
       <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
         {value} of {total} steps

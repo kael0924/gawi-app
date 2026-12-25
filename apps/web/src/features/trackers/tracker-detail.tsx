@@ -186,7 +186,7 @@ export function TrackerDetailView() {
                   c.good === true
                     ? "bg-ok-bg text-ok"
                     : c.good === false
-                      ? "bg-destructive/10 text-destructive"
+                      ? "bg-destructive/10 text-destructive-text"
                       : "bg-muted",
                 )}
               >

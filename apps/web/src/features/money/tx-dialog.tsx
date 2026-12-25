@@ -182,7 +182,7 @@ export function TxDialog({
               autoFocus
               inputMode="decimal"
               placeholder="0.00"
-              className="h-11 pl-7 font-mono text-lg tabular-nums"
+              className="h-11 pl-7 text-lg tabular-nums"
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);

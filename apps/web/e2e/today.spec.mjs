@@ -96,7 +96,8 @@ test("today", async () => {
   await p.reload();
   await step("cards", async () => {
     await vis(p.getByRole("link", { name: "Water" })).waitFor({ timeout: 30000 });
-    ok("water card value", (await vis(p.getByText("Goal 1,000 ml a day · 75%")).count()) === 1);
+    const water = vis(p.locator("p", { hasText: "Goal 1,000 ml a day" }));
+    ok("water card value", (await water.count()) === 1 && (await water.innerText()).includes("· 75%"));
     ok("food card", (await vis(p.getByText("Goal 1,800 kcal · 0%")).count()) === 1);
     ok("goals card", (await vis(p.getByText("Next: Run 2K")).count()) === 1);
     ok("bills card", (await vis(p.getByText("Internet")).count()) === 1);

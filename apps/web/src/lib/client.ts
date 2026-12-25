@@ -18,5 +18,6 @@ export async function call<T extends Response & { json(): Promise<unknown> }>(
   return (await res.json()) as Awaited<ReturnType<T["json"]>>;
 }
 
-export const w = (workspaceId: string) => client.api.w[":workspaceId"];
+// Takes the workspace id only so call sites read naturally; the id itself is passed as a route param.
+export const w = (_workspaceId: string) => client.api.w[":workspaceId"];
 export type { InferRequestType, InferResponseType };

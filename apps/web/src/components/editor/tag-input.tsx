@@ -25,14 +25,14 @@ export function TagInput({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {tags.map((t) => (
-        <Badge key={t} variant="secondary" className="gap-1 font-normal">
+        <Badge key={t} variant="secondary" className="gap-1 overflow-visible font-normal">
           {t}
           {!disabled && (
             <button
               type="button"
               aria-label={`Remove tag ${t}`}
               onClick={() => onChange(tags.filter((x) => x !== t))}
-              className="-mr-1 rounded-sm opacity-60 hover:opacity-100"
+              className="relative -mr-1 rounded-sm text-muted-foreground after:absolute after:-inset-2 hover:text-foreground"
             >
               <X className="size-3" />
             </button>

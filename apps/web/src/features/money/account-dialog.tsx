@@ -258,7 +258,7 @@ export function AccountDialog({
             <Input
               id="acct-bal"
               inputMode="decimal"
-              className="pl-7 font-mono tabular-nums"
+              className="pl-7 tabular-nums"
               placeholder="0.00"
               value={balance}
               onChange={(e) => {

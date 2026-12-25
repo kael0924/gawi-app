@@ -141,7 +141,7 @@ export function TasksView() {
   const groups = groupTasks(rows, sel, today);
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="mx-auto grid w-full max-w-5xl gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
       <aside className="hidden md:block">{nav}</aside>
       <div className="grid min-w-0 content-start gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -368,7 +368,7 @@ function NavButton({
     >
       <Icon className="size-4 text-muted-foreground" />
       <span className="flex-1 truncate">{label}</span>
-      {!!count && <span className="font-mono text-muted-foreground text-xs tabular-nums">{count}</span>}
+      {!!count && <span className="text-muted-foreground text-xs tabular-nums">{count}</span>}
     </button>
   );
 }

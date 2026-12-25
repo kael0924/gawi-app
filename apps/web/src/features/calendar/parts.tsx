@@ -74,7 +74,7 @@ export function ItemRow({
       onClick={onOpen}
       className={cn(
         "flex w-full items-start gap-3 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
-        item.projected && "opacity-70",
+        item.projected && "text-muted-foreground",
       )}
     >
       <Marker kind={item.kind} className="mt-1.5 text-muted-foreground" />

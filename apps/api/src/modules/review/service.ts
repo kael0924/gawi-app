@@ -269,8 +269,10 @@ export async function review(ctx: Ctx, personal: boolean, fromIn: string, to: st
   const sameYear = from.slice(0, 4) === end.slice(0, 4);
   const goals = sameYear ? (await listGoals(ctx, Number(from.slice(0, 4)))).goals : [];
 
-  // Savings rate, first month with income against the last one.
-  const withIncome = p.money.months.filter((m) => m.income > 0);
+  // Savings rate, first full month with income against the last full one. The month in progress is left out:
+  // its spending is mostly in while half its income may not be, so it always looked worse.
+  const current = ctx.today.slice(0, 7);
+  const withIncome = p.money.months.filter((m) => m.income > 0 && String(m.month).slice(0, 7) !== current);
   const rateOf = (m: { income: number; spent: number }) => round(((m.income - m.spent) / m.income) * 100, 1);
   const rate =
     withIncome.length >= 2
@@ -408,7 +410,7 @@ function headlines(d: {
   if (habit && habit.longest >= 3 && habit.unit === "day")
     top.push({
       key: "longest-habit",
-      label: `Longest streak · ${habit.name}`,
+      label: `Longest habit streak · ${habit.name}`,
       kind: "days",
       unit: "",
       start: null,
@@ -420,7 +422,7 @@ function headlines(d: {
   else if (streak >= 3)
     top.push({
       key: "longest-streak",
-      label: "Longest streak",
+      label: "Longest XP streak",
       kind: "days",
       unit: "",
       start: null,

@@ -163,7 +163,7 @@ test("goals", async () => {
       steps: [{ title: "Open account" }],
     });
     await p.goto(`${B}/goals`);
-    await vis(p.getByRole("radio", { name: String(next) })).click();
+    await vis(p.getByRole("button", { name: `Show ${next}` })).click();
     await vis(p.getByText(`${next} goals`)).waitFor({ timeout: 8000 });
     ok("year switch", await vis(p.getByText("Save ₱100,000")).isVisible());
     await p.goto(`${B}/goals/timeline`);

@@ -37,7 +37,7 @@ export function NotificationBell() {
         >
           <Bell />
           {unread > 0 && (
-            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 font-medium font-mono text-[10px] text-background tabular-nums">
+            <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 font-medium text-[10px] text-background tabular-nums">
               {unread > 9 ? "9+" : unread}
             </span>
           )}

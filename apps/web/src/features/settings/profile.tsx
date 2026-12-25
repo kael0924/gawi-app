@@ -54,7 +54,7 @@ function TimeZonePicker({ value, onChange }: { value: string; onChange: (tz: str
               >
                 <Check className={cn("size-4", z.id === value ? "opacity-100" : "opacity-0")} />
                 <span className="flex-1 truncate">{z.id.replaceAll("_", " ")}</span>
-                <span className="font-mono text-muted-foreground text-xs">{z.offset}</span>
+                <span className="tabular-nums text-muted-foreground text-xs">{z.offset}</span>
               </CommandItem>
             ))}
           </CommandList>

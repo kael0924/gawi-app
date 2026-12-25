@@ -37,12 +37,15 @@ export function AppHeader() {
           className="hidden h-8 items-center gap-2 rounded-md border px-2.5 text-sm hover:bg-accent md:flex"
         >
           <Flame className="size-3.5 text-streak" />
-          <span className="font-mono tabular-nums">{streak}</span>
+          <span className="tabular-nums">{streak}</span>
           <span className="h-3.5 w-px bg-border" />
           <span className="font-medium">Lv {level}</span>
           <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
             <span className="block h-full bg-xp transition-[width]" style={{ width: `${pctToNext}%` }} />
           </span>
+          {!!progress?.todayXp && (
+            <span className="text-muted-foreground text-xs tabular-nums">+{progress.todayXp} today</span>
+          )}
         </Link>
       )}
       <NotificationBell />

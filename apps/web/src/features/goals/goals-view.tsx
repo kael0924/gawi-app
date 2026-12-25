@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Link2, Plus } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Link2, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { num, shortDate } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
@@ -39,21 +38,37 @@ export function YearSwitch({
   onYear: (y: number) => void;
 }) {
   if (years.length < 2) return null;
+  // A stepper, not buttons: the Goals/Timeline switch beside it is the only segmented control here.
+  const sorted = [...years].sort((a, b) => a - b);
+  const i = sorted.indexOf(year);
+  const prev = sorted[i - 1];
+  const next = sorted[i + 1];
   return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      value={String(year)}
-      onValueChange={(v) => v && onYear(Number(v))}
-      aria-label="Year"
-    >
-      {years.map((y) => (
-        <ToggleGroupItem key={y} value={String(y)} className="px-3">
-          {y}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    <fieldset className="flex items-center gap-1" aria-label="Year">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        aria-label={prev ? `Show ${prev}` : "No earlier year"}
+        disabled={prev === undefined}
+        onClick={() => prev !== undefined && onYear(prev)}
+      >
+        <ChevronLeft />
+      </Button>
+      <span className="min-w-12 text-center font-medium text-sm tabular-nums" aria-live="polite">
+        {year}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        aria-label={next ? `Show ${next}` : "No later year"}
+        disabled={next === undefined}
+        onClick={() => next !== undefined && onYear(next)}
+      >
+        <ChevronRight />
+      </Button>
+    </fieldset>
   );
 }
 
@@ -182,7 +197,7 @@ function GoalCard({ ws, goal, canWrite }: { ws: string; goal: Goal; canWrite: bo
         </div>
         <SizeBadge goal={goal} />
       </div>
-      <Bar value={goal.done} total={goal.total} done={isDone} />
+      <Bar value={goal.done} total={goal.total} />
       {showXp && isDone && goal.bonus.dueOn && (
         <p className="text-muted-foreground text-xs">
           Finishing bonus +{goal.bonus.amount} XP arrives {shortDate(goal.bonus.dueOn)}.

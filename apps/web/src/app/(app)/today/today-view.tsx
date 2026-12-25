@@ -1,5 +1,5 @@
 "use client";
-import { Flame, Plus } from "lucide-react";
+import { Check, Flame, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { StatusPanel } from "@/components/common/status-art";
@@ -87,10 +87,16 @@ export function TodayView() {
             {greeting(hour)}, {first}
           </h1>
           <p className="mt-1 text-muted-foreground text-sm">
-            {date} · {workspace.name}
+            {date}
+            {/* Desktop shows the workspace in the breadcrumb and the streak in the header. */}
+            <span className="md:hidden"> · {workspace.name}</span>
           </p>
         </div>
-        {showXp && <Player p={d.player} />}
+        {showXp && (
+          <div className="md:hidden">
+            <Player p={d.player} />
+          </div>
+        )}
       </div>
 
       {empty ? (
@@ -117,7 +123,7 @@ export function TodayView() {
       ) : (
         <>
           {d.personal && (d.cards.length > 0 || d.food) && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {d.cards.map((c) => (
                 <NumberCard key={c.id} ws={ws} c={c} canWrite={canWrite} onLog={() => setLogging(c)} />
               ))}
@@ -166,16 +172,14 @@ function Player({ p }: { p: TodayData["player"] }) {
     >
       <span className="flex items-center gap-1">
         <Flame className="size-4 text-streak" />
-        <span className="font-mono tabular-nums">{p.streak}</span>
+        <span className="tabular-nums">{p.streak}</span>
       </span>
       <span className="h-4 w-px bg-border" />
       <span className="font-medium">Level {p.level}</span>
       <span className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
         <span className="block h-full bg-xp" style={{ width: `${pct}%` }} />
       </span>
-      {p.todayXp > 0 && (
-        <span className="font-mono text-muted-foreground text-xs tabular-nums">+{p.todayXp} today</span>
-      )}
+      {p.todayXp > 0 && <span className="text-muted-foreground text-xs tabular-nums">+{p.todayXp} today</span>}
     </Link>
   );
 }
@@ -205,7 +209,7 @@ function NumberCard({ ws, c, canWrite, onLog }: { ws: string; c: TodayCard; canW
   const p = c.goalValue && c.direction !== "decrease" ? Math.round(((c.value ?? 0) / c.goalValue) * 100) : null;
   const quick = c.aggregation === "sum" && c.type === "number" ? c.quickAdd[0] : undefined;
   return (
-    <Card className="flex min-w-0 flex-col gap-2 p-4">
+    <Card className="flex min-w-0 flex-col gap-2 p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <Link
           href={`/trackers/${c.id}`}
@@ -215,23 +219,32 @@ function NumberCard({ ws, c, canWrite, onLog }: { ws: string; c: TodayCard; canW
           <span className="truncate">{c.name}</span>
         </Link>
         {c.met && (
-          <Badge variant="outline" className="border-[var(--ok)] text-[var(--ok)]">
-            Goal met
-          </Badge>
+          <>
+            <Badge variant="outline" className="hidden border-[var(--ok)] text-[var(--ok)] sm:inline-flex">
+              Goal met
+            </Badge>
+            <Check className="size-4 shrink-0 text-[var(--ok)] sm:hidden" aria-label="Goal met" />
+          </>
         )}
       </div>
       <div className="whitespace-nowrap font-semibold text-2xl tracking-tight">
         {v.main}
         {v.unit && <small className="ml-1 font-normal text-muted-foreground text-sm tracking-normal">{v.unit}</small>}
       </div>
+      {/* Phones get two cards a row: the short form here, the full sentence from sm up. */}
       <p className="text-muted-foreground text-xs">
-        {goalText({ ...c, dailyGoal: true })}
-        {p !== null && ` · ${Math.min(p, 999)}%`}
+        <span className={cn(p !== null && "hidden sm:inline")}>{goalText({ ...c, dailyGoal: true })}</span>
+        {p !== null && (
+          <>
+            <span className="sm:hidden">{Math.min(p, 999)}% of goal</span>
+            <span className="hidden sm:inline"> · {Math.min(p, 999)}%</span>
+          </>
+        )}
       </p>
       {p !== null && <Bar value={p} color={color} />}
-      <p className="text-muted-foreground text-xs">{versusYesterday(c, c.value, c.yesterday)}</p>
+      <p className="hidden text-muted-foreground text-xs sm:block">{versusYesterday(c, c.value, c.yesterday)}</p>
       {canWrite && (
-        <div className="mt-auto flex gap-2 pt-1">
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
           {quick !== undefined && (
             <Button
               size="sm"
@@ -256,7 +269,7 @@ function FoodCard({ f, onAdd, canWrite }: { f: NonNullable<TodayData["food"]>; o
   const p = f.goal ? Math.round((f.kcal / f.goal) * 100) : null;
   const diff = Math.round(f.kcal - f.yesterday);
   return (
-    <Card className="flex min-w-0 flex-col gap-2 p-4">
+    <Card className="flex min-w-0 flex-col gap-2 p-3 sm:p-4">
       <Link href="/food" className="inline-flex items-center gap-2 font-medium text-sm hover:underline">
         <span className="size-2 rounded-full" style={{ background: color }} />
         Calories
@@ -269,7 +282,7 @@ function FoodCard({ f, onAdd, canWrite }: { f: NonNullable<TodayData["food"]>; o
         {f.goal ? `Goal ${num(f.goal)} kcal · ${p}%` : "No calorie goal set"}
       </p>
       {p !== null && <Bar value={p} color={p > 100 ? "var(--warn)" : color} />}
-      <p className="text-muted-foreground text-xs">
+      <p className="hidden text-muted-foreground text-xs sm:block">
         {f.yesterday === 0
           ? "Nothing logged yesterday"
           : diff === 0
@@ -303,7 +316,10 @@ function Section({
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-medium text-sm">{title}</h2>
         {href && (
-          <Link href={href} className="text-muted-foreground text-xs hover:text-foreground hover:underline">
+          <Link
+            href={href}
+            className="-my-1 inline-flex min-h-6 items-center px-1 text-muted-foreground text-xs hover:text-foreground hover:underline"
+          >
             {linkText}
           </Link>
         )}
@@ -331,7 +347,7 @@ function GoalsCard({ d }: { d: TodayData }) {
               <Link href={`/goals/${g.id}`} className="grid gap-1.5 rounded-md p-1 hover:bg-muted">
                 <span className="flex items-center justify-between gap-2 text-sm">
                   <span className="truncate font-medium">{g.title}</span>
-                  <span className="shrink-0 font-mono text-muted-foreground text-xs tabular-nums">
+                  <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                     {g.done}/{g.total}
                   </span>
                 </span>
@@ -357,7 +373,7 @@ function TasksCard({ ws, d, canWrite }: { ws: string; d: TodayData; canWrite: bo
           {d.tasks.map((t) => {
             const due = dueLabel(t.dueDate, d.date);
             return (
-              <li key={t.id} className="flex items-center gap-3 rounded-md px-1 py-1.5">
+              <li key={t.id} className="flex min-h-11 items-center gap-3 rounded-md px-1 md:min-h-0 md:py-1.5">
                 <Checkbox
                   className="rounded-full"
                   checked={t.done}
@@ -369,7 +385,7 @@ function TasksCard({ ws, d, canWrite }: { ws: string; d: TodayData; canWrite: bo
                   {t.title}
                 </span>
                 {t.dueTime && <span className="shrink-0 text-muted-foreground text-xs">{time12(t.dueTime)}</span>}
-                {t.overdue && due && <span className="shrink-0 text-[var(--warn)] text-xs">{due.text}</span>}
+                {t.overdue && due && <span className="shrink-0 text-[var(--warn)] text-xs">Overdue · {due.text}</span>}
               </li>
             );
           })}
@@ -391,7 +407,7 @@ function HabitsCard({ ws, d }: { ws: string; d: TodayData }) {
     >
       <ul className="grid">
         {d.habits.map((h) => (
-          <li key={h.id} className="flex items-center gap-3 rounded-md px-1 py-1.5">
+          <li key={h.id} className="flex min-h-11 items-center gap-3 rounded-md px-1 md:min-h-0 md:py-1.5">
             <Checkbox
               checked={h.done}
               disabled={busy}
@@ -405,7 +421,7 @@ function HabitsCard({ ws, d }: { ws: string; d: TodayData }) {
             {h.streak > 0 && (
               <span className="flex items-center gap-1 text-muted-foreground text-xs" title={`${h.streak}-day streak`}>
                 <Flame className="size-3.5 text-streak" />
-                <span className="font-mono tabular-nums">{h.streak}</span>
+                <span className="tabular-nums">{h.streak}</span>
               </span>
             )}
           </li>
@@ -464,7 +480,7 @@ function BillsCard({ d }: { d: TodayData }) {
                 >
                   {b.due < d.date ? "Overdue" : due?.text}
                 </span>
-                <span className="shrink-0 font-mono text-xs tabular-nums">{pesos(b.amount)}</span>
+                <span className="shrink-0 text-xs tabular-nums">{pesos(b.amount)}</span>
               </li>
             );
           })}

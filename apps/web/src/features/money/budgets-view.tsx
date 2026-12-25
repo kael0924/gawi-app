@@ -39,7 +39,7 @@ export function BudgetsView() {
   const totalSpent = list.reduce((s, b) => s + b.spent, 0);
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
       <MoneyHeader
         title="Budgets"
         sub="Monthly limits per category. Transfers are not counted."
@@ -248,7 +248,7 @@ function BudgetDialog({
               id="bud-limit"
               inputMode="decimal"
               placeholder="0.00"
-              className="pl-7 font-mono tabular-nums"
+              className="pl-7 tabular-nums"
               value={limit}
               onChange={(e) => {
                 setLimit(e.target.value);

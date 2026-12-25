@@ -214,13 +214,13 @@ function Results({ d }: { d: CompareData }) {
                         {r.hint} · {better(r)}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-right text-xs tabular-nums">
                       {fmtMetric(r.kind as Kind, r.unit, r.a)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-right text-xs tabular-nums">
                       {fmtMetric(r.kind as Kind, r.unit, r.b)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-right text-xs tabular-nums">
                       {fmtChange(r.kind as Kind, r.unit, r.change)}
                       {r.pct !== null && r.kind !== "percent" && (
                         <span className="ml-1 text-muted-foreground">
@@ -255,15 +255,15 @@ function Results({ d }: { d: CompareData }) {
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <span>
                   <span className="block text-muted-foreground">A</span>
-                  <span className="font-mono tabular-nums">{fmtMetric(r.kind as Kind, r.unit, r.a)}</span>
+                  <span className="tabular-nums">{fmtMetric(r.kind as Kind, r.unit, r.a)}</span>
                 </span>
                 <span>
                   <span className="block text-muted-foreground">B</span>
-                  <span className="font-mono tabular-nums">{fmtMetric(r.kind as Kind, r.unit, r.b)}</span>
+                  <span className="tabular-nums">{fmtMetric(r.kind as Kind, r.unit, r.b)}</span>
                 </span>
                 <span>
                   <span className="block text-muted-foreground">Change</span>
-                  <span className="font-mono tabular-nums">{fmtChange(r.kind as Kind, r.unit, r.change) || "—"}</span>
+                  <span className="tabular-nums">{fmtChange(r.kind as Kind, r.unit, r.change) || "—"}</span>
                 </span>
               </div>
               <div className="text-muted-foreground text-xs">{better(r)}</div>

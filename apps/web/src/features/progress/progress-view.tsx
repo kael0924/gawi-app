@@ -119,7 +119,7 @@ export function ProgressView() {
 
       <ActivityCard d={d} onYear={setYear} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card className="gap-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-medium text-sm">Badges</h2>
@@ -187,7 +187,7 @@ function LevelCard({ d }: { d: ProgressPage }) {
           <p className="text-muted-foreground text-sm">
             {num(p.next - p.into)} XP to level {p.level + 1}
           </p>
-          <p className="mt-1 font-mono text-muted-foreground text-xs tabular-nums">{num(p.totalXp)} XP in total</p>
+          <p className="mt-1 text-muted-foreground text-xs tabular-nums">{num(p.totalXp)} XP in total</p>
         </div>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 sm:grid-cols-4">
@@ -223,7 +223,7 @@ function HistoryCard({ d }: { d: ProgressPage }) {
     <Card className="gap-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-medium text-sm">Last 14 days</h2>
-        <span className="font-mono text-muted-foreground text-xs tabular-nums">{num(total)} XP</span>
+        <span className="text-muted-foreground text-xs tabular-nums">{num(total)} XP</span>
       </div>
       <ol className="flex h-32 items-end gap-1.5" aria-label="XP per day, last 14 days">
         {d.history.map((h) => (
@@ -298,7 +298,14 @@ function ActivityCard({ d, onYear }: { d: ProgressPage; onYear: (y: number) => v
           </ToggleGroup>
         )}
       </div>
-      <div ref={scroller} className="overflow-x-auto pb-1">
+      {/* Scrolls sideways on phones: focusable so keyboard users can scroll it too. */}
+      <section
+        ref={scroller}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard
+        tabIndex={0}
+        aria-label={`Activity in ${d.year}`}
+        className="overflow-x-auto rounded-sm pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
         <div
           className="grid w-max gap-x-[3px] text-[10px] text-muted-foreground"
           style={{ gridTemplateColumns: `28px repeat(${weeks}, 12px)` }}
@@ -347,7 +354,7 @@ function ActivityCard({ d, onYear }: { d: ProgressPage; onYear: (y: number) => v
             )}
           </div>
         </div>
-      </div>
+      </section>
       <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground" aria-hidden>
         Less
         {LEVEL_BG.map((bg) => (
@@ -408,7 +415,7 @@ function BadgeDetail({ b, onOpenChange }: { b: Badge | null; onOpenChange: (o: b
               <div className="grid gap-1.5">
                 <span className="flex justify-between text-sm">
                   <span>Progress</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {num(b.value)} / {num(b.target)}
                   </span>
                 </span>
@@ -450,7 +457,7 @@ function XpHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
             {RULES.map(([what, xp]) => (
               <tr key={what} className="border-b last:border-0">
                 <td className="py-2 pr-3">{what}</td>
-                <td className="py-2 text-right font-mono text-muted-foreground text-xs tabular-nums">{xp}</td>
+                <td className="py-2 text-right text-muted-foreground text-xs tabular-nums">{xp}</td>
               </tr>
             ))}
           </tbody>
@@ -492,7 +499,7 @@ function YearGoals({ year }: { year: number }) {
                     <span className={cn("truncate", g.status === "done" && "text-muted-foreground line-through")}>
                       {g.title}
                     </span>
-                    <span className="shrink-0 font-mono text-muted-foreground text-xs tabular-nums">
+                    <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                       {g.done}/{g.total}
                     </span>
                   </span>

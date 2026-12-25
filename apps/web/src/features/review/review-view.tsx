@@ -148,7 +148,7 @@ export function ReviewView() {
           <div className="grid gap-1.5">
             <span className="flex justify-between text-sm">
               <span>Days logged</span>
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {d.daysLogged} of {d.needed}
               </span>
             </span>
@@ -230,8 +230,13 @@ export function ReviewView() {
 
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {d.trackers.length > 0 && <TrackersBlock d={d} />}
-          {d.skills.length > 0 && <SkillsBlock d={d} />}
-          {d.habits.length > 0 && <HabitsBlock d={d} />}
+          {/* Skills and habits share the column beside the (taller) trackers, so neither leaves a hole. */}
+          {(d.skills.length > 0 || d.habits.length > 0) && (
+            <div className="grid content-start gap-4">
+              {d.skills.length > 0 && <SkillsBlock d={d} />}
+              {d.habits.length > 0 && <HabitsBlock d={d} />}
+            </div>
+          )}
           <MoneyBlock d={d} />
           <TasksBlock d={d} />
           {d.mood && d.mood.entries > 0 && <MoodBlock d={d} />}
@@ -325,7 +330,7 @@ function SkillsBlock({ d }: { d: ReadyReview }) {
           <li key={s.id} className="grid gap-1.5">
             <span className="flex justify-between gap-2 text-sm">
               <span className="truncate font-medium">{s.name}</span>
-              <span className="shrink-0 font-mono text-xs tabular-nums">
+              <span className="shrink-0 text-xs tabular-nums">
                 {s.start} → {s.end} of 10
               </span>
             </span>
@@ -358,7 +363,7 @@ function HabitsBlock({ d }: { d: ReadyReview }) {
           <li key={h.id} className="grid gap-1.5">
             <span className="flex justify-between gap-2 text-sm">
               <span className="truncate font-medium">{h.name}</span>
-              <span className="shrink-0 font-mono text-xs tabular-nums">{h.pct ?? 0}%</span>
+              <span className="shrink-0 text-xs tabular-nums">{h.pct ?? 0}%</span>
             </span>
             <HBar pct={h.pct ?? 0} color="var(--color-habit)" />
             <span className="text-muted-foreground text-xs">
@@ -381,26 +386,29 @@ function MoneyBlock({ d }: { d: ReadyReview }) {
         <p className="text-muted-foreground text-sm">No income or spending recorded in this period.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <dl className="grid grid-cols-3 gap-3">
-            <div>
-              <dt className="text-muted-foreground text-xs">Income</dt>
-              <dd className="font-mono text-sm tabular-nums">{pesos(m.income)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">Spending</dt>
-              <dd className="font-mono text-sm tabular-nums">{pesos(m.spent)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-xs">Saved</dt>
-              <dd className="font-mono text-sm tabular-nums">{pesos(m.saved)}</dd>
-            </div>
-            {m.rateChange && (
-              <div className="col-span-3 flex items-center gap-2 text-sm">
-                Savings rate {num(m.rateChange.start)}% → {num(m.rateChange.end)}%
-                <VerdictChip v={m.rateChange.verdict} change={m.rateChange.change} />
+          <div className="grid content-start gap-3">
+            <dl className="grid grid-cols-3 gap-3">
+              <div>
+                <dt className="text-muted-foreground text-xs">Income</dt>
+                <dd className="text-sm tabular-nums">{pesos(m.income)}</dd>
               </div>
+              <div>
+                <dt className="text-muted-foreground text-xs">Spending</dt>
+                <dd className="text-sm tabular-nums">{pesos(m.spent)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground text-xs">Saved</dt>
+                <dd className="text-sm tabular-nums">{pesos(m.saved)}</dd>
+              </div>
+            </dl>
+            {m.rateChange && (
+              <p className="flex flex-wrap items-center gap-2 text-sm">
+                Savings rate {num(m.rateChange.start)}% → {num(m.rateChange.end)}%
+                <span className="text-muted-foreground text-xs">full months</span>
+                <VerdictChip v={m.rateChange.verdict} change={m.rateChange.change} />
+              </p>
             )}
-          </dl>
+          </div>
           {m.categories.length > 0 && (
             <div className="grid gap-2">
               <span className="text-muted-foreground text-xs">Top categories</span>
@@ -408,7 +416,7 @@ function MoneyBlock({ d }: { d: ReadyReview }) {
                 <div key={c.name} className="grid gap-1">
                   <span className="flex justify-between gap-2 text-sm">
                     <span className="truncate">{c.name}</span>
-                    <span className="shrink-0 font-mono text-xs tabular-nums">{pesos(c.spent)}</span>
+                    <span className="shrink-0 text-xs tabular-nums">{pesos(c.spent)}</span>
                   </span>
                   <HBar pct={(c.spent / top) * 100} color="var(--color-money)" />
                 </div>
@@ -429,6 +437,16 @@ function TasksBlock({ d }: { d: ReadyReview }) {
     <Block title="Tasks" sub={`${num(t.completed)} completed`}>
       {t.completed === 0 ? (
         <p className="text-muted-foreground text-sm">No tasks completed in this period.</p>
+      ) : t.bars.length < 2 ? (
+        // One bar is not a chart: say it.
+        <p className="text-sm">
+          <span className="font-semibold text-2xl tabular-nums">{num(t.completed)}</span>{" "}
+          <span className="text-muted-foreground">
+            completed
+            {t.busiest &&
+              `, all in ${t.by === "month" ? monthLabel(t.busiest.key, false) : `the week of ${shortDate(t.busiest.key)}`}`}
+          </span>
+        </p>
       ) : (
         <>
           <ol className="flex h-24 items-end gap-1.5" aria-label={`Tasks completed by ${t.by}`}>
@@ -479,7 +497,7 @@ function MoodBlock({ d }: { d: ReadyReview }) {
             <li key={name} className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2 text-sm">
               <span className="text-muted-foreground text-xs">{MOODS[4 - i]}</span>
               <HBar pct={pct} color={MOOD_COLOR[5 - i]} />
-              <span className="text-right font-mono text-xs tabular-nums">{pct}%</span>
+              <span className="text-right text-xs tabular-nums">{pct}%</span>
             </li>
           );
         })}
@@ -492,18 +510,18 @@ function MoodBlock({ d }: { d: ReadyReview }) {
 function GameBlock({ d, isMonth }: { d: ReadyReview; isMonth: boolean }) {
   const g = d.game;
   return (
-    <Block title="Game" sub="Quiet progress, kept for fun">
+    <Block title="Game" sub="Quiet progress, kept for fun" wide>
       <dl className="grid grid-cols-3 gap-3">
         <div>
           <dt className="text-muted-foreground text-xs">XP earned</dt>
-          <dd className="font-mono text-sm tabular-nums">{num(g.xp)}</dd>
+          <dd className="text-sm tabular-nums">{num(g.xp)}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground text-xs">Level</dt>
           <dd className="text-sm">{g.levelStart === g.levelEnd ? g.levelEnd : `${g.levelStart} → ${g.levelEnd}`}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground text-xs">Longest streak</dt>
+          <dt className="text-muted-foreground text-xs">Longest XP streak</dt>
           <dd className="text-sm">
             {g.longestStreak} {g.longestStreak === 1 ? "day" : "days"}
           </dd>
@@ -533,7 +551,7 @@ function GoalsBlock({ d }: { d: ReadyReview }) {
                 <span className={cn("truncate", g.status === "done" && "text-muted-foreground line-through")}>
                   {g.title}
                 </span>
-                <span className="shrink-0 font-mono text-muted-foreground text-xs tabular-nums">
+                <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
                   {g.done} of {g.total} steps
                 </span>
               </span>

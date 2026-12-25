@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Note" };
 
 export default function NotePage() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-[70svh] w-full max-w-6xl rounded-xl" />}>
+    <Suspense fallback={<Skeleton className="mx-auto h-[70svh] w-full max-w-5xl rounded-xl" />}>
       <NoteRoute />
     </Suspense>
   );
