@@ -15,6 +15,7 @@ window.PX_CONFIG = {
     { id: 'index', file: 'index.html', title: 'Start here', group: 'start' },
     { id: 'directions', file: 'directions.html', title: 'Directions (A chosen)', group: 'd' },
     { id: 'foundations', file: 'foundations.html', title: 'Foundations & components', group: 'd' },
+    { id: 'brand', file: 'brand.html', title: 'Icon & sign-in (choose)', group: 'd' },
     { id: 'pixel', file: 'pixel-today.html', title: 'Cozy pixel (archived)', group: 'd' },
     { id: 'today', file: 'today.html', title: 'Today', group: 's' },
     { id: 'progress', file: 'progress.html', title: 'Progress', group: 's' },

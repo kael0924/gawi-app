@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icon & sign-in · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi brand options: three app icon concepts (habit grid g, ring g, tally) and three sign-in screen styles with motion (living grid, ambient dots, product preview), each in light and dark.">
+<link rel="stylesheet" href="fonts/fonts-geist.css">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font-family:'Geist',ui-sans-serif,system-ui,sans-serif;background:#f4f4f5;color:#09090b;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1240px;margin:0 auto;padding:40px 24px 80px}
+  .top a{color:#71717a;font-size:13px;text-decoration:none}
+  h1{font-size:28px;letter-spacing:-.025em;margin:8px 0 6px}
+  h2{font-size:20px;letter-spacing:-.02em;margin:48px 0 4px}
+  .lead{color:#52525b;max-width:720px}
+  .opt{background:#fff;border:1px solid #e4e4e7;border-radius:12px;margin-top:18px;overflow:hidden}
+  .opt-h{display:flex;align-items:baseline;gap:10px;padding:16px 20px;border-bottom:1px solid #e4e4e7;flex-wrap:wrap}
+  .opt-h b{font-size:15px}.opt-h .tag{font-size:12px;border:1px solid #e4e4e7;border-radius:999px;padding:1px 8px;color:#52525b}
+  .opt-h .tag.rec{border-color:#15803d;color:#15803d}
+  .opt-h p{color:#71717a;font-size:13px;flex-basis:100%}
+  .pair{display:grid;grid-template-columns:1fr 1fr}
+  @media (max-width:860px){.pair{grid-template-columns:1fr}}
+  /* Scoped themes so light and dark sit side by side */
+  .th{--bg:#fff;--fg:#09090b;--fg2:#3f3f46;--mf:#71717a;--bd:#e4e4e7;--mut:#f4f4f5;--card:#fff;--pri:#18181b;--onpri:#fafafa;--brand:#c8452b;
+      --g0:#ebedf0;--g1:#9be9a8;--g2:#40c463;--g3:#30a14e;--g4:#216e39;--xp:#f59e0b;--water:#0891b2;--streak:#ea580c;
+      background:var(--bg);color:var(--fg);padding:22px;position:relative;overflow:hidden}
+  .th.dk{--bg:#0a0a0a;--fg:#fafafa;--fg2:#d4d4d8;--mf:#a1a1aa;--bd:#232326;--mut:#18181b;--card:#111112;--pri:#fafafa;--onpri:#09090b;--brand:#e0603f;
+      --g0:#161b22;--g1:#0e4429;--g2:#006d32;--g3:#26a641;--g4:#39d353;--xp:#fbbf24;--water:#22d3ee;--streak:#fb923c}
+  .th .cap{position:absolute;top:10px;right:14px;font-size:11px;color:var(--mf)}
+  .why{padding:14px 20px;border-top:1px solid #e4e4e7;color:#3f3f46;font-size:13px;display:grid;gap:4px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style id="icon-css"></style>
+<style id="login-css"></style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="index.html">← Gawi design proposal</a></div>
+  <h1>App icon and sign-in</h1>
+  <p class="lead">Three icon ideas and three sign-in styles, each shown in light and dark. Every option keeps the rules: no gradients, no purple, no sparkles or emoji. The motion is slow and quiet, and it stops for people who turn on reduced motion.</p>
+  <h2>App icon</h2>
+  <p class="lead">Each icon is shown as the app tile, at favicon size, and next to the wordmark.</p>
+  <div id="icons"></div>
+  <h2>Sign-in screen</h2>
+  <p class="lead">All three use the same form. What changes is the space around it. Pick one, or mix one icon with any sign-in style.</p>
+  <div id="logins"></div>
+</div>
+<script src="brand.js"></script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+"use client";
+import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import { GawiTile } from "@/components/brand/gawi-mark";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Me } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
+import { NAV } from "./nav";
+import { useWorkspace } from "./workspace-context";
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+function WorkspaceSwitcher() {
+  const { workspace, workspaces, setWorkspaceId } = useWorkspace();
+  if (!workspace) return <Skeleton className="h-12 w-full" />;
+  const personal = workspace.kind === "personal";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+          {personal ? (
+            <GawiTile size={32} />
+          ) : (
+            <span className="grid size-8 place-items-center rounded-lg bg-primary font-semibold text-primary-foreground text-sm">
+              {workspace.name[0]?.toUpperCase()}
+            </span>
+          )}
+          <span className="grid flex-1 text-left leading-tight">
+            <span className="truncate font-medium">{workspace.name}</span>
+            <span className="truncate text-muted-foreground text-xs">
+              {personal ? "Private workspace" : "Shared workspace"}
+            </span>
+          </span>
+          <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+        </SidebarMenuButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-60">
+        <DropdownMenuLabel className="text-muted-foreground text-xs">Workspaces</DropdownMenuLabel>
+        {workspaces.map((w) => (
+          <DropdownMenuItem key={w.id} onSelect={() => setWorkspaceId(w.id)}>
+            <span className="flex-1 truncate">{w.name}</span>
+            {w.id === workspace.id && <Check className="size-4" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function UserMenu({ user }: { user?: Me["user"] }) {
+  const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  async function signOut() {
+    await authClient.signOut();
+    router.replace("/sign-in");
+    router.refresh();
+  }
+  if (!user) return <Skeleton className="h-12 w-full" />;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+          <span className="grid size-8 place-items-center rounded-full border bg-muted font-semibold text-fg-2 text-xs">
+            {initials(user.name)}
+          </span>
+          <span className="grid flex-1 text-left leading-tight">
+            <span className="truncate font-medium">{user.name}</span>
+            <span className="truncate text-muted-foreground text-xs">{user.email}</span>
+          </span>
+          <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+        </SidebarMenuButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-60">
+        <DropdownMenuLabel className="text-muted-foreground text-xs">Theme</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+          <DropdownMenuRadioItem value="light">
+            <Sun /> Light
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark">
+            <Moon /> Dark
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system">
+            <Monitor /> System
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={signOut}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function AppSidebar({ user }: { user?: Me["user"] }) {
+  const pathname = usePathname();
+  const { workspace } = useWorkspace();
+  const personal = (workspace?.kind ?? "personal") === "personal";
+  return (
+    <Sidebar collapsible="offcanvas">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <WorkspaceSwitcher />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent>
+        {NAV.map(({ group, items }) => {
+          const visible = items.filter((i) => personal || !i.personalOnly);
+          if (!visible.length) return null;
+          return (
+            <SidebarGroup key={group} className="py-1">
+              <SidebarGroupLabel>{group}</SidebarGroupLabel>
+              <SidebarMenu>
+                {visible.map((item) => (
+                  <SidebarMenuItem key={item.slug}>
+                    <SidebarMenuButton asChild isActive={pathname === `/${item.slug}`}>
+                      <Link href={`/${item.slug}`}>
+                        <item.icon />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          );
+        })}
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={pathname === "/settings"}>
+              <Link href="/settings">
+                <Settings />
+                <span>Settings</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <UserMenu user={user} />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

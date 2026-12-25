@@ -35,7 +35,7 @@ pnpm workspaces + Turborepo.
 | API | Hono + `@hono/zod-openapi`, typed Hono client; module folders: routes / service / repository / schema |
 | DB | PostgreSQL + Drizzle ORM (drizzle-zod for shared schemas) |
 | Auth | Better Auth (email+password, verification, reset, Google, organizations plugin → workspaces, admin plugin, 2FA, rate limiting, Expo client later); httpOnly cookie sessions; CSRF + CORS allowlist |
-| Web UI | Next.js, Tailwind CSS, shadcn/ui (Radix), TanStack Query, React Hook Form + Zod, Recharts, Phosphor icons, Motion (functional only) |
+| Web UI | Next.js 16 (Cache Components), Tailwind CSS v4, shadcn/ui (Radix, "Nova" preset), TanStack Query, React Hook Form + Zod, Recharts, Lucide icons and Geist fonts (changed from Phosphor on 2026-12-25 to match the approved design), Motion (functional only) |
 | i18n | English, with translation files from day one (`next-intl`); Filipino in Phase 3 |
 | AI | AI SDK, provider-agnostic; structured output constrained by shared Zod schemas. Provider chosen in 1c |
 | Hosting | Vercel (web, admin, API) + Neon Postgres, Singapore region; Upstash Redis (rate limits); Vercel Blob (audio/photos); Vercel Schedules/Queues behind an internal `jobs` interface. Phase 1 runs locally (Docker Postgres). No cloud provisioning without explicit approval |
@@ -120,7 +120,12 @@ Tasks: lists/projects, due dates, priorities, Today view, recurring. Notes: Tipt
 - **Ethics:** no paid randomness, no shame mechanics, no notification spam; streak protection is earnable.
 - **Build:** shadcn/ui on Radix, Tailwind v4 tokens, the shadcn `Sidebar` block, `next-themes`, `next/font` (Geist), Sonner toasts, `canvas-confetti`.
 
-## 9. Open items
+## 9. Build log
+- **2026-12-25, Phase 1a started** (branch `feat/foundation`): pnpm + Turborepo monorepo, Biome, `packages/db` (Drizzle, Better Auth generated schema, `tenantColumns` helper), `apps/api` (Hono 5 + Better Auth with organizations = workspaces, roles owner/admin/member/viewer, personal workspace created at signup, `requireWorkspace` middleware with `personalOnly`), seed script, Vitest integration tests on real Postgres, `apps/web` (sign-in, sign-up, shell from the proposal, Today). The web app proxies `/api/*` to the API so auth cookies stay same-origin. Local dev uses a `gawi_dev` database on the existing Postgres; `docker-compose.yml` offers Postgres 17 on port 5433.
+- **2026-12-25, brand chosen:** app icon "Habit grid" (a lowercase g drawn in the green squares of the activity grid, on a dark #18181B tile) and the "Quiet field" sign-in (centred card over a field of tiny squares that slowly light up green; stops with reduced motion). Options are kept in docs/design/gawi-proposal/brand.html. Built: `GawiMark`/`GawiTile`/`GawiLockup`, `app/icon.svg`, `app/apple-icon.png`, `QuietField`.
+- Still to do in 1a: settings + timezone page, `apps/admin` basics, GitHub Actions CI, `packages/validation` and `packages/tokens` once a second app needs them.
+
+## 10. Open items
 - GitHub: personal account vs org (ask at creation).
 - AI / speech-to-text provider (decide in 1c; must handle Taglish).
 - FNRI PhilFCT licensing check.

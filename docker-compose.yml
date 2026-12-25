@@ -1,0 +1,12 @@
+# Optional: local Postgres in Docker on port 5433 (use DATABASE_URL=postgres://gawi:gawi@localhost:5433/gawi_dev)
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: gawi
+      POSTGRES_PASSWORD: gawi
+      POSTGRES_DB: gawi_dev
+    ports: ["5433:5432"]
+    volumes: [gawi-db:/var/lib/postgresql/data]
+volumes:
+  gawi-db:

@@ -1,0 +1,26 @@
+{
+  "name": "@gawi/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development tsx watch --env-file=../../.env src/server.ts",
+    "seed": "tsx --env-file=../../.env src/seed.ts",
+    "auth:generate": "auth generate --config src/auth.ts --output ../../packages/db/src/schema/auth.ts --yes",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "auth": "^1.7.32",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "@gawi/db": "workspace:*",
+    "@hono/node-server": "^2.2.0",
+    "better-auth": "^1.7.32",
+    "hono": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

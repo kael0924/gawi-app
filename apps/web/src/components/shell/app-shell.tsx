@@ -1,0 +1,47 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { ApiError, useMe } from "@/lib/api";
+import { authClient } from "@/lib/auth-client";
+import { AppHeader } from "./app-header";
+import { AppSidebar } from "./app-sidebar";
+import { TabBar } from "./tab-bar";
+import { WorkspaceProvider } from "./workspace-context";
+
+/** Always renders the page; parts that need the account show skeletons until it loads. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const router = useRouter();
+  const expired = me.error instanceof ApiError && me.error.status === 401;
+  useEffect(() => {
+    // The cookie exists but the session is gone (expired or revoked): clear it and sign in again.
+    if (expired) authClient.signOut().finally(() => router.replace("/sign-in"));
+  }, [expired, router]);
+  if (expired) return null;
+  if (me.isError)
+    return (
+      <div className="grid min-h-svh place-items-center p-6 text-center">
+        <div className="grid gap-3">
+          <p className="font-medium">We couldn't load your account.</p>
+          <p className="text-muted-foreground text-sm">{me.error.message}</p>
+          <Button variant="outline" onClick={() => me.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </div>
+    );
+  return (
+    <WorkspaceProvider workspaces={me.data?.workspaces ?? []}>
+      <SidebarProvider>
+        <AppSidebar user={me.data?.user} />
+        <SidebarInset>
+          <AppHeader />
+          <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">{children}</main>
+          <TabBar />
+        </SidebarInset>
+      </SidebarProvider>
+    </WorkspaceProvider>
+  );
+}
