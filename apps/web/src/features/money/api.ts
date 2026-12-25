@@ -1,5 +1,5 @@
 "use client";
-import type { AccountInput, TransactionInput } from "@gawi/validation";
+import type { AccountInput, BillInput, DebtInput, LoanInput, SavingsInput, TransactionInput } from "@gawi/validation";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
@@ -202,3 +202,134 @@ export function useDeleteBudget(ws: string) {
     onError: (e) => toast.error(e.message),
   });
 }
+
+/* ---------- Bills, loans, debts, savings ---------- */
+export type Bill = InferResponseType<typeof m.bills.$get, 200>[number];
+export type Loan = InferResponseType<typeof m.loans.$get, 200>[number];
+export type Debt = InferResponseType<typeof m.debts.$get, 200>[number];
+export type SavingsGoal = InferResponseType<typeof m.savings.$get, 200>[number];
+
+export const useBills = (ws: string | undefined) =>
+  useQuery({
+    queryKey: ["money", ws, "bills"],
+    queryFn: () => call(m.bills.$get({ param: { workspaceId: ws! } })),
+    enabled: !!ws,
+  });
+export const useLoans = (ws: string | undefined) =>
+  useQuery({
+    queryKey: ["money", ws, "loans"],
+    queryFn: () => call(m.loans.$get({ param: { workspaceId: ws! } })),
+    enabled: !!ws,
+  });
+export const useLoan = (ws: string | undefined, id: string) =>
+  useQuery({
+    queryKey: ["money", ws, "loan", id],
+    queryFn: () => call(m.loans[":id"].$get({ param: { workspaceId: ws!, id } })),
+    enabled: !!ws && !!id,
+    retry: false,
+  });
+export const useDebts = (ws: string | undefined) =>
+  useQuery({
+    queryKey: ["money", ws, "debts"],
+    queryFn: () => call(m.debts.$get({ param: { workspaceId: ws! } })),
+    enabled: !!ws,
+  });
+export const useSavings = (ws: string | undefined) =>
+  useQuery({
+    queryKey: ["money", ws, "savings"],
+    queryFn: () => call(m.savings.$get({ param: { workspaceId: ws! } })),
+    enabled: !!ws,
+  });
+
+/** One mutation shape for the plan endpoints: refresh the module, say what happened, show XP. */
+function usePlanMutation<V, R>(ws: string, fn: (v: V) => Promise<R>, done?: string | ((r: R, v: V) => string)) {
+  const refresh = useRefresh(ws);
+  const xp = useXpFeedback();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (r, v) => {
+      refresh();
+      const gained = (r as { xp?: number } | null)?.xp ?? 0;
+      const label = typeof done === "function" ? done(r, v) : done;
+      if (gained > 0)
+        xp(gained, (r as { progress?: { totalXp: number; level: number; streak: number } }).progress, label);
+      else if (label) toast.success(label);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+}
+
+const P = (ws: string) => ({ workspaceId: ws });
+
+export const useSaveBill = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, ...json }: BillInput & { id?: string }) =>
+      id ? call(m.bills[":id"].$patch({ param: { ...P(ws), id }, json })) : call(m.bills.$post({ param: P(ws), json })),
+    "Bill saved",
+  );
+export const useDeleteBill = (ws: string) =>
+  usePlanMutation(ws, (id: string) => call(m.bills[":id"].$delete({ param: { ...P(ws), id } })), "Bill removed");
+export const usePayBill = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, ...json }: { id: string; amount: number; accountId: string; paidOn?: string }) =>
+      call(m.bills[":id"].pay.$post({ param: { ...P(ws), id }, json })),
+    "Bill paid",
+  );
+export const useSkipBill = (ws: string) =>
+  usePlanMutation(
+    ws,
+    (id: string) => call(m.bills[":id"].skip.$post({ param: { ...P(ws), id } })),
+    "Skipped to the next due date",
+  );
+
+export const useCreateLoan = (ws: string) =>
+  usePlanMutation(ws, (json: LoanInput) => call(m.loans.$post({ param: P(ws), json })), "Loan added");
+export const useDeleteLoan = (ws: string) =>
+  usePlanMutation(ws, (id: string) => call(m.loans[":id"].$delete({ param: { ...P(ws), id } })), "Loan removed");
+export const usePayLoan = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, ...json }: { id: string; accountId: string; paidOn?: string }) =>
+      call(m.loans[":id"].pay.$post({ param: { ...P(ws), id }, json })),
+    "Payment recorded",
+  );
+
+export const useCreateDebt = (ws: string) =>
+  usePlanMutation(ws, (json: DebtInput) => call(m.debts.$post({ param: P(ws), json })), "Debt added");
+export const useDeleteDebt = (ws: string) =>
+  usePlanMutation(ws, (id: string) => call(m.debts[":id"].$delete({ param: { ...P(ws), id } })), "Debt removed");
+export const useDebtPayment = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, ...json }: { id: string; amount: number; accountId?: string | null; paidOn?: string }) =>
+      call(m.debts[":id"].payments.$post({ param: { ...P(ws), id }, json })),
+    (r) => (r.left === 0 ? "Settled" : "Payment recorded"),
+  );
+export const useDeleteDebtPayment = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, paymentId }: { id: string; paymentId: string }) =>
+      call(m.debts[":id"].payments[":paymentId"].$delete({ param: { ...P(ws), id, paymentId } })),
+    "Payment removed",
+  );
+
+export const useSaveSavings = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, ...json }: SavingsInput & { id?: string }) =>
+      id
+        ? call(m.savings[":id"].$patch({ param: { ...P(ws), id }, json }))
+        : call(m.savings.$post({ param: P(ws), json })),
+    "Goal saved",
+  );
+export const useDeleteSavings = (ws: string) =>
+  usePlanMutation(ws, (id: string) => call(m.savings[":id"].$delete({ param: { ...P(ws), id } })), "Goal removed");
+export const useContribute = (ws: string) =>
+  usePlanMutation(
+    ws,
+    ({ id, ...json }: { id: string; amount: number; madeOn?: string }) =>
+      call(m.savings[":id"].contributions.$post({ param: { ...P(ws), id }, json })),
+    (_r, v) => (v.amount > 0 ? "Added to the goal" : "Taken out of the goal"),
+  );

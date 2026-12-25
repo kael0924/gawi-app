@@ -29,6 +29,7 @@ import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { AccountDialog } from "./account-dialog";
 import { type Account, type Overview, type Tx, useDeleteAccount, useOverview, useUpdateAccount } from "./api";
+import { dueText } from "./bills-view";
 import { ACCOUNT_GROUPS, Amount, Bar, Monogram, monthName, pesos, shiftMonth } from "./display";
 import { MoneyHeader } from "./money-nav";
 import { TxDialog } from "./tx-dialog";
@@ -252,6 +253,43 @@ function Body({
                     </li>
                   );
                 })}
+              </ul>
+            )}
+          </Card>
+          <Card className="gap-0 p-0">
+            <div className="flex items-center justify-between gap-2 p-4 pb-1">
+              <div>
+                <h2 className="font-medium">Upcoming</h2>
+                <p className="text-muted-foreground text-xs">Bills and loan payments in the next 14 days</p>
+              </div>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/money/bills">View all</Link>
+              </Button>
+            </div>
+            {data.upcoming.length === 0 ? (
+              <p className="px-4 pb-4 text-muted-foreground text-sm">Nothing due in the next 14 days.</p>
+            ) : (
+              <ul className="divide-y pb-1">
+                {data.upcoming.slice(0, 5).map((u) => (
+                  <li key={`${u.kind}-${u.id}`} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-sm">{u.name}</span>
+                      <span
+                        className={cn(
+                          "block truncate text-xs",
+                          u.due < data.today ? "text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        {dueText(u.due, data.today)}
+                        {u.kind === "loan" ? " · loan payment" : ""}
+                      </span>
+                    </span>
+                    <span className="text-right text-sm">
+                      <Amount value={u.amount} />
+                      {u.usual && <span className="block text-muted-foreground text-xs">usually</span>}
+                    </span>
+                  </li>
+                ))}
               </ul>
             )}
           </Card>

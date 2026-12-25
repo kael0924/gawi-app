@@ -1,0 +1,185 @@
+import { addMonthsClamped, loanSchedule, monthlyPayment } from "@gawi/validation";
+import { describe, expect, it } from "vitest";
+import { addDays, todayIn } from "../src/lib/dates.ts";
+import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
+
+const { app } = setupApp();
+const uniq = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+const today = todayIn("Asia/Manila");
+const json = async <T>(r: Promise<Response> | Response) => (await (await r).json()) as T;
+type Acct = { id: string; balance: number };
+
+async function setup(prefix: string) {
+  const u = await signUpWithWorkspace(app, `${prefix}-${uniq()}`);
+  const m = `/api/w/${u.personalId}/money`;
+  const cash = await json<Acct>(
+    req(app, "POST", `${m}/accounts`, u.headers, { name: "Cash", kind: "cash", openingBalance: 1000000 }),
+  );
+  const bal = async () =>
+    (await json<Acct[]>(req(app, "GET", `${m}/accounts`, u.headers))).find((a) => a.id === cash.id)!.balance;
+  const totals = async () =>
+    (await json<{ totals: { spent: number; income: number } }>(req(app, "GET", `${m}/overview`, u.headers))).totals;
+  return { u, m, cash, bal, totals };
+}
+
+describe("loan maths", () => {
+  it("matches the standard annuity payment and ends at exactly zero", () => {
+    // ₱100,000 at 12% a year for 12 months: ₱8,884.88 a month.
+    expect(monthlyPayment(10_000_000, 1200, 12)).toBe(888_488);
+    const s = loanSchedule(10_000_000, 1200, 12, "2027-01-31");
+    expect(s).toHaveLength(12);
+    expect(s.reduce((t, r) => t + r.principal, 0)).toBe(10_000_000);
+    expect(s.at(-1)!.balance).toBe(0);
+    expect(s[0]).toMatchObject({ interest: 100_000, principal: 788_488 });
+    for (const r of s) expect(r.payment).toBe(r.principal + r.interest);
+    expect(s[1]!.due).toBe("2027-02-28");
+    expect(s[2]!.due).toBe("2027-03-31");
+  });
+  it("handles zero interest and leap years", () => {
+    const s = loanSchedule(1000, 0, 3, "2028-01-29");
+    expect(s.map((r) => r.payment)).toEqual([334, 334, 332]);
+    expect(addMonthsClamped("2028-01-31", 1)).toBe("2028-02-29");
+  });
+});
+
+describe("bills", () => {
+  it("paying writes the expense and moves to the next due date; undo puts it back", async () => {
+    const { u, m, cash, bal, totals } = await setup("bl");
+    const b = await json<{ id: string; nextDue: string }>(
+      req(app, "POST", `${m}/bills`, u.headers, {
+        name: "Meralco",
+        amount: 250000,
+        recurrence: "FREQ=MONTHLY;BYMONTHDAY=5",
+        nextDue: "2026-12-05",
+      }),
+    );
+    expect(
+      (
+        await req(app, "POST", `${m}/bills`, u.headers, {
+          name: "X",
+          amount: 1,
+          recurrence: "FREQ=SECONDLY",
+          nextDue: today,
+        })
+      ).status,
+    ).toBe(400);
+    const pay = await json<{ transaction: { id: string; source: string } }>(
+      req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 238450, accountId: cash.id }),
+    );
+    expect(pay.transaction.source).toBe("bill");
+    expect(await bal()).toBe(1000000 - 238450);
+    expect((await totals()).spent).toBe(238450);
+    let list = await json<{ nextDue: string; lastPaid: { amount: number } }[]>(
+      req(app, "GET", `${m}/bills`, u.headers),
+    );
+    expect(list[0]).toMatchObject({ nextDue: "2027-01-05", lastPaid: { amount: 238450 } });
+    await req(app, "DELETE", `${m}/transactions/${pay.transaction.id}`, u.headers);
+    list = await json(req(app, "GET", `${m}/bills`, u.headers));
+    expect(list[0]!.nextDue).toBe("2026-12-05");
+    await req(app, "POST", `${m}/transactions/${pay.transaction.id}/restore`, u.headers);
+    list = await json(req(app, "GET", `${m}/bills`, u.headers));
+    expect(list[0]!.nextDue).toBe("2027-01-05");
+    const skipped = await json<{ nextDue: string }>(req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers));
+    expect(skipped.nextDue).toBe("2027-02-05");
+  });
+});
+
+describe("loans", () => {
+  it("each payment is one expense for the full instalment; the schedule tracks it", async () => {
+    const { u, m, cash, totals } = await setup("ln");
+    const l = await json<{ id: string; payment: number; schedule: unknown[] }>(
+      req(app, "POST", `${m}/loans`, u.headers, {
+        name: "Pag-IBIG salary loan",
+        institutionId: "pagibig",
+        principal: 10_000_000,
+        annualRateBp: 1200,
+        termMonths: 12,
+        firstDue: today,
+      }),
+    );
+    expect(l.payment).toBe(888_488);
+    expect(l.schedule).toHaveLength(12);
+    await req(app, "POST", `${m}/loans/${l.id}/pay`, u.headers, { accountId: cash.id });
+    const after = await json<{ paidCount: number; remaining: number; next: { n: number; due: string } }>(
+      req(app, "GET", `${m}/loans/${l.id}`, u.headers),
+    );
+    expect(after).toMatchObject({ paidCount: 1, remaining: 10_000_000 - 788_488, next: { n: 2 } });
+    expect((await totals()).spent).toBe(888_488);
+    const up = await json<{ upcoming: { kind: string; due: string }[] }>(req(app, "GET", `${m}/overview`, u.headers));
+    expect(up.upcoming.some((x) => x.kind === "loan")).toBe(addDays(today, 14) >= after.next.due);
+    expect(
+      (
+        await req(app, "POST", `${m}/loans`, u.headers, {
+          name: "Bad",
+          principal: 100,
+          annualRateBp: 10001,
+          termMonths: 12,
+          firstDue: today,
+        })
+      ).status,
+    ).toBe(400);
+  });
+});
+
+describe("debts", () => {
+  it("move balances but never count as income or spending", async () => {
+    const { u, m, cash, bal, totals } = await setup("db");
+    const d = await json<{ id: string }>(
+      req(app, "POST", `${m}/debts`, u.headers, {
+        person: "Paolo",
+        direction: "they_owe",
+        total: 200000,
+        note: "Concert tickets",
+        accountId: cash.id,
+      }),
+    );
+    expect(await bal()).toBe(1000000 - 200000);
+    await req(app, "POST", `${m}/debts/${d.id}/payments`, u.headers, { amount: 75000, accountId: cash.id });
+    expect(await bal()).toBe(1000000 - 200000 + 75000);
+    expect(await totals()).toMatchObject({ spent: 0, income: 0 });
+    expect((await req(app, "POST", `${m}/debts/${d.id}/payments`, u.headers, { amount: 125001 })).status).toBe(400);
+    const list = await json<{ left: number; payments: { id: string; account: string }[] }[]>(
+      req(app, "GET", `${m}/debts`, u.headers),
+    );
+    expect(list[0]).toMatchObject({ left: 125000 });
+    expect(list[0]!.payments[0]!.account).toBe("Cash");
+    const tx = await json<{ items: { id: string }[]; summary: { spent: number } }>(
+      req(app, "GET", `${m}/transactions`, u.headers),
+    );
+    expect(tx.summary.spent).toBe(0);
+    expect((await req(app, "DELETE", `${m}/transactions/${tx.items[0]!.id}`, u.headers)).status).toBe(409);
+    await req(app, "POST", `${m}/debts/${d.id}/payments`, u.headers, { amount: 125000 });
+    expect((await json<{ settled: boolean }[]>(req(app, "GET", `${m}/debts`, u.headers)))[0]!.settled).toBe(true);
+    expect((await req(app, "DELETE", `${m}/debts/${d.id}`, u.headers)).status).toBe(204);
+    expect(await bal()).toBe(1000000);
+  });
+});
+
+describe("savings goals", () => {
+  it("follows a linked account, or manual contributions", async () => {
+    const { u, m, cash } = await setup("sv");
+    const target = addDays(today, 150);
+    const linked = await json<{ id: string; saved: number; perMonth: number }>(
+      req(app, "POST", `${m}/savings`, u.headers, {
+        name: "Emergency fund",
+        target: 5_000_000,
+        targetDate: target,
+        accountId: cash.id,
+      }),
+    );
+    expect(linked.saved).toBe(1000000);
+    expect(linked.perMonth).toBeGreaterThan(0);
+    expect((await req(app, "POST", `${m}/savings/${linked.id}/contributions`, u.headers, { amount: 100 })).status).toBe(
+      400,
+    );
+    const manual = await json<{ id: string }>(
+      req(app, "POST", `${m}/savings`, u.headers, { name: "Laptop", target: 6_000_000 }),
+    );
+    await req(app, "POST", `${m}/savings/${manual.id}/contributions`, u.headers, { amount: 1_500_000 });
+    await req(app, "POST", `${m}/savings/${manual.id}/contributions`, u.headers, { amount: -500_000 });
+    const list = await json<{ id: string; saved: number; perMonth: number | null }[]>(
+      req(app, "GET", `${m}/savings`, u.headers),
+    );
+    expect(list.find((g) => g.id === manual.id)).toMatchObject({ saved: 1_000_000, perMonth: null });
+  });
+});

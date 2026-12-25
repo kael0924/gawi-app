@@ -1,0 +1,454 @@
+"use client";
+import { CalendarClock, Check, HandCoins, Landmark, MoreHorizontal, Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { useWorkspace } from "@/components/shell/workspace-context";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
+import { shortDate } from "@/lib/format";
+import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
+import {
+  type Bill,
+  type Debt,
+  type Loan,
+  useAccounts,
+  useBills,
+  useDebts,
+  useDeleteBill,
+  useDeleteDebt,
+  useDeleteDebtPayment,
+  useDeleteLoan,
+  useLoans,
+  useSkipBill,
+} from "./api";
+import { Amount, Bar, Monogram, pesos } from "./display";
+import { MoneyHeader } from "./money-nav";
+import { BillDialog, DebtDialog, DebtPaymentDialog, LoanDialog, PayBillDialog, PayLoanDialog } from "./plan-dialogs";
+
+export const dueText = (due: string, today: string) => {
+  const n = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
+  if (n < 0) return n === -1 ? "overdue by 1 day" : `overdue by ${-n} days`;
+  return n === 0 ? "due today" : n === 1 ? "due tomorrow" : `due in ${n} days`;
+};
+
+function Section({
+  title,
+  sub,
+  action,
+  children,
+}: {
+  title: string;
+  sub: string;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className="min-w-0 gap-0 p-0">
+      <div className="flex items-start justify-between gap-2 p-4 pb-2">
+        <div>
+          <h2 className="font-medium">{title}</h2>
+          <p className="text-muted-foreground text-xs">{sub}</p>
+        </div>
+        {action}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+const Empty = ({ icon: Icon, text }: { icon: typeof Landmark; text: string }) => (
+  <div className="flex items-center gap-3 border-t px-4 py-5 text-muted-foreground text-sm">
+    <Icon className="size-4 shrink-0" />
+    {text}
+  </div>
+);
+
+export function BillsView() {
+  const { workspace } = useWorkspace();
+  const ws = workspace?.id ?? "";
+  const today = useToday();
+  const bills = useBills(ws || undefined);
+  const loans = useLoans(ws || undefined);
+  const debts = useDebts(ws || undefined);
+  const hasAccounts = (useAccounts(ws || undefined).data?.length ?? 0) > 0;
+  const [dlg, setDlg] = useState<null | "bill" | "loan" | "debt" | "pay-bill" | "pay-loan" | "pay-debt">(null);
+  const [bill, setBill] = useState<Bill | null>(null);
+  const [loan, setLoan] = useState<Loan | null>(null);
+  const [debt, setDebt] = useState<Debt | null>(null);
+  const [confirm, setConfirm] = useState<null | { title: string; run: () => void }>(null);
+  const delBill = useDeleteBill(ws);
+  const skip = useSkipBill(ws);
+  const delLoan = useDeleteLoan(ws);
+  const delDebt = useDeleteDebt(ws);
+  const delPayment = useDeleteDebtPayment(ws);
+  const close = (o: boolean) => !o && setDlg(null);
+
+  const dueSoon = (bills.data ?? []).filter((b) => b.nextDue && b.nextDue <= addDays(today, 14));
+  const loanLeft = (loans.data ?? []).reduce((s, l) => s + l.remaining, 0);
+  const owedToYou = (debts.data ?? []).filter((d) => d.direction === "they_owe").reduce((s, d) => s + d.left, 0);
+  const youOwe = (debts.data ?? []).filter((d) => d.direction === "i_owe").reduce((s, d) => s + d.left, 0);
+
+  return (
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
+      <MoneyHeader
+        title="Bills and loans"
+        sub="What is due, what you are paying off, and who owes whom"
+        actions={
+          <Button
+            size="sm"
+            onClick={() => {
+              setBill(null);
+              setDlg("bill");
+            }}
+          >
+            <Plus /> Add bill
+          </Button>
+        }
+      />
+      {!hasAccounts && (
+        <p className="rounded-md border border-dashed px-4 py-3 text-muted-foreground text-sm">
+          Add an account on the{" "}
+          <Link className="underline" href="/money">
+            Overview
+          </Link>{" "}
+          first, so payments have somewhere to come from.
+        </p>
+      )}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          ["Due in 14 days", dueSoon.reduce((s, b) => s + b.amount, 0)],
+          ["Loan balance", loanLeft],
+          ["Owed to you", owedToYou],
+          ["You owe people", youOwe],
+        ].map(([label, v]) => (
+          <Card key={label as string} className="gap-1 p-4">
+            <dt className="text-muted-foreground text-xs">{label}</dt>
+            <dd>
+              <Amount value={v as number} className="font-sans font-semibold text-lg" />
+            </dd>
+          </Card>
+        ))}
+      </dl>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Section
+          title="Recurring bills"
+          sub="Usual amounts. You confirm the real one."
+          action={
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setBill(null);
+                setDlg("bill");
+              }}
+            >
+              <Plus /> Add
+            </Button>
+          }
+        >
+          {!bills.data ? (
+            <Skeleton className="m-4 h-16" />
+          ) : bills.data.length === 0 ? (
+            <Empty icon={CalendarClock} text="No bills yet. Add Meralco, internet or rent to see what's due." />
+          ) : (
+            <ul className="divide-y border-t">
+              {bills.data.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                  <Monogram text={b.name.slice(0, 2).toUpperCase()} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-sm">{b.name}</p>
+                    <p className={cn("text-xs", b.overdue ? "text-destructive" : "text-muted-foreground")}>
+                      {b.nextDue ? `${shortDate(b.nextDue)}, ${dueText(b.nextDue, today)}` : "No more due dates"} ·
+                      usually {pesos(b.amount)}
+                    </p>
+                    {b.lastPaid && (
+                      <p className="truncate text-muted-foreground text-xs">
+                        Last paid {pesos(b.lastPaid.amount)} on {shortDate(b.lastPaid.on)} from {b.lastPaid.account}
+                      </p>
+                    )}
+                  </div>
+                  {b.nextDue && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="order-last ml-11 w-[calc(100%-2.75rem)] sm:order-none sm:ml-0 sm:w-auto"
+                      disabled={!hasAccounts}
+                      onClick={() => {
+                        setBill(b);
+                        setDlg("pay-bill");
+                      }}
+                    >
+                      Mark paid
+                    </Button>
+                  )}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${b.name}`}>
+                        <MoreHorizontal />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setBill(b);
+                          setDlg("bill");
+                        }}
+                      >
+                        Edit
+                      </DropdownMenuItem>
+                      {b.nextDue && (
+                        <DropdownMenuItem onSelect={() => skip.mutate(b.id)}>Skip this one</DropdownMenuItem>
+                      )}
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => setConfirm({ title: `Remove ${b.name}?`, run: () => delBill.mutate(b.id) })}
+                      >
+                        Remove
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <div className="grid min-w-0 gap-4">
+          <Section
+            title="Loans"
+            sub="Fixed payments"
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setDlg("loan")}>
+                <Plus /> Add
+              </Button>
+            }
+          >
+            {!loans.data ? (
+              <Skeleton className="m-4 h-16" />
+            ) : loans.data.length === 0 ? (
+              <Empty icon={Landmark} text="No loans. Add one to see its payment schedule." />
+            ) : (
+              <ul className="divide-y border-t">
+                {loans.data.map((l) => (
+                  <li key={l.id} className="grid gap-2 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <Monogram text={l.institution?.short ?? l.name.slice(0, 2).toUpperCase()} />
+                      <Link href={`/money/loans/${l.id}`} className="min-w-0 flex-1 hover:underline">
+                        <span className="block truncate font-medium text-sm">{l.name}</span>
+                        <span className="block text-muted-foreground text-xs">
+                          {l.next
+                            ? `Payment ${l.next.n} of ${l.schedule.length} ${dueText(l.next.due, today)} · ${pesos(l.next.payment)}`
+                            : "Paid off"}
+                        </span>
+                      </Link>
+                      {l.next ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="order-last ml-11 w-[calc(100%-2.75rem)] sm:order-none sm:ml-0 sm:w-auto"
+                          disabled={!hasAccounts}
+                          onClick={() => {
+                            setLoan(l);
+                            setDlg("pay-loan");
+                          }}
+                        >
+                          Record payment
+                        </Button>
+                      ) : (
+                        <span className="flex items-center gap-1 text-ok text-xs">
+                          <Check className="size-3.5" /> Paid off
+                        </span>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${l.name}`}>
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem asChild>
+                            <Link href={`/money/loans/${l.id}`}>View schedule</Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() => setConfirm({ title: `Remove ${l.name}?`, run: () => delLoan.mutate(l.id) })}
+                          >
+                            Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <Bar pct={(l.principalRepaid / l.principal) * 100} />
+                    <p className="text-muted-foreground text-xs">
+                      {pesos(l.principalRepaid)} of {pesos(l.principal)} repaid · {pesos(l.remaining)} left
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section
+            title="Debts"
+            sub="Between you and other people. Never counted as income or spending."
+            action={
+              <Button variant="ghost" size="sm" onClick={() => setDlg("debt")}>
+                <Plus /> Add
+              </Button>
+            }
+          >
+            {!debts.data ? (
+              <Skeleton className="m-4 h-16" />
+            ) : debts.data.length === 0 ? (
+              <Empty
+                icon={HandCoins}
+                text="No debts. Record money you lent or borrowed, and part payments as they come."
+              />
+            ) : (
+              <ul className="divide-y border-t">
+                {debts.data.map((d) => (
+                  <li key={d.id} className="grid gap-2 px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Monogram text={d.person.slice(0, 2).toUpperCase()} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-sm">
+                          {d.direction === "they_owe" ? `${d.person} owes you` : `You owe ${d.person}`}
+                        </p>
+                        <p className="truncate text-muted-foreground text-xs">
+                          {[d.note, `since ${shortDate(d.startedOn)}`].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        {d.settled ? (
+                          <span className="flex items-center gap-1 text-ok text-xs">
+                            <Check className="size-3.5" /> Settled
+                          </span>
+                        ) : (
+                          <>
+                            <Amount value={d.left} className="text-sm" />
+                            <span className="block text-muted-foreground text-xs">left</span>
+                          </>
+                        )}
+                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${d.person}`}>
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {!d.settled && (
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setDebt(d);
+                                setDlg("pay-debt");
+                              }}
+                            >
+                              {d.direction === "they_owe" ? "Record payment received" : "Record payment"}
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() =>
+                              setConfirm({
+                                title: `Remove the debt with ${d.person}?`,
+                                run: () => delDebt.mutate(d.id),
+                              })
+                            }
+                          >
+                            Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    <Bar pct={(d.paid / d.total) * 100} />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
+                      <span>
+                        {pesos(d.paid)} of {pesos(d.total)} {d.direction === "they_owe" ? "received" : "paid"}
+                      </span>
+                      {!d.settled && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7"
+                          onClick={() => {
+                            setDebt(d);
+                            setDlg("pay-debt");
+                          }}
+                        >
+                          {d.direction === "they_owe" ? "Record payment received" : "Record payment"}
+                        </Button>
+                      )}
+                    </div>
+                    {d.payments.length > 0 && (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                          {d.payments.length === 1 ? "1 payment" : `${d.payments.length} payments`}
+                        </summary>
+                        <ul className="mt-1.5 grid gap-1">
+                          {d.payments.map((p) => (
+                            <li key={p.id} className="flex items-center gap-2">
+                              <span className="flex-1 text-muted-foreground">
+                                {shortDate(p.paidOn)}
+                                {p.account ? ` · ${d.direction === "they_owe" ? "into" : "from"} ${p.account}` : ""}
+                              </span>
+                              <Amount value={p.amount} />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 px-1.5 text-muted-foreground"
+                                onClick={() => delPayment.mutate({ id: d.id, paymentId: p.id })}
+                              >
+                                Remove
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+      </div>
+
+      {ws && (
+        <>
+          <BillDialog ws={ws} bill={bill} open={dlg === "bill"} onOpenChange={close} />
+          <PayBillDialog ws={ws} bill={bill} open={dlg === "pay-bill"} onOpenChange={close} />
+          <LoanDialog ws={ws} open={dlg === "loan"} onOpenChange={close} />
+          <PayLoanDialog ws={ws} loan={loan} open={dlg === "pay-loan"} onOpenChange={close} />
+          <DebtDialog ws={ws} open={dlg === "debt"} onOpenChange={close} />
+          <DebtPaymentDialog ws={ws} debt={debt} open={dlg === "pay-debt"} onOpenChange={close} />
+        </>
+      )}
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={confirm?.title ?? ""}
+        description="Payments already recorded stay in your transactions. Debts take their own entries with them."
+        confirmLabel="Remove"
+        onConfirm={() => confirm?.run()}
+      />
+    </div>
+  );
+}
+
+function addDays(day: string, n: number) {
+  if (!day) return day;
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

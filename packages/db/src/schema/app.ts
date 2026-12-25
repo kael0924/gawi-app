@@ -295,3 +295,104 @@ export const moneyBudgets = pgTable(
   },
   (t) => [uniqueIndex("money_budgets_ws_cat_uq").on(t.workspaceId, t.categoryId)],
 );
+
+/** Recurring bills: a usual amount; paying one writes the real expense and moves to the next due date. */
+export const moneyBills = pgTable(
+  "money_bills",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+    amount: centavos().notNull(),
+    recurrence: text().notNull(),
+    /** Null once a bill has no more occurrences. */
+    nextDue: date({ mode: "string" }),
+    accountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
+    categoryId: uuid().references(() => moneyCategories.id, { onDelete: "set null" }),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("money_bills_ws_due_idx").on(t.workspaceId, t.nextDue)],
+);
+
+/** Fixed-payment loans. The schedule is computed; payments are expense transactions (source = loan). */
+export const moneyLoans = pgTable(
+  "money_loans",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+    institutionId: text(),
+    institutionOther: text(),
+    principal: centavos().notNull(),
+    /** Annual interest in basis points: 1050 = 10.50%. */
+    annualRateBp: integer().notNull(),
+    termMonths: integer().notNull(),
+    firstDue: date({ mode: "string" }).notNull(),
+    accountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("money_loans_ws_idx").on(t.workspaceId)],
+);
+
+/** Money between you and another person. Not income or spending; part payments shrink it. */
+export const moneyDebts = pgTable(
+  "money_debts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    person: text().notNull(),
+    /** they_owe | i_owe */
+    direction: text().notNull(),
+    total: centavos().notNull(),
+    note: text(),
+    startedOn: date({ mode: "string" }).notNull(),
+    settledAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("money_debts_ws_idx").on(t.workspaceId)],
+);
+
+export const moneyDebtPayments = pgTable(
+  "money_debt_payments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    debtId: uuid()
+      .notNull()
+      .references(() => moneyDebts.id, { onDelete: "cascade" }),
+    amount: centavos().notNull(),
+    paidOn: date({ mode: "string" }).notNull(),
+    /** The ledger entry when the money moved through one of your accounts. */
+    transactionId: uuid().references(() => moneyTransactions.id, { onDelete: "set null" }),
+  },
+  (t) => [index("money_debt_payments_debt_idx").on(t.debtId)],
+);
+
+/** Savings goals: progress follows a linked account's balance, or manual contributions. */
+export const moneySavingsGoals = pgTable(
+  "money_savings_goals",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+    target: centavos().notNull(),
+    targetDate: date({ mode: "string" }),
+    accountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("money_savings_ws_idx").on(t.workspaceId)],
+);
+
+export const moneySavingsContributions = pgTable(
+  "money_savings_contributions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    goalId: uuid()
+      .notNull()
+      .references(() => moneySavingsGoals.id, { onDelete: "cascade" }),
+    /** Signed: a withdrawal is negative. */
+    amount: bigint({ mode: "number" }).notNull(),
+    madeOn: date({ mode: "string" }).notNull(),
+  },
+  (t) => [index("money_savings_contrib_goal_idx").on(t.goalId)],
+);

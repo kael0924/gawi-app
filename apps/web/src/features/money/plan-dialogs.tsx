@@ -1,0 +1,618 @@
+"use client";
+import { formatPesos, monthlyPayment, parsePesos } from "@gawi/validation";
+import { type ReactNode, useEffect, useState } from "react";
+import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { repeatOptions } from "@/features/tasks/dates";
+import { useToday } from "@/lib/use-today";
+import {
+  type Bill,
+  type Debt,
+  type Loan,
+  useAccounts,
+  useCategories,
+  useCreateDebt,
+  useCreateLoan,
+  useDebtPayment,
+  usePayBill,
+  usePayLoan,
+  useSaveBill,
+} from "./api";
+import { AccountSelect, Field, FormError, NONE, PesoInput, pesoText } from "./fields";
+
+type DialogProps = { ws: string; open: boolean; onOpenChange: (o: boolean) => void };
+
+/** Shared frame: footer with Cancel + primary, Enter submits. */
+function Form({
+  title,
+  description,
+  open,
+  onOpenChange,
+  submitLabel,
+  pending,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  description?: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  submitLabel: string;
+  pending?: boolean;
+  onSubmit: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={onSubmit} disabled={pending}>
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="grid gap-4 pb-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit();
+        }}
+      >
+        {children}
+        <button type="submit" hidden />
+      </form>
+    </ResponsiveDialog>
+  );
+}
+
+/* ---------- Bills ---------- */
+export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bill?: Bill | null }) {
+  const today = useToday();
+  const accounts = useAccounts(ws).data ?? [];
+  const cats = (useCategories(ws).data ?? []).filter((c) => c.kind === "expense");
+  const save = useSaveBill(ws);
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [due, setDue] = useState("");
+  const [rule, setRule] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
+  useEffect(() => {
+    if (!open) return;
+    setName(bill?.name ?? "");
+    setAmount(bill ? pesoText(bill.amount) : "");
+    setDue(bill?.nextDue ?? today);
+    setRule(bill?.recurrence ?? "");
+    setAccountId(bill?.accountId ?? "");
+    setCategoryId(bill?.categoryId ?? cats.find((c) => c.name === "Bills and utilities")?.id ?? "");
+    setError("");
+  }, [open, bill]);
+  const options = repeatOptions(due || today).filter((o) => o.value !== "none");
+  const value = rule || options.find((o) => o.value.startsWith("FREQ=MONTHLY"))?.value || "";
+  const submit = async () => {
+    const cents = parsePesos(amount);
+    if (!name.trim()) return setError("Name the bill");
+    if (!cents) return setError("Enter the usual amount like 2,500.00");
+    if (!due) return setError("Pick the next due date");
+    await save.mutateAsync({
+      id: bill?.id,
+      name: name.trim(),
+      amount: cents,
+      nextDue: due,
+      recurrence: value,
+      accountId: accountId || null,
+      categoryId: categoryId || null,
+    });
+    onOpenChange(false);
+  };
+  return (
+    <Form
+      title={bill ? "Edit bill" : "Add bill"}
+      description="Use the usual amount. You confirm the real one when you pay."
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Save"
+      pending={save.isPending}
+      onSubmit={submit}
+    >
+      <Field id="bill-name" label="Name">
+        <Input
+          id="bill-name"
+          maxLength={60}
+          placeholder="Meralco, PLDT, rent"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError("");
+          }}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="bill-amount" label="Usual amount">
+          <PesoInput
+            id="bill-amount"
+            value={amount}
+            onChange={(v) => {
+              setAmount(v);
+              setError("");
+            }}
+          />
+        </Field>
+        <Field id="bill-due" label="Next due">
+          <Input id="bill-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+        </Field>
+      </div>
+      <Field id="bill-repeat" label="Repeats">
+        <Select value={value} onValueChange={setRule}>
+          <SelectTrigger id="bill-repeat" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {bill && !options.some((o) => o.value === bill.recurrence) && (
+              <SelectItem value={bill.recurrence}>{bill.repeatText}</SelectItem>
+            )}
+            {options.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="bill-account" label="Usually paid from">
+          <AccountSelect
+            id="bill-account"
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+            optional
+            noneLabel="Ask each time"
+          />
+        </Field>
+        <Field id="bill-cat" label="Category">
+          <Select value={categoryId || NONE} onValueChange={(v) => setCategoryId(v === NONE ? "" : v)}>
+            <SelectTrigger id="bill-cat" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>Uncategorised</SelectItem>
+              {cats.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      </div>
+      <FormError error={error} />
+    </Form>
+  );
+}
+
+export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bill: Bill | null }) {
+  const today = useToday();
+  const accounts = useAccounts(ws).data ?? [];
+  const pay = usePayBill(ws);
+  const [amount, setAmount] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [on, setOn] = useState("");
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
+  useEffect(() => {
+    if (!open || !bill) return;
+    setAmount(pesoText(bill.amount));
+    setAccountId(bill.accountId ?? accounts.find((a) => !a.liability)?.id ?? "");
+    setOn(today);
+    setError("");
+  }, [open, bill]);
+  if (!bill) return null;
+  const submit = async () => {
+    const cents = parsePesos(amount);
+    if (!cents) return setError("Enter what you paid");
+    if (!accountId) return setError("Pick the account you paid from");
+    await pay.mutateAsync({ id: bill.id, amount: cents, accountId, paidOn: on || undefined });
+    onOpenChange(false);
+  };
+  return (
+    <Form
+      title={`Pay ${bill.name}`}
+      description={`Usually ${formatPesos(bill.amount)}. Enter what you actually paid.`}
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Mark paid"
+      pending={pay.isPending}
+      onSubmit={submit}
+    >
+      <Field id="pay-amount" label="Amount paid">
+        <PesoInput
+          id="pay-amount"
+          autoFocus
+          value={amount}
+          onChange={(v) => {
+            setAmount(v);
+            setError("");
+          }}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="pay-account" label="Paid from">
+          <AccountSelect id="pay-account" accounts={accounts} value={accountId} onChange={setAccountId} />
+        </Field>
+        <Field id="pay-date" label="Paid on">
+          <Input id="pay-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+        </Field>
+      </div>
+      <FormError error={error} />
+    </Form>
+  );
+}
+
+/* ---------- Loans ---------- */
+export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
+  const today = useToday();
+  const accounts = useAccounts(ws).data ?? [];
+  const create = useCreateLoan(ws);
+  const [name, setName] = useState("");
+  const [principal, setPrincipal] = useState("");
+  const [rate, setRate] = useState("");
+  const [months, setMonths] = useState("");
+  const [first, setFirst] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    setPrincipal("");
+    setRate("");
+    setMonths("");
+    setFirst(today);
+    setAccountId("");
+    setError("");
+  }, [open]);
+  const cents = parsePesos(principal);
+  const bp = /^\d{1,3}(\.\d{1,2})?$/.test(rate.trim()) ? Math.round(Number(rate) * 100) : null;
+  const n = /^\d{1,3}$/.test(months.trim()) ? Number(months) : null;
+  const preview = cents && bp !== null && bp <= 10000 && n && n >= 1 && n <= 480 ? monthlyPayment(cents, bp, n) : null;
+  const submit = async () => {
+    if (!name.trim()) return setError("Name the loan");
+    if (!cents) return setError("Enter the amount borrowed");
+    if (bp === null || bp > 10000) return setError("Enter the yearly interest rate, like 10.5");
+    if (!n || n > 480) return setError("Enter the number of monthly payments (1 to 480)");
+    if (!first) return setError("Pick the first payment date");
+    await create.mutateAsync({
+      name: name.trim(),
+      principal: cents,
+      annualRateBp: bp,
+      termMonths: n,
+      firstDue: first,
+      accountId: accountId || null,
+    });
+    onOpenChange(false);
+  };
+  return (
+    <Form
+      title="Add loan"
+      description="A fixed payment every month. Gawi works out the schedule."
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Add loan"
+      pending={create.isPending}
+      onSubmit={submit}
+    >
+      <Field id="loan-name" label="Name">
+        <Input
+          id="loan-name"
+          maxLength={60}
+          placeholder="Pag-IBIG salary loan"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError("");
+          }}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field id="loan-principal" label="Amount borrowed">
+          <PesoInput
+            id="loan-principal"
+            value={principal}
+            onChange={(v) => {
+              setPrincipal(v);
+              setError("");
+            }}
+          />
+        </Field>
+        <Field id="loan-rate" label="Interest a year (%)">
+          <Input
+            id="loan-rate"
+            inputMode="decimal"
+            placeholder="10.5"
+            className="font-mono tabular-nums"
+            value={rate}
+            onChange={(e) => {
+              setRate(e.target.value);
+              setError("");
+            }}
+          />
+        </Field>
+        <Field id="loan-months" label="Months">
+          <Input
+            id="loan-months"
+            inputMode="numeric"
+            placeholder="24"
+            className="font-mono tabular-nums"
+            value={months}
+            onChange={(e) => {
+              setMonths(e.target.value);
+              setError("");
+            }}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="loan-first" label="First payment due">
+          <Input id="loan-first" type="date" value={first} onChange={(e) => setFirst(e.target.value)} />
+        </Field>
+        <Field id="loan-account" label="Usually paid from">
+          <AccountSelect
+            id="loan-account"
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+            optional
+            noneLabel="Ask each time"
+          />
+        </Field>
+      </div>
+      <p className="rounded-md bg-muted px-3 py-2 text-sm" aria-live="polite">
+        {preview ? (
+          <>
+            Monthly payment <span className="font-medium font-mono tabular-nums">{formatPesos(preview)}</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">Fill in the amount, rate and months to see the monthly payment.</span>
+        )}
+      </p>
+      <FormError error={error} />
+    </Form>
+  );
+}
+
+export function PayLoanDialog({ ws, loan, open, onOpenChange }: DialogProps & { loan: Loan | null }) {
+  const today = useToday();
+  const accounts = useAccounts(ws).data ?? [];
+  const pay = usePayLoan(ws);
+  const [accountId, setAccountId] = useState("");
+  const [on, setOn] = useState("");
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
+  useEffect(() => {
+    if (!open || !loan) return;
+    setAccountId(loan.accountId ?? accounts.find((a) => !a.liability)?.id ?? "");
+    setOn(today);
+    setError("");
+  }, [open, loan]);
+  if (!loan?.next) return null;
+  const submit = async () => {
+    if (!accountId) return setError("Pick the account you paid from");
+    await pay.mutateAsync({ id: loan.id, accountId, paidOn: on || undefined });
+    onOpenChange(false);
+  };
+  return (
+    <Form
+      title={`Payment ${loan.next.n} of ${loan.schedule.length}`}
+      description={`${loan.name}: ${formatPesos(loan.next.payment)}, recorded as one expense.`}
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Record payment"
+      pending={pay.isPending}
+      onSubmit={submit}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="lpay-account" label="Paid from">
+          <AccountSelect id="lpay-account" accounts={accounts} value={accountId} onChange={setAccountId} />
+        </Field>
+        <Field id="lpay-date" label="Paid on">
+          <Input id="lpay-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+        </Field>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        Principal {formatPesos(loan.next.principal)} · interest {formatPesos(loan.next.interest)}
+      </p>
+      <FormError error={error} />
+    </Form>
+  );
+}
+
+/* ---------- Debts ---------- */
+export function DebtDialog({ ws, open, onOpenChange }: DialogProps) {
+  const today = useToday();
+  const accounts = useAccounts(ws).data ?? [];
+  const create = useCreateDebt(ws);
+  const [direction, setDirection] = useState<"they_owe" | "i_owe">("they_owe");
+  const [person, setPerson] = useState("");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [on, setOn] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
+  useEffect(() => {
+    if (!open) return;
+    setDirection("they_owe");
+    setPerson("");
+    setAmount("");
+    setNote("");
+    setOn(today);
+    setAccountId("");
+    setError("");
+  }, [open]);
+  const submit = async () => {
+    const cents = parsePesos(amount);
+    if (!person.trim()) return setError("Who is it with?");
+    if (!cents) return setError("Enter the amount");
+    await create.mutateAsync({
+      person: person.trim(),
+      direction,
+      total: cents,
+      note: note.trim() || null,
+      startedOn: on || undefined,
+      accountId: accountId || null,
+    });
+    onOpenChange(false);
+  };
+  return (
+    <Form
+      title="Add debt"
+      description="Money between you and another person. It is never counted as income or spending."
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Add"
+      pending={create.isPending}
+      onSubmit={submit}
+    >
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        value={direction}
+        onValueChange={(v) => v && setDirection(v as typeof direction)}
+        className="grid w-full grid-cols-2"
+        aria-label="Direction"
+      >
+        <ToggleGroupItem value="they_owe">They owe me</ToggleGroupItem>
+        <ToggleGroupItem value="i_owe">I owe them</ToggleGroupItem>
+      </ToggleGroup>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="debt-person" label="Person">
+          <Input
+            id="debt-person"
+            maxLength={60}
+            placeholder="Name"
+            value={person}
+            onChange={(e) => {
+              setPerson(e.target.value);
+              setError("");
+            }}
+          />
+        </Field>
+        <Field id="debt-amount" label="Amount">
+          <PesoInput
+            id="debt-amount"
+            value={amount}
+            onChange={(v) => {
+              setAmount(v);
+              setError("");
+            }}
+          />
+        </Field>
+      </div>
+      <Field id="debt-note" label="What for">
+        <Input
+          id="debt-note"
+          maxLength={200}
+          placeholder="Optional"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="debt-date" label="Since">
+          <Input id="debt-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+        </Field>
+        <Field id="debt-account" label={direction === "they_owe" ? "Lent from" : "Received into"}>
+          <AccountSelect
+            id="debt-account"
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+            optional
+            noneLabel="Not through an account"
+          />
+        </Field>
+      </div>
+      <FormError error={error} />
+    </Form>
+  );
+}
+
+export function DebtPaymentDialog({ ws, debt, open, onOpenChange }: DialogProps & { debt: Debt | null }) {
+  const today = useToday();
+  const accounts = useAccounts(ws).data ?? [];
+  const pay = useDebtPayment(ws);
+  const [amount, setAmount] = useState("");
+  const [on, setOn] = useState("");
+  const [accountId, setAccountId] = useState("");
+  const [error, setError] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
+  useEffect(() => {
+    if (!open || !debt) return;
+    setAmount(pesoText(debt.left));
+    setOn(today);
+    setAccountId("");
+    setError("");
+  }, [open, debt]);
+  if (!debt) return null;
+  const theyPay = debt.direction === "they_owe";
+  const submit = async () => {
+    const cents = parsePesos(amount);
+    if (!cents) return setError("Enter the amount");
+    if (cents > debt.left) return setError(`Only ${formatPesos(debt.left)} is left`);
+    await pay.mutateAsync({ id: debt.id, amount: cents, paidOn: on || undefined, accountId: accountId || null });
+    onOpenChange(false);
+  };
+  return (
+    <Form
+      title={theyPay ? `Payment from ${debt.person}` : `Payment to ${debt.person}`}
+      description={`${formatPesos(debt.left)} left. Part payments are fine.`}
+      open={open}
+      onOpenChange={onOpenChange}
+      submitLabel="Record payment"
+      pending={pay.isPending}
+      onSubmit={submit}
+    >
+      <Field id="dpay-amount" label="Amount">
+        <PesoInput
+          id="dpay-amount"
+          autoFocus
+          value={amount}
+          onChange={(v) => {
+            setAmount(v);
+            setError("");
+          }}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="dpay-date" label="On">
+          <Input id="dpay-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+        </Field>
+        <Field id="dpay-account" label={theyPay ? "Received into" : "Paid from"}>
+          <AccountSelect
+            id="dpay-account"
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+            optional
+            noneLabel="Not through an account"
+          />
+        </Field>
+      </div>
+      <FormError error={error} />
+    </Form>
+  );
+}

@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/money", label: "Overview" },
   { href: "/money/transactions", label: "Transactions" },
+  { href: "/money/bills", label: "Bills and loans" },
   { href: "/money/budgets", label: "Budgets" },
+  { href: "/money/savings", label: "Savings" },
 ];
 
 /** Page header shared by the Money pages: title, actions, and the section tabs. */
@@ -24,7 +26,7 @@ export function MoneyHeader({ title, sub, actions }: { title: string; sub?: Reac
       </div>
       <nav aria-label="Money sections" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1">
         {TABS.map((t) => {
-          const active = path === t.href;
+          const active = path === t.href || (t.href === "/money/bills" && path.startsWith("/money/loans/"));
           return (
             <Link
               key={t.href}

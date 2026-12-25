@@ -1,0 +1,582 @@
+import { and, asc, eq, inArray, isNull, lte, or, schema, sql, sum } from "@gawi/db";
+import {
+  type billInput,
+  type billPay,
+  type billUpdate,
+  type debtInput,
+  type debtPayment,
+  type debtUpdate,
+  INSTITUTIONS,
+  type loanInput,
+  type loanPay,
+  loanSchedule,
+  type loanUpdate,
+  type savingsContribution,
+  type savingsInput,
+  type savingsUpdate,
+} from "@gawi/validation";
+import { HTTPException } from "hono/http-exception";
+import type { z } from "zod";
+import type { Ctx } from "../../lib/ctx.ts";
+import { addDays } from "../../lib/dates.ts";
+import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
+import { createTransaction, listAccounts } from "./service.ts";
+
+const A = schema.moneyAccounts;
+const C = schema.moneyCategories;
+const X = schema.moneyTransactions;
+const BL = schema.moneyBills;
+const LN = schema.moneyLoans;
+const DB = schema.moneyDebts;
+const DP = schema.moneyDebtPayments;
+const SG = schema.moneySavingsGoals;
+const SC = schema.moneySavingsContributions;
+const bad = (message: string) => new HTTPException(400, { message });
+/** A Drizzle transaction has the same query API as the pool; the service functions take either. */
+const asDb = (tx: unknown) => tx as Ctx["db"];
+
+async function checkRefs(ctx: Ctx, refs: { accountId?: string | null; categoryId?: string | null }) {
+  if (refs.accountId) {
+    const [a] = await ctx.db
+      .select({ id: A.id })
+      .from(A)
+      .where(and(eq(A.id, refs.accountId), eq(A.workspaceId, ctx.workspaceId)));
+    if (!a) throw bad("Pick an account in this workspace");
+  }
+  if (refs.categoryId) {
+    const [c] = await ctx.db
+      .select({ kind: C.kind })
+      .from(C)
+      .where(and(eq(C.id, refs.categoryId), eq(C.workspaceId, ctx.workspaceId)));
+    if (c?.kind !== "expense") throw bad("Pick an expense category");
+  }
+}
+
+/* ---------- Bills ---------- */
+export async function listBills(ctx: Ctx) {
+  const rows = await ctx.db
+    .select()
+    .from(BL)
+    .where(and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt)))
+    .orderBy(sql`${BL.nextDue} asc nulls last`, asc(BL.name));
+  if (!rows.length) return [];
+  const last = await ctx.db
+    .select({ ref: X.sourceRef, amount: X.amount, on: X.occurredOn, account: A.name })
+    .from(X)
+    .innerJoin(A, eq(A.id, X.accountId))
+    .where(and(eq(X.workspaceId, ctx.workspaceId), eq(X.source, "bill"), isNull(X.deletedAt)))
+    .orderBy(sql`${X.occurredOn} desc`, sql`${X.createdAt} desc`);
+  const lastPaid = new Map<string, { amount: number; on: string; account: string }>();
+  for (const l of last) {
+    const id = l.ref?.split(":")[0];
+    if (id && !lastPaid.has(id)) lastPaid.set(id, { amount: l.amount, on: l.on, account: l.account });
+  }
+  return rows.map((b) => ({
+    id: b.id,
+    name: b.name,
+    amount: b.amount,
+    recurrence: b.recurrence,
+    repeatText: describeRule(b.recurrence),
+    nextDue: b.nextDue,
+    accountId: b.accountId,
+    categoryId: b.categoryId,
+    lastPaid: lastPaid.get(b.id) ?? null,
+    overdue: !!b.nextDue && b.nextDue < ctx.today,
+  }));
+}
+
+export async function createBill(ctx: Ctx, input: z.infer<typeof billInput>) {
+  if (!isValidRule(input.recurrence)) throw bad("That repeat rule isn't supported");
+  await checkRefs(ctx, input);
+  const [row] = await ctx.db
+    .insert(BL)
+    .values({ ...input, workspaceId: ctx.workspaceId, createdBy: ctx.userId })
+    .returning({ id: BL.id });
+  return (await listBills(ctx)).find((b) => b.id === row!.id)!;
+}
+
+export async function updateBill(ctx: Ctx, id: string, patch: z.infer<typeof billUpdate>) {
+  if (patch.recurrence && !isValidRule(patch.recurrence)) throw bad("That repeat rule isn't supported");
+  await checkRefs(ctx, patch);
+  const { archived, ...rest } = patch;
+  const rows = await ctx.db
+    .update(BL)
+    .set({ ...rest, ...(archived !== undefined ? { archivedAt: archived ? new Date() : null } : {}) })
+    .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId)))
+    .returning({ id: BL.id });
+  return rows.length ? ((await listBills(ctx)).find((b) => b.id === id) ?? { id, archived: true }) : null;
+}
+
+export async function deleteBill(ctx: Ctx, id: string) {
+  const rows = await ctx.db
+    .delete(BL)
+    .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId)))
+    .returning({ id: BL.id });
+  return rows.length > 0;
+}
+
+async function bill(ctx: Ctx, id: string) {
+  const [b] = await ctx.db
+    .select()
+    .from(BL)
+    .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt)));
+  return b ?? null;
+}
+
+/** Pay the current occurrence: writes the real expense, then moves the bill to its next due date. */
+export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPay>) {
+  const b = await bill(ctx, id);
+  if (!b) return null;
+  if (!b.nextDue) throw bad("This bill has no more due dates");
+  const due = b.nextDue;
+  return ctx.db.transaction(async (tx) => {
+    // Lock the bill so two quick clicks can't pay the same occurrence twice.
+    const [locked] = await tx.select({ nextDue: BL.nextDue }).from(BL).where(eq(BL.id, id)).for("update");
+    if (locked?.nextDue !== due)
+      throw new HTTPException(409, { message: "That bill was just updated. Refresh and try again." });
+    const r = await createTransaction(
+      ctx,
+      {
+        type: "expense",
+        amount: input.amount,
+        accountId: input.accountId,
+        categoryId: b.categoryId,
+        occurredOn: input.paidOn ?? ctx.today,
+        payee: b.name,
+      },
+      { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx) },
+    );
+    await tx
+      .update(BL)
+      .set({ nextDue: nextOccurrence(b.recurrence, due) })
+      .where(eq(BL.id, id));
+    return r;
+  });
+}
+
+export async function skipBill(ctx: Ctx, id: string) {
+  const b = await bill(ctx, id);
+  if (!b?.nextDue) return null;
+  await ctx.db
+    .update(BL)
+    .set({ nextDue: nextOccurrence(b.recurrence, b.nextDue) })
+    .where(and(eq(BL.id, id), eq(BL.nextDue, b.nextDue)));
+  return (await listBills(ctx)).find((x) => x.id === id) ?? null;
+}
+
+/* ---------- Loans ---------- */
+const inst = (id: string | null, other: string | null) => {
+  const i = INSTITUTIONS.find((x) => x.id === id);
+  return i ? { name: i.name, short: i.short } : other ? { name: other, short: other.slice(0, 2).toUpperCase() } : null;
+};
+
+export async function listLoans(ctx: Ctx, id?: string) {
+  const rows = await ctx.db
+    .select()
+    .from(LN)
+    .where(and(eq(LN.workspaceId, ctx.workspaceId), id ? eq(LN.id, id) : isNull(LN.archivedAt)))
+    .orderBy(asc(LN.createdAt));
+  if (!rows.length) return [];
+  const paidRows = await ctx.db
+    .select({ ref: X.sourceRef, n: sql<number>`count(*)::int`, total: sum(X.amount) })
+    .from(X)
+    .where(
+      and(
+        eq(X.workspaceId, ctx.workspaceId),
+        eq(X.source, "loan"),
+        isNull(X.deletedAt),
+        inArray(
+          X.sourceRef,
+          rows.map((r) => r.id),
+        ),
+      ),
+    )
+    .groupBy(X.sourceRef);
+  const paid = new Map(paidRows.map((p) => [p.ref, { n: p.n, total: Number(p.total ?? 0) }]));
+  return rows.map((l) => {
+    const schedule = loanSchedule(l.principal, l.annualRateBp, l.termMonths, l.firstDue);
+    const p = paid.get(l.id) ?? { n: 0, total: 0 };
+    const made = Math.min(p.n, schedule.length);
+    const next = schedule[made] ?? null;
+    return {
+      id: l.id,
+      name: l.name,
+      institution: inst(l.institutionId, l.institutionOther),
+      principal: l.principal,
+      annualRateBp: l.annualRateBp,
+      termMonths: l.termMonths,
+      firstDue: l.firstDue,
+      accountId: l.accountId,
+      payment: schedule[0]?.payment ?? 0,
+      paidCount: made,
+      paidTotal: p.total,
+      remaining: made === 0 ? l.principal : (schedule[made - 1]?.balance ?? 0),
+      principalRepaid: l.principal - (made === 0 ? l.principal : (schedule[made - 1]?.balance ?? 0)),
+      totalInterest: schedule.reduce((s, r) => s + r.interest, 0),
+      next,
+      lastDue: schedule[schedule.length - 1]?.due ?? l.firstDue,
+      schedule,
+    };
+  });
+}
+
+export async function createLoan(ctx: Ctx, input: z.infer<typeof loanInput>) {
+  if (input.institutionId && !INSTITUTIONS.some((i) => i.id === input.institutionId)) throw bad("Unknown institution");
+  await checkRefs(ctx, input);
+  const [row] = await ctx.db
+    .insert(LN)
+    .values({
+      ...input,
+      institutionId: input.institutionId ?? null,
+      institutionOther: input.institutionId ? null : (input.institutionOther ?? null),
+      workspaceId: ctx.workspaceId,
+      createdBy: ctx.userId,
+    })
+    .returning({ id: LN.id });
+  return (await listLoans(ctx, row!.id))[0]!;
+}
+
+export async function updateLoan(ctx: Ctx, id: string, patch: z.infer<typeof loanUpdate>) {
+  await checkRefs(ctx, patch);
+  const { archived, ...rest } = patch;
+  const rows = await ctx.db
+    .update(LN)
+    .set({ ...rest, ...(archived !== undefined ? { archivedAt: archived ? new Date() : null } : {}) })
+    .where(and(eq(LN.id, id), eq(LN.workspaceId, ctx.workspaceId)))
+    .returning({ id: LN.id });
+  return rows.length ? (await listLoans(ctx, id))[0]! : null;
+}
+
+export async function deleteLoan(ctx: Ctx, id: string) {
+  const rows = await ctx.db
+    .delete(LN)
+    .where(and(eq(LN.id, id), eq(LN.workspaceId, ctx.workspaceId)))
+    .returning({ id: LN.id });
+  return rows.length > 0;
+}
+
+/** Record the next instalment as one expense for the full amount (PLAN §7). */
+export async function payLoan(ctx: Ctx, id: string, input: z.infer<typeof loanPay>) {
+  return ctx.db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ id: LN.id })
+      .from(LN)
+      .where(and(eq(LN.id, id), eq(LN.workspaceId, ctx.workspaceId)))
+      .for("update");
+    if (!locked) return null;
+    const [loan] = await listLoans({ ...ctx, db: asDb(tx) }, id);
+    if (!loan?.next) throw bad("This loan is fully paid");
+    return createTransaction(
+      ctx,
+      {
+        type: "expense",
+        amount: loan.next.payment,
+        accountId: input.accountId,
+        occurredOn: input.paidOn ?? ctx.today,
+        payee: loan.name,
+        note: `Payment ${loan.next.n} of ${loan.schedule.length}`,
+      },
+      { source: "loan", sourceRef: loan.id, db: asDb(tx) },
+    );
+  });
+}
+
+/* ---------- Debts ---------- */
+export async function listDebts(ctx: Ctx) {
+  const debts = await ctx.db
+    .select()
+    .from(DB)
+    .where(eq(DB.workspaceId, ctx.workspaceId))
+    .orderBy(sql`${DB.settledAt} asc nulls first`, sql`${DB.createdAt} desc`);
+  if (!debts.length) return [];
+  const pays = await ctx.db
+    .select({ id: DP.id, debtId: DP.debtId, amount: DP.amount, paidOn: DP.paidOn, account: A.name })
+    .from(DP)
+    .leftJoin(X, eq(X.id, DP.transactionId))
+    .leftJoin(A, eq(A.id, X.accountId))
+    .where(eq(DP.workspaceId, ctx.workspaceId))
+    .orderBy(sql`${DP.paidOn} desc`, sql`${DP.createdAt} desc`);
+  return debts.map((d) => {
+    const payments = pays.filter((p) => p.debtId === d.id);
+    const paid = payments.reduce((s, p) => s + p.amount, 0);
+    return {
+      id: d.id,
+      person: d.person,
+      direction: d.direction as "they_owe" | "i_owe",
+      total: d.total,
+      paid,
+      left: d.total - paid,
+      note: d.note,
+      startedOn: d.startedOn,
+      settled: !!d.settledAt,
+      payments: payments.map((p) => ({ id: p.id, amount: p.amount, paidOn: p.paidOn, account: p.account })),
+    };
+  });
+}
+
+/** Debt money that moves through an account changes its balance but is never income or spending. */
+async function debtTx(
+  ctx: Ctx,
+  db: Ctx["db"],
+  o: {
+    type: "income" | "expense";
+    amount: number;
+    accountId: string;
+    on: string;
+    person: string;
+    ref: string;
+    note: string;
+  },
+) {
+  const r = await createTransaction(
+    ctx,
+    { type: o.type, amount: o.amount, accountId: o.accountId, occurredOn: o.on, payee: o.person, note: o.note },
+    { source: "debt", sourceRef: o.ref, db },
+  );
+  return r.transaction.id;
+}
+
+export async function createDebt(ctx: Ctx, input: z.infer<typeof debtInput>) {
+  await checkRefs(ctx, input);
+  const on = input.startedOn ?? ctx.today;
+  if (on > ctx.today) throw bad("That date hasn't happened yet");
+  return ctx.db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(DB)
+      .values({
+        workspaceId: ctx.workspaceId,
+        createdBy: ctx.userId,
+        person: input.person,
+        direction: input.direction,
+        total: input.total,
+        note: input.note ?? null,
+        startedOn: on,
+      })
+      .returning({ id: DB.id });
+    if (input.accountId)
+      await debtTx(ctx, asDb(tx), {
+        // Lending money takes it out of the account; borrowing puts it in.
+        type: input.direction === "they_owe" ? "expense" : "income",
+        amount: input.total,
+        accountId: input.accountId,
+        on,
+        person: input.person,
+        ref: row!.id,
+        note: input.direction === "they_owe" ? `Lent to ${input.person}` : `Borrowed from ${input.person}`,
+      });
+    return row!;
+  });
+}
+
+export async function updateDebt(ctx: Ctx, id: string, patch: z.infer<typeof debtUpdate>) {
+  const rows = await ctx.db
+    .update(DB)
+    .set(patch)
+    .where(and(eq(DB.id, id), eq(DB.workspaceId, ctx.workspaceId)))
+    .returning({ id: DB.id });
+  return rows[0] ?? null;
+}
+
+export async function deleteDebt(ctx: Ctx, id: string) {
+  return ctx.db.transaction(async (tx) => {
+    const [d] = await tx
+      .select({ id: DB.id })
+      .from(DB)
+      .where(and(eq(DB.id, id), eq(DB.workspaceId, ctx.workspaceId)));
+    if (!d) return false;
+    const txIds = (await tx.select({ t: DP.transactionId }).from(DP).where(eq(DP.debtId, id)))
+      .map((r) => r.t)
+      .filter((t): t is string => !!t);
+    // Its ledger entries go with it so account balances stay right.
+    await tx
+      .delete(X)
+      .where(
+        and(
+          eq(X.workspaceId, ctx.workspaceId),
+          eq(X.source, "debt"),
+          or(eq(X.sourceRef, id), txIds.length ? inArray(X.id, txIds) : undefined),
+        ),
+      );
+    await tx.delete(DB).where(eq(DB.id, id));
+    return true;
+  });
+}
+
+export async function addDebtPayment(ctx: Ctx, id: string, input: z.infer<typeof debtPayment>) {
+  await checkRefs(ctx, input);
+  const on = input.paidOn ?? ctx.today;
+  if (on > ctx.today) throw bad("That date hasn't happened yet");
+  return ctx.db.transaction(async (tx) => {
+    const [d] = await tx
+      .select()
+      .from(DB)
+      .where(and(eq(DB.id, id), eq(DB.workspaceId, ctx.workspaceId)))
+      .for("update");
+    if (!d) return null;
+    const [p] = await tx
+      .select({ paid: sum(DP.amount) })
+      .from(DP)
+      .where(eq(DP.debtId, id));
+    const left = d.total - Number(p?.paid ?? 0);
+    if (input.amount > left) throw bad(`Only ${(left / 100).toFixed(2)} is left on this debt`);
+    const [row] = await tx
+      .insert(DP)
+      .values({ workspaceId: ctx.workspaceId, createdBy: ctx.userId, debtId: id, amount: input.amount, paidOn: on })
+      .returning({ id: DP.id });
+    if (input.accountId) {
+      const txId = await debtTx(ctx, asDb(tx), {
+        type: d.direction === "they_owe" ? "income" : "expense",
+        amount: input.amount,
+        accountId: input.accountId,
+        on,
+        person: d.person,
+        ref: row!.id,
+        note: d.direction === "they_owe" ? `Payment from ${d.person}` : `Payment to ${d.person}`,
+      });
+      await tx.update(DP).set({ transactionId: txId }).where(eq(DP.id, row!.id));
+    }
+    await tx
+      .update(DB)
+      .set({ settledAt: input.amount === left ? new Date() : null })
+      .where(eq(DB.id, id));
+    return { id: row!.id, left: left - input.amount };
+  });
+}
+
+export async function deleteDebtPayment(ctx: Ctx, debtId: string, paymentId: string) {
+  return ctx.db.transaction(async (tx) => {
+    const [p] = await tx
+      .delete(DP)
+      .where(and(eq(DP.id, paymentId), eq(DP.debtId, debtId), eq(DP.workspaceId, ctx.workspaceId)))
+      .returning({ t: DP.transactionId });
+    if (!p) return false;
+    if (p.t) await tx.delete(X).where(and(eq(X.id, p.t), eq(X.workspaceId, ctx.workspaceId)));
+    await tx.update(DB).set({ settledAt: null }).where(eq(DB.id, debtId));
+    return true;
+  });
+}
+
+/* ---------- Savings goals ---------- */
+const monthsBetween = (from: string, to: string) => {
+  const [fy, fm] = from.split("-").map(Number) as [number, number];
+  const [ty, tm] = to.split("-").map(Number) as [number, number];
+  return (ty - fy) * 12 + (tm - fm);
+};
+
+export async function listSavings(ctx: Ctx) {
+  const goals = await ctx.db
+    .select()
+    .from(SG)
+    .where(and(eq(SG.workspaceId, ctx.workspaceId), isNull(SG.archivedAt)))
+    .orderBy(asc(SG.createdAt));
+  if (!goals.length) return [];
+  const [contribs, accounts] = await Promise.all([
+    ctx.db
+      .select({ goalId: SC.goalId, total: sum(SC.amount) })
+      .from(SC)
+      .where(eq(SC.workspaceId, ctx.workspaceId))
+      .groupBy(SC.goalId),
+    goals.some((g) => g.accountId) ? listAccounts(ctx, { includeArchived: true }) : Promise.resolve([]),
+  ]);
+  const cm = new Map(contribs.map((c) => [c.goalId, Number(c.total ?? 0)]));
+  const am = new Map(accounts.map((a) => [a.id, a]));
+  return goals.map((g) => {
+    const acct = g.accountId ? am.get(g.accountId) : undefined;
+    const saved = Math.max(0, acct ? acct.balance : (cm.get(g.id) ?? 0));
+    const left = Math.max(0, g.target - saved);
+    // Count this month if the target month is still ahead; at least one month to go.
+    const months = g.targetDate
+      ? Math.max(1, monthsBetween(ctx.today, g.targetDate) + (g.targetDate >= ctx.today ? 1 : 0))
+      : null;
+    return {
+      id: g.id,
+      name: g.name,
+      target: g.target,
+      targetDate: g.targetDate,
+      account: acct ? { id: acct.id, name: acct.name } : null,
+      saved,
+      left,
+      reached: saved >= g.target,
+      late: !!g.targetDate && g.targetDate < ctx.today && saved < g.target,
+      perMonth: months && left > 0 ? Math.ceil(left / months) : null,
+    };
+  });
+}
+
+export async function createSavings(ctx: Ctx, input: z.infer<typeof savingsInput>) {
+  await checkRefs(ctx, input);
+  const [row] = await ctx.db
+    .insert(SG)
+    .values({ ...input, targetDate: input.targetDate ?? null, workspaceId: ctx.workspaceId, createdBy: ctx.userId })
+    .returning({ id: SG.id });
+  return (await listSavings(ctx)).find((g) => g.id === row!.id)!;
+}
+
+export async function updateSavings(ctx: Ctx, id: string, patch: z.infer<typeof savingsUpdate>) {
+  await checkRefs(ctx, patch);
+  const { archived, ...rest } = patch;
+  const rows = await ctx.db
+    .update(SG)
+    .set({ ...rest, ...(archived !== undefined ? { archivedAt: archived ? new Date() : null } : {}) })
+    .where(and(eq(SG.id, id), eq(SG.workspaceId, ctx.workspaceId)))
+    .returning({ id: SG.id });
+  return rows[0] ?? null;
+}
+
+export async function deleteSavings(ctx: Ctx, id: string) {
+  const rows = await ctx.db
+    .delete(SG)
+    .where(and(eq(SG.id, id), eq(SG.workspaceId, ctx.workspaceId)))
+    .returning({ id: SG.id });
+  return rows.length > 0;
+}
+
+export async function addContribution(ctx: Ctx, id: string, input: z.infer<typeof savingsContribution>) {
+  const [g] = await ctx.db
+    .select({ accountId: SG.accountId })
+    .from(SG)
+    .where(and(eq(SG.id, id), eq(SG.workspaceId, ctx.workspaceId)));
+  if (!g) return null;
+  if (g.accountId) throw bad("This goal follows its account's balance. Log a transfer into that account instead.");
+  const on = input.madeOn ?? ctx.today;
+  if (on > ctx.today) throw bad("That date hasn't happened yet");
+  const [row] = await ctx.db
+    .insert(SC)
+    .values({ workspaceId: ctx.workspaceId, createdBy: ctx.userId, goalId: id, amount: input.amount, madeOn: on })
+    .returning({ id: SC.id });
+  return row!;
+}
+
+/* ---------- Upcoming (overview) ---------- */
+export async function upcoming(ctx: Ctx, days = 14) {
+  const until = addDays(ctx.today, days);
+  const [bills, loans] = await Promise.all([
+    ctx.db
+      .select({ id: BL.id, name: BL.name, amount: BL.amount, due: BL.nextDue })
+      .from(BL)
+      .where(and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt), lte(BL.nextDue, until)))
+      .orderBy(asc(BL.nextDue)),
+    listLoans(ctx),
+  ]);
+  const items = [
+    ...bills.map((b) => ({
+      kind: "bill" as const,
+      id: b.id,
+      name: b.name,
+      amount: b.amount,
+      due: b.due!,
+      usual: true,
+    })),
+    ...loans
+      .filter((l) => l.next && l.next.due <= until)
+      .map((l) => ({
+        kind: "loan" as const,
+        id: l.id,
+        name: l.name,
+        amount: l.next!.payment,
+        due: l.next!.due,
+        usual: false,
+      })),
+  ];
+  return items.sort((a, b) => a.due.localeCompare(b.due));
+}

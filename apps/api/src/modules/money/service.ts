@@ -16,6 +16,7 @@ import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
+import { nextOccurrence } from "../../lib/recurrence.ts";
 import { isMember, listMembers } from "../../lib/workspaces.ts";
 import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
 
@@ -25,6 +26,8 @@ const X = schema.moneyTransactions;
 const B = schema.moneyBudgets;
 type Db = Ctx["db"];
 const bad = (message: string) => new HTTPException(400, { message });
+/** Money lent, borrowed or repaid between people moves balances but is never income or spending. */
+const isFlow = sql`${X.source} <> 'debt'`;
 
 /** Money logs per day that earn XP. Money is never gamified beyond a small reward for keeping records. */
 export const MONEY_XP_PER_DAY = 5;
@@ -264,6 +267,8 @@ async function decorate(ctx: Ctx, rows: (typeof X.$inferSelect | Pick<typeof X.$
   }));
 }
 
+const fromDebts = () => new HTTPException(409, { message: "This came from Debts. Change it there." });
+
 /** In a shared workspace, a transaction (and the XP it earned) is its recorder's or an admin's to change. */
 function assertCanChange(ctx: Ctx, createdBy: string | null) {
   if (createdBy && createdBy !== ctx.userId && !ctx.isAdmin)
@@ -321,6 +326,7 @@ export async function updateTransaction(ctx: Ctx, id: string, patch: z.infer<typ
     .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)));
   if (!cur) return null;
   assertCanChange(ctx, cur.createdBy);
+  if (cur.source === "debt") throw fromDebts();
   const next = {
     ...cur,
     ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
@@ -348,28 +354,53 @@ export async function updateTransaction(ctx: Ctx, id: string, patch: z.infer<typ
 export async function deleteTransaction(ctx: Ctx, id: string) {
   return ctx.db.transaction(async (tx) => {
     const [cur] = await tx
-      .select({ createdBy: X.createdBy })
+      .select({ createdBy: X.createdBy, source: X.source, sourceRef: X.sourceRef })
       .from(X)
       .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)));
     if (!cur) return false;
     assertCanChange(ctx, cur.createdBy);
+    if (cur.source === "debt") throw fromDebts();
     const rows = await tx
       .update(X)
       .set({ deletedAt: new Date() })
       .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)))
       .returning({ id: X.id });
     if (rows.length) await revokeTodayXp(tx, "money_tx", [id], ctx.today);
+    // Undoing a bill payment puts the bill back on that due date.
+    const [billId, due] = cur.source === "bill" ? (cur.sourceRef ?? "").split(":") : [];
+    if (rows.length && billId && due)
+      await tx
+        .update(schema.moneyBills)
+        .set({ nextDue: due })
+        .where(
+          and(
+            eq(schema.moneyBills.id, billId),
+            eq(schema.moneyBills.workspaceId, ctx.workspaceId),
+            sql`(${schema.moneyBills.nextDue} is null or ${schema.moneyBills.nextDue} > ${due}::date)`,
+          ),
+        );
     return rows.length > 0;
   });
 }
 
 export async function restoreTransaction(ctx: Ctx, id: string) {
   const [cur] = await ctx.db
-    .select({ createdBy: X.createdBy })
+    .select({ createdBy: X.createdBy, source: X.source, sourceRef: X.sourceRef })
     .from(X)
     .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId)));
   if (!cur) return null;
   assertCanChange(ctx, cur.createdBy);
+  if (cur.source === "debt") throw fromDebts();
+  const [billId, due] = cur.source === "bill" ? (cur.sourceRef ?? "").split(":") : [];
+  if (billId && due) {
+    // Redo: the bill moves past that due date again.
+    const [b] = await ctx.db.select().from(schema.moneyBills).where(eq(schema.moneyBills.id, billId));
+    if (b?.nextDue === due)
+      await ctx.db
+        .update(schema.moneyBills)
+        .set({ nextDue: nextOccurrence(b.recurrence, due) })
+        .where(eq(schema.moneyBills.id, billId));
+  }
   const rows = await ctx.db
     .update(X)
     .set({ deletedAt: null })
@@ -407,7 +438,7 @@ export async function listTransactions(ctx: Ctx, q: z.infer<typeof transactionQu
       n: count(),
     })
     .from(X)
-    .where(and(...conds));
+    .where(and(...conds, isFlow));
   const page = [...conds];
   if (q.cursor) {
     const c = parseCursor(q.cursor);
@@ -452,6 +483,7 @@ async function spentByCategory(ctx: Ctx, from: string, toExcl: string) {
       and(
         eq(X.workspaceId, ctx.workspaceId),
         isNull(X.deletedAt),
+        isFlow,
         eq(X.type, "expense"),
         gte(X.occurredOn, from),
         sql`${X.occurredOn} < ${toExcl}::date`,
@@ -543,6 +575,7 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
         and(
           eq(X.workspaceId, ctx.workspaceId),
           isNull(X.deletedAt),
+          isFlow,
           gte(X.occurredOn, f),
           sql`${X.occurredOn} < ${tEx}::date`,
         ),
@@ -587,6 +620,7 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
         and(
           eq(X.workspaceId, ctx.workspaceId),
           isNull(X.deletedAt),
+          isFlow,
           eq(X.type, "expense"),
           gte(X.occurredOn, from),
           sql`${X.occurredOn} < ${toExcl}::date`,

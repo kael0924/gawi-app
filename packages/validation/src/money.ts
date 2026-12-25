@@ -172,3 +172,76 @@ export function formatPesos(c: number, opts: { sign?: boolean; currency?: string
   if (c < 0) return `\u2212${s}`;
   return opts.sign && c > 0 ? `+${s}` : s;
 }
+
+const optDay = day.nullable().optional();
+const rule = z.string().trim().min(1, "Pick how often it repeats").max(120);
+
+export const billInput = z.object({
+  name: z.string().trim().min(1, "Name the bill").max(60),
+  amount: centavos,
+  recurrence: rule,
+  nextDue: day,
+  accountId: z.uuid().nullable().optional(),
+  categoryId: z.uuid().nullable().optional(),
+});
+export const billUpdate = billInput.partial().extend({ archived: z.boolean().optional() });
+export const billPay = z.object({ amount: centavos, accountId: z.uuid(), paidOn: day.optional() });
+
+export const loanInput = z.object({
+  name: z.string().trim().min(1, "Name the loan").max(60),
+  institutionId: z.string().max(40).nullable().optional(),
+  institutionOther: z.string().trim().max(60).nullable().optional(),
+  principal: centavos,
+  /** 0 to 100% a year, in basis points. */
+  annualRateBp: z.number().int().min(0).max(10000),
+  termMonths: z.number().int().min(1, "At least 1 month").max(480, "At most 40 years"),
+  firstDue: day,
+  accountId: z.uuid().nullable().optional(),
+});
+export const loanUpdate = z.object({
+  name: z.string().trim().min(1).max(60).optional(),
+  accountId: z.uuid().nullable().optional(),
+  archived: z.boolean().optional(),
+});
+export const loanPay = z.object({ accountId: z.uuid(), paidOn: day.optional() });
+
+export const debtInput = z.object({
+  person: z.string().trim().min(1, "Who is it with?").max(60),
+  direction: z.enum(["they_owe", "i_owe"]),
+  total: centavos,
+  note: z.string().trim().max(200).nullable().optional(),
+  startedOn: day.optional(),
+  /** When the money left or entered one of your accounts at the start. */
+  accountId: z.uuid().nullable().optional(),
+});
+export const debtUpdate = z.object({
+  person: z.string().trim().min(1).max(60).optional(),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export const debtPayment = z.object({
+  amount: centavos,
+  paidOn: day.optional(),
+  accountId: z.uuid().nullable().optional(),
+});
+
+export const savingsInput = z.object({
+  name: z.string().trim().min(1, "Name the goal").max(60),
+  target: centavos,
+  targetDate: optDay,
+  accountId: z.uuid().nullable().optional(),
+});
+export const savingsUpdate = savingsInput.partial().extend({ archived: z.boolean().optional() });
+export const savingsContribution = z.object({
+  amount: z
+    .number()
+    .int()
+    .min(-MAX)
+    .max(MAX)
+    .refine((n) => n !== 0, "Enter an amount"),
+  madeOn: day.optional(),
+});
+
+export type BillInput = z.input<typeof billInput>;
+export type LoanInput = z.input<typeof loanInput>;
+export type DebtInput = z.input<typeof debtInput>;
+export type SavingsInput = z.input<typeof savingsInput>;
