@@ -75,7 +75,7 @@ describe("progress", () => {
     expect(p.activity.every((d) => d.level === 0)).toBe(true);
     expect(p.years).toContain(y);
     expect((await req(app, "GET", "/api/progress/page?year=abc", u.headers)).status).toBe(400);
-    expect((await req(app, "GET", "/api/progress/page")).status).toBe(401);
+    expect((await req(app, "GET", "/api/progress/page", {})).status).toBe(401);
   });
 });
 
