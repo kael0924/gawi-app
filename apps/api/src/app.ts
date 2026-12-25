@@ -11,8 +11,10 @@ import {
   readLimit,
   requireJsonSignIn,
   sameOrigin,
+  signInBodyLimit,
   signInPerAccount,
   signInPerAccountAndIp,
+  signInPerIp,
   writeLimit,
 } from "./middleware/security.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
@@ -31,7 +33,9 @@ export function createApp(deps: { db: Db; auth: Auth }) {
       await next();
     })
     .use("/api/*", limitBody)
+    .use("/api/auth/sign-in/email", signInBodyLimit)
     .use("/api/auth/sign-in/email", requireJsonSignIn)
+    .use("/api/auth/sign-in/email", signInPerIp)
     .use("/api/auth/sign-in/email", signInPerAccountAndIp)
     .use("/api/auth/sign-in/email", signInPerAccount)
     // The web app proxies /api/* here, so requests are same-origin and need no CORS.

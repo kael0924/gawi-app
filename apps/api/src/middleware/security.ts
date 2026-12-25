@@ -66,10 +66,30 @@ async function signInEmail(c: Context) {
     .clone()
     .json()
     .catch(() => null)) as { email?: unknown } | null;
-  if (typeof body?.email !== "string" || !body.email.trim())
-    throw new HTTPException(400, { message: "Email and password are required" });
-  return body.email.trim().toLowerCase();
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  // RFC 5321 caps addresses at 254 characters; this also bounds limiter keys in memory.
+  if (!email || email.length > 254 || !email.includes("@"))
+    throw new HTTPException(400, { message: "Enter a valid email and password" });
+  return email;
 }
+
+/** Sign-in bodies are tiny; refuse anything bigger before it's parsed. */
+export const signInBodyLimit = bodyLimit({
+  maxSize: 8 * 1024,
+  onError: () => {
+    throw new HTTPException(413, { message: "That request is too large" });
+  },
+});
+
+/** Cheap per-address cap in front of the per-account limiters (Better Auth's own limit runs later). */
+export const signInPerIp = rateLimiter({
+  windowMs: 60_000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  skip: () => !signInEnabled(),
+  keyGenerator: (c) => `signin-ip:${clientIp(c).slice(0, 64)}`,
+  message: { error: "Too many requests. Please wait a moment and try again." },
+});
 
 const signInMessage = { error: "Too many sign-in attempts. Try again in a few minutes or reset your password." };
 

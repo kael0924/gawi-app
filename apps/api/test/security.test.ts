@@ -149,6 +149,12 @@ describe("sign-in body", () => {
     process.env.RATE_LIMIT_TEST = "1";
     try {
       expect((await send("application/json", JSON.stringify({ password: "x" }))).status).toBe(400);
+      expect(
+        (await send("application/json", JSON.stringify({ email: `${"a".repeat(300)}@x.io`, password: "x" }))).status,
+      ).toBe(400);
+      expect(
+        (await send("application/json", JSON.stringify({ email: `${"a".repeat(9000)}@x.io`, password: "x" }))).status,
+      ).toBe(413);
     } finally {
       delete process.env.RATE_LIMIT_TEST;
     }
