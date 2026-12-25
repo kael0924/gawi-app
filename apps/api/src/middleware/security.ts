@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { rateLimiter } from "hono-rate-limiter";
+import type { Auth } from "../auth.ts";
 import type { AppEnv } from "../types.ts";
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -173,20 +174,22 @@ export const exportLimit = rateLimiter<AppEnv>({
 });
 
 /**
- * Two-step settings that check the password (/api/auth runs before the session middleware, so key on the session
- * cookie: a stolen session can't keep guessing from new addresses).
+ * Two-step settings that check the password. /api/auth runs before the session middleware, so verify the session
+ * here and key on the user (raw cookie text would let a caller pick a fresh key each time); no session: the address.
+ * One instance per app so all four endpoints share the count.
  */
-export const twoFactorPasswordLimit = rateLimiter<AppEnv>({
-  windowMs: 15 * 60_000,
-  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
-  standardHeaders: "draft-7",
-  keyGenerator: (c) => {
-    const token = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/.exec(c.req.header("cookie") ?? "")?.[1];
-    return `tf:${token ? token.slice(0, 64) : `ip:${clientIp(c)}`}`;
-  },
-  skip: () => !enabled(),
-  message: tooMany,
-});
+export const twoFactorPasswordLimit = (auth: Pick<Auth, "api">) =>
+  rateLimiter<AppEnv>({
+    windowMs: 15 * 60_000,
+    limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
+    standardHeaders: "draft-7",
+    keyGenerator: async (c) => {
+      const s = await auth.api.getSession({ headers: c.req.raw.headers }).catch(() => null);
+      return s ? `tf:u:${s.user.id}` : `tf:ip:${clientIp(c).slice(0, 64)}`;
+    },
+    skip: () => !enabled(),
+    message: tooMany,
+  });
 
 /** Password re-checks (delete account): slow down guessing from a stolen session. */
 export const passwordCheckLimit = rateLimiter<AppEnv>({

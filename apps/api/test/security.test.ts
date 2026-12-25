@@ -160,3 +160,21 @@ describe("sign-in body", () => {
     }
   });
 });
+
+describe("two-step password limit", () => {
+  it("counts per signed-in person, so changing the cookie text doesn't reset it", async () => {
+    process.env.RATE_LIMIT_TEST = "1";
+    try {
+      const u = await signUpWithWorkspace(app, `tfl-${uniq()}`);
+      const tries = (cookie: string) =>
+        req(app, "POST", "/api/auth/two-factor/enable", { ...u.headers, cookie }, { password: "wrong-password-1" });
+      expect((await tries(u.headers.cookie!)).status).toBe(400);
+      expect((await tries(u.headers.cookie!)).status).toBe(400);
+      expect((await tries(u.headers.cookie!)).status).toBe(429);
+      // A junk cookie alongside the real one is still the same person.
+      expect((await tries(`${u.headers.cookie!}; junk=${uniq()}`)).status).toBe(429);
+    } finally {
+      delete process.env.RATE_LIMIT_TEST;
+    }
+  });
+});

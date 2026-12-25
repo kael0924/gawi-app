@@ -39,6 +39,7 @@ import type { AppEnv } from "./types.ts";
 
 export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
   const push = deps.push === undefined ? webPushSender() : deps.push;
+  const tfLimit = twoFactorPasswordLimit(deps.auth);
   const app = new Hono<AppEnv>()
     .use(secureHeaders())
     .use(async (c, next) => {
@@ -53,10 +54,10 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .use("/api/auth/sign-in/email", signInPerIp)
     .use("/api/auth/sign-in/email", signInPerAccountAndIp)
     .use("/api/auth/sign-in/email", signInPerAccount)
-    .use("/api/auth/two-factor/enable", twoFactorPasswordLimit)
-    .use("/api/auth/two-factor/disable", twoFactorPasswordLimit)
-    .use("/api/auth/two-factor/generate-backup-codes", twoFactorPasswordLimit)
-    .use("/api/auth/two-factor/get-totp-uri", twoFactorPasswordLimit)
+    .use("/api/auth/two-factor/enable", tfLimit)
+    .use("/api/auth/two-factor/disable", tfLimit)
+    .use("/api/auth/two-factor/generate-backup-codes", tfLimit)
+    .use("/api/auth/two-factor/get-totp-uri", tfLimit)
     // The web app proxies /api/* here, so requests are same-origin and need no CORS.
     // Better Auth reads the client IP (for its rate limits) only from a header this server sets.
     .on(["GET", "POST"], "/api/auth/*", (c) => {
