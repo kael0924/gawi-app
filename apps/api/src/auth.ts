@@ -2,7 +2,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { createDb, type Db, schema } from "@gawi/db";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
-import { admin, organization } from "better-auth/plugins";
+import { admin, haveIBeenPwned, organization } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
@@ -14,21 +14,57 @@ const keepPersonalPrivate = (org: OrgLike, message: string) => {
   if (isPersonal(org)) throw new APIError("FORBIDDEN", { message });
 };
 
+const PROD = process.env.NODE_ENV === "production";
+/** Header the API sets itself (see app.ts) with the client IP, so Better Auth never trusts client-sent headers. */
+export const CLIENT_IP_HEADER = "x-gawi-client-ip";
+
 export function createAuth(db: Db) {
+  // Fail closed: production must have a real secret and an https URL (so cookies get Secure + __Secure-).
+  if (PROD && (!process.env.BETTER_AUTH_SECRET || !process.env.BETTER_AUTH_URL?.startsWith("https://")))
+    throw new Error("BETTER_AUTH_SECRET and an https BETTER_AUTH_URL are required in production");
   const auth = betterAuth({
     baseURL: process.env.BETTER_AUTH_URL,
     secret: process.env.BETTER_AUTH_SECRET,
     trustedOrigins: [process.env.BETTER_AUTH_URL ?? "http://localhost:3000"],
     database: drizzleAdapter(db, { provider: "pg", schema }),
-    advanced: { database: { generateId: "uuid" } },
+    advanced: {
+      database: { generateId: "uuid" },
+      useSecureCookies: PROD,
+      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+    },
+    // On in production (and with RATE_LIMIT=1 locally; off by default so local test runs can sign up many users).
+    // Stored in Postgres so limits survive restarts and apply across instances.
+    rateLimit: {
+      enabled: PROD || process.env.RATE_LIMIT === "1",
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 60, max: 3 },
+        "/request-password-reset": { window: 300, max: 3 },
+        "/forget-password": { window: 300, max: 3 },
+        "/reset-password": { window: 300, max: 5 },
+        "/change-password": { window: 300, max: 5 },
+        "/get-session": false,
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 14, // 14 days
+      updateAge: 60 * 60 * 24, // refreshed at most once a day
+      freshAge: 60 * 60 * 24, // sensitive actions need a sign-in from the last day
+    },
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 8,
-      // Phase 1 runs locally: emails are logged, not sent (no Resend until approved).
+      minPasswordLength: 10,
+      maxPasswordLength: 128,
+      revokeSessionsOnPasswordReset: true,
+      // No email provider yet (needs approval). Locally the link is logged; elsewhere nothing is sent and
+      // the response stays the same, so the endpoint can't be used to find out which emails have accounts.
       sendResetPassword: async ({ user, url }) => {
-        // No email provider yet. Never log reset links outside local development.
-        if (process.env.NODE_ENV !== "development") throw new Error("Password reset email delivery is not configured");
-        console.info(`[dev email] reset password for ${user.email}: ${url}`);
+        if (process.env.NODE_ENV === "development")
+          console.info(`[dev email] reset password for ${user.email}: ${url}`);
+        else console.warn("[email] password reset requested but email delivery is not configured");
       },
     },
     user: {
@@ -52,9 +88,17 @@ export function createAuth(db: Db) {
       },
     },
     plugins: [
+      // Rejects passwords found in known breaches (k-anonymity: only a 5-char hash prefix leaves the server).
+      haveIBeenPwned({
+        enabled: PROD,
+        customPasswordCompromisedMessage: "This password has appeared in a data breach. Please choose another.",
+      }),
       organization({
         ac,
         roles,
+        organizationLimit: 10,
+        membershipLimit: 20,
+        invitationLimit: 50,
         requireEmailVerificationOnInvitation: true,
         organizationHooks: {
           beforeCreateInvitation: async ({ organization }) =>

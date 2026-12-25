@@ -2,8 +2,17 @@ import type { Db } from "@gawi/db";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import type { Auth } from "./auth.ts";
+import { type Auth, CLIENT_IP_HEADER } from "./auth.ts";
 import { sessionMiddleware } from "./middleware/auth.ts";
+import {
+  clientIp,
+  limitBody,
+  logError,
+  readLimit,
+  sameOrigin,
+  signInPerAccount,
+  writeLimit,
+} from "./middleware/security.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
 import { trackerRoutes } from "./modules/trackers/routes.ts";
 import { meRoutes } from "./routes/me.ts";
@@ -19,10 +28,20 @@ export function createApp(deps: { db: Db; auth: Auth }) {
       c.set("auth", deps.auth);
       await next();
     })
+    .use("/api/*", limitBody)
+    .use("/api/auth/sign-in/email", signInPerAccount)
     // The web app proxies /api/* here, so requests are same-origin and need no CORS.
-    .on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw))
+    // Better Auth reads the client IP (for its rate limits) only from a header this server sets.
+    .on(["GET", "POST"], "/api/auth/*", (c) => {
+      const headers = new Headers(c.req.raw.headers);
+      headers.set(CLIENT_IP_HEADER, clientIp(c));
+      return deps.auth.handler(new Request(c.req.raw, { headers }));
+    })
     .get("/api/health", (c) => c.json({ ok: true }))
+    .use("/api/*", sameOrigin([process.env.BETTER_AUTH_URL ?? "http://localhost:3000"]))
     .use("/api/*", sessionMiddleware)
+    .use("/api/*", readLimit)
+    .use("/api/*", writeLimit)
     .route("/api/me", meRoutes)
     .route("/api/progress", progressRoutes)
     .route("/api/w/:workspaceId", workspaceRoutes)
@@ -32,7 +51,7 @@ export function createApp(deps: { db: Db; auth: Auth }) {
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
-    console.error(err);
+    logError(err);
     return c.json({ error: "Something went wrong" }, 500);
   });
   return app;

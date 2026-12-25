@@ -8,7 +8,8 @@
     "seed": "tsx --env-file=../../.env src/seed.ts",
     "auth:generate": "auth generate --config src/auth.ts --output ../../packages/db/src/schema/auth.ts --yes",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "NODE_ENV=production tsx src/server.ts"
   },
   "devDependencies": {
     "auth": "^1.7.32",
@@ -25,6 +26,7 @@
     "better-auth": "^1.7.32",
     "date-fns": "^4.4.0",
     "hono": "^5.0.5",
+    "hono-rate-limiter": "^0.5.5",
     "rrule": "^2.8.1",
     "zod": "^4.6.7"
   },

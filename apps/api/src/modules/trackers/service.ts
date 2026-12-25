@@ -1,7 +1,7 @@
-import { and, asc, type Db, desc, eq, gte, inArray, isNull, schema } from "@gawi/db";
+import { and, asc, count, desc, eq, gte, inArray, isNull, schema, sql } from "@gawi/db";
 import type { EntryInput, TrackerInput } from "@gawi/validation";
 import { addDays, daysBetween, localDateOf } from "../../lib/dates.ts";
-import { awardXp, getProgress, revokeXp, XP } from "../../lib/xp.ts";
+import { awardXp, getProgress, LOG_XP_PER_TRACKER_PER_DAY, revokeTodayXp, revokeXp, XP } from "../../lib/xp.ts";
 import { dayValue, type Entry, goalMet, hasDailyGoal, round, streak, thenVsNow } from "./logic.ts";
 
 const T = schema.trackerDefinitions;
@@ -93,11 +93,26 @@ export async function updateTracker(
 }
 
 export async function deleteTracker(ctx: Ctx, id: string) {
-  const rows = await ctx.db
-    .delete(T)
-    .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))
-    .returning({ id: T.id });
-  return rows.length > 0;
+  return ctx.db.transaction(async (tx) => {
+    // XP earned today from this tracker goes with it (otherwise create → log → delete repeats for XP).
+    const todays = await tx
+      .select({ id: E.id })
+      .from(E)
+      .where(and(eq(E.trackerId, id), eq(E.workspaceId, ctx.workspaceId), eq(E.localDate, ctx.today)));
+    const rows = await tx
+      .delete(T)
+      .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))
+      .returning({ id: T.id });
+    if (rows.length === 0) return false;
+    await revokeTodayXp(
+      tx,
+      "tracker_entry",
+      todays.map((e) => e.id),
+      ctx.today,
+    );
+    await revokeTodayXp(tx, "goal_met", [`${id}:${ctx.today}`], ctx.today);
+    return true;
+  });
 }
 
 export async function trackerDetail(
@@ -167,6 +182,23 @@ async function syncDailyGoalXp(ctx: Ctx, def: NonNullable<Awaited<ReturnType<typ
   return -(await revokeXp(ctx.db, ctx.userId, "goal_met", sourceId));
 }
 
+/** How many of today's entries for this tracker already earned log XP. */
+async function logXpToday(ctx: Ctx, trackerId: string) {
+  const [r] = await ctx.db
+    .select({ n: count() })
+    .from(schema.xpEvents)
+    .innerJoin(E, sql`${E.id}::text = ${schema.xpEvents.sourceId}`)
+    .where(
+      and(
+        eq(schema.xpEvents.sourceType, "tracker_entry"),
+        eq(schema.xpEvents.localDate, ctx.today),
+        eq(schema.xpEvents.userId, ctx.userId),
+        eq(E.trackerId, trackerId),
+      ),
+    );
+  return r?.n ?? 0;
+}
+
 export async function addEntry(
   ctx: Ctx,
   def: NonNullable<Awaited<ReturnType<typeof getDefinition>>>,
@@ -199,7 +231,7 @@ export async function addEntry(
     })
     .returning();
   let xp = 0;
-  if (localDate === ctx.today) {
+  if (localDate === ctx.today && (await logXpToday(ctx, def.id)) < LOG_XP_PER_TRACKER_PER_DAY) {
     if (
       await awardXp(ctx.db, {
         userId: ctx.userId,

@@ -109,5 +109,17 @@ describe("tasks", () => {
       id: string;
     }[];
     expect(members.map((m) => m.id).sort()).toEqual([owner.userId, viewer.userId].sort());
+
+    // A member can't reopen someone else's finished task (and take their XP); an admin/owner can.
+    const member = await signUpWithWorkspace(app, "tsk-sh-member@example.com");
+    await db
+      .insert(schema.member)
+      .values({ organizationId: org.id, userId: member.userId, role: "member", createdAt: new Date() });
+    const t = (await (await req(app, "POST", base, member.headers, { title: "Dishes" })).json()) as { id: string };
+    await req(app, "PATCH", `${base}/${t.id}`, member.headers, { status: "done" });
+    const t2 = (await (await req(app, "POST", base, owner.headers, { title: "Laundry" })).json()) as { id: string };
+    await req(app, "PATCH", `${base}/${t2.id}`, owner.headers, { status: "done" });
+    expect((await req(app, "PATCH", `${base}/${t2.id}`, member.headers, { status: "todo" })).status).toBe(403);
+    expect((await req(app, "PATCH", `${base}/${t.id}`, owner.headers, { status: "todo" })).status).toBe(200);
   });
 });

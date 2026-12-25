@@ -1,6 +1,6 @@
 // XP ledger (PLAN §7 game rules). Server-only. Each award is keyed by its source, so awarding twice is a no-op
 // and undoing the action deletes the row (unticking takes the XP back).
-import { and, type Db, eq, schema, sql } from "@gawi/db";
+import { and, type Db, eq, inArray, schema, sql } from "@gawi/db";
 import { addDays } from "./dates.ts";
 
 export const XP = {
@@ -31,6 +31,28 @@ export async function revokeXp(db: Tx, userId: string, sourceType: string, sourc
         eq(schema.xpEvents.userId, userId),
         eq(schema.xpEvents.sourceType, sourceType),
         eq(schema.xpEvents.sourceId, sourceId),
+      ),
+    )
+    .returning({ amount: schema.xpEvents.amount });
+  return rows.reduce((s, r) => s + r.amount, 0);
+}
+
+/** Logged entries per tracker per day that earn XP; more entries still count, they just don't add XP. */
+export const LOG_XP_PER_TRACKER_PER_DAY = 3;
+
+/**
+ * Takes back XP earned *today* from these sources (any user). Used when something is deleted, so
+ * create → complete → delete can't be repeated for XP, while XP from earlier days stays earned.
+ */
+export async function revokeTodayXp(db: Tx, sourceType: string, sourceIds: string[], today: string) {
+  if (sourceIds.length === 0) return 0;
+  const rows = await db
+    .delete(schema.xpEvents)
+    .where(
+      and(
+        eq(schema.xpEvents.sourceType, sourceType),
+        inArray(schema.xpEvents.sourceId, sourceIds),
+        eq(schema.xpEvents.localDate, today),
       ),
     )
     .returning({ amount: schema.xpEvents.amount });

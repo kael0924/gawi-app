@@ -5,7 +5,7 @@ import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
 import { isMember } from "../../lib/workspaces.ts";
-import { awardXp, getProgress, revokeXp, XP } from "../../lib/xp.ts";
+import { awardXp, getProgress, revokeTodayXp, revokeXp, XP } from "../../lib/xp.ts";
 
 const T = schema.tasks;
 const L = schema.taskLists;
@@ -146,19 +146,25 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
       if (status === "done") {
         set.completedAt = new Date();
         set.completedBy = ctx.userId;
+        const rule0 = rest.recurrence !== undefined ? rest.recurrence : task.recurrence;
+        const due0 = rest.dueDate !== undefined ? rest.dueDate : task.dueDate;
+        // Ticking off future repeats ahead of time would be endless XP; those count when they're due.
+        const earns = !(rule0 && due0 && due0 > ctx.today);
         if (
-          await awardXp(tx, {
+          earns &&
+          (await awardXp(tx, {
             userId: ctx.userId,
             amount: XP.task,
             sourceType: "task_done",
             sourceId: task.id,
             localDate: ctx.today,
-          })
+          }))
         )
           xp += XP.task;
         const rule = rest.recurrence !== undefined ? rest.recurrence : task.recurrence;
         if (rule) {
           const from = (rest.dueDate !== undefined ? rest.dueDate : task.dueDate) ?? ctx.today;
+          // biome-ignore lint/complexity/useMathMinMax: these are ISO date strings, not numbers
           const nextDue = nextOccurrence(rule, from < ctx.today ? ctx.today : from);
           if (nextDue) {
             const [n] = await tx
@@ -182,6 +188,8 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
           }
         }
       } else if (task.status === "done") {
+        if (task.completedBy && task.completedBy !== ctx.userId && !ctx.isAdmin)
+          throw new HTTPException(403, { message: "Only the person who finished this task can reopen it" });
         // Undo: take the XP back and remove the next occurrence if it hasn't been touched.
         set.completedAt = null;
         set.completedBy = null;
@@ -204,9 +212,12 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
 }
 
 export async function deleteTask(ctx: Ctx, id: string) {
-  const rows = await ctx.db
-    .delete(T)
-    .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))
-    .returning({ id: T.id });
-  return rows.length > 0;
+  return ctx.db.transaction(async (tx) => {
+    const rows = await tx
+      .delete(T)
+      .where(and(eq(T.id, id), eq(T.workspaceId, ctx.workspaceId)))
+      .returning({ id: T.id });
+    if (rows.length > 0) await revokeTodayXp(tx, "task_done", [id], ctx.today);
+    return rows.length > 0;
+  });
 }
