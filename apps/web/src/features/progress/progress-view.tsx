@@ -12,8 +12,8 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useGoals } from "@/features/goals/api";
+import { useMe } from "@/lib/api";
 import { num, shortDate } from "@/lib/format";
-import { useShowXp } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { type Badge, type ProgressPage, useProgressPage } from "./api";
 
@@ -44,9 +44,9 @@ export function ProgressView() {
   const [badge, setBadge] = useState<Badge | null>(null);
   const setYear = (y: number) =>
     router.replace(y === q.data?.years.at(-1) ? path : `${path}?year=${y}`, { scroll: false });
-  const showXp = useShowXp();
+  const prefs = useMe().data?.preferences;
 
-  if (!showXp)
+  if (prefs && !prefs.showXp)
     return (
       <StatusPanel
         kind="empty"

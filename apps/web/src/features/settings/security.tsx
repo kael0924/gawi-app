@@ -1,7 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
-import { forgetPushOnSignOut } from "@/lib/push";
+import { resyncPush } from "@/lib/push";
+import { signOutAndLeave } from "@/lib/sign-out";
 import { Section, SettingsHeader } from "./parts";
 
 /** Browser and system from the user agent, enough to recognise a device. No location lookup. */
@@ -59,6 +59,7 @@ function PasswordForm() {
     mutationFn: async (v: { currentPassword: string; newPassword: string }) => {
       const r = await authClient.changePassword({ ...v, revokeOtherSessions: true });
       if (r.error) fail(r.error, "Couldn't change your password");
+      await resyncPush(); // this device got a new session; keep its notifications on
     },
     onSuccess: () => {
       toast.success("Password changed. Other devices were signed out.");
@@ -129,7 +130,6 @@ function PasswordForm() {
 
 function Sessions() {
   const qc = useQueryClient();
-  const router = useRouter();
   const sessions = useQuery({
     queryKey: ["sessions"],
     queryFn: async () => {
@@ -144,8 +144,7 @@ function Sessions() {
   const revoke = useMutation({
     mutationFn: async (s: { token: string; current: boolean }) => {
       if (s.current) {
-        await forgetPushOnSignOut();
-        await authClient.signOut();
+        await signOutAndLeave();
         return "out";
       }
       const r = await authClient.revokeSession({ token: s.token });
@@ -153,10 +152,7 @@ function Sessions() {
       return "ok";
     },
     onSuccess: (r) => {
-      if (r === "out") {
-        router.replace("/sign-in");
-        return;
-      }
+      if (r === "out") return;
       toast.success("Signed out on that device");
       qc.invalidateQueries({ queryKey: ["sessions"] });
     },

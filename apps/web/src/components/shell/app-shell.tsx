@@ -1,12 +1,10 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ApiError, useMe } from "@/lib/api";
-import { authClient } from "@/lib/auth-client";
 import { PreferencesSync } from "@/lib/preferences";
-import { forgetPushOnSignOut } from "@/lib/push";
+import { signOutAndLeave } from "@/lib/sign-out";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 import { CurrentPathProvider } from "./current-path";
@@ -17,15 +15,11 @@ import { WorkspaceProvider } from "./workspace-context";
 /** Always renders the page; parts that need the account show skeletons until it loads. */
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useMe();
-  const router = useRouter();
   const expired = me.error instanceof ApiError && me.error.status === 401;
   useEffect(() => {
     // The cookie exists but the session is gone (expired or revoked): clear it and sign in again.
-    if (expired)
-      forgetPushOnSignOut()
-        .then(() => authClient.signOut())
-        .finally(() => router.replace("/sign-in"));
-  }, [expired, router]);
+    if (expired) signOutAndLeave();
+  }, [expired]);
   if (expired) return null;
   if (me.isError)
     return (

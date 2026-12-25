@@ -109,3 +109,23 @@ export async function disablePush() {
   await call(p.unsubscribe.$post({ json: { endpoint: sub.endpoint } }));
   await sub.unsubscribe();
 }
+
+/**
+ * Changing the password replaces this device's session, and its push subscription goes with the old one.
+ * If this browser is still subscribed (it only is for the signed-in person), register it again.
+ */
+export async function resyncPush() {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const sub = await currentSubscription();
+  if (!sub) return;
+  const j = sub.toJSON();
+  await call(
+    p.subscribe.$post({
+      json: {
+        endpoint: sub.endpoint,
+        keys: { p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" },
+        label: browserLabel(),
+      },
+    }),
+  ).catch(() => undefined);
+}

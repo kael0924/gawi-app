@@ -101,4 +101,46 @@ describe("delete account", () => {
     expect(await db.select().from(schema.organization).where(eq(schema.organization.id, alone))).toHaveLength(0);
     expect(busy).toBeTruthy();
   });
+
+  it("works after leaving a shared workspace you added things to", async () => {
+    const owner = await signUpWithWorkspace(app, `del-lo-${uniq()}@example.com`);
+    const left = await signUpWithWorkspace(app, `del-lm-${uniq()}@example.com`);
+    const home = await sharedHome(owner, [left]);
+    await task(left, home, "Added then left");
+    await db
+      .delete(schema.member)
+      .where(and(eq(schema.member.organizationId, home), eq(schema.member.userId, left.userId)));
+    expect((await req(app, "POST", "/api/me/delete", left.headers, { password: "correct-horse-1" })).status).toBe(200);
+    const [kept] = await db.select().from(schema.tasks).where(eq(schema.tasks.workspaceId, home));
+    expect(kept?.createdBy).toBe(owner.userId);
+  });
+});
+
+describe("change password", () => {
+  it("replaces this device's session, so its push subscription has to be registered again", async () => {
+    const u = await signUpWithWorkspace(app, `cp-${uniq()}@example.com`);
+    const sub = {
+      endpoint: `https://fcm.googleapis.com/fcm/send/${uniq()}`,
+      keys: { p256dh: "fake-p256dh-for-tests", auth: "fake-auth-for-tests" },
+      label: "Chrome on macOS",
+    };
+    expect((await req(app, "POST", "/api/notifications/push/subscribe", u.headers, sub)).status).toBe(201);
+    const r = await req(app, "POST", "/api/auth/change-password", u.headers, {
+      currentPassword: "correct-horse-1",
+      newPassword: "battery-staple-2",
+      revokeOtherSessions: true,
+    });
+    expect(r.status).toBe(200);
+    const cookie = r.headers.get("set-cookie")?.split(";")[0];
+    expect(cookie).toBeTruthy();
+    const fresh = { ...u.headers, cookie: cookie! };
+    expect(
+      await db.select().from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, u.userId)),
+    ).toHaveLength(0);
+    // What the web app does next (resyncPush): register the same browser again on the new session.
+    expect((await req(app, "POST", "/api/notifications/push/subscribe", fresh, sub)).status).toBe(201);
+    expect(
+      await db.select().from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, u.userId)),
+    ).toHaveLength(1);
+  });
 });

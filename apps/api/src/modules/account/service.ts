@@ -92,7 +92,6 @@ export async function deleteAccount(db: Db, userId: string) {
     const ws = await memberships(tx, userId);
     const m = schema.member;
     const gone: string[] = [];
-    const stay: string[] = [];
     for (const w of ws) {
       if (isPersonal(w)) {
         gone.push(w.id);
@@ -105,24 +104,33 @@ export async function deleteAccount(db: Db, userId: string) {
       if (others.length === 0) gone.push(w.id);
       else if (w.role.trim() === "owner" && !others.some((o) => o.role.trim() === "owner"))
         throw new HTTPException(409, { message: `You own ${w.name}. Hand it to someone else or delete it first.` });
-      else stay.push(w.id);
     }
     // Reminders are yours alone, even in shared workspaces.
     await tx.delete(schema.reminders).where(eq(schema.reminders.createdBy, userId));
     if (gone.length) await tx.delete(schema.organization).where(inArray(schema.organization.id, gone));
-    for (const id of stay) {
-      const [owner] = await tx
-        .select({ userId: m.userId })
-        .from(m)
-        .where(and(eq(m.organizationId, id), eq(m.role, "owner"), ne(m.userId, userId)))
-        .limit(1);
-      if (!owner) throw new HTTPException(409, { message: "A workspace you're in has no other owner." });
-      for (const t of CONTENT) {
-        if (!t.createdBy) continue;
+    // Hand what you made in shared workspaces to each one's owner. Goes by authorship, not membership: you may
+    // have left (or been removed from) a workspace that still holds rows you created.
+    const owners = new Map<string, string>();
+    for (const t of CONTENT) {
+      if (!t.createdBy) continue;
+      const spots = await tx.selectDistinct({ ws: t.workspaceId }).from(t).where(eq(t.createdBy, userId));
+      for (const { ws } of spots as { ws: string | null }[]) {
+        if (!ws) continue; // catalogue rows (food items) without a workspace: their FK sets null
+        let owner = owners.get(ws);
+        if (!owner) {
+          const [o] = await tx
+            .select({ userId: m.userId })
+            .from(m)
+            .where(and(eq(m.organizationId, ws), eq(m.role, "owner"), ne(m.userId, userId)))
+            .limit(1);
+          if (!o) throw new HTTPException(409, { message: "A workspace with things you added has no other owner." });
+          owner = o.userId;
+          owners.set(ws, owner);
+        }
         await tx
           .update(t)
-          .set({ createdBy: owner.userId } as never)
-          .where(and(eq(t.workspaceId, id), eq(t.createdBy, userId)));
+          .set({ createdBy: owner } as never)
+          .where(and(eq(t.workspaceId, ws), eq(t.createdBy, userId)));
       }
     }
     // Sessions, push subscriptions, memberships, XP and settings go with the user row (ON DELETE CASCADE).

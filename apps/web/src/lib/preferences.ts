@@ -11,8 +11,11 @@ export const DEFAULT_PREFERENCES: Preferences = { theme: "system", showXp: true,
 
 export const usePreferences = (): Preferences => useMe().data?.preferences ?? DEFAULT_PREFERENCES;
 
-/** XP, levels, streak and badges are shown only when this is on (they keep counting either way). */
-export const useShowXp = () => usePreferences().showXp;
+/**
+ * XP, levels, streak and badges are shown only when this is on (they keep counting either way).
+ * Hidden until the account loads, so people who turned XP off never see it flash.
+ */
+export const useShowXp = () => useMe().data?.preferences.showXp ?? false;
 
 export function useSavePreferences() {
   const qc = useQueryClient();

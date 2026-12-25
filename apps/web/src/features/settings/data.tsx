@@ -8,8 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, useMe } from "@/lib/api";
-import { authClient } from "@/lib/auth-client";
-import { forgetPushOnSignOut } from "@/lib/push";
+import { signOutAndLeave } from "@/lib/sign-out";
 import { Row, Section, SettingsHeader } from "./parts";
 
 async function download() {
@@ -40,11 +39,8 @@ function DeleteAccount() {
         body: JSON.stringify({ password }),
       }),
     onSuccess: async () => {
-      await forgetPushOnSignOut();
-      await authClient.signOut().catch(() => undefined); // clears the cookie; the session itself is already gone
       qc.clear();
-      // A full load, so nothing of the deleted account stays in memory (Next keeps visited routes mounted).
-      window.location.replace("/sign-in");
+      await signOutAndLeave();
     },
     onError: (e) => setError(e.message),
   });

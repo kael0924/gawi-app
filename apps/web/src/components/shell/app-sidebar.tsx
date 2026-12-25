@@ -1,7 +1,6 @@
 "use client";
 import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { GawiTile } from "@/components/brand/gawi-mark";
 import {
@@ -27,9 +26,8 @@ import {
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Me } from "@/lib/api";
-import { authClient } from "@/lib/auth-client";
 import { useSetTheme, useShowXp } from "@/lib/preferences";
-import { forgetPushOnSignOut } from "@/lib/push";
+import { signOutAndLeave } from "@/lib/sign-out";
 import { isActive, useCurrentPath } from "./current-path";
 import { NAV } from "./nav";
 import { useWorkspace } from "./workspace-context";
@@ -80,15 +78,8 @@ function WorkspaceSwitcher() {
 }
 
 export function UserMenu({ user }: { user?: Me["user"] }) {
-  const router = useRouter();
   const { theme } = useTheme();
   const setTheme = useSetTheme();
-  async function signOut() {
-    await forgetPushOnSignOut();
-    await authClient.signOut();
-    router.replace("/sign-in");
-    router.refresh();
-  }
   if (!user) return <Skeleton className="h-12 w-full" />;
   return (
     <DropdownMenu>
@@ -118,7 +109,7 @@ export function UserMenu({ user }: { user?: Me["user"] }) {
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={signOut}>
+        <DropdownMenuItem onSelect={signOutAndLeave}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
