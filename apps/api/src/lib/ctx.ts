@@ -11,3 +11,5 @@ export function ctxOf(c: Context<AppEnv>) {
 }
 
 export const notFound = (what = "Not found") => new HTTPException(404, { message: what });
+
+export type Ctx = ReturnType<typeof ctxOf>;

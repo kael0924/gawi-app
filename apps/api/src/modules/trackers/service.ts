@@ -6,7 +6,10 @@ import { dayValue, type Entry, goalMet, hasDailyGoal, round, streak, thenVsNow }
 
 const T = schema.trackerDefinitions;
 const E = schema.trackerEntries;
-export type Ctx = { db: Db; workspaceId: string; userId: string; tz: string; today: string };
+
+import type { Ctx } from "../../lib/ctx.ts";
+
+export type { Ctx };
 
 const dailyValues = (def: { aggregation: string }, entries: Entry[]) => {
   const byDay = new Map<string, Entry[]>();

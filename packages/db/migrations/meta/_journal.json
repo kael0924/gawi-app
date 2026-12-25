@@ -15,6 +15,13 @@
       "when": 1798183397140,
       "tag": "0001_trackers_xp",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798184498606,
+      "tag": "0002_tasks",
+      "breakpoints": true
     }
   ]
 }

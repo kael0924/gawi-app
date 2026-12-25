@@ -13,14 +13,14 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] API pattern: shared Zod schemas (`packages/validation`), `@hono/zod-validator` (`lib/validate.ts`), typed Hono client in web (`lib/client.ts`, `call()`)
 - [x] `localDate` helper (`lib/dates.ts`; sleep counts toward the wake day) with tests
 - [x] XP ledger service (`lib/xp.ts`): idempotent per source, reversible; levels and streaks. Rest days still to do
-- [ ] Recurrence (rrule) helper
+- [x] Recurrence (rrule) helper (`lib/recurrence.ts`) + quick-add parser (`@gawi/validation` `parseQuickAdd`, English + a few Filipino words)
 - [x] Workspace scoping: every service query filters by `ctx.workspaceId` (`lib/ctx.ts`); cross-workspace tests per module
 - [ ] Local demo data seed for Mika (idempotent, local only)
 
 ## Phase 1b modules (dependency order)
 - [x] Trackers (2026-12-25): presets (water, weight, sleep, exercise, habits), custom trackers, skills (rating 1-10), entries, goals, streaks, then vs now, charts. Web: `/trackers`, `/trackers/[id]`; HUD shows real XP. Not yet: sleep bed/wake times, rest days, reordering
 - [ ] Quick log + Today cards wired to trackers
-- [ ] Tasks: lists, due dates, priorities, Today/Upcoming/Board/Completed, recurring
+- [x] Tasks (2026-12-25): lists, due date/time, priority, steps, notes, repeat (next one made on completion, undo removes it), assignee in shared workspaces, Today/Upcoming/Inbox/Completed/per-list, board, search, quick add, +10 XP. Not yet: reminders, drag to reorder, activity log
 - [ ] Notes: Tiptap JSON, tags, search, templates
 - [ ] Diary: one entry per day + mood, backfill (no XP for past days), personal only
 - [ ] Money: accounts, transactions (income/expense/transfer), categories, budgets, bills, loans (amortisation, tested), debts, savings goals, reports; centavos

@@ -9,6 +9,25 @@ export function createDb(url = process.env.DATABASE_URL) {
 }
 
 export type Db = ReturnType<typeof createDb>;
-export { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+export {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  not,
+  or,
+  sql,
+  sum,
+} from "drizzle-orm";
 export { runMigrations } from "./migrate.ts";
 export { schema };

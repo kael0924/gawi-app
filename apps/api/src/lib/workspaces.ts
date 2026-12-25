@@ -39,3 +39,20 @@ export async function listWorkspaces(db: Db, userId: string) {
     .where(eq(schema.member.userId, userId))
     .orderBy(schema.organization.createdAt);
 }
+
+export async function listMembers(db: Db, workspaceId: string) {
+  return db
+    .select({ id: schema.user.id, name: schema.user.name, image: schema.user.image, role: schema.member.role })
+    .from(schema.member)
+    .innerJoin(schema.user, eq(schema.member.userId, schema.user.id))
+    .where(eq(schema.member.organizationId, workspaceId))
+    .orderBy(schema.user.name);
+}
+
+export async function isMember(db: Db, workspaceId: string, userId: string) {
+  const [m] = await db
+    .select({ id: schema.member.id })
+    .from(schema.member)
+    .where(and(eq(schema.member.organizationId, workspaceId), eq(schema.member.userId, userId)));
+  return !!m;
+}

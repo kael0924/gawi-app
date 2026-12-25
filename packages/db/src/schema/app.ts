@@ -98,3 +98,50 @@ export const xpEvents = pgTable(
     index("xp_events_user_date_idx").on(t.userId, t.localDate),
   ],
 );
+
+/* ---------- Tasks (PLAN §7) ---------- */
+export const taskLists = pgTable(
+  "task_lists",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    name: text().notNull(),
+    color: text().notNull().default("task"),
+    sortOrder: integer().notNull().default(0),
+  },
+  (t) => [index("task_lists_workspace_idx").on(t.workspaceId)],
+);
+
+export type Subtask = { id: string; title: string; done: boolean };
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    /** null = Inbox */
+    listId: uuid().references(() => taskLists.id, { onDelete: "set null" }),
+    title: text().notNull(),
+    notes: text(),
+    dueDate: date({ mode: "string" }),
+    /** "HH:MM", local time */
+    dueTime: text(),
+    /** 0 none, 1 high, 2 medium, 3 low */
+    priority: integer().notNull().default(0),
+    /** todo | doing | done */
+    status: text().notNull().default("todo"),
+    completedAt: timestamp({ withTimezone: true }),
+    completedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    assigneeId: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** RFC 5545 RRULE body, e.g. FREQ=WEEKLY;INTERVAL=2;BYDAY=MO */
+    recurrence: text(),
+    /** The next occurrence created when this recurring task was completed (so undo can remove it). */
+    spawnedTaskId: uuid(),
+    subtasks: jsonb().$type<Subtask[]>().notNull().default([]),
+    sortOrder: integer().notNull().default(0),
+  },
+  (t) => [
+    index("tasks_workspace_status_idx").on(t.workspaceId, t.status),
+    index("tasks_workspace_due_idx").on(t.workspaceId, t.dueDate),
+  ],
+);
