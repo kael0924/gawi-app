@@ -511,6 +511,11 @@ export async function updateGoal(
     if (patch.dueDate !== undefined) set.dueDate = patch.dueDate;
     let delta = 0;
     if (patch.size !== undefined && patch.size !== g.size) {
+      // A new size re-pays the bonus; taking back another person's bonus needs them, the creator or an admin.
+      const [locked] = await t.db.select().from(G).where(eq(G.id, id)).for("update");
+      assertCanReopen(ctx, locked!);
+      g.status = locked!.status;
+      g.doneBy = locked!.doneBy;
       set.size = patch.size;
       // The bonus follows the size: take the old one back; reconcile pays the new one.
       if (g.status === "done" && g.doneBy) {
@@ -553,6 +558,17 @@ export async function deleteGoal(ctx: Ctx, id: string) {
   return withProgress(ctx, xp);
 }
 
+/**
+ * Reopening a finished goal takes the finishing bonus from whoever finished it. In a shared workspace only they,
+ * the goal's creator or an admin may do that. Run on the goal row locked FOR UPDATE.
+ */
+function assertCanReopen(ctx: Ctx, g: Pick<Goal, "status" | "doneBy" | "createdBy">) {
+  if (g.status === "done" && g.doneBy && g.doneBy !== ctx.userId && g.createdBy !== ctx.userId && !ctx.isAdmin)
+    throw new HTTPException(403, {
+      message: "Someone else finished this goal. Only they, its creator or an admin can reopen it.",
+    });
+}
+
 async function editable(ctx: Ctx, goalId: string) {
   const g = await getGoal(ctx, goalId);
   if (!g) return null;
@@ -567,7 +583,8 @@ export async function addStep(ctx: Ctx, goalId: string, input: GoalStepInput) {
   const link = await checkLink(ctx, input.link);
   const xp = await ctx.db.transaction(async (tx) => {
     const t = { ...ctx, db: tx as unknown as Ctx["db"] };
-    await t.db.select({ id: G.id }).from(G).where(eq(G.id, goalId)).for("update");
+    const [locked] = await t.db.select().from(G).where(eq(G.id, goalId)).for("update");
+    assertCanReopen(ctx, locked!);
     const [n] = await t.db
       .select({ n: sql<number>`count(*)::int`, max: sql<number>`coalesce(max(${S.sortOrder}), -1)::int` })
       .from(S)
@@ -598,7 +615,7 @@ export async function updateStep(
   const link = patch.link !== undefined ? await checkLink(ctx, patch.link) : undefined;
   const xp = await ctx.db.transaction(async (tx) => {
     const t = { ...ctx, db: tx as unknown as Ctx["db"] };
-    await t.db.select({ id: G.id }).from(G).where(eq(G.id, goalId)).for("update");
+    const [locked] = await t.db.select().from(G).where(eq(G.id, goalId)).for("update");
     const [s] = await t.db
       .select()
       .from(S)
@@ -615,6 +632,7 @@ export async function updateStep(
         throw new HTTPException(403, {
           message: "Only the person who ticked this, the goal's creator or an admin can undo it",
         });
+      if (s.doneAt) assertCanReopen(ctx, locked!);
       if (s.doneAt && s.doneBy) {
         const back = await revokeXp(t.db, s.doneBy, "goal_step", s.id);
         if (s.doneBy === ctx.userId) delta -= back;

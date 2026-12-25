@@ -287,11 +287,16 @@ describe("goals", () => {
       (await req(app, "PATCH", `${base}/${g.goal.id}/steps/${pick.id}`, member.headers, { done: false })).status,
     ).toBe(403);
     expect((await req(app, "DELETE", `${base}/${g.goal.id}/steps/${pick.id}`, member.headers)).status).toBe(403);
+    expect((await req(app, "DELETE", `${base}/${g.goal.id}`, member.headers)).status).toBe(403);
+    // The owner finished the goal; the member can't reopen it (and take the owner's bonus) by adding or unticking.
+    const fin = await json<Goal>(req(app, "GET", `${base}/${g.goal.id}`, owner.headers));
+    expect(fin.status).toBe("done");
+    await db.update(schema.goals).set({ doneBy: owner.userId }).where(eq(schema.goals.id, g.goal.id));
+    expect((await req(app, "POST", `${base}/${g.goal.id}/steps`, member.headers, { title: "Sneak" })).status).toBe(403);
     expect(
       (await req(app, "PATCH", `${base}/${g.goal.id}/steps/${manual!.id}`, member.headers, { done: false })).status,
-    ).toBe(200);
-    await req(app, "PATCH", `${base}/${g.goal.id}/steps/${manual!.id}`, member.headers, { done: true });
-    expect((await req(app, "DELETE", `${base}/${g.goal.id}`, member.headers)).status).toBe(403);
+    ).toBe(403);
+    expect((await req(app, "PATCH", `${base}/${g.goal.id}`, member.headers, { size: "small" })).status).toBe(403);
     const del = await json<{ xp: number }>(req(app, "DELETE", `${base}/${g.goal.id}`, owner.headers));
     expect(del.xp).toBe(-40);
     expect(await xpOf(member.userId, "goal_step", manual!.id)).toBeUndefined();
