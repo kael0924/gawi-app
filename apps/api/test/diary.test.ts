@@ -83,6 +83,19 @@ describe("diary", () => {
     expect(otd.map((f) => f.date)).toEqual([lastYear]);
   });
 
+  it("clearing your entry never touches another user's XP", async () => {
+    const a = await signUpWithWorkspace(app, `dxa-${uniq()}`);
+    const b = await signUpWithWorkspace(app, `dxb-${uniq()}`);
+    await req(app, "PUT", `/api/w/${a.personalId}/diary/${today}`, a.headers, { mood: 3 });
+    await req(app, "PUT", `/api/w/${b.personalId}/diary/${today}`, b.headers, { mood: 4 });
+    await req(app, "PUT", `/api/w/${a.personalId}/diary/${today}`, a.headers, { mood: null });
+    await req(app, "DELETE", `/api/w/${a.personalId}/diary/${today}`, a.headers);
+    const xpOf = async (h: Record<string, string>) =>
+      ((await (await req(app, "GET", "/api/progress", h)).json()) as { totalXp: number }).totalXp;
+    expect(await xpOf(a.headers)).toBe(0);
+    expect(await xpOf(b.headers)).toBe(10);
+  });
+
   it("is personal only and private", async () => {
     const a = await signUpWithWorkspace(app, `da-${uniq()}`);
     const b = await signUpWithWorkspace(app, `db-${uniq()}`);

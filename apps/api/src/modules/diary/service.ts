@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
 import { docText, sanitizeDoc } from "../../lib/tiptap.ts";
-import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
+import { awardXp, getProgress, revokeXp, XP } from "../../lib/xp.ts";
 import { dayValue } from "../trackers/logic.ts";
 
 const D = schema.diaryEntries;
@@ -104,7 +104,7 @@ export async function saveDay(ctx: Ctx, date: string, input: DiaryEntryInput) {
     let xp = 0;
     if (isEmpty(mood, bodyText)) {
       if (existing) await tx.delete(D).where(eq(D.id, existing.id));
-      if (date === ctx.today) xp -= await revokeTodayXp(tx, XP_SOURCE, [date], ctx.today);
+      if (date === ctx.today) xp -= await revokeXp(tx, ctx.userId, XP_SOURCE, date);
       return { entry: null, xp, progress: xp ? await getProgress(db, ctx.userId, ctx.today) : null };
     }
     if (existing) await tx.update(D).set(values).where(eq(D.id, existing.id));
@@ -131,7 +131,7 @@ export async function deleteDay(ctx: Ctx, date: string) {
       .delete(D)
       .where(and(eq(D.workspaceId, ctx.workspaceId), eq(D.localDate, date)))
       .returning({ id: D.id });
-    if (rows.length && date === ctx.today) await revokeTodayXp(tx, XP_SOURCE, [date], ctx.today);
+    if (rows.length && date === ctx.today) await revokeXp(tx, ctx.userId, XP_SOURCE, date);
     return rows.length > 0;
   });
 }

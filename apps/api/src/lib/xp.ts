@@ -41,7 +41,8 @@ export async function revokeXp(db: Tx, userId: string, sourceType: string, sourc
 export const LOG_XP_PER_TRACKER_PER_DAY = 3;
 
 /**
- * Takes back XP earned *today* from these sources (any user). Used when something is deleted, so
+ * Takes back XP earned *today* from these sources (any user). Only for sources whose ids are unique across
+ * users (row uuids, `${trackerId}:${day}`); per-user keys like a diary date must use revokeXp with the user. Used when something is deleted, so
  * create → complete → delete can't be repeated for XP, while XP from earlier days stays earned.
  */
 export async function revokeTodayXp(db: Tx, sourceType: string, sourceIds: string[], today: string) {
