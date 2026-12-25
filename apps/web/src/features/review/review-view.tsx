@@ -1,0 +1,544 @@
+"use client";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { StatusPanel } from "@/components/common/status-art";
+import { openQuickLog } from "@/components/shell/quick-log";
+import { useWorkspace } from "@/components/shell/workspace-context";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { MOOD_COLOR, MOODS } from "@/features/diary/display";
+import { pesos } from "@/features/money/display";
+import { colorOf } from "@/features/trackers/display";
+import { num, shortDate } from "@/lib/format";
+import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
+import { type ReadyReview, useReview } from "./api";
+import { fmtChange, fmtMetric, type Kind, monthEnd, monthLabel, rangeText } from "./format";
+import { HBar, VerdictChip } from "./parts";
+
+const prevMonth = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+const nextMonth = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+};
+
+export function ReviewView() {
+  const today = useToday();
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const { workspace } = useWorkspace();
+  const thisYear = Number((today ?? "2026").slice(0, 4));
+  const month = params.get("month");
+  const isMonth = !!month && /^\d{4}-\d{2}$/.test(month);
+  const year = Number(params.get("year")) || thisYear;
+  const from = isMonth ? `${month}-01` : `${year}-01-01`;
+  const to = isMonth ? monthEnd(month!) : `${year}-12-31`;
+  const q = useReview(workspace?.id, from, to);
+  const go = (qs: string) => router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  const curMonth = (today ?? "2026-01").slice(0, 7);
+
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="font-semibold text-2xl tracking-tight">
+          {isMonth
+            ? `${monthLabel(month!, false)} ${month!.slice(0, 4)}`
+            : q.data?.ready && q.data.finished
+              ? `Your ${year} in Gawi`
+              : `Year in review ${year}`}
+        </h1>
+        <p className="mt-1 text-muted-foreground text-sm">A calm look back at what changed.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup
+          type="single"
+          size="sm"
+          variant="outline"
+          value={isMonth ? "month" : "year"}
+          onValueChange={(v) => v && go(v === "month" ? `month=${curMonth}` : "")}
+          aria-label="Period"
+        >
+          <ToggleGroupItem value="year" className="px-3">
+            Year
+          </ToggleGroupItem>
+          <ToggleGroupItem value="month" className="px-3">
+            Month
+          </ToggleGroupItem>
+        </ToggleGroup>
+        <div className="flex items-center">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={isMonth ? "Previous month" : "Previous year"}
+            onClick={() => go(isMonth ? `month=${prevMonth(month!)}` : `year=${year - 1}`)}
+          >
+            <ChevronLeft />
+          </Button>
+          <span className="min-w-20 text-center font-medium text-sm">{isMonth ? monthLabel(month!) : year}</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={isMonth ? "Next month" : "Next year"}
+            disabled={isMonth ? month! >= curMonth : year >= thisYear}
+            onClick={() => go(isMonth ? `month=${nextMonth(month!)}` : year + 1 === thisYear ? "" : `year=${year + 1}`)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/review/compare">Compare periods</Link>
+        </Button>
+      </div>
+    </div>
+  );
+
+  if (q.isError) {
+    const early = /hasn't started/.test(q.error.message);
+    return (
+      <div className="mx-auto grid w-full max-w-5xl gap-5">
+        {header}
+        <StatusPanel
+          kind={early ? "empty" : "error"}
+          title={early ? "This period hasn't started yet" : "Couldn't load the review"}
+        >
+          {early ? "Pick a period up to today." : q.error.message}
+        </StatusPanel>
+      </div>
+    );
+  }
+  if (!q.data)
+    return (
+      <div className="mx-auto grid w-full max-w-5xl gap-5">
+        {header}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-48" />
+          ))}
+        </div>
+      </div>
+    );
+  const d = q.data;
+  if (!d.ready)
+    return (
+      <div className="mx-auto grid w-full max-w-5xl gap-5">
+        {header}
+        <Card className="mx-auto grid w-full max-w-xl gap-4 p-6">
+          <div>
+            <h2 className="font-semibold text-lg">Not enough data yet</h2>
+            <p className="mt-1 text-muted-foreground text-sm">
+              A review needs at least {d.needed} days of entries to say anything true about change. You have logged{" "}
+              {d.daysLogged} {d.daysLogged === 1 ? "day" : "days"} so far. Keep logging and it will appear on its own.
+            </p>
+          </div>
+          <div className="grid gap-1.5">
+            <span className="flex justify-between text-sm">
+              <span>Days logged</span>
+              <span className="font-mono tabular-nums">
+                {d.daysLogged} of {d.needed}
+              </span>
+            </span>
+            <HBar
+              pct={(d.daysLogged / d.needed) * 100}
+              color="var(--color-habit)"
+              label={`${d.daysLogged} of ${d.needed} days logged`}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <Link href="/trackers">Open Trackers</Link>
+            </Button>
+            <Button variant="outline" onClick={openQuickLog}>
+              Quick log
+            </Button>
+          </div>
+          <div className="border-t pt-4">
+            <p className="mb-2 font-medium text-sm">What you will see</p>
+            <ul className="grid gap-1 text-muted-foreground text-sm">
+              <li>The biggest changes, from where you started to now</li>
+              <li>Trackers, skills and habits, with your best month and longest streak</li>
+              <li>Money in and out, your savings rate and top categories</li>
+              <li>Tasks completed, diary moods and your year goals</li>
+            </ul>
+          </div>
+        </Card>
+      </div>
+    );
+
+  return (
+    <div className="mx-auto grid w-full max-w-5xl gap-5">
+      {header}
+      <div
+        className={cn("grid gap-5 transition-opacity", q.isPlaceholderData && "opacity-50")}
+        aria-busy={q.isPlaceholderData}
+      >
+        <p className="text-muted-foreground text-sm">
+          {d.finished
+            ? `${isMonth ? "This month" : "This year"} is finished. Nothing here changes any more.`
+            : isMonth
+              ? `Monthly review. Everything compares with where you were on ${shortDate(addDay(d.from, -1))}. It updates daily until ${shortDate(d.to)}.`
+              : `Your year is not over yet. This updates every day until ${shortDate(d.to)}.`}{" "}
+          <span className="whitespace-nowrap">{rangeText(d.from, d.end)}.</span>
+        </p>
+
+        {d.headlines.length > 0 && (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Biggest changes">
+            {d.headlines.map((h) => (
+              <li key={h.key}>
+                <Card className="h-full gap-2 p-4">
+                  <span className="truncate text-muted-foreground text-xs">{h.label}</span>
+                  <span className="font-semibold text-xl tracking-tight">
+                    {h.start !== null && (
+                      <>
+                        <span className="font-normal text-muted-foreground">
+                          {fmtMetric(h.kind as Kind, h.unit, h.start)}
+                        </span>
+                        <span className="mx-1.5 font-normal text-muted-foreground" aria-hidden>
+                          →
+                        </span>
+                        <span className="sr-only"> to </span>
+                      </>
+                    )}
+                    {fmtMetric(h.kind as Kind, h.unit, h.end)}
+                  </span>
+                  <span className="mt-auto">
+                    {h.best ? (
+                      <span className="text-muted-foreground text-xs">Best of the {isMonth ? "month" : "year"}</span>
+                    ) : (
+                      <VerdictChip v={h.verdict} change={h.start !== null ? h.end - h.start : null} />
+                    )}
+                  </span>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {d.trackers.length > 0 && <TrackersBlock d={d} />}
+          {d.skills.length > 0 && <SkillsBlock d={d} />}
+          {d.habits.length > 0 && <HabitsBlock d={d} />}
+          <MoneyBlock d={d} />
+          <TasksBlock d={d} />
+          {d.mood && d.mood.entries > 0 && <MoodBlock d={d} />}
+          <GameBlock d={d} isMonth={isMonth} />
+          {d.goals.length > 0 && <GoalsBlock d={d} />}
+        </div>
+        {!d.personal && (
+          <p className="text-muted-foreground text-xs">
+            Trackers, skills, habits and diary moods are in your Personal workspace review.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const addDay = (d: string, n: number) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+
+function Block({
+  title,
+  sub,
+  wide,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className={cn("gap-3 p-4", wide && "lg:col-span-2")}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-medium text-sm">{title}</h2>
+        {sub && <span className="text-muted-foreground text-xs">{sub}</span>}
+      </div>
+      {children}
+    </Card>
+  );
+}
+
+function TrackersBlock({ d }: { d: ReadyReview }) {
+  return (
+    <Block title="Trackers" sub="Start to now">
+      <ul className="grid gap-3">
+        {d.trackers.map((t) => (
+          <li key={t.id} className="grid gap-1">
+            <span className="flex items-center justify-between gap-2 text-sm">
+              <span className="inline-flex min-w-0 items-center gap-2 font-medium">
+                <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(t.color) }} />
+                <span className="truncate">{t.name}</span>
+              </span>
+              <VerdictChip v={t.verdict === "nodata" ? null : t.verdict} change={t.change} />
+            </span>
+            <span className="text-sm">
+              {t.start !== null && t.end !== null ? (
+                <>
+                  {fmtMetric(t.kind as Kind, t.unit, t.start)} → {fmtMetric(t.kind as Kind, t.unit, t.end)}
+                  {t.change !== null && (
+                    <span className="ml-2 text-muted-foreground text-xs">
+                      {fmtChange(t.kind as Kind, t.unit, t.change)}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-muted-foreground">
+                  Average {fmtMetric(t.kind as Kind, t.unit, t.average)} a logged day
+                </span>
+              )}
+            </span>
+            <span className="text-muted-foreground text-xs">
+              {t.method === "week-average" ? "First 7 logged days against the last 7" : "Latest entry"}
+              {t.bestMonth &&
+                ` · Best month: ${monthLabel(t.bestMonth.month, false)} (${fmtMetric(t.kind as Kind, t.unit, t.bestMonth.value)})`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}
+
+function SkillsBlock({ d }: { d: ReadyReview }) {
+  return (
+    <Block title="Skills" sub="Rating, start to now">
+      <ul className="grid gap-3">
+        {d.skills.map((s) => (
+          <li key={s.id} className="grid gap-1.5">
+            <span className="flex justify-between gap-2 text-sm">
+              <span className="truncate font-medium">{s.name}</span>
+              <span className="shrink-0 font-mono text-xs tabular-nums">
+                {s.start} → {s.end} of 10
+              </span>
+            </span>
+            <span className="relative block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+              <span
+                className="absolute inset-y-0 left-0 rounded-full bg-foreground/25"
+                style={{ width: `${s.end * 10}%` }}
+              />
+              <span
+                className="absolute inset-y-0 left-0 rounded-full bg-foreground"
+                style={{ width: `${Math.min(s.start, s.end) * 10}%` }}
+              />
+            </span>
+            <span className="text-muted-foreground text-xs">
+              {s.change ? fmtChange("rating", "", s.change) : "No change"}
+              {s.goal ? ` · target ${s.goal}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}
+
+function HabitsBlock({ d }: { d: ReadyReview }) {
+  return (
+    <Block title="Habits" sub="Kept · longest streak">
+      <ul className="grid gap-3">
+        {d.habits.map((h) => (
+          <li key={h.id} className="grid gap-1.5">
+            <span className="flex justify-between gap-2 text-sm">
+              <span className="truncate font-medium">{h.name}</span>
+              <span className="shrink-0 font-mono text-xs tabular-nums">{h.pct ?? 0}%</span>
+            </span>
+            <HBar pct={h.pct ?? 0} color="var(--color-habit)" />
+            <span className="text-muted-foreground text-xs">
+              {h.kept} of {h.scheduled} {h.unit}s kept · longest {h.longest} {h.longest === 1 ? h.unit : `${h.unit}s`}{" "}
+              in a row
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}
+
+function MoneyBlock({ d }: { d: ReadyReview }) {
+  const m = d.money;
+  const top = m.categories[0]?.spent ?? 1;
+  return (
+    <Block title="Money" sub={m.rate !== null ? `${num(m.rate)}% of income saved` : undefined} wide>
+      {m.income === 0 && m.spent === 0 ? (
+        <p className="text-muted-foreground text-sm">No income or spending recorded in this period.</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <dl className="grid grid-cols-3 gap-3">
+            <div>
+              <dt className="text-muted-foreground text-xs">Income</dt>
+              <dd className="font-mono text-sm tabular-nums">{pesos(m.income)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground text-xs">Spending</dt>
+              <dd className="font-mono text-sm tabular-nums">{pesos(m.spent)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground text-xs">Saved</dt>
+              <dd className="font-mono text-sm tabular-nums">{pesos(m.saved)}</dd>
+            </div>
+            {m.rateChange && (
+              <div className="col-span-3 flex items-center gap-2 text-sm">
+                Savings rate {num(m.rateChange.start)}% → {num(m.rateChange.end)}%
+                <VerdictChip v={m.rateChange.verdict} change={m.rateChange.change} />
+              </div>
+            )}
+          </dl>
+          {m.categories.length > 0 && (
+            <div className="grid gap-2">
+              <span className="text-muted-foreground text-xs">Top categories</span>
+              {m.categories.map((c) => (
+                <div key={c.name} className="grid gap-1">
+                  <span className="flex justify-between gap-2 text-sm">
+                    <span className="truncate">{c.name}</span>
+                    <span className="shrink-0 font-mono text-xs tabular-nums">{pesos(c.spent)}</span>
+                  </span>
+                  <HBar pct={(c.spent / top) * 100} color="var(--color-money)" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </Block>
+  );
+}
+
+function TasksBlock({ d }: { d: ReadyReview }) {
+  const t = d.tasks;
+  const max = Math.max(1, ...t.bars.map((b) => b.n));
+  const label = (k: string) => (t.by === "month" ? monthLabel(k, false).slice(0, 3) : shortDate(k));
+  return (
+    <Block title="Tasks" sub={`${num(t.completed)} completed`}>
+      {t.completed === 0 ? (
+        <p className="text-muted-foreground text-sm">No tasks completed in this period.</p>
+      ) : (
+        <>
+          <ol className="flex h-24 items-end gap-1.5" aria-label={`Tasks completed by ${t.by}`}>
+            {t.bars.map((b) => (
+              <li
+                key={b.key}
+                className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+                title={`${label(b.key)}: ${b.n}`}
+              >
+                <span className="sr-only">
+                  {label(b.key)}: {b.n}
+                </span>
+                <span
+                  aria-hidden
+                  className="block w-full max-w-6 rounded-[3px] bg-[var(--color-task)]"
+                  style={{ height: `${Math.max(6, (b.n / max) * 100)}%` }}
+                />
+                <span aria-hidden className="text-[10px] text-muted-foreground">
+                  {label(b.key)}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {t.busiest && (
+            <p className="text-muted-foreground text-xs">
+              Busiest {t.by}:{" "}
+              {t.by === "month" ? monthLabel(t.busiest.key, false) : `week of ${shortDate(t.busiest.key)}`} (
+              {t.busiest.n})
+            </p>
+          )}
+        </>
+      )}
+    </Block>
+  );
+}
+
+function MoodBlock({ d }: { d: ReadyReview }) {
+  const m = d.mood!;
+  const total = m.counts.reduce((s, n) => s + n, 0);
+  const most = total ? m.counts.indexOf(Math.max(...m.counts)) : -1;
+  return (
+    <Block title="Diary mood" sub={`${m.entries} ${m.entries === 1 ? "entry" : "entries"}`}>
+      <ul className="grid gap-2">
+        {MOODS.map((name, i) => {
+          const n = m.counts[4 - i] ?? 0;
+          const pct = total ? Math.round((n / total) * 100) : 0;
+          return (
+            <li key={name} className="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2 text-sm">
+              <span className="text-muted-foreground text-xs">{MOODS[4 - i]}</span>
+              <HBar pct={pct} color={MOOD_COLOR[5 - i]} />
+              <span className="text-right font-mono text-xs tabular-nums">{pct}%</span>
+            </li>
+          );
+        })}
+      </ul>
+      {most >= 0 && <p className="text-muted-foreground text-xs">Most common: {MOODS[most]}</p>}
+    </Block>
+  );
+}
+
+function GameBlock({ d, isMonth }: { d: ReadyReview; isMonth: boolean }) {
+  const g = d.game;
+  return (
+    <Block title="Game" sub="Quiet progress, kept for fun">
+      <dl className="grid grid-cols-3 gap-3">
+        <div>
+          <dt className="text-muted-foreground text-xs">XP earned</dt>
+          <dd className="font-mono text-sm tabular-nums">{num(g.xp)}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Level</dt>
+          <dd className="text-sm">{g.levelStart === g.levelEnd ? g.levelEnd : `${g.levelStart} → ${g.levelEnd}`}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground text-xs">Longest streak</dt>
+          <dd className="text-sm">
+            {g.longestStreak} {g.longestStreak === 1 ? "day" : "days"}
+          </dd>
+        </div>
+      </dl>
+      <p className="text-muted-foreground text-xs">
+        {g.badges.length
+          ? `Badges earned this ${isMonth ? "month" : "year"}: ${g.badges.map((b) => b.name).join(", ")}`
+          : `No new badges this ${isMonth ? "month" : "year"}.`}{" "}
+        <Link href="/progress" className="underline underline-offset-4">
+          All badges
+        </Link>
+      </p>
+    </Block>
+  );
+}
+
+function GoalsBlock({ d }: { d: ReadyReview }) {
+  const done = d.goals.filter((g) => g.status === "done").length;
+  return (
+    <Block title="Year goals" sub={`${done} of ${d.goals.length} done`} wide>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {d.goals.map((g) => (
+          <li key={g.id}>
+            <Link href={`/goals/${g.id}`} className="grid gap-1.5 rounded-md p-1 hover:bg-muted">
+              <span className="flex justify-between gap-2 text-sm">
+                <span className={cn("truncate", g.status === "done" && "text-muted-foreground line-through")}>
+                  {g.title}
+                </span>
+                <span className="shrink-0 font-mono text-muted-foreground text-xs tabular-nums">
+                  {g.done} of {g.total} steps
+                </span>
+              </span>
+              <HBar pct={(g.done / Math.max(1, g.total)) * 100} color="var(--ok)" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}

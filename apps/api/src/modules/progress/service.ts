@@ -114,3 +114,8 @@ export async function progressPage(db: Db, userId: string, today: string, year?:
     badges,
   };
 }
+
+/** Brings user_badges up to date and returns the catalogue with progress (used by Review too). */
+export async function syncUserBadges(db: Db, userId: string, today: string) {
+  return syncBadges(db, userId, await ledgerByDay(db, userId), today);
+}

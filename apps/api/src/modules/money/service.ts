@@ -27,7 +27,8 @@ const B = schema.moneyBudgets;
 type Db = Ctx["db"];
 const bad = (message: string) => new HTTPException(400, { message });
 /** Money lent, borrowed or repaid between people moves balances but is never income or spending. */
-const isFlow = sql`${X.source} <> 'debt'`;
+/** Real income and spending: money through a debt between people moves balances but is neither. */
+export const isFlow = sql`${X.source} <> 'debt'`;
 
 /** Money logs per day that earn XP. Money is never gamified beyond a small reward for keeping records. */
 export const MONEY_XP_PER_DAY = 5;
