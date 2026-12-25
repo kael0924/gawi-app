@@ -1,12 +1,12 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { Row, Section, SettingsHeader } from "@/features/settings/parts";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
 import { currentSubscription, disablePush, enablePush, type PushState, pushState } from "@/lib/push";
@@ -15,42 +15,6 @@ import { time12 } from "./reminders";
 
 const FROM = ["20:00", "21:00", "22:00", "23:00"];
 const TO = ["05:00", "06:00", "07:00", "08:00", "09:00"];
-
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return (
-    <Card className="gap-0 p-0">
-      <div className="px-5 pt-4 pb-2">
-        <h2 className="font-medium">{title}</h2>
-        {description && <p className="text-muted-foreground text-sm">{description}</p>}
-      </div>
-      <div className="divide-y">{children}</div>
-    </Card>
-  );
-}
-
-function Row({
-  label,
-  hint,
-  control,
-  htmlFor,
-}: {
-  label: string;
-  hint?: ReactNode;
-  control: ReactNode;
-  htmlFor?: string;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5">
-      <div className="min-w-0 flex-1 basis-60">
-        <label htmlFor={htmlFor} className="font-medium text-sm">
-          {label}
-        </label>
-        {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
-      </div>
-      <div className="ml-auto flex items-center gap-2">{control}</div>
-    </div>
-  );
-}
 
 const STATE_TEXT: Record<PushState, string> = {
   unsupported: "This browser can't receive push notifications. Reminders still show in the bell.",
@@ -176,13 +140,11 @@ export function NotificationSettingsView() {
   const tz = me.data?.user.timezone ?? "your time zone";
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-5">
-      <div>
-        <h1 className="font-semibold text-2xl tracking-tight">Notifications</h1>
-        <p className="text-muted-foreground text-sm">
-          Gawi only sends what you turn on here, and never anything you did not ask for.
-        </p>
-      </div>
+    <div className="grid gap-5">
+      <SettingsHeader
+        title="Notifications"
+        description="Gawi only sends what you turn on here, and never anything you did not ask for."
+      />
       <PushCard />
       {!s ? (
         <Skeleton className="h-56 rounded-xl" />

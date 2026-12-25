@@ -3,6 +3,7 @@ import { Flame, Plus } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useShowXp } from "@/lib/preferences";
 import { useProgress } from "@/lib/progress";
 import { useCurrentPath } from "./current-path";
 import { findItem } from "./nav";
@@ -16,6 +17,7 @@ export function AppHeader() {
   const slug = pathname.split("/")[1] ?? "";
   const label = slug === "settings" ? "Settings" : (findItem(slug)?.label ?? "");
   const progress = useProgress().data;
+  const showXp = useShowXp();
   const level = progress?.level ?? 1;
   const streak = progress?.streak ?? 0;
   const pctToNext = progress ? Math.round((progress.into / progress.next) * 100) : 0;
@@ -28,19 +30,21 @@ export function AppHeader() {
         <span className="truncate font-medium">{label}</span>
       </nav>
       <span className="flex-1" />
-      <Link
-        href="/progress"
-        title={`${streak}-day streak · Level ${level}${progress ? ` · ${progress.into}/${progress.next} XP` : ""}`}
-        className="hidden h-8 items-center gap-2 rounded-md border px-2.5 text-sm hover:bg-accent md:flex"
-      >
-        <Flame className="size-3.5 text-streak" />
-        <span className="font-mono tabular-nums">{streak}</span>
-        <span className="h-3.5 w-px bg-border" />
-        <span className="font-medium">Lv {level}</span>
-        <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full bg-xp transition-[width]" style={{ width: `${pctToNext}%` }} />
-        </span>
-      </Link>
+      {showXp && (
+        <Link
+          href="/progress"
+          title={`${streak}-day streak · Level ${level}${progress ? ` · ${progress.into}/${progress.next} XP` : ""}`}
+          className="hidden h-8 items-center gap-2 rounded-md border px-2.5 text-sm hover:bg-accent md:flex"
+        >
+          <Flame className="size-3.5 text-streak" />
+          <span className="font-mono tabular-nums">{streak}</span>
+          <span className="h-3.5 w-px bg-border" />
+          <span className="font-medium">Lv {level}</span>
+          <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full bg-xp transition-[width]" style={{ width: `${pctToNext}%` }} />
+          </span>
+        </Link>
+      )}
       <NotificationBell />
       <Button size="sm" onClick={openQuickLog}>
         <Plus />

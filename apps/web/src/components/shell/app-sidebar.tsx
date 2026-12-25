@@ -28,6 +28,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Me } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { useSetTheme, useShowXp } from "@/lib/preferences";
 import { forgetPushOnSignOut } from "@/lib/push";
 import { isActive, useCurrentPath } from "./current-path";
 import { NAV } from "./nav";
@@ -80,7 +81,8 @@ function WorkspaceSwitcher() {
 
 export function UserMenu({ user }: { user?: Me["user"] }) {
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
+  const setTheme = useSetTheme();
   async function signOut() {
     await forgetPushOnSignOut();
     await authClient.signOut();
@@ -104,7 +106,7 @@ export function UserMenu({ user }: { user?: Me["user"] }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-60">
         <DropdownMenuLabel className="text-muted-foreground text-xs">Theme</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+        <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as "light" | "dark" | "system")}>
           <DropdownMenuRadioItem value="light">
             <Sun /> Light
           </DropdownMenuRadioItem>
@@ -128,6 +130,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
   const pathname = useCurrentPath();
   const { workspace } = useWorkspace();
   const personal = (workspace?.kind ?? "personal") === "personal";
+  const showXp = useShowXp();
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarHeader>
@@ -139,7 +142,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
       </SidebarHeader>
       <SidebarContent>
         {NAV.map(({ group, items }) => {
-          const visible = items.filter((i) => personal || !i.personalOnly);
+          const visible = items.filter((i) => (personal || !i.personalOnly) && (showXp || i.slug !== "progress"));
           if (!visible.length) return null;
           return (
             <SidebarGroup key={group} className="py-1">

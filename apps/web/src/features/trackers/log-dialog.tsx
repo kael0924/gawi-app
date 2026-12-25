@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useShowXp } from "@/lib/preferences";
 import { useAddEntry } from "./api";
 import { fmt } from "./display";
 
@@ -35,6 +36,7 @@ export function LogDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const showXp = useShowXp();
   const add = useAddEntry(ws);
   const [value, setValue] = useState("");
   const [hours, setHours] = useState("");
@@ -144,7 +146,9 @@ export function LogDialog({
         <div className="grid gap-1.5">
           <Label htmlFor="log-d">Date</Label>
           <Input id="log-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-44" />
-          <p className="text-muted-foreground text-xs">Leave empty for now. Past days are saved but earn no XP.</p>
+          <p className="text-muted-foreground text-xs">
+            Leave empty for now.{showXp && " Past days are saved but earn no XP."}
+          </p>
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

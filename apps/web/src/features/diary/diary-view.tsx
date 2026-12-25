@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { fmt } from "@/features/trackers/display";
 import { addDaysLocal } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { type DiaryDay, useDiaryDay, useDiaryMonth, useDiarySearch, useOnThisDay, useSaveDay } from "./api";
@@ -100,6 +101,7 @@ function DayPage({ ws, day, today }: { ws: string; day: string; today: string })
 }
 
 function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string }) {
+  const showXp = useShowXp();
   const day = data.date;
   const isToday = day === today;
   const save = useSaveDay(ws, day);
@@ -261,7 +263,15 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t pt-3 text-muted-foreground text-xs">
         <span aria-live="polite">{status}</span>
-        <span>{isToday ? "Today's entry earns +10 XP" : "Past days can be edited; they don't earn XP"}</span>
+        <span>
+          {isToday
+            ? showXp
+              ? "Today's entry earns +10 XP"
+              : "Today's entry"
+            : showXp
+              ? "Past days can be edited; they don't earn XP"
+              : "Past days can be edited"}
+        </span>
       </div>
     </div>
   );

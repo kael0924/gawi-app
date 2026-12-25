@@ -705,3 +705,20 @@ export const notificationSettings = pgTable("notification_settings", {
     .$onUpdate(() => new Date())
     .notNull(),
 });
+
+/** Per-person choices that follow them to every device. Missing row = defaults. */
+export const userPreferences = pgTable("user_preferences", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** light | dark | system */
+  theme: text().notNull().default("system"),
+  /** XP, levels, streak chip and badges. Off hides them; progress keeps counting. */
+  showXp: boolean().notNull().default(true),
+  /** Confetti on finished goals and level ups (reduced motion always wins). */
+  celebrations: boolean().notNull().default(true),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});

@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { num, shortDate } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { type Goal, useGoals, useUpdateGoal, useUpdateStep } from "./api";
 import { GoalDialog } from "./goal-dialog";
@@ -57,6 +58,7 @@ export function YearSwitch({
 }
 
 export function GoalsView() {
+  const showXp = useShowXp();
   const { workspace } = useWorkspace();
   const today = useToday();
   const { year, setYear } = useGoalYear();
@@ -85,7 +87,7 @@ export function GoalsView() {
               ? "\u00a0"
               : data.goals.length === 0
                 ? "No goals yet"
-                : `${done.length} of ${data.goals.length - resting.length} done · ${num(xp)} XP from goals`}
+                : `${done.length} of ${data.goals.length - resting.length} done${showXp ? ` · ${num(xp)} XP from goals` : ""}`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -114,7 +116,7 @@ export function GoalsView() {
             {shared
               ? "Steps can tick themselves from a shared savings goal."
               : "Steps can tick themselves from your trackers."}{" "}
-            Each step gives +20 XP.
+            {showXp && "Each step gives +20 XP."}
           </p>
           {canWrite && (
             <Button onClick={() => setOpen(true)}>
@@ -154,6 +156,7 @@ export function GoalsView() {
 }
 
 function GoalCard({ ws, goal, canWrite }: { ws: string; goal: Goal; canWrite: boolean }) {
+  const showXp = useShowXp();
   const next = goal.steps.find((s) => !s.done);
   const linked = goal.steps.find((s) => s.link);
   const tick = useUpdateStep(ws);
@@ -180,7 +183,7 @@ function GoalCard({ ws, goal, canWrite }: { ws: string; goal: Goal; canWrite: bo
         <SizeBadge goal={goal} />
       </div>
       <Bar value={goal.done} total={goal.total} done={isDone} />
-      {isDone && goal.bonus.dueOn && (
+      {showXp && isDone && goal.bonus.dueOn && (
         <p className="text-muted-foreground text-xs">
           Finishing bonus +{goal.bonus.amount} XP arrives {shortDate(goal.bonus.dueOn)}.
         </p>

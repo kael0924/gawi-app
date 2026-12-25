@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useShowXp } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { type GoalDetail, useCreateGoal, useLinkOptions, useUpdateGoal } from "./api";
 import { draftToInput, KindToggle, LinkFields, newDraft, SIZES, type StepDraft } from "./parts";
@@ -33,6 +34,7 @@ export function GoalDialog({
   goal?: GoalDetail;
   onCreated?: (id: string) => void;
 }) {
+  const showXp = useShowXp();
   const [title, setTitle] = useState("");
   const [why, setWhy] = useState("");
   const [due, setDue] = useState("");
@@ -195,7 +197,7 @@ export function GoalDialog({
               </Button>
             </div>
             <p className="text-muted-foreground text-xs">
-              Each step gives +20 XP. A linked step ticks itself when its number is reached.
+              {showXp ? "Each step gives +20 XP. " : ""}A linked step ticks itself when its number is reached.
             </p>
           </fieldset>
         )}
@@ -224,7 +226,7 @@ export function GoalDialog({
                   )}
                 >
                   <span className="font-medium text-sm">{o.label}</span>
-                  <span className="text-muted-foreground text-xs">+{o.xp} XP</span>
+                  {showXp && <span className="text-muted-foreground text-xs">+{o.xp} XP</span>}
                   {short && (
                     <span className="text-muted-foreground text-xs">needs {GOAL_MIN_STEPS[o.size]}+ steps</span>
                   )}

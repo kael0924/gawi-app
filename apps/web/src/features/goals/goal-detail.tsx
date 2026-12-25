@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { num, shortDate } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import {
@@ -85,6 +86,7 @@ export function GoalDetailView() {
 }
 
 function Detail({ ws, today, goal, canWrite }: { ws: string; today: string; goal: GoalDetail; canWrite: boolean }) {
+  const showXp = useShowXp();
   const router = useRouter();
   const update = useUpdateGoal(ws);
   const del = useDeleteGoal(ws);
@@ -151,8 +153,8 @@ function Detail({ ws, today, goal, canWrite }: { ws: string; today: string; goal
       {resting && (
         <p className="rounded-md border px-4 py-3 text-muted-foreground text-sm">
           {goal.status === "paused" ? "Paused" : "Dropped"}
-          {goal.statusOn ? ` on ${shortDate(goal.statusOn)}` : ""}. Nothing here counts against you; the XP already
-          earned stays. Linked steps wait until you resume.
+          {goal.statusOn ? ` on ${shortDate(goal.statusOn)}` : ""}. Nothing here counts against you
+          {showXp ? "; the XP already earned stays" : ""}. Linked steps wait until you resume.
         </p>
       )}
 
@@ -186,19 +188,21 @@ function Detail({ ws, today, goal, canWrite }: { ws: string; today: string; goal
               <SizeBadge goal={goal} />
             </div>
             <Bar value={goal.done} total={goal.total} done={goal.status === "done"} />
-            <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-xs">
-              <span>
-                XP so far <span className="font-medium text-foreground tabular-nums">{num(goal.xpEarned)}</span>
-              </span>
-              <span>
-                {goal.bonus.paidOn
-                  ? `Bonus +${goal.bonus.amount} paid ${shortDate(goal.bonus.paidOn)}`
-                  : goal.bonus.dueOn
-                    ? `Bonus +${goal.bonus.amount} arrives ${shortDate(goal.bonus.dueOn)}`
-                    : `Bonus on finish +${goal.bonus.amount}`}
-              </span>
-            </p>
-            {goal.bonus.size !== goal.size && (
+            {showXp && (
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-xs">
+                <span>
+                  XP so far <span className="font-medium text-foreground tabular-nums">{num(goal.xpEarned)}</span>
+                </span>
+                <span>
+                  {goal.bonus.paidOn
+                    ? `Bonus +${goal.bonus.amount} paid ${shortDate(goal.bonus.paidOn)}`
+                    : goal.bonus.dueOn
+                      ? `Bonus +${goal.bonus.amount} arrives ${shortDate(goal.bonus.dueOn)}`
+                      : `Bonus on finish +${goal.bonus.amount}`}
+                </span>
+              </p>
+            )}
+            {showXp && goal.bonus.size !== goal.size && (
               <p className="text-muted-foreground text-xs">
                 A {goal.size} goal needs more steps for its full bonus, so the {goal.bonus.size} bonus applies for now.
               </p>
@@ -231,8 +235,9 @@ function Detail({ ws, today, goal, canWrite }: { ws: string; today: string; goal
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{goal.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              Its steps go too, and the {num(goal.xpEarned)} XP it earned is taken back. To keep the XP, drop the goal
-              instead.
+              {showXp
+                ? `Its steps go too, and the ${num(goal.xpEarned)} XP it earned is taken back. To keep the XP, drop the goal instead.`
+                : "Its steps go too. To keep it for later, drop the goal instead."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

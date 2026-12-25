@@ -13,6 +13,7 @@ import { MOOD_COLOR, MOODS } from "@/features/diary/display";
 import { pesos } from "@/features/money/display";
 import { colorOf } from "@/features/trackers/display";
 import { num, shortDate } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { type ReadyReview, useReview } from "./api";
@@ -29,6 +30,7 @@ const nextMonth = (ym: string) => {
 };
 
 export function ReviewView() {
+  const showXp = useShowXp();
   const today = useToday();
   const params = useSearchParams();
   const router = useRouter();
@@ -233,7 +235,7 @@ export function ReviewView() {
           <MoneyBlock d={d} />
           <TasksBlock d={d} />
           {d.mood && d.mood.entries > 0 && <MoodBlock d={d} />}
-          <GameBlock d={d} isMonth={isMonth} />
+          {showXp && <GameBlock d={d} isMonth={isMonth} />}
           {d.goals.length > 0 && <GoalsBlock d={d} />}
         </div>
         {!d.personal && (

@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { num } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import {
   type Food,
   lookupBarcode,
@@ -188,6 +189,7 @@ function SearchStep({
   meal: Meal;
   onMeal: (m: Meal) => void;
 }) {
+  const showXp = useShowXp();
   const dq = useDebounced(q.trim());
   const res = useFoodSearch(ws, dq, open);
   const saved = useSavedMeals(ws, open);
@@ -200,7 +202,7 @@ function SearchStep({
       open={open}
       onOpenChange={onOpenChange}
       title="Add food"
-      description="Search first, then pick a portion. Logging earns 5 XP, up to 5 times a day."
+      description={`Search first, then pick a portion.${showXp ? " Logging earns 5 XP, up to 5 times a day." : ""}`}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onBarcode}>

@@ -1,0 +1,57 @@
+"use client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
+import { useEffect } from "react";
+import { toast } from "sonner";
+import { type Me, type Preferences, useMe } from "./api";
+import { setCelebrations } from "./celebrate";
+import { call, client } from "./client";
+
+export const DEFAULT_PREFERENCES: Preferences = { theme: "system", showXp: true, celebrations: true };
+
+export const usePreferences = (): Preferences => useMe().data?.preferences ?? DEFAULT_PREFERENCES;
+
+/** XP, levels, streak and badges are shown only when this is on (they keep counting either way). */
+export const useShowXp = () => usePreferences().showXp;
+
+export function useSavePreferences() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (json: Partial<Preferences>) => call(client.api.me.preferences.$patch({ json })),
+    onMutate: async (patch) => {
+      await qc.cancelQueries({ queryKey: ["me"] });
+      const prev = qc.getQueryData<Me>(["me"]);
+      if (prev) qc.setQueryData<Me>(["me"], { ...prev, preferences: { ...prev.preferences, ...patch } });
+      return { prev };
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["me"], ctx.prev);
+      toast.error(e.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["me"] }),
+  });
+}
+
+/** Theme picks go to the account, so every device follows. */
+export function useSetTheme() {
+  const { setTheme } = useTheme();
+  const save = useSavePreferences();
+  return (theme: Preferences["theme"]) => {
+    setTheme(theme);
+    save.mutate({ theme });
+  };
+}
+
+/** Keeps this device in step with the account: theme, and whether confetti may fire. */
+export function PreferencesSync() {
+  const prefs = useMe().data?.preferences;
+  const { setTheme } = useTheme();
+  // Runs when the account's theme changes (load, or another device); a local pick is saved right away.
+  const accountTheme = prefs?.theme;
+  useEffect(() => {
+    if (accountTheme) setTheme(accountTheme);
+  }, [accountTheme, setTheme]);
+  const confettiOn = prefs ? prefs.celebrations && prefs.showXp : true;
+  useEffect(() => setCelebrations(confettiOn), [confettiOn]);
+  return null;
+}

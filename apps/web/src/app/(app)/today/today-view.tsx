@@ -24,6 +24,7 @@ import { LogDialog } from "@/features/trackers/log-dialog";
 import { useMe } from "@/lib/api";
 import { celebrate } from "@/lib/celebrate";
 import { num } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
 function greeting(hour: number) {
@@ -36,6 +37,7 @@ function greeting(hour: number) {
 const metGoal = (r: { xp: number }) => r.xp >= 20 && celebrate();
 
 export function TodayView() {
+  const showXp = useShowXp();
   const me = useMe();
   const { workspace } = useWorkspace();
   const ws = workspace?.id;
@@ -88,7 +90,7 @@ export function TodayView() {
             {date} · {workspace.name}
           </p>
         </div>
-        <Player p={d.player} />
+        {showXp && <Player p={d.player} />}
       </div>
 
       {empty ? (
@@ -414,6 +416,7 @@ function HabitsCard({ ws, d }: { ws: string; d: TodayData }) {
 }
 
 function MoodCard({ ws, date, mood }: { ws: string; date: string; mood: number | null }) {
+  const showXp = useShowXp();
   const save = useSaveDay(ws, date);
   return (
     <Section title="How's today?" href="/diary" linkText="Diary">
@@ -438,7 +441,7 @@ function MoodCard({ ws, date, mood }: { ws: string; date: string; mood: number |
         ))}
       </ToggleGroup>
       <p className="text-muted-foreground text-xs">
-        {mood ? "Saved to today's diary." : "One tap saves it to today's diary (+10 XP once a day)."}
+        {mood ? "Saved to today's diary." : `One tap saves it to today's diary${showXp ? " (+10 XP once a day)" : ""}.`}
       </p>
     </Section>
   );

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ApiError, useMe } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { PreferencesSync } from "@/lib/preferences";
 import { forgetPushOnSignOut } from "@/lib/push";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
@@ -48,6 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">{children}</main>
             <TabBar />
             <QuickLog />
+            <PreferencesSync />
           </SidebarInset>
         </SidebarProvider>
       </WorkspaceProvider>

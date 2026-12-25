@@ -38,6 +38,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { longDate } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import {
@@ -72,6 +73,7 @@ export function TasksView() {
   const [layout, setLayout] = useState<"list" | "board">("list");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const showXp = useShowXp();
   const params = useSearchParams();
   const router = useRouter();
   const linked = params.get("task");
@@ -253,7 +255,7 @@ export function TasksView() {
           </Empty>
         ) : rows.length === 0 ? (
           <Empty icon={sel.view === "completed" ? CheckCheck : ListTodo} title={q ? "No tasks match" : emptyTitle(sel)}>
-            {q ? "Try another word." : emptyText(sel)}
+            {q ? "Try another word." : emptyText(sel, showXp)}
           </Empty>
         ) : layout === "board" ? (
           <Board
@@ -409,7 +411,7 @@ const emptyTitle = (s: Sel) =>
           all: "No tasks",
         } as const
       )[s.view];
-const emptyText = (s: Sel) =>
+const emptyText = (s: Sel, showXp: boolean) =>
   s.list
     ? "Add a task above."
     : (
@@ -417,7 +419,7 @@ const emptyText = (s: Sel) =>
           today: "Enjoy the free time, or add something above.",
           upcoming: "Tasks with a future date show up here.",
           inbox: "Tasks without a list land here.",
-          completed: "Ticked tasks show up here. Each one earns 10 XP.",
+          completed: `Ticked tasks show up here.${showXp ? " Each one earns 10 XP." : ""}`,
           all: "",
         } as const
       )[s.view];

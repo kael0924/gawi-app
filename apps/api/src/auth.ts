@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { createDb, type Db, schema } from "@gawi/db";
+import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { admin, haveIBeenPwned, organization } from "better-auth/plugins";
@@ -83,10 +84,20 @@ export function createAuth(db: Db) {
           after: async (user) => createPersonalWorkspace(db, user),
         },
         update: {
-          before: async (user) =>
-            "timezone" in user
-              ? { data: { ...user, timezone: safeTimeZone(user.timezone as string | undefined) } }
-              : { data: user },
+          // Better Auth's /update-user takes name, image and timezone from any client: keep them sane.
+          before: async (user) => {
+            const data: Record<string, unknown> = { ...user };
+            if ("timezone" in data) data.timezone = safeTimeZone(data.timezone as string | undefined);
+            if ("name" in data) {
+              const name = String(data.name ?? "").trim();
+              if (!name || name.length > NAME_MAX)
+                throw new APIError("BAD_REQUEST", { message: `Name must be 1 to ${NAME_MAX} characters` });
+              data.name = name;
+            }
+            // No photo uploads yet; an arbitrary image URL would be shown to everyone you share with.
+            if ("image" in data) data.image = undefined; // merged over the request, so overwrite, not delete
+            return { data: data as typeof user };
+          },
         },
       },
     },

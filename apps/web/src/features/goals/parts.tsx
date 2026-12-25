@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { num, shortDate } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import type { Goal, GoalStep, LinkOptions } from "./api";
 
@@ -57,6 +58,7 @@ export function LinkChip({ step }: { step: GoalStep }) {
 
 export function SizeBadge({ goal, quiet }: { goal: Pick<Goal, "size" | "bonus" | "status">; quiet?: boolean }) {
   const active = goal.status === "active" && !quiet;
+  const showXp = useShowXp();
   return (
     <span
       className={cn(
@@ -69,12 +71,15 @@ export function SizeBadge({ goal, quiet }: { goal: Pick<Goal, "size" | "bonus" |
           : undefined
       }
     >
-      {GOAL_SIZE_LABEL[goal.size]} · +{goal.bonus.amount} XP
+      {GOAL_SIZE_LABEL[goal.size]}
+      {showXp && ` · +${goal.bonus.amount} XP`}
     </span>
   );
 }
 
 export function XpPill({ earned }: { earned: number }) {
+  const showXp = useShowXp();
+  if (!showXp) return null;
   return earned > 0 ? (
     <span className="shrink-0 rounded-full bg-[var(--ok-bg)] px-2 py-0.5 text-[var(--ok)] text-xs tabular-nums">
       +{earned} XP

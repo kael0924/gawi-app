@@ -6,6 +6,7 @@ import { PersonalOnly } from "@/components/common/personal-only";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useShowXp } from "@/lib/preferences";
 import { type TrackerCard as T, useTrackers } from "./api";
 import { GROUPS } from "./display";
 import { LogDialog } from "./log-dialog";
@@ -13,6 +14,7 @@ import { TrackerCard } from "./tracker-card";
 import { TrackerForm } from "./tracker-form";
 
 export function TrackersView() {
+  const showXp = useShowXp();
   const { workspace } = useWorkspace();
   const personal = workspace?.kind === "personal";
   const ws = workspace?.id;
@@ -66,7 +68,7 @@ export function TrackersView() {
             </Button>
           }
         >
-          Start with water, sleep or a habit. Each log earns XP, and meeting a daily goal earns more.
+          Start with water, sleep or a habit.{showXp && " Each log earns XP, and meeting a daily goal earns more."}
         </Empty>
       ) : (
         <div className="grid gap-6">

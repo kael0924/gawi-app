@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysLocal, longDate, num } from "@/lib/format";
+import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { AddFoodDialog, SourceBadge } from "./add-food-dialog";
@@ -48,6 +49,7 @@ export function FoodView() {
 }
 
 function FoodDayPage({ ws, date, today, go }: { ws: string; date: string; today: string; go: (d: string) => void }) {
+  const showXp = useShowXp();
   const q = useFoodDay(ws, date);
   const [add, setAdd] = useState<{ open: boolean; meal: Meal | null }>({ open: false, meal: null });
   const [goalsOpen, setGoalsOpen] = useState(false);
@@ -100,7 +102,7 @@ function FoodDayPage({ ws, date, today, go }: { ws: string; date: string; today:
               <p className="font-medium">Nothing logged {isToday ? "yet today" : "for this day"}</p>
               <p className="max-w-sm text-muted-foreground text-sm">
                 Search a food or copy what you ate the day before.
-                {isToday ? " Logging earns 5 XP, up to 5 times a day." : ""}
+                {isToday && showXp ? " Logging earns 5 XP, up to 5 times a day." : ""}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <Button onClick={() => openAdd(null)}>

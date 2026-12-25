@@ -38,5 +38,24 @@ export function weekStart(day: string): string {
 
 const ZONES = new Set([...Intl.supportedValuesOf("timeZone"), "UTC"]);
 export const isTimeZone = (tz: string) => ZONES.has(tz);
+
+/** Every zone the server accepts, with today's UTC offset, for the timezone picker. */
+export function timeZones(now = new Date()) {
+  return [...ZONES]
+    .map((id) => {
+      const name = new Intl.DateTimeFormat("en-US", { timeZone: id, timeZoneName: "longOffset" })
+        .formatToParts(now)
+        .find((p) => p.type === "timeZoneName")?.value;
+      const offset =
+        !name || name === "GMT"
+          ? "UTC+0"
+          : name
+              .replace("GMT", "UTC")
+              .replace(/:00$/, "")
+              .replace(/([+-])0(\d)/, "$1$2");
+      return { id, offset };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
 /** Only real IANA zones are used (and cached); anything else falls back to Manila. */
 export const safeTimeZone = (tz: string | null | undefined) => (tz && ZONES.has(tz) ? tz : "Asia/Manila");

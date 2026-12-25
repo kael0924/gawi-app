@@ -6,8 +6,8 @@ import { ALL_ITEMS, findItem } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 
 // Pages planned for Phase 1b render an honest placeholder until they are built.
-const SLUGS = [...ALL_ITEMS.filter((i) => i.phase === "1b" && !i.built).map((i) => i.slug), "settings"];
-const label = (slug: string) => (slug === "settings" ? "Settings" : findItem(slug)?.label);
+const SLUGS = ALL_ITEMS.filter((i) => i.phase === "1b" && !i.built).map((i) => i.slug);
+const label = (slug: string) => findItem(slug)?.label;
 
 export function generateStaticParams() {
   return SLUGS.map((module) => ({ module }));

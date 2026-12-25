@@ -20,8 +20,10 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type Workspace = { id: string; name: string; kind: "personal" | "shared"; role: string };
+export type Preferences = { theme: "light" | "dark" | "system"; showXp: boolean; celebrations: boolean };
 export type Me = {
-  user: { id: string; name: string; email: string; role: string; timezone: string | null };
+  user: { id: string; name: string; email: string; role: string; timezone: string; createdAt: string };
+  preferences: Preferences;
   workspaces: Workspace[];
 };
 
