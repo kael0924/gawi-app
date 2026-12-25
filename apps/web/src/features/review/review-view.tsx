@@ -34,15 +34,16 @@ export function ReviewView() {
   const router = useRouter();
   const path = usePathname();
   const { workspace } = useWorkspace();
-  const thisYear = Number((today ?? "2026").slice(0, 4));
+  const thisYear = today ? Number(today.slice(0, 4)) : 0;
   const month = params.get("month");
   const isMonth = !!month && /^\d{4}-\d{2}$/.test(month);
   const year = Number(params.get("year")) || thisYear;
   const from = isMonth ? `${month}-01` : `${year}-01-01`;
   const to = isMonth ? monthEnd(month!) : `${year}-12-31`;
-  const q = useReview(workspace?.id, from, to);
+  // Wait for the user's own today before picking the default year.
+  const q = useReview(today ? workspace?.id : undefined, from, to);
   const go = (qs: string) => router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
-  const curMonth = (today ?? "2026-01").slice(0, 7);
+  const curMonth = (today ?? "").slice(0, 7);
 
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -52,7 +53,7 @@ export function ReviewView() {
             ? `${monthLabel(month!, false)} ${month!.slice(0, 4)}`
             : q.data?.ready && q.data.finished
               ? `Your ${year} in Gawi`
-              : `Year in review ${year}`}
+              : `Year in review ${year || ""}`}
         </h1>
         <p className="mt-1 text-muted-foreground text-sm">A calm look back at what changed.</p>
       </div>
@@ -81,7 +82,7 @@ export function ReviewView() {
           >
             <ChevronLeft />
           </Button>
-          <span className="min-w-20 text-center font-medium text-sm">{isMonth ? monthLabel(month!) : year}</span>
+          <span className="min-w-20 text-center font-medium text-sm">{isMonth ? monthLabel(month!) : year || ""}</span>
           <Button
             variant="ghost"
             size="icon"
@@ -185,7 +186,7 @@ export function ReviewView() {
       >
         <p className="text-muted-foreground text-sm">
           {d.finished
-            ? `${isMonth ? "This month" : "This year"} is finished. Nothing here changes any more.`
+            ? `${isMonth ? "This month" : "This year"} is finished.`
             : isMonth
               ? `Monthly review. Everything compares with where you were on ${shortDate(addDay(d.from, -1))}. It updates daily until ${shortDate(d.to)}.`
               : `Your year is not over yet. This updates every day until ${shortDate(d.to)}.`}{" "}

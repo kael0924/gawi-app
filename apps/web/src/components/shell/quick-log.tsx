@@ -112,7 +112,8 @@ export function QuickLog() {
       {personal && today && (
         <AddFoodDialog ws={ws} date={today} meal={null} open={open === "food"} onOpenChange={(o) => !o && close()} />
       )}
-      <TxDialog ws={ws} shared={!personal} open={open === "expense"} onOpenChange={(o) => !o && close()} />
+      {/* Mounted only when chosen, so its accounts and categories aren't fetched on every page. */}
+      {open === "expense" && <TxDialog ws={ws} shared={!personal} open onOpenChange={(o) => !o && close()} />}
     </>
   );
 }

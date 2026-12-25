@@ -36,7 +36,8 @@ export async function todayView(ctx: Ctx, personal: boolean) {
     listGoals(ctx),
     getProgress(ctx.db, ctx.userId, ctx.today),
   ]);
-  const tasks = [...due, ...doneToday.map((t) => ({ ...t, repeatText: null }))].slice(0, 12).map((t) => ({
+  // Open ones first (up to 12), then what was ticked today, so ticking never pushes a task out of view.
+  const tasks = [...due.slice(0, 12), ...doneToday.map((t) => ({ ...t, repeatText: null }))].map((t) => ({
     id: t.id,
     title: t.title,
     dueDate: t.dueDate,

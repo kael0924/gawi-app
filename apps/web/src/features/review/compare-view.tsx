@@ -22,14 +22,29 @@ import { VerdictChip } from "./parts";
 type Preset = "year" | "month" | "30d" | "custom";
 const RANGE = /^\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/;
 
+/** Same calendar day in another year/month, kept inside that month (Feb 29 → Feb 28). */
+function sameDayIn(ym: string, day: string) {
+  const end = monthEnd(ym);
+  const d = `${ym}-${day}`;
+  return d > end ? end : d;
+}
+
+/**
+ * Presets compare like with like: period A stops at the point period B has reached today, so a year or month
+ * that isn't over is never judged against a whole one.
+ */
 function presetRanges(p: Exclude<Preset, "custom">, today: string) {
   const y = Number(today.slice(0, 4));
-  if (p === "year") return { a: `${y - 1}-01-01..${y - 1}-12-31`, b: `${y}-01-01..${y}-12-31` };
+  if (p === "year")
+    return {
+      a: `${y - 1}-01-01..${sameDayIn(`${y - 1}-${today.slice(5, 7)}`, today.slice(8))}`,
+      b: `${y}-01-01..${today}`,
+    };
   if (p === "month") {
     const ym = today.slice(0, 7);
     const [yy, mm] = ym.split("-").map(Number) as [number, number];
     const prev = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, "0")}`;
-    return { a: `${prev}-01..${monthEnd(prev)}`, b: `${ym}-01..${monthEnd(ym)}` };
+    return { a: `${prev}-01..${sameDayIn(prev, today.slice(8))}`, b: `${ym}-01..${today}` };
   }
   const bFrom = addDaysLocal(today, -29);
   return { a: `${addDaysLocal(bFrom, -30)}..${addDaysLocal(bFrom, -1)}`, b: `${bFrom}..${today}` };
@@ -79,10 +94,10 @@ export function CompareView() {
         className="flex-wrap justify-start"
       >
         <ToggleGroupItem value="year" className="px-3">
-          This year vs last
+          This year vs last, to date
         </ToggleGroupItem>
         <ToggleGroupItem value="month" className="px-3">
-          This month vs last
+          This month vs last, to date
         </ToggleGroupItem>
         <ToggleGroupItem value="30d" className="px-3">
           Last 30 days vs the 30 before
@@ -93,7 +108,9 @@ export function CompareView() {
       </ToggleGroup>
       {preset === "custom" && <CustomRanges a={a} b={b} onApply={(ra, rb) => go("custom", ra, rb)} />}
 
-      {q.isError ? (
+      {!a || !b ? (
+        <p className="text-muted-foreground text-sm">Pick dates for period A and period B, then press Compare.</p>
+      ) : q.isError ? (
         <StatusPanel kind="error" title="Couldn't compare these periods">
           {q.error.message}
         </StatusPanel>

@@ -1,7 +1,7 @@
 import { schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
 import { addDays } from "../src/lib/dates.ts";
-import { dailyChange, habitStats, measureChange, verdict } from "../src/modules/review/logic.ts";
+import { dailyChange, habitStats, measureChange, monthsIn, verdict } from "../src/modules/review/logic.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -46,6 +46,13 @@ describe("review logic", () => {
     expect(dailyChange(water, "2025-01-01", "2025-12-31", "up")).toMatchObject({ start: 1300, verdict: "good" });
   });
 
+  it("counts calendar months so February and January compare fairly", () => {
+    expect(monthsIn("2025-01-01", "2025-01-31")).toBe(1);
+    expect(monthsIn("2025-02-01", "2025-02-28")).toBe(1);
+    expect(monthsIn("2025-01-01", "2025-12-31")).toBe(12);
+    expect(monthsIn("2025-01-16", "2025-02-14")).toBeCloseTo(16 / 31 + 14 / 28);
+  });
+
   it("counts habit days only when scheduled", () => {
     const v = new Map([
       ["2025-12-01", 1], // Mon
@@ -85,7 +92,9 @@ type Review = {
   mood: { entries: number; counts: number[] } | null;
   game: { xp: number; badges: { key: string }[] };
 };
-type Compare = { rows: { key: string; label: string; a: number | null; b: number | null; verdict: string }[] };
+type Compare = {
+  rows: { key: string; label: string; hint: string; a: number | null; b: number | null; verdict: string }[];
+};
 
 describe("review", () => {
   it("reviews a finished year and compares two months", async () => {
@@ -213,6 +222,17 @@ describe("review", () => {
     expect(row.spending!.verdict).toBe("good");
     expect(row["savings-rate"]).toMatchObject({ a: 10, b: 40, verdict: "good" });
     expect(row.mood).toMatchObject({ a: null, b: null, verdict: "nodata" });
+    // Equal-length months: totals. Full January and February with the same money: Same, per calendar month.
+    expect(row.tasks!.label).toBe("Tasks completed");
+    expect(c.rows.find((x) => x.key === "xp")).toMatchObject({ a: 0, b: 0 });
+    const feb = await json<Compare>(
+      req(app, "GET", `/api/w/${ws}/review/compare?a=2025-06-01..2025-06-30&b=2025-06-01..2025-06-20`, u.headers),
+    );
+    // Different lengths: counts become weekly rates (20 XP days × 5 = 100 XP in June 1-20).
+    const xpRow = feb.rows.find((x) => x.key === "xp")!;
+    expect(xpRow.hint).toBe("a week");
+    expect(xpRow.a).toBeCloseTo(100 / (30 / 7), 1);
+    expect(xpRow.b).toBeCloseTo(100 / (20 / 7), 1);
   });
 
   it("waits for 14 logged days, keeps shared workspaces to shared areas, and checks ranges", async () => {

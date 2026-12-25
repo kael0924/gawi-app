@@ -22,6 +22,7 @@ import {
   longestRun,
   measureChange,
   monthsIn,
+  spanDays,
   type Verdict,
   verdict,
 } from "./logic.ts";
@@ -149,12 +150,13 @@ async function loadPeriod(ctx: Ctx, personal: boolean, from: string, to: string)
       .where(and(eq(DI.workspaceId, ctx.workspaceId), gte(DI.localDate, from), lte(DI.localDate, to))),
   ]);
   const carryIn = new Map(carry.map((c) => [c.id, c.value]));
+  const rowsByTracker = new Map<string, typeof perDay>();
+  for (const r of perDay) rowsByTracker.set(r.id, [...(rowsByTracker.get(r.id) ?? []), r]);
   const trackers = defs
     .map((def) => {
       const values = new Map<string, number>();
-      for (const r of perDay)
-        if (r.id === def.id)
-          values.set(r.day, round(def.aggregation === "sum" ? r.sum : def.aggregation === "avg" ? r.avg : r.latest));
+      for (const r of rowsByTracker.get(def.id) ?? [])
+        values.set(r.day, round(def.aggregation === "sum" ? r.sum : def.aggregation === "avg" ? r.avg : r.latest));
       return { def, values, carryIn: carryIn.get(def.id) ?? null };
     })
     .filter((t) => t.values.size > 0);
@@ -447,7 +449,11 @@ type Metric = {
   value: number | null;
 };
 
-function metrics(p: Period): Metric[] {
+/** `perWeek`: periods of different lengths, so counts become weekly rates instead of totals. */
+function metrics(p: Period, perWeek: boolean): Metric[] {
+  const weeks = spanDays(p.from, p.to) / 7;
+  const count = (n: number) => (perWeek ? round(n / weeks, 1) : n);
+  const countHint = perWeek ? "a week" : "in the period";
   const out: Metric[] = [];
   for (const t of p.trackers) {
     const base = { key: `tracker:${t.def.id}`, unit: t.def.unit, better: betterOf(t.def.direction) };
@@ -502,11 +508,11 @@ function metrics(p: Period): Metric[] {
       key: "tasks",
       group: "Tasks",
       label: "Tasks completed",
-      hint: "in the period",
+      hint: countHint,
       better: "up",
       kind: "count",
       unit: "",
-      value: p.tasks.total,
+      value: count(p.tasks.total),
     },
     {
       key: "income",
@@ -554,11 +560,11 @@ function metrics(p: Period): Metric[] {
     key: "xp",
     group: "Game",
     label: "XP earned",
-    hint: "in the period",
+    hint: countHint,
     better: "up",
     kind: "count",
     unit: "",
-    value: p.game.xp,
+    value: count(p.game.xp),
   });
   return out;
 }
@@ -575,8 +581,9 @@ export async function compare(
     loadPeriod(ctx, personal, ra.from, ra.end),
     loadPeriod(ctx, personal, rb.from, rb.end),
   ]);
-  const ma = metrics(pa);
-  const mb = new Map(metrics(pb).map((m) => [m.key, m]));
+  const perWeek = spanDays(ra.from, ra.end) !== spanDays(rb.from, rb.end);
+  const ma = metrics(pa, perWeek);
+  const mb = new Map(metrics(pb, perWeek).map((m) => [m.key, m]));
   const keys = [...new Set([...ma.map((m) => m.key), ...mb.keys()])];
   const byA = new Map(ma.map((m) => [m.key, m]));
   const rows = keys.map((key) => {

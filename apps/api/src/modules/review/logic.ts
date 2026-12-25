@@ -129,6 +129,23 @@ export function longestRun(days: string[]) {
   return best;
 }
 
-/** Months covered by a range, as a fraction, so money can be compared per month across periods of any length. */
-export const monthsIn = (from: string, to: string) =>
-  Math.max(1 / 30, (Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1) / (365.25 / 12));
+/**
+ * Calendar months covered by a range, as a fraction (each month counts days covered ÷ days in that month), so a
+ * full January and a full February are both exactly 1 and money compares per month fairly.
+ */
+export function monthsIn(from: string, to: string) {
+  let total = 0;
+  let d = from;
+  while (d <= to) {
+    const [y, m] = d.split("-").map(Number) as [number, number];
+    const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const last = `${d.slice(0, 7)}-${String(len).padStart(2, "0")}`;
+    const end = last < to ? last : to;
+    total += (Number(end.slice(8)) - Number(d.slice(8)) + 1) / len;
+    d = addDays(last, 1);
+  }
+  return Math.max(total, 1 / 31);
+}
+
+/** Inclusive length of a range in days. */
+export const spanDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
