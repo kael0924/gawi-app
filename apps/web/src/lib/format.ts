@@ -25,3 +25,10 @@ export const longDate = (day: string) =>
 export const weekdayLetter = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "narrow", timeZone: "UTC" });
 export const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+/** Adds days to a YYYY-MM-DD date (calendar arithmetic, no timezone shifts). */
+export function addDaysLocal(day: string, n: number) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}

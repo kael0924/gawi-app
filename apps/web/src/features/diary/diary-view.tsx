@@ -1,0 +1,432 @@
+"use client";
+import { DIARY_PROMPTS } from "@gawi/validation";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Placeholder } from "@tiptap/extensions";
+import { EditorContent, type JSONContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { ChevronLeft, ChevronRight, History, Search, Shuffle, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PersonalOnly } from "@/components/common/personal-only";
+import { EditorToolbar } from "@/components/editor/editor-toolbar";
+import { TagInput } from "@/components/editor/tag-input";
+import { useWorkspace } from "@/components/shell/workspace-context";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { fmt } from "@/features/trackers/display";
+import { addDaysLocal } from "@/lib/format";
+import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
+import { type DiaryDay, useDiaryDay, useDiaryMonth, useDiarySearch, useOnThisDay, useSaveDay } from "./api";
+import { dayLabel, MOOD_COLOR, MOODS, monthCells, monthLabel, moodName, shiftMonth, shortDay } from "./display";
+
+const SAVE_DELAY = 800;
+const hrefFor = (day: string, today: string) => (day === today ? "/diary" : `/diary/${day}`);
+
+export function DiaryView({ date }: { date?: string }) {
+  const { workspace } = useWorkspace();
+  const today = useToday();
+  if (workspace && workspace.kind !== "personal") return <PersonalOnly what="Diary entries" />;
+  const ws = workspace?.id;
+  const day = date ?? today;
+  if (!ws || !today || !day) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (day > today)
+    return (
+      <div className="mx-auto grid max-w-md gap-2 py-14 text-center">
+        <p className="font-medium">That day hasn't happened yet</p>
+        <Link href="/diary" className="text-muted-foreground text-sm underline">
+          Go to today
+        </Link>
+      </div>
+    );
+  return (
+    <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <DayPage key={day} ws={ws} day={day} today={today} />
+      <aside className="grid gap-4">
+        <MonthPanel ws={ws} day={day} today={today} />
+        <SearchPanel ws={ws} today={today} />
+        <OnThisDay ws={ws} day={day} today={today} />
+      </aside>
+    </div>
+  );
+}
+
+function DayPage({ ws, day, today }: { ws: string; day: string; today: string }) {
+  const router = useRouter();
+  const q = useDiaryDay(ws, day);
+  const isToday = day === today;
+  return (
+    <Card className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0 p-0">
+      <div className="flex items-center gap-2 border-b px-4 py-3 md:px-6">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Previous day"
+          onClick={() => router.push(hrefFor(addDaysLocal(day, -1), today))}
+        >
+          <ChevronLeft />
+        </Button>
+        <div className="min-w-0 flex-1 text-center">
+          <h1 className="truncate font-semibold tracking-tight">{isToday ? "Today" : dayLabel(day)}</h1>
+          {isToday && <p className="text-muted-foreground text-xs">{dayLabel(day)}</p>}
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Next day"
+          disabled={isToday}
+          onClick={() => router.push(hrefFor(addDaysLocal(day, 1), today))}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+      {q.isPending ? (
+        <div className="grid gap-3 p-6">
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </div>
+      ) : q.data ? (
+        <Entry ws={ws} data={q.data} today={today} />
+      ) : (
+        <p className="p-6 text-muted-foreground text-sm">Couldn't load this day.</p>
+      )}
+    </Card>
+  );
+}
+
+function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string }) {
+  const day = data.date;
+  const isToday = day === today;
+  const save = useSaveDay(ws, day);
+  const entry = data.entry;
+  const [mood, setMood] = useState<number | null>(entry?.mood ?? null);
+  const [tags, setTags] = useState<string[]>(entry?.tags ?? []);
+  const [prompt, setPrompt] = useState<string | null>(
+    entry ? entry.prompt : DIARY_PROMPTS[Number(day.slice(8)) % DIARY_PROMPTS.length]!,
+  );
+  const [dirty, setDirty] = useState(false);
+
+  const pending = useRef<{ content?: JSONContent }>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const promptRef = useRef(prompt);
+  promptRef.current = prompt;
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const patch = pending.current;
+    pending.current = {};
+    if (!patch.content) return;
+    save.mutate(
+      { content: patch.content as never, prompt: promptRef.current },
+      { onSettled: () => setDirty(!!pending.current.content) },
+    );
+  }, [save]);
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
+  useEffect(() => {
+    const onHide = () => flushRef.current();
+    window.addEventListener("pagehide", onHide);
+    return () => window.removeEventListener("pagehide", onHide);
+  }, []);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [2, 3] },
+        link: { openOnClick: false, autolink: true, protocols: ["http", "https", "mailto"] },
+      }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Placeholder.configure({ placeholder: "Write as much or as little as you like…" }),
+    ],
+    content: (entry?.content as JSONContent | undefined) ?? "",
+    editorProps: { attributes: { class: "note-body min-h-[30svh]", "aria-label": "Diary entry" } },
+    onUpdate: ({ editor: e }) => {
+      pending.current = { content: e.getJSON() };
+      setDirty(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(flush, SAVE_DELAY);
+    },
+  });
+
+  const status = save.isPending || dirty ? "Saving…" : save.data || entry ? "Saved" : "";
+  const facts = data.facts;
+  const hasFacts = facts.trackers.length > 0 || facts.tasksDone > 0;
+
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5 md:px-8">
+      <div className="grid gap-2">
+        <span className="font-medium text-muted-foreground text-xs" id="mood-label">
+          How was the day?
+        </span>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-labelledby="mood-label"
+          value={mood ? String(mood) : ""}
+          onValueChange={(v) => {
+            const next = v ? Number(v) : null;
+            setMood(next);
+            save.mutate({ mood: next });
+          }}
+          className="grid w-full grid-cols-5 [&>*]:min-w-0 [&>*]:px-1"
+        >
+          {MOODS.map((m, i) => (
+            <ToggleGroupItem
+              key={m}
+              value={String(i + 1)}
+              className="data-[state=on]:font-medium"
+              style={mood === i + 1 ? { boxShadow: `inset 0 -2px 0 ${MOOD_COLOR[i + 1]}` } : undefined}
+            >
+              {m}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+
+      {prompt ? (
+        <div className="flex items-center gap-2 rounded-md bg-muted/60 px-3 py-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-muted-foreground text-xs">Prompt, optional</p>
+            <p className="text-sm">{prompt}</p>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const i = DIARY_PROMPTS.indexOf(prompt as (typeof DIARY_PROMPTS)[number]);
+              setPrompt(DIARY_PROMPTS[(i + 1) % DIARY_PROMPTS.length]!);
+            }}
+          >
+            <Shuffle />
+            Shuffle
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label="Hide prompt"
+            onClick={() => {
+              setPrompt(null);
+              if (entry || save.data?.entry) save.mutate({ prompt: null });
+            }}
+          >
+            <X />
+          </Button>
+        </div>
+      ) : null}
+
+      <div className="grid gap-2">
+        {editor && (
+          <div className="border-b pb-1">
+            <EditorToolbar editor={editor} />
+          </div>
+        )}
+        <EditorContent editor={editor} />
+      </div>
+
+      <TagInput
+        tags={tags}
+        disabled={false}
+        max={10}
+        onChange={(t) => {
+          setTags(t);
+          save.mutate({ tags: t });
+        }}
+      />
+
+      {hasFacts && (
+        <div className="grid gap-1.5">
+          <span className="font-medium text-muted-foreground text-xs">From your day</span>
+          <div className="flex flex-wrap gap-1.5">
+            {facts.trackers.map((t) => (
+              <Badge key={t.name} variant="secondary" className="font-normal text-muted-foreground">
+                {t.name} {fmt(t, t.value)}
+              </Badge>
+            ))}
+            {facts.tasksDone > 0 && (
+              <Badge variant="secondary" className="font-normal text-muted-foreground">
+                {facts.tasksDone} {facts.tasksDone === 1 ? "task" : "tasks"} done
+              </Badge>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t pt-3 text-muted-foreground text-xs">
+        <span aria-live="polite">{status}</span>
+        <span>{isToday ? "Today's entry earns +10 XP" : "Past days can be edited; they don't earn XP"}</span>
+      </div>
+    </div>
+  );
+}
+
+function MonthPanel({ ws, day, today }: { ws: string; day: string; today: string }) {
+  const router = useRouter();
+  const [month, setMonth] = useState(day.slice(0, 7));
+  useEffect(() => setMonth(day.slice(0, 7)), [day]);
+  const q = useDiaryMonth(ws, month);
+  const byDate = useMemo(() => new Map((q.data?.days ?? []).map((d) => [d.date, d])), [q.data]);
+  const cells = monthCells(month);
+  // Leading blanks become a column offset on the first day.
+  const lead = cells.filter((c) => !c).length;
+  const days = cells.filter((c): c is string => !!c);
+  const counts = MOODS.map((_, i) => (q.data?.days ?? []).filter((d) => d.mood === i + 1).length);
+  const total = counts.reduce((a, b) => a + b, 0);
+  return (
+    <Card className="grid gap-3 p-4">
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
+          <ChevronLeft />
+        </Button>
+        <h2 className="font-medium text-sm">{monthLabel(month)}</h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Next month"
+          disabled={month >= today.slice(0, 7)}
+          onClick={() => setMonth(shiftMonth(month, 1))}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+      <fieldset className="grid grid-cols-7 gap-1" aria-label={`${monthLabel(month)} moods`}>
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+          <span key={d} className="text-center text-[11px] text-muted-foreground" title={d}>
+            {d[0]}
+          </span>
+        ))}
+        {days.map((d, i) => {
+          const e = byDate.get(d);
+          const future = d > today;
+          const name = moodName(e?.mood);
+          return (
+            <button
+              key={d}
+              type="button"
+              disabled={future}
+              onClick={() => router.push(hrefFor(d, today))}
+              aria-label={`${shortDay(d)}${name ? `, ${name}` : e ? ", written" : ", no entry"}`}
+              aria-current={d === day ? "date" : undefined}
+              className={cn(
+                "grid aspect-square place-items-center rounded-md text-xs tabular-nums transition-colors hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent",
+                !e && !future && "border border-dashed",
+                e && "bg-muted",
+                d === day && "ring-2 ring-foreground",
+              )}
+              style={{
+                ...(i === 0 ? { gridColumnStart: lead + 1 } : {}),
+                ...(e?.mood ? { boxShadow: `inset 0 -3px 0 ${MOOD_COLOR[e.mood]}` } : {}),
+              }}
+            >
+              {Number(d.slice(8))}
+            </button>
+          );
+        })}
+      </fieldset>
+      <div className="grid gap-1.5 border-t pt-3">
+        {total === 0 ? (
+          <p className="text-muted-foreground text-xs">No moods logged this month yet.</p>
+        ) : (
+          [...MOODS.keys()].reverse().map((i) => (
+            <div key={MOODS[i]} className="grid grid-cols-[44px_1fr_44px] items-center gap-2 text-xs">
+              <span>{MOODS[i]}</span>
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={`${MOODS[i]}: ${counts[i]} days`}
+              >
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${(counts[i]! / total) * 100}%`, background: MOOD_COLOR[i + 1] }}
+                />
+              </div>
+              <span className="text-right text-muted-foreground tabular-nums">
+                {counts[i]} {counts[i] === 1 ? "day" : "days"}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function SearchPanel({ ws, today }: { ws: string; today: string }) {
+  const [q, setQ] = useState("");
+  const r = useDiarySearch(ws, q.trim());
+  return (
+    <Card className="grid gap-2 p-4">
+      <div className="relative">
+        <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search your diary"
+          aria-label="Search your diary"
+          className="pl-8"
+        />
+      </div>
+      {q.trim() &&
+        (r.data && r.data.length === 0 ? (
+          <p className="px-1 text-muted-foreground text-xs">Nothing found.</p>
+        ) : (
+          <ul className="grid gap-0.5">
+            {(r.data ?? []).map((e) => (
+              <li key={e.date}>
+                <EntryLink date={e.date} mood={e.mood} preview={e.preview} today={today} />
+              </li>
+            ))}
+          </ul>
+        ))}
+    </Card>
+  );
+}
+
+function OnThisDay({ ws, day, today }: { ws: string; day: string; today: string }) {
+  const q = useOnThisDay(ws, day);
+  if (!q.data?.length) return null;
+  return (
+    <Card className="grid gap-2 p-4">
+      <h2 className="flex items-center gap-1.5 font-medium text-sm">
+        <History className="size-4 text-muted-foreground" />
+        On this day
+      </h2>
+      <ul className="grid gap-0.5">
+        {q.data.map((e) => (
+          <li key={e.date}>
+            <EntryLink date={e.date} mood={e.mood} preview={e.preview} today={today} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function EntryLink({
+  date,
+  mood,
+  preview,
+  today,
+}: {
+  date: string;
+  mood: number | null;
+  preview: string;
+  today: string;
+}) {
+  return (
+    <Link href={hrefFor(date, today)} className="grid gap-0.5 rounded-md px-2 py-1.5 hover:bg-accent">
+      <span className="flex items-center gap-2 text-xs">
+        <span className="font-medium">{shortDay(date)}</span>
+        {mood && <span className="text-muted-foreground">{moodName(mood)}</span>}
+      </span>
+      {preview && <span className="line-clamp-2 text-muted-foreground text-xs">{preview}</span>}
+    </Link>
+  );
+}

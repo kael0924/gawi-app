@@ -55,7 +55,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     group: "Write",
     items: [
       { slug: "notes", label: "Notes", icon: StickyNote, phase: "1b", built: true },
-      { slug: "diary", label: "Diary", icon: BookOpen, personalOnly: true, phase: "1b" },
+      { slug: "diary", label: "Diary", icon: BookOpen, personalOnly: true, phase: "1b", built: true },
     ],
   },
 ];

@@ -23,7 +23,7 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] Tasks (2026-12-25): lists, due date/time, priority, steps, notes, repeat (next one made on completion, undo removes it), assignee in shared workspaces, Today/Upcoming/Inbox/Completed/per-list, board, search, quick add, +10 XP. Not yet: reminders, drag to reorder, activity log
 - [x] Notes (2026-12-25): Tiptap editor (headings, lists, checklists, quote, code, links), autosave, tags (rename/merge/delete), full-text search, sort, pin, 4 templates, Markdown export, last-edited-by in shared workspaces, phone full-screen editor. Content sanitised server-side. Not yet: move note to another workspace, images, version history
 - [x] Security pass (2026-12-25): rate limits, CSRF, headers, session/password rules, XP anti-farming. See docs/SECURITY.md
-- [ ] Diary: one entry per day + mood, backfill (no XP for past days), personal only
+- [x] Diary (2026-12-25): one entry per day (mood words Rough–Great, text, prompt, tags), +10 XP for today only (removed if emptied), backfill without XP, facts from the day (tracker totals, tasks done), month calendar with mood counts, search, On this day; personal workspace only. Not yet: app lock (phone app), timeline view, money facts (after Money)
 - [ ] Money: accounts, transactions (income/expense/transfer), categories, budgets, bills, loans (amortisation, tested), debts, savings goals, reports; centavos
 - [ ] Food: public dataset with source per food, portions, meals, daily calories, custom foods, barcode (Open Food Facts)
 - [ ] Year goals: steps, sizes, linked steps auto-tick, XP bonus

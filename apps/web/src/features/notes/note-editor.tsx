@@ -1,32 +1,15 @@
 "use client";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
-import { type Editor, EditorContent, type JSONContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, type JSONContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import {
-  ArrowLeft,
-  Bold,
-  Code,
-  Download,
-  Heading2,
-  Italic,
-  Link2,
-  List,
-  ListChecks,
-  ListOrdered,
-  MoreHorizontal,
-  Pin,
-  PinOff,
-  Quote,
-  Strikethrough,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Download, MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
-import { Badge } from "@/components/ui/badge";
+import { EditorToolbar } from "@/components/editor/editor-toolbar";
+import { TagInput } from "@/components/editor/tag-input";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,10 +18,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
-import { Toggle } from "@/components/ui/toggle";
 import { exportUrl, type Note, useDeleteNote, useUpdateNote } from "./api";
 import { editedText } from "./display";
 
@@ -119,7 +98,7 @@ export function NoteEditor({
             <ArrowLeft />
           </Link>
         </Button>
-        {canEdit && editor ? <Toolbar editor={editor} /> : <div className="flex-1" />}
+        {canEdit && editor ? <EditorToolbar editor={editor} /> : <div className="flex-1" />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Note actions">
@@ -197,153 +176,6 @@ export function NoteEditor({
           del.mutate(note.id, { onSuccess: () => router.push("/notes") });
         }}
       />
-    </div>
-  );
-}
-
-function Toolbar({ editor }: { editor: Editor }) {
-  const s = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      bold: e.isActive("bold"),
-      italic: e.isActive("italic"),
-      strike: e.isActive("strike"),
-      code: e.isActive("code"),
-      h2: e.isActive("heading", { level: 2 }),
-      bullet: e.isActive("bulletList"),
-      ordered: e.isActive("orderedList"),
-      task: e.isActive("taskList"),
-      quote: e.isActive("blockquote"),
-      link: e.isActive("link"),
-    }),
-  });
-  const chain = () => editor.chain().focus();
-  const item = (pressed: boolean, label: string, Icon: typeof Bold, run: () => void) => (
-    <Toggle
-      size="sm"
-      pressed={pressed}
-      onPressedChange={run}
-      // Keep focus (and the cursor) in the editor so typing continues with the new format.
-      onMouseDown={(e) => e.preventDefault()}
-      aria-label={label}
-      title={label}
-    >
-      <Icon />
-    </Toggle>
-  );
-  return (
-    <div role="toolbar" aria-label="Formatting" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-      {item(s.bold, "Bold", Bold, () => chain().toggleBold().run())}
-      {item(s.italic, "Italic", Italic, () => chain().toggleItalic().run())}
-      {item(s.strike, "Strikethrough", Strikethrough, () => chain().toggleStrike().run())}
-      {item(s.code, "Code", Code, () => chain().toggleCode().run())}
-      <Separator orientation="vertical" className="mx-1 h-5" />
-      {item(s.h2, "Heading", Heading2, () => chain().toggleHeading({ level: 2 }).run())}
-      {item(s.bullet, "Bulleted list", List, () => chain().toggleBulletList().run())}
-      {item(s.ordered, "Numbered list", ListOrdered, () => chain().toggleOrderedList().run())}
-      {item(s.task, "Checklist", ListChecks, () => chain().toggleTaskList().run())}
-      {item(s.quote, "Quote", Quote, () => chain().toggleBlockquote().run())}
-      <LinkButton editor={editor} active={s.link} />
-    </div>
-  );
-}
-
-function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [url, setUrl] = useState("");
-  const apply = () => {
-    const href = url.trim();
-    const chain = editor.chain().focus().extendMarkRange("link");
-    if (!href) chain.unsetLink().run();
-    else chain.setLink({ href: /^(https?:|mailto:)/i.test(href) ? href : `https://${href}` }).run();
-    setOpen(false);
-  };
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o);
-        if (o) setUrl((editor.getAttributes("link").href as string | undefined) ?? "");
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Toggle size="sm" pressed={active} aria-label="Link" title="Link">
-          <Link2 />
-        </Toggle>
-      </PopoverTrigger>
-      <PopoverContent className="grid w-72 gap-2" align="start">
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            apply();
-          }}
-        >
-          <Input
-            autoFocus
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://example.com"
-            aria-label="Link address"
-          />
-          <Button type="submit" size="sm">
-            {url.trim() ? "Save" : "Remove"}
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function TagInput({
-  tags,
-  disabled,
-  onChange,
-}: {
-  tags: string[];
-  disabled: boolean;
-  onChange: (tags: string[]) => void;
-}) {
-  const [draft, setDraft] = useState("");
-  const add = () => {
-    const name = draft.trim().replace(/^#/, "").slice(0, 30);
-    setDraft("");
-    if (!name || tags.some((t) => t.toLowerCase() === name.toLowerCase()) || tags.length >= 20) return;
-    onChange([...tags, name]);
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {tags.map((t) => (
-        <Badge key={t} variant="secondary" className="gap-1 font-normal">
-          {t}
-          {!disabled && (
-            <button
-              type="button"
-              aria-label={`Remove tag ${t}`}
-              onClick={() => onChange(tags.filter((x) => x !== t))}
-              className="-mr-1 rounded-sm opacity-60 hover:opacity-100"
-            >
-              <X className="size-3" />
-            </button>
-          )}
-        </Badge>
-      ))}
-      {!disabled && (
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
-              e.preventDefault();
-              add();
-            } else if (e.key === "Backspace" && !draft && tags.length) onChange(tags.slice(0, -1));
-          }}
-          onBlur={add}
-          placeholder={tags.length ? "Add tag" : "Add a tag"}
-          aria-label="Add tag"
-          className="h-6 w-24 bg-transparent text-muted-foreground text-sm outline-none placeholder:text-muted-foreground/60"
-        />
-      )}
     </div>
   );
 }

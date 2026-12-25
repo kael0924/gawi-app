@@ -2,7 +2,7 @@ import { duration, num } from "@/lib/format";
 
 type T = { type: string; unit: string; goalValue: number | null; direction: string; aggregation: string };
 
-export function formatValue(t: T, v: number | null | undefined): { main: string; unit: string } {
+export function formatValue(t: Pick<T, "type" | "unit">, v: number | null | undefined): { main: string; unit: string } {
   if (v === null || v === undefined) return { main: "—", unit: "" };
   if (t.type === "duration") return { main: duration(v), unit: "" };
   if (t.type === "yes_no") return { main: v > 0 ? "Done" : "Not yet", unit: "" };
@@ -10,7 +10,7 @@ export function formatValue(t: T, v: number | null | undefined): { main: string;
   return { main: num(v), unit: t.unit };
 }
 
-export const fmt = (t: T, v: number | null | undefined) => {
+export const fmt = (t: Pick<T, "type" | "unit">, v: number | null | undefined) => {
   const f = formatValue(t, v);
   return f.unit && f.unit !== "/10" ? `${f.main} ${f.unit}` : `${f.main}${f.unit}`;
 };

@@ -193,3 +193,23 @@ export const noteTagLinks = pgTable(
   },
   (t) => [primaryKey({ columns: [t.noteId, t.tagId] }), index("note_tag_links_tag_idx").on(t.tagId)],
 );
+
+/* ---------- Diary (PLAN §7: one entry per day + mood, personal workspace only) ---------- */
+export const diaryEntries = pgTable(
+  "diary_entries",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    localDate: date({ mode: "string" }).notNull(),
+    /** 1 Rough · 2 Low · 3 Okay · 4 Good · 5 Great. A mood on its own is a valid entry. */
+    mood: integer(),
+    content: jsonb().$type<TiptapDoc>().notNull().default({ type: "doc", content: [] }),
+    bodyText: text().notNull().default(""),
+    prompt: text(),
+    tags: jsonb().$type<string[]>().notNull().default([]),
+  },
+  (t) => [
+    uniqueIndex("diary_workspace_date_uq").on(t.workspaceId, t.localDate),
+    index("diary_search_idx").using("gin", sql`to_tsvector('simple', ${t.bodyText})`),
+  ],
+);
