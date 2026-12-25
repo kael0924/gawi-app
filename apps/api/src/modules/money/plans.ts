@@ -382,15 +382,18 @@ export async function deleteDebt(ctx: Ctx, id: string) {
     const [d] = await tx
       .select({ id: DB.id, createdBy: DB.createdBy })
       .from(DB)
-      .where(and(eq(DB.id, id), eq(DB.workspaceId, ctx.workspaceId)));
+      .where(and(eq(DB.id, id), eq(DB.workspaceId, ctx.workspaceId)))
+      // Locked like addDebtPayment, so no payment can be added between the check and the delete.
+      .for("update");
     if (!d) return false;
     // It removes ledger entries too, so everything in it must be the caller's (or the caller an admin).
     assertCanChange(ctx, d.createdBy);
-    for (const p of await tx.select({ createdBy: DP.createdBy }).from(DP).where(eq(DP.debtId, id)))
-      assertCanChange(ctx, p.createdBy);
-    const txIds = (await tx.select({ t: DP.transactionId }).from(DP).where(eq(DP.debtId, id)))
-      .map((r) => r.t)
-      .filter((t): t is string => !!t);
+    const payments = await tx
+      .select({ createdBy: DP.createdBy, t: DP.transactionId })
+      .from(DP)
+      .where(eq(DP.debtId, id));
+    for (const p of payments) assertCanChange(ctx, p.createdBy);
+    const txIds = payments.map((r) => r.t).filter((t): t is string => !!t);
     // Its ledger entries go with it so account balances stay right.
     await tx
       .delete(X)
