@@ -26,6 +26,7 @@ Resend for email. Google sign-in and Google Calendar push are not built yet, so 
 | Vercel | Domain `gawi.forgeplayground.com` on the project | Verified. HTTPS certificate is issued once something is deployed |
 | GoDaddy | `CNAME gawi → c1cde5996f94fee2.vercel-dns-017.com` | Live |
 | Neon | Project `gawi-db` via the Vercel integration, Free plan, AWS Singapore (`ap-southeast-1`), no Neon Auth | Created; `DATABASE_URL` and the other Postgres vars set on the Vercel project for all environments; 18 migrations applied, no data |
+| Upstash | Redis `gawi-redis` via the Vercel integration, Free plan, Singapore (`sin1`), eviction on | Created; `KV_REST_API_URL`/`KV_REST_API_TOKEN` (and `KV_URL`, `REDIS_URL`) set on the project for all environments. The rate-limit store accepts these names as well as `UPSTASH_REDIS_REST_*`; checked with a real round trip |
 | Resend | Domain `gawi.forgeplayground.com`, set up with Resend's GoDaddy auto-configure | Verified. DKIM at `resend._domainkey.gawi`; `send.gawi` points at Resend for bounces and SPF |
 
 Resend settings for the domain: click tracking and open tracking **off** (click tracking rewrites the reset and verify links).
@@ -61,7 +62,7 @@ password-reset run through the browser (email, link, new password works, old one
 ## Remaining steps (each cloud step waits for a go-ahead)
 
 1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build.
-2. **Upstash Redis**: database in Singapore, Free plan; REST URL and token.
+2. ~~Upstash Redis~~ done.
 3. **Env vars** in the Vercel project (table below). Secrets are generated on this machine or pasted by you into
    Vercel directly; none go in the repo or the chat.
 4. **Connect GitHub** (`kael0924/gawi-app`) and deploy a **preview** from `feat/phase-1b`.
@@ -73,7 +74,7 @@ password-reset run through the browser (email, link, new password works, old one
 
 | Name | Value |
 |---|---|
-| `DATABASE_URL` | Neon pooled connection string |
+| `DATABASE_URL` | Set by the Neon integration (already on the project) |
 | `BETTER_AUTH_SECRET` | `openssl rand -base64 32` (new, not the local one) |
 | `BETTER_AUTH_URL` | `https://gawi.forgeplayground.com` |
 | `TRUSTED_IP_HEADER` | `x-real-ip` |
@@ -84,7 +85,7 @@ password-reset run through the browser (email, link, new password works, old one
 | `VAPID_SUBJECT` | `https://gawi.forgeplayground.com` |
 | `RESEND_API_KEY` | A Resend API key with sending access to `gawi.forgeplayground.com` only |
 | `MAIL_FROM` | `Gawi <no-reply@gawi.forgeplayground.com>` |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | From Upstash |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set by the Upstash integration (already on the project) |
 
 Preview deployments get their own `BETTER_AUTH_URL` problem: auth checks the origin, so a preview URL only works if
 `BETTER_AUTH_URL` for the Preview environment is set to that preview's URL (or a fixed branch alias).

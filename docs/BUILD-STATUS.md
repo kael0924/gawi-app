@@ -59,7 +59,8 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] Code prep (2026-12-26): API mounted in Next for one Vercel project, Resend mailer, password reset (email + /forgot-password + /reset-password), 10-character minimum shown in the forms, Upstash rate-limit store with memory fallback, 15-minute reminders schedule with 35-minute grace, smoke test (`apps/web/e2e/smoke.mjs`)
 - [x] Vercel project `gawi` (personal team, empty), domain `gawi.forgeplayground.com` verified; Resend domain verified
 - [x] Neon database (Singapore, Free) via the Vercel integration; migrations applied
-- [ ] Upstash, env vars, preview deploy, smoke test, production
+- [x] Upstash Redis (Singapore, Free) via the Vercel integration
+- [ ] Remaining env vars, preview deploy, smoke test, production
 
 ## Stubbed until cloud setup is approved
 Email works once `RESEND_API_KEY` and `MAIL_FROM` are set (production). Still stubbed: Google Calendar push, Blob storage for photos/audio.

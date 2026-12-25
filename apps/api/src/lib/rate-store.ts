@@ -3,7 +3,8 @@ import type { Env } from "hono";
 import { type HonoConfigType, MemoryStore, RedisStore, type Store } from "hono-rate-limiter";
 
 /**
- * Where rate-limit counts live. With UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN set (production on
+ * Where rate-limit counts live. With UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and
+ * KV_REST_API_TOKEN) set (production on
  * Vercel, where many function instances serve requests) every instance shares one count in Redis. Without them
  * each process counts in memory, which is right for one local server and for tests.
  *
@@ -11,12 +12,14 @@ import { type HonoConfigType, MemoryStore, RedisStore, type Store } from "hono-r
  * per instance until Redis answers again. Sign-in limits are Better Auth's and live in Postgres either way.
  */
 let redis: Redis | null | undefined;
+// The Vercel Upstash integration names them KV_REST_API_URL / KV_REST_API_TOKEN; Redis.fromEnv() reads either pair.
+const hasRedisEnv = () =>
+  Boolean(
+    (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) &&
+      (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN),
+  );
 function client() {
-  if (redis === undefined)
-    redis =
-      process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN && process.env.NODE_ENV !== "test"
-        ? Redis.fromEnv()
-        : null;
+  if (redis === undefined) redis = hasRedisEnv() && process.env.NODE_ENV !== "test" ? Redis.fromEnv() : null;
   return redis;
 }
 
