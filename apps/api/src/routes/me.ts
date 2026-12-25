@@ -34,6 +34,7 @@ export const meRoutes = new Hono<AppEnv>()
         role: user.role ?? "user",
         timezone: safeTimeZone(user.timezone),
         createdAt: user.createdAt,
+        twoFactorEnabled: Boolean(user.twoFactorEnabled),
       },
       preferences: prefs,
       workspaces,

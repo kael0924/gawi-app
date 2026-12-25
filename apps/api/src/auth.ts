@@ -3,7 +3,7 @@ import { createDb, type Db, schema } from "@gawi/db";
 import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
-import { admin, haveIBeenPwned, organization } from "better-auth/plugins";
+import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
@@ -108,6 +108,10 @@ export function createAuth(db: Db) {
       },
     },
     plugins: [
+      // Two-step sign-in with an authenticator app (TOTP) plus one-time backup codes. The secret is stored
+      // encrypted; 10 wrong codes lock sign-in for 15 minutes (the plugin's built-in lockout).
+      // Email codes and "trust this device" are left off for now.
+      twoFactor({ issuer: "Gawi" }),
       // Rejects passwords found in known breaches (k-anonymity: only a 5-char hash prefix leaves the server).
       haveIBeenPwned({
         enabled: PROD,

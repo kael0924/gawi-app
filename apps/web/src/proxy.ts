@@ -1,7 +1,7 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
-const AUTH_PAGES = ["/sign-in", "/sign-up"];
+const AUTH_PAGES = ["/sign-in", "/sign-up", "/two-factor"];
 
 // Optimistic check only (cookie present). The API verifies the session on every request.
 export function proxy(request: NextRequest) {

@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
 /** Only same-site paths. Resolves with the browser's URL parser so tricks like "/\t/evil.com" can't escape. */
-function safeNext(next: string | null) {
+export function safeNext(next: string | null) {
   if (!next?.startsWith("/")) return "/today";
   try {
     const u = new URL(next, window.location.origin);
@@ -34,11 +34,14 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     const password = String(f.get("password"));
     setPending(true);
     setError(null);
-    const { error } = signUp
+    const { data, error } = signUp
       ? await authClient.signUp.email({ email, password, name: String(f.get("name")) })
       : await authClient.signIn.email({ email, password });
     setPending(false);
     if (error) return setError(error.message ?? "That didn't work. Try again.");
+    // Two-step sign-in is on: no session yet, a code comes first.
+    if (data && "twoFactorRedirect" in data && data.twoFactorRedirect)
+      return router.push(next ? `/two-factor?next=${encodeURIComponent(next)}` : "/two-factor");
     router.replace(safeNext(next));
     router.refresh();
   }

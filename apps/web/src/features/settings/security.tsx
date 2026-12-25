@@ -11,6 +11,7 @@ import { authClient } from "@/lib/auth-client";
 import { resyncPush } from "@/lib/push";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { Section, SettingsHeader } from "./parts";
+import { TwoFactorSection } from "./two-factor";
 
 /** Browser and system from the user agent, enough to recognise a device. No location lookup. */
 export function describeDevice(ua: string | null | undefined) {
@@ -220,8 +221,12 @@ function Sessions() {
 export function SecurityView() {
   return (
     <div className="grid gap-5">
-      <SettingsHeader title="Security" description="Your password and the devices signed in to your account." />
+      <SettingsHeader
+        title="Security"
+        description="Your password, two-step sign-in and the devices signed in to your account."
+      />
       <PasswordForm />
+      <TwoFactorSection />
       <Sessions />
     </div>
   );

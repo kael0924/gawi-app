@@ -1,0 +1,94 @@
+"use client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { type FormEvent, useState } from "react";
+import { GawiLockup } from "@/components/brand/gawi-mark";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { authClient } from "@/lib/auth-client";
+import { safeNext } from "./auth-form";
+
+/** Second step of sign-in: a code from the authenticator app, or one of the backup codes. */
+export function TwoFactorForm() {
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const [backup, setBackup] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("code")).replace(/\s+/g, "");
+    setPending(true);
+    setError(null);
+    const { error } = backup
+      ? await authClient.twoFactor.verifyBackupCode({ code })
+      : await authClient.twoFactor.verifyTotp({ code });
+    setPending(false);
+    if (error) {
+      // The sign-in attempt expired or used up its tries: start again from the password.
+      if (error.status === 401 && /cookie|session/i.test(error.message ?? ""))
+        return setError("This sign-in timed out. Go back and enter your password again.");
+      return setError(error.message ?? "That code didn't work. Try again.");
+    }
+    router.replace(safeNext(next));
+    router.refresh();
+  }
+
+  return (
+    <div className="w-full">
+      <div className="mb-8">
+        <GawiLockup size={30} />
+      </div>
+      <h1 className="font-semibold text-2xl tracking-tight">Two-step sign-in</h1>
+      <p className="mt-1 text-muted-foreground text-sm">
+        {backup
+          ? "Enter one of the backup codes you saved. Each one works once."
+          : "Enter the 6-digit code from your authenticator app."}
+      </p>
+      <form key={backup ? "backup" : "app"} onSubmit={onSubmit} className="mt-6 grid gap-4">
+        <div className="grid gap-2">
+          <Label htmlFor="code">{backup ? "Backup code" : "Code"}</Label>
+          <Input
+            id="code"
+            name="code"
+            autoComplete="one-time-code"
+            inputMode={backup ? "text" : "numeric"}
+            pattern={backup ? undefined : "[0-9 ]{6,7}"}
+            maxLength={backup ? 32 : 7}
+            autoFocus
+            required
+            className="font-mono tracking-widest"
+          />
+        </div>
+        {error && (
+          <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-destructive text-sm">
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={pending}>
+          {pending ? "Checking…" : "Continue"}
+        </Button>
+      </form>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <button
+          type="button"
+          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          onClick={() => {
+            setBackup((b) => !b);
+            setError(null);
+          }}
+        >
+          {backup ? "Use the authenticator app instead" : "Use a backup code"}
+        </button>
+        <Link
+          href="/sign-in"
+          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          Back to sign in
+        </Link>
+      </div>
+    </div>
+  );
+}
