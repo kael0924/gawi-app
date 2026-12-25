@@ -15,12 +15,14 @@ export {
   count,
   desc,
   eq,
+  getTableName,
   gt,
   gte,
   ilike,
   inArray,
   isNotNull,
   isNull,
+  isTable,
   lt,
   lte,
   ne,
@@ -29,5 +31,6 @@ export {
   sql,
   sum,
 } from "drizzle-orm";
+export type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 export { runMigrations } from "./migrate.ts";
 export { schema };

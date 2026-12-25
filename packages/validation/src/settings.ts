@@ -21,3 +21,5 @@ export const profileInput = z
   .partial()
   .strict()
   .refine((p) => Object.keys(p).length > 0, "Nothing to change");
+
+export const deleteAccountInput = z.object({ password: z.string().min(1, "Enter your password").max(256) }).strict();

@@ -161,3 +161,23 @@ export function logError(err: unknown) {
     .slice(0, 300);
   console.error(`[api] ${e.name ?? "Error"}: ${msg}${e.cause?.code ? ` (db ${e.cause.code})` : ""}`);
 }
+
+/** Exports read every table you own: a few per hour is plenty. */
+export const exportLimit = rateLimiter<AppEnv>({
+  windowMs: 10 * 60_000,
+  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => `ex:${userKey(c)}`,
+  skip: () => !enabled(),
+  message: tooMany,
+});
+
+/** Password re-checks (delete account): slow down guessing from a stolen session. */
+export const passwordCheckLimit = rateLimiter<AppEnv>({
+  windowMs: 15 * 60_000,
+  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => `pw:${userKey(c)}`,
+  skip: () => !enabled(),
+  message: tooMany,
+});

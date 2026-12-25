@@ -1,12 +1,14 @@
 import type { Db } from "@gawi/db";
 import { eq, schema } from "@gawi/db";
-import { preferencesInput, profileInput } from "@gawi/validation";
+import { deleteAccountInput, preferencesInput, profileInput } from "@gawi/validation";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { isTimeZone, safeTimeZone, timeZones } from "../lib/dates.ts";
 import { v } from "../lib/validate.ts";
 import { listWorkspaces } from "../lib/workspaces.ts";
 import { requireUser } from "../middleware/auth.ts";
+import { exportLimit, passwordCheckLimit } from "../middleware/security.ts";
+import { deleteAccount, exportData } from "../modules/account/service.ts";
 import type { AppEnv } from "../types.ts";
 
 const P = schema.userPreferences;
@@ -58,4 +60,23 @@ export const meRoutes = new Hono<AppEnv>()
       .onConflictDoUpdate({ target: P.userId, set: input });
     return c.json(await preferences(c.var.db, userId));
   })
-  .get("/timezones", (c) => c.json(timeZones()));
+  .get("/timezones", (c) => c.json(timeZones()))
+  .get("/export", exportLimit, async (c) => {
+    const data = await exportData(c.var.db, c.var.user!.id);
+    const day = new Date().toISOString().slice(0, 10);
+    c.header("content-disposition", `attachment; filename="gawi-export-${day}.json"`);
+    c.header("cache-control", "no-store");
+    return c.body(JSON.stringify(data, null, 2), 200, { "content-type": "application/json; charset=utf-8" });
+  })
+  .post("/delete", passwordCheckLimit, v("json", deleteAccountInput), async (c) => {
+    try {
+      await c.var.auth.api.verifyPassword({
+        body: { password: c.req.valid("json").password },
+        headers: c.req.raw.headers,
+      });
+    } catch {
+      throw new HTTPException(400, { message: "That password isn't right." });
+    }
+    await deleteAccount(c.var.db, c.var.user!.id);
+    return c.json({ ok: true });
+  });
