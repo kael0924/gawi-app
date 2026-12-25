@@ -20,11 +20,17 @@ export async function todayView(ctx: Ctx, personal: boolean) {
   const yesterday = addDays(ctx.today, -1);
   const [due, doneToday, bills, goals, player] = await Promise.all([
     listTasks(ctx, { view: "today" }),
-    // Ticked today, so a task doesn't vanish the moment it's done.
+    // Ticked today (overdue ones too), so a task doesn't vanish the moment it's done.
     ctx.db
       .select()
       .from(T)
-      .where(and(eq(T.workspaceId, ctx.workspaceId), eq(T.status, "done"), eq(T.dueDate, ctx.today)))
+      .where(
+        and(
+          eq(T.workspaceId, ctx.workspaceId),
+          eq(T.status, "done"),
+          sql`(${T.completedAt} at time zone ${ctx.tz})::date = ${ctx.today}::date`,
+        ),
+      )
       .limit(20),
     upcoming(ctx, 7),
     listGoals(ctx),

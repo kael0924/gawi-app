@@ -66,11 +66,16 @@ describe("today", () => {
     });
     await req(app, "PUT", `${w}/diary/${today}`, u.headers, { mood: 4 });
 
+    const late = await json<{ id: string }>(
+      req(app, "POST", `${w}/tasks`, u.headers, { title: "Overdue one", dueDate: "2020-01-01" }),
+    );
+    await req(app, "PATCH", `${w}/tasks/${late.id}`, u.headers, { status: "done" });
     const t = await json<Today>(req(app, "GET", `${w}/today`, u.headers));
     expect(t.personal).toBe(true);
     expect(t.cards.find((c) => c.name === "Water")).toMatchObject({ value: 750, goalValue: 2000, met: false });
     expect(t.habits).toEqual([expect.objectContaining({ name: "Stretch", done: false })]);
-    expect(t.tasks.map((x) => x.title)).toEqual(["Call the bank"]);
+    expect(t.tasks.map((x) => x.title)).toEqual(["Call the bank", "Overdue one"]);
+    expect(t.tasks[1]).toMatchObject({ done: true, overdue: false });
     expect(t.bills.map((b) => b.name)).toEqual(["Internet"]);
     expect(t.goals[0]).toMatchObject({ title: "Run a 5K", done: 0, total: 2, next: "Run 2K" });
     expect(t.mood).toBe(4);

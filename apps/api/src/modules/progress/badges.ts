@@ -54,6 +54,8 @@ const xpToReach = (level: number) => {
 };
 
 const ofSource = (s: string) => (r: DayRow) => (r.source === s ? r.n : 0);
+/** Rows are one per day and source, so this counts days. Used where XP per day is capped. */
+const daysOf = (s: string) => (r: DayRow) => (r.source === s ? 1 : 0);
 
 export const BADGES: Def[] = [
   {
@@ -89,16 +91,16 @@ export const BADGES: Def[] = [
     check: (a) => countBadge(a, 30, ofSource("diary")),
   },
   {
-    key: "food-100",
+    key: "food-days-30",
     name: "Food logger",
-    how: "Log 100 foods.",
-    check: (a) => countBadge(a, 100, ofSource("food_log")),
+    how: "Log food on 30 days.",
+    check: (a) => countBadge(a, 30, daysOf("food_log")),
   },
   {
-    key: "money-100",
+    key: "money-days-30",
     name: "Money tracker",
-    how: "Record 100 expenses or income.",
-    check: (a) => countBadge(a, 100, ofSource("money_tx")),
+    how: "Record an expense or income on 30 days.",
+    check: (a) => countBadge(a, 30, daysOf("money_tx")),
   },
   {
     key: "goal-done",
