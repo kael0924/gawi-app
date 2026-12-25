@@ -2,7 +2,7 @@
 import { Check, Flame, Lock } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { StatusPanel } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
@@ -16,6 +16,7 @@ import { useMe } from "@/lib/api";
 import { num, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type Badge, type ProgressPage, useProgressPage } from "./api";
+import { BadgeEmblem } from "./badge-emblem";
 
 const WEEKDAY_LABELS = ["Mon", "", "Wed", "", "Fri", "", ""];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -127,7 +128,7 @@ export function ProgressView() {
               {earned} of {d.badges.length} earned
             </span>
           </div>
-          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          <ul className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {d.badges.map((b) => (
               <li key={b.key}>
                 <BadgeTile b={b} onOpen={() => setBadge(b)} />
@@ -258,22 +259,32 @@ function HistoryCard({ d }: { d: ProgressPage }) {
 
 function ActivityCard({ d, onYear }: { d: ProgressPage; onYear: (y: number) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
-  // Weeks start on Monday, like the Calendar and Diary. Pad so Jan 1 sits on its weekday.
-  const firstDow = (new Date(`${d.activity[0]!.date}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const cells: (ProgressPage["activity"][number] | null)[] = [...Array(firstDow).fill(null), ...d.activity];
+  // Only the months you could have been active: from the month of your first XP (or this month, for a new
+  // account) to the current month. A full year of empty squares before you joined reads as failure.
+  const shown = useMemo(() => {
+    const ym = (date: string) => date.slice(0, 7);
+    const start = ym(d.player.firstDay ?? d.today);
+    const end = ym(d.today);
+    const days = d.activity.filter((a) => ym(a.date) >= start && ym(a.date) <= end);
+    return days.length ? days : d.activity;
+  }, [d]);
+  // Weeks start on Monday, like the Calendar and Diary. Pad so the first day sits on its weekday.
+  const firstDow = (new Date(`${shown[0]!.date}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const cells: (ProgressPage["activity"][number] | null)[] = [...Array(firstDow).fill(null), ...shown];
   const weeks = Math.ceil(cells.length / 7);
-  const monthCols = MONTHS.map((m, i) => {
-    const idx = d.activity.findIndex((a) => Number(a.date.slice(5, 7)) === i + 1);
-    return { m, col: Math.floor((idx + firstDow) / 7) };
+  const monthCols = MONTHS.flatMap((m, i) => {
+    const idx = shown.findIndex((a) => Number(a.date.slice(5, 7)) === i + 1);
+    return idx < 0 ? [] : [{ m, col: Math.floor((idx + firstDow) / 7) }];
   });
   useEffect(() => {
     // On narrow screens, show the current weeks first.
     const el = scroller.current;
     if (el && d.year === Number(d.today.slice(0, 4))) {
-      const i = d.activity.findIndex((a) => a.date === d.today);
-      el.scrollLeft = Math.max(0, ((i + firstDow) / 7) * 15 - el.clientWidth + 60);
+      const i = shown.findIndex((a) => a.date === d.today);
+      // Today's week is in the last column or two.
+      if (i >= 0) el.scrollLeft = el.scrollWidth;
     }
-  }, [d, firstDow]);
+  }, [d, shown]);
   const active = d.activity.filter((a) => a.xp > 0).length;
   return (
     <Card className="gap-3 p-4">
@@ -306,53 +317,54 @@ function ActivityCard({ d, onYear }: { d: ProgressPage; onYear: (y: number) => v
         aria-label={`Activity in ${d.year}`}
         className="overflow-x-auto rounded-sm pb-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
+        {/* Squares grow to fill the card when there are few weeks to show (up to 22 px), and keep 12 px with
+            sideways scrolling when there are many. */}
         <div
-          className="grid w-max gap-x-[3px] text-[10px] text-muted-foreground"
-          style={{ gridTemplateColumns: `28px repeat(${weeks}, 12px)` }}
-          aria-hidden
+          role="img"
+          aria-label={`Activity in ${d.year}: ${active} days with XP. Darker squares mean more XP that day.`}
+          className="grid gap-[3px] text-[10px] text-muted-foreground"
+          style={{
+            gridTemplateColumns: `28px repeat(${weeks}, minmax(12px, 1fr))`,
+            maxWidth: `${28 + weeks * 25}px`,
+            minWidth: `${28 + weeks * 15}px`,
+          }}
         >
-          <span />
           {monthCols.map((mc, i) => (
             <span
               key={mc.m}
-              style={{ gridColumn: `${mc.col + 2} / span ${Math.max(1, (monthCols[i + 1]?.col ?? weeks) - mc.col)}` }}
+              aria-hidden
+              style={{
+                gridRow: 1,
+                gridColumn: `${mc.col + 2} / span ${Math.max(1, (monthCols[i + 1]?.col ?? weeks) - mc.col)}`,
+              }}
             >
               {mc.m}
             </span>
           ))}
-        </div>
-        <div className="mt-1 flex w-max gap-[3px]">
-          <div
-            className="grid w-[25px] grid-rows-7 gap-[3px] text-[10px] text-muted-foreground leading-[12px]"
-            aria-hidden
-          >
-            {WEEKDAY_LABELS.map((l, i) => (
+          {WEEKDAY_LABELS.map((l, i) => (
+            <span
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed seven rows
-              <span key={i}>{l}</span>
-            ))}
-          </div>
-          <div
-            role="img"
-            aria-label={`Activity in ${d.year}: ${active} days with XP. Darker squares mean more XP that day.`}
-            className="grid grid-flow-col grid-rows-7 gap-[3px]"
-          >
-            {cells.map((c, i) =>
-              c ? (
-                <span
-                  key={c.date}
-                  title={`${longDay(c.date)}: ${c.xp ? `${num(c.xp)} XP` : "no XP"}`}
-                  className={cn(
-                    "size-3 rounded-[2px]",
-                    c.date === d.today && "outline outline-1 outline-foreground outline-offset-1",
-                  )}
-                  style={{ background: LEVEL_BG[c.level] }}
-                />
-              ) : (
-                // biome-ignore lint/suspicious/noArrayIndexKey: padding before Jan 1
-                <span key={`pad-${i}`} className="size-3" />
-              ),
-            )}
-          </div>
+              key={i}
+              aria-hidden
+              className="self-center leading-none"
+              style={{ gridRow: i + 2, gridColumn: 1 }}
+            >
+              {l}
+            </span>
+          ))}
+          {cells.map((c, i) =>
+            c ? (
+              <span
+                key={c.date}
+                title={`${longDay(c.date)}: ${c.xp ? `${num(c.xp)} XP` : "no XP"}`}
+                className={cn(
+                  "aspect-square rounded-[2px]",
+                  c.date === d.today && "outline outline-1 outline-foreground outline-offset-1",
+                )}
+                style={{ background: LEVEL_BG[c.level], gridRow: (i % 7) + 2, gridColumn: Math.floor(i / 7) + 2 }}
+              />
+            ) : null,
+          )}
         </div>
       </section>
       <div className="flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground" aria-hidden>
@@ -373,27 +385,23 @@ function BadgeTile({ b, onOpen }: { b: Badge; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       className={cn(
-        "grid h-full w-full content-start gap-1.5 rounded-lg border p-3 text-left hover:bg-accent",
+        "flex h-full w-full items-start gap-3 rounded-lg border p-3 text-left hover:bg-accent",
         !got && "border-dashed",
       )}
       aria-label={`${b.name}, ${got ? `earned ${shortDate(b.earnedOn!)}` : `locked, ${b.value} of ${b.target}`}`}
     >
-      <span className="flex items-center justify-between gap-2">
+      <BadgeEmblem badge={b.key} earned={got} />
+      <span className="grid min-w-0 flex-1 gap-1">
         <span className={cn("truncate font-medium text-sm", !got && "text-muted-foreground")}>{b.name}</span>
+        <span className="line-clamp-2 text-muted-foreground text-xs">{b.how}</span>
         {got ? (
-          <Check className="size-4 shrink-0 text-[var(--ok)]" />
+          <span className="text-muted-foreground text-xs">Earned {shortDate(b.earnedOn!)}</span>
         ) : (
-          <Lock className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <span className="block h-full bg-foreground/60" style={{ width: `${(b.value / b.target) * 100}%` }} />
+          </span>
         )}
       </span>
-      <span className="line-clamp-2 text-muted-foreground text-xs">{b.how}</span>
-      {got ? (
-        <span className="text-muted-foreground text-xs">{shortDate(b.earnedOn!)}</span>
-      ) : (
-        <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <span className="block h-full bg-foreground/60" style={{ width: `${(b.value / b.target) * 100}%` }} />
-        </span>
-      )}
     </button>
   );
 }
@@ -403,6 +411,7 @@ function BadgeDetail({ b, onOpenChange }: { b: Badge | null; onOpenChange: (o: b
     <ResponsiveDialog open={!!b} onOpenChange={onOpenChange} title={b?.name ?? "Badge"} description={b?.how}>
       {b && (
         <div className="grid gap-3 pb-4">
+          <BadgeEmblem badge={b.key} earned={!!b.earnedOn} className="size-20" />
           {b.earnedOn ? (
             <Chip variant="outline" className="w-fit border-[var(--ok)] text-[var(--ok)]">
               <Check /> Earned {shortDate(b.earnedOn)}

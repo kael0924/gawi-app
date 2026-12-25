@@ -22,8 +22,9 @@ export function AppHeader() {
   const streak = progress?.streak ?? 0;
   const pctToNext = progress ? Math.round((progress.into / progress.next) * 100) : 0;
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-4">
-      <SidebarTrigger className="-ml-1" />
+    <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-4">
+      {/* On phones the bottom bar has the menu ("More") and the log button, so the header leaves them out. */}
+      <SidebarTrigger className="-ml-1 hidden md:inline-flex" />
       <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
         <span className="hidden text-muted-foreground md:inline">{workspace?.name}</span>
         <span className="hidden text-muted-foreground md:inline">/</span>
@@ -49,10 +50,9 @@ export function AppHeader() {
         </Link>
       )}
       <NotificationBell />
-      <Button size="sm" onClick={openQuickLog}>
+      <Button size="sm" onClick={openQuickLog} className="hidden md:inline-flex">
         <Plus />
-        <span className="hidden md:inline">Quick log</span>
-        <span className="md:hidden">Log</span>
+        Quick log
       </Button>
     </header>
   );
