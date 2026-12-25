@@ -68,14 +68,20 @@ function PushCard() {
   const [busy, setBusy] = useState(false);
   const [mine, setMine] = useState<string | null>(null);
   const id = useId();
+  // Compare this browser's subscription with what the server holds for this account.
+  const known = info.data?.browsers.map((b) => b.endpoint).join("\n");
   useEffect(() => {
-    pushState().then(setState);
+    if (known === undefined) return;
+    pushState(known ? known.split("\n") : []).then(setState);
     currentSubscription().then((s) => setMine(s?.endpoint ?? null));
-  }, []);
+  }, [known]);
   const refresh = async () => {
-    setState(await pushState());
+    const fresh = await qc.fetchQuery({
+      queryKey: ["notifications", "push"],
+      queryFn: () => call(client.api.notifications.push.$get()),
+    });
+    setState(await pushState(fresh.browsers.map((b) => b.endpoint)));
     setMine((await currentSubscription())?.endpoint ?? null);
-    qc.invalidateQueries({ queryKey: ["notifications", "push"] });
   };
   const serverReady = !!info.data?.publicKey;
   const canToggle = serverReady && (state === "on" || state === "off");
@@ -97,11 +103,9 @@ function PushCard() {
     try {
       const r = await call(client.api.notifications.push.test.$post());
       qc.invalidateQueries({ queryKey: ["notifications"] });
-      toast.success(
-        r.pushed
-          ? "Test sent. It should appear in a moment."
-          : "Test added to the bell. Turn on push to get it here too.",
-      );
+      if (r.pushed) toast.success("Test sent. It should appear in a moment.");
+      else if (r.browsers > 0) toast.warning("Couldn't reach your browser's push service. The test is in the bell.");
+      else toast.success("Test added to the bell. Turn on push to get it as a notification too.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't send a test");
     }

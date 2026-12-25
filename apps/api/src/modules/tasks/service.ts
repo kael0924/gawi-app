@@ -6,7 +6,7 @@ import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
 import { isMember } from "../../lib/workspaces.ts";
 import { awardXp, getProgress, revokeTodayXp, revokeXp, XP } from "../../lib/xp.ts";
-import { copyTaskReminders, deleteRemindersFor } from "../reminders/service.ts";
+import { deleteRemindersFor, moveTaskReminders } from "../reminders/service.ts";
 
 const T = schema.tasks;
 const L = schema.taskLists;
@@ -186,7 +186,7 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
               .returning();
             next = n!;
             set.spawnedTaskId = n!.id;
-            await copyTaskReminders(tx, task.id, n!.id);
+            await moveTaskReminders(tx, [task.id], n!.id);
           }
         }
       } else if (task.status === "done") {
@@ -202,10 +202,10 @@ export async function updateTask(ctx: Ctx, task: TaskRow, patch: TaskUpdate) {
             .delete(T)
             .where(and(eq(T.id, task.spawnedTaskId), eq(T.workspaceId, ctx.workspaceId), ne(T.status, "done")))
             .returning({ id: T.id });
-          await deleteRemindersFor(
+          await moveTaskReminders(
             tx,
-            "task",
             gone.map((g) => g.id),
+            task.id,
           );
         }
       }

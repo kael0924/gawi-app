@@ -28,6 +28,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Me } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { forgetPushOnSignOut } from "@/lib/push";
 import { isActive, useCurrentPath } from "./current-path";
 import { NAV } from "./nav";
 import { useWorkspace } from "./workspace-context";
@@ -81,6 +82,7 @@ export function UserMenu({ user }: { user?: Me["user"] }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   async function signOut() {
+    await forgetPushOnSignOut();
     await authClient.signOut();
     router.replace("/sign-in");
     router.refresh();

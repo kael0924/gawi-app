@@ -1,6 +1,6 @@
 // Reminders a person sets, their bell, their notification settings and their browsers.
 
-import { and, count, type Db, desc, eq, inArray, isNull, schema, sql } from "@gawi/db";
+import { and, count, type Db, desc, eq, inArray, isNull, ne, or, schema, sql } from "@gawi/db";
 import {
   isPushEndpoint,
   type notificationSettingsInput,
@@ -13,7 +13,7 @@ import {
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
-import { pushTo, type Sender } from "./push.ts";
+import { liveSubscriptions, pushTo, type Sender } from "./push.ts";
 
 const R = schema.reminders;
 const N = schema.notifications;
@@ -52,7 +52,12 @@ export async function createReminder(ctx: Ctx, personal: boolean, input: z.infer
       .where(and(eq(schema.tasks.id, input.targetId), eq(schema.tasks.workspaceId, ctx.workspaceId)));
     if (!t) throw new HTTPException(404, { message: "Task not found" });
   }
-  const [mine] = await ctx.db.select({ n: count() }).from(R).where(eq(R.createdBy, ctx.userId));
+  // Only live reminders count: ones on finished tasks never fire again.
+  const [mine] = await ctx.db
+    .select({ n: count() })
+    .from(R)
+    .leftJoin(schema.tasks, and(eq(R.kind, "task"), eq(schema.tasks.id, R.targetId)))
+    .where(and(eq(R.createdBy, ctx.userId), or(ne(R.kind, "task"), ne(schema.tasks.status, "done"))));
   if ((mine?.n ?? 0) >= REMINDERS_PER_USER) throw new HTTPException(409, { message: "You have too many reminders" });
   const here = await listReminders(ctx, input.kind, input.targetId);
   if (here.length >= REMINDERS_PER_TARGET)
@@ -93,32 +98,51 @@ export async function deleteRemindersFor(db: Pick<Db, "delete">, kind: string, t
   if (targetIds.length) await db.delete(R).where(and(eq(R.kind, kind), inArray(R.targetId, targetIds)));
 }
 
-/** The next task of a repeat gets the same reminders as the one just finished. */
-export async function copyTaskReminders(db: Pick<Db, "select" | "insert">, fromTaskId: string, toTaskId: string) {
-  const rows = await db
-    .select()
-    .from(R)
-    .where(and(eq(R.kind, "task"), eq(R.targetId, fromTaskId)));
-  if (rows.length)
+/** Reminders move with a repeat: on to the next task when one is finished, back again on undo. */
+export async function moveTaskReminders(db: Pick<Db, "update">, fromTaskIds: string[], toTaskId: string) {
+  if (fromTaskIds.length)
     await db
-      .insert(R)
-      .values(rows.map(({ id: _id, createdAt: _c, updatedAt: _u, ...r }) => ({ ...r, targetId: toTaskId })));
+      .update(R)
+      .set({ targetId: toTaskId })
+      .where(and(eq(R.kind, "task"), inArray(R.targetId, fromTaskIds)));
 }
 
 /* ---------- The bell (per user) ---------- */
 
+/** Someone who has left a workspace stops seeing what came from it. */
+const visible = (db: Db, userId: string) =>
+  and(
+    eq(N.userId, userId),
+    or(
+      isNull(N.workspaceId),
+      inArray(
+        N.workspaceId,
+        db.select({ id: schema.member.organizationId }).from(schema.member).where(eq(schema.member.userId, userId)),
+      ),
+    ),
+  );
+
 export async function inbox(db: Db, userId: string) {
   const [items, [unread]] = await Promise.all([
     db
-      .select({ id: N.id, kind: N.kind, title: N.title, body: N.body, url: N.url, fireAt: N.fireAt, readAt: N.readAt })
+      .select({
+        id: N.id,
+        kind: N.kind,
+        workspaceId: N.workspaceId,
+        title: N.title,
+        body: N.body,
+        url: N.url,
+        fireAt: N.fireAt,
+        readAt: N.readAt,
+      })
       .from(N)
-      .where(eq(N.userId, userId))
+      .where(visible(db, userId))
       .orderBy(desc(N.fireAt))
       .limit(30),
     db
       .select({ n: count() })
       .from(N)
-      .where(and(eq(N.userId, userId), isNull(N.readAt))),
+      .where(and(visible(db, userId), isNull(N.readAt))),
   ]);
   return { items, unread: unread?.n ?? 0 };
 }
@@ -167,7 +191,12 @@ export async function listSubscriptions(db: Db, userId: string) {
     .orderBy(desc(PS.createdAt));
 }
 
-export async function subscribe(db: Db, userId: string, input: z.infer<typeof pushSubscriptionInput>) {
+export async function subscribe(
+  db: Db,
+  userId: string,
+  sessionId: string,
+  input: z.infer<typeof pushSubscriptionInput>,
+) {
   return db.transaction(async (tx) => {
     // An endpoint belongs to one browser profile; if another account signed in there before, it moves here.
     await tx.delete(PS).where(eq(PS.endpoint, input.endpoint));
@@ -180,6 +209,7 @@ export async function subscribe(db: Db, userId: string, input: z.infer<typeof pu
       .insert(PS)
       .values({
         userId,
+        sessionId,
         endpoint: input.endpoint,
         p256dh: input.keys.p256dh,
         auth: input.keys.auth,
@@ -208,7 +238,7 @@ export async function sendTest(db: Db, userId: string, send: Sender | null) {
     .insert(N)
     .values({ userId, kind: "test", occurrenceKey: `test:${now.getTime()}`, fireAt: now, ...payload })
     .returning({ id: N.id });
-  const subs = (await db.select().from(PS).where(eq(PS.userId, userId))).filter((s) => isPushEndpoint(s.endpoint));
+  const subs = (await liveSubscriptions(db, [userId], now)).filter((s) => isPushEndpoint(s.endpoint));
   const pushed = send && subs.length ? await pushTo(db, send, subs, { ...payload, tag: row!.id }) : false;
   if (pushed) await db.update(N).set({ pushedAt: now }).where(eq(N.id, row!.id));
   return { pushed, browsers: subs.length };

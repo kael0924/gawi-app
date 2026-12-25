@@ -60,7 +60,7 @@ export const notificationRoutes = new Hono<AppEnv>()
     c.json({ publicKey: vapidPublicKey(), browsers: await listSubscriptions(c.var.db, c.var.user!.id) }),
   )
   .post("/push/subscribe", v("json", pushSubscriptionInput), async (c) =>
-    c.json(await subscribe(c.var.db, c.var.user!.id, c.req.valid("json")), 201),
+    c.json(await subscribe(c.var.db, c.var.user!.id, c.var.session!.id, c.req.valid("json")), 201),
   )
   .post("/push/unsubscribe", v("json", pushUnsubscribeInput), async (c) => {
     await unsubscribe(c.var.db, c.var.user!.id, c.req.valid("json").endpoint);

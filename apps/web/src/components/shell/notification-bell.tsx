@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useInbox, useMarkRead } from "@/features/reminders/api";
+import { useWorkspace } from "./workspace-context";
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -21,6 +22,7 @@ export function NotificationBell() {
   const inbox = useInbox();
   const read = useMarkRead();
   const router = useRouter();
+  const { workspace, workspaces, setWorkspaceId } = useWorkspace();
   const [open, setOpen] = useState(false);
   const unread = inbox.data?.unread ?? 0;
   const items = inbox.data?.items ?? [];
@@ -64,6 +66,13 @@ export function NotificationBell() {
                   onClick={() => {
                     if (!n.readAt) read.mutate([n.id]);
                     setOpen(false);
+                    // A reminder from another workspace opens there, so the task or bill is found.
+                    if (
+                      n.workspaceId &&
+                      n.workspaceId !== workspace?.id &&
+                      workspaces.some((x) => x.id === n.workspaceId)
+                    )
+                      setWorkspaceId(n.workspaceId);
                     router.push(n.url.startsWith("/") && !n.url.startsWith("//") ? n.url : "/today");
                   }}
                 >

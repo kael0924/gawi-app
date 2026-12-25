@@ -1,5 +1,5 @@
 // Web push delivery. Injected into the scheduler so tests never touch the network.
-import { type Db, eq, schema } from "@gawi/db";
+import { and, type Db, eq, gt, inArray, schema } from "@gawi/db";
 import { sendNotification } from "web-push";
 
 const PS = schema.pushSubscriptions;
@@ -31,13 +31,15 @@ export function webPushSender(): Sender | null {
       return "ok";
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
-      return status === 404 || status === 410 ? "gone" : "failed";
+      if (status === 404 || status === 410) return "gone";
+      console.warn(`Web push failed (${status ?? "no response"}) via ${new URL(sub.endpoint).host}`);
+      return "failed";
     }
   };
 }
 
 /** Sends to each of a user's browsers; drops ones the push service says are gone. True if any received it. */
-export async function pushTo(db: Db, send: Sender, subs: (typeof PS.$inferSelect)[], payload: Payload) {
+export async function pushTo(db: Db, send: Sender, subs: (PushTarget & { id: string })[], payload: Payload) {
   let any = false;
   for (const sub of subs) {
     const r = await send(sub, payload);
@@ -47,4 +49,20 @@ export async function pushTo(db: Db, send: Sender, subs: (typeof PS.$inferSelect
     } else if (r === "gone") await db.delete(PS).where(eq(PS.id, sub.id));
   }
   return any;
+}
+
+/** Browsers to deliver to: only those whose sign-in is still live. Signed out or expired → nothing. */
+export async function liveSubscriptions(db: Db, userIds: string[], now: Date) {
+  if (!userIds.length) return [];
+  return db
+    .select({
+      id: PS.id,
+      userId: PS.userId,
+      endpoint: PS.endpoint,
+      p256dh: PS.p256dh,
+      auth: PS.auth,
+    })
+    .from(PS)
+    .innerJoin(schema.session, and(eq(schema.session.id, PS.sessionId), gt(schema.session.expiresAt, now)))
+    .where(inArray(PS.userId, userIds));
 }

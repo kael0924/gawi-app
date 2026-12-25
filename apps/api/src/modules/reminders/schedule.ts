@@ -53,7 +53,7 @@ export function decide(now: Date, deliver: Date): Decision {
 /** "Due at 3:00 PM", "Due in 1 hour", spoken the way a person would. */
 export function offsetText(minutes: number, dateOnly: boolean) {
   if (dateOnly) {
-    if (minutes === 0) return "Due today";
+    if (minutes < 1440) return "Due today";
     const days = Math.round(minutes / 1440);
     return days === 1 ? "Due tomorrow" : `Due in ${days} days`;
   }

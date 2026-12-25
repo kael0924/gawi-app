@@ -32,6 +32,11 @@ async function userWithBrowser() {
     label: "Chrome on macOS",
   });
   expect(r.status).toBe(201);
+  // These tests run the clock in 2099; keep the sign-in live then, or delivery (rightly) skips it.
+  await db
+    .update(schema.session)
+    .set({ expiresAt: new Date("2100-01-01") })
+    .where(eq(schema.session.userId, u.userId));
   return { ...u, w: `/api/w/${u.personalId}`, endpoint };
 }
 
@@ -291,6 +296,76 @@ describe("reminders", () => {
       quietTo: "22:00",
     });
     expect(bad.status).toBe(400);
+  });
+
+  it("repeating tasks move their reminders along, and back on undo", async () => {
+    const u = await userWithBrowser();
+    let id = (
+      await json<{ id: string }>(
+        req(app, "POST", `${u.w}/tasks`, u.headers, {
+          title: "Daily",
+          dueDate: "2099-08-01",
+          recurrence: "FREQ=DAILY",
+        }),
+      )
+    ).id;
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: id, offsetMinutes: 1440 });
+    const first = id;
+    for (let i = 0; i < 3; i++) {
+      const done = await json<{ next: { id: string } | null }>(
+        req(app, "PATCH", `${u.w}/tasks/${id}`, u.headers, { status: "done" }),
+      );
+      id = done.next!.id;
+    }
+    const mine = await db.select().from(schema.reminders).where(eq(schema.reminders.createdBy, u.userId));
+    expect(mine.map((r) => [r.targetId, r.offsetMinutes])).toEqual([[id, 1440]]);
+    expect(id).not.toBe(first);
+    // Undo the last completion: the reminder goes back to the task that's open again.
+    const prev = (
+      await db.select({ id: schema.tasks.id }).from(schema.tasks).where(eq(schema.tasks.spawnedTaskId, id))
+    )[0]!.id;
+    await req(app, "PATCH", `${u.w}/tasks/${prev}`, u.headers, { status: "todo" });
+    const back = await db.select().from(schema.reminders).where(eq(schema.reminders.createdBy, u.userId));
+    expect(back.map((r) => r.targetId)).toEqual([prev]);
+  });
+
+  it("stops at sign-out, for banned people, and for workspaces left", async () => {
+    const u = await userWithBrowser();
+    const t = await json<{ id: string }>(
+      req(app, "POST", `${u.w}/tasks`, u.headers, { title: "Private", dueDate: "2099-10-01", dueTime: "12:00" }),
+    );
+    await req(app, "POST", `${u.w}/reminders`, u.headers, { kind: "task", targetId: t.id, offsetMinutes: 0 });
+
+    // Banned: nothing recorded, nothing pushed.
+    await db.update(schema.user).set({ banned: true }).where(eq(schema.user.id, u.userId));
+    const fake = fakeSender();
+    await runDue(db, at("2099-10-01", "12:01"), fake.send);
+    expect(await notes(u.userId)).toHaveLength(0);
+    await db.update(schema.user).set({ banned: false }).where(eq(schema.user.id, u.userId));
+
+    // Something from a workspace they're not (or no longer) in doesn't show in the bell.
+    const other = await signUpWithWorkspace(app, `rm-other-${uniq()}@example.com`);
+    await db.insert(schema.notifications).values({
+      userId: u.userId,
+      workspaceId: other.personalId,
+      kind: "reminder",
+      title: "Not yours anymore",
+      occurrenceKey: `left:${uniq()}`,
+      fireAt: new Date(),
+    });
+    const bell = await json<{ items: { title: string }[]; unread: number }>(
+      req(app, "GET", "/api/notifications", u.headers),
+    );
+    expect(bell.items.map((i) => i.title)).not.toContain("Not yours anymore");
+    expect(bell.unread).toBe(0);
+
+    // Signing out removes this browser's subscription; the reminder stays in the bell only.
+    expect((await req(app, "POST", "/api/auth/sign-out", u.headers, {})).status).toBe(200);
+    const subs = await db.select().from(schema.pushSubscriptions).where(eq(schema.pushSubscriptions.userId, u.userId));
+    expect(subs).toHaveLength(0);
+    await runDue(db, at("2099-10-01", "12:02"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint)).toHaveLength(0);
+    expect((await notes(u.userId)).map((n) => n.title)).toContain("Private");
   });
 
   it("repeating tasks carry their reminders to the next one", async () => {

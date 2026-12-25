@@ -21,12 +21,14 @@ export async function currentSubscription() {
   return reg ? reg.pushManager.getSubscription() : null;
 }
 
-export async function pushState(): Promise<PushState> {
+/** "on" only when this browser is subscribed AND the server has it for the signed-in person. */
+export async function pushState(serverEndpoints: string[]): Promise<PushState> {
   // iPhone and iPad only allow push for a site added to the Home Screen.
   if (isIos() && !standalone()) return "ios-install";
   if (!pushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";
-  return (await currentSubscription()) ? "on" : "off";
+  const sub = await currentSubscription();
+  return sub && serverEndpoints.includes(sub.endpoint) ? "on" : "off";
 }
 
 function keyBytes(base64url: string) {
@@ -85,6 +87,19 @@ export async function enablePush(publicKey: string) {
   } catch (e) {
     await sub.unsubscribe(); // don't leave a subscription the server refused
     throw e;
+  }
+}
+
+/** Before signing out: stop this browser getting the account's reminders. Never blocks sign-out. */
+export async function forgetPushOnSignOut() {
+  try {
+    const sub = await currentSubscription();
+    if (!sub) return;
+    // The server also drops it when the session ends; this covers the browser side.
+    await call(p.unsubscribe.$post({ json: { endpoint: sub.endpoint } })).catch(() => undefined);
+    await sub.unsubscribe();
+  } catch {
+    // Push isn't available here; nothing to undo.
   }
 }
 

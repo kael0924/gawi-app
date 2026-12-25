@@ -2,11 +2,11 @@
 // Safe to run from several processes at once: the unique occurrence key decides who sends.
 
 import type { Db } from "@gawi/db";
-import { and, eq, gte, inArray, isNull, lte, ne, schema } from "@gawi/db";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, schema } from "@gawi/db";
 import { formatPesos } from "@gawi/validation";
 import { addDays, localDateOf, safeTimeZone, weekdayOf } from "../../lib/dates.ts";
 import { dayValue, goalMet, hasDailyGoal } from "../trackers/logic.ts";
-import { type Payload, pushTo, type Sender } from "./push.ts";
+import { liveSubscriptions, type Payload, pushTo, type Sender } from "./push.ts";
 import {
   DAY_TIME,
   decide,
@@ -20,7 +20,6 @@ import {
 
 const R = schema.reminders;
 const N = schema.notifications;
-const PS = schema.pushSubscriptions;
 const S = schema.notificationSettings;
 const U = schema.user;
 const M = schema.member;
@@ -30,6 +29,10 @@ const TE = schema.trackerEntries;
 const BL = schema.moneyBills;
 
 const between = (col: Parameters<typeof gte>[0], a: string, b: string) => and(gte(col, a), lte(col, b));
+
+/** Banned people get nothing (a ban with an end date lifts when it passes). */
+const notBanned = (now: Date) =>
+  or(isNull(U.banned), eq(U.banned, false), and(isNotNull(U.banExpires), lte(U.banExpires, now)));
 
 const DEFAULTS = { reminders: true, bills: true, quietEnabled: true, quietFrom: "22:00", quietTo: "07:00" };
 type Settings = typeof DEFAULTS;
@@ -71,7 +74,7 @@ export async function runDue(db: Db, now: Date, send: Sender | null) {
     .from(R)
     .innerJoin(T, and(eq(T.id, R.targetId), eq(T.workspaceId, R.workspaceId)))
     .innerJoin(M, and(eq(M.organizationId, R.workspaceId), eq(M.userId, R.createdBy)))
-    .innerJoin(U, eq(U.id, R.createdBy))
+    .innerJoin(U, and(eq(U.id, R.createdBy), notBanned(now)))
     .where(and(eq(R.kind, "task"), ne(T.status, "done"), between(T.dueDate, lo, addDays(hi, 7))));
   for (const r of taskRows) {
     const tz = safeTimeZone(r.tz);
@@ -111,7 +114,7 @@ export async function runDue(db: Db, now: Date, send: Sender | null) {
     .from(R)
     .innerJoin(TD, and(eq(TD.id, R.targetId), eq(TD.workspaceId, R.workspaceId), isNull(TD.archivedAt)))
     .innerJoin(M, and(eq(M.organizationId, R.workspaceId), eq(M.userId, R.createdBy)))
-    .innerJoin(U, eq(U.id, R.createdBy))
+    .innerJoin(U, and(eq(U.id, R.createdBy), notBanned(now)))
     .where(eq(R.kind, "tracker"));
   for (const r of trackerRows) {
     const tz = safeTimeZone(r.tz);
@@ -139,7 +142,7 @@ export async function runDue(db: Db, now: Date, send: Sender | null) {
     .select({ bill: BL, userId: M.userId, tz: U.timezone })
     .from(BL)
     .innerJoin(M, eq(M.organizationId, BL.workspaceId))
-    .innerJoin(U, eq(U.id, M.userId))
+    .innerJoin(U, and(eq(U.id, M.userId), notBanned(now)))
     .where(and(isNull(BL.archivedAt), between(BL.nextDue, lo, addDays(hi, 3))));
   for (const r of billRows) {
     const tz = safeTimeZone(r.tz);
@@ -184,7 +187,7 @@ async function deliver(db: Db, now: Date, send: Sender | null, due: Due[]) {
   const settings = new Map<string, Settings>(
     (await db.select().from(S).where(inArray(S.userId, users))).map((s) => [s.userId, s]),
   );
-  const subs = send ? await db.select().from(PS).where(inArray(PS.userId, users)) : [];
+  const subs = send ? await liveSubscriptions(db, users, now) : [];
   // What's already in the bell, so a minute-by-minute tick doesn't rewrite it.
   const since = new Date(now.getTime() - MAX_LATE_MS - 24 * 3_600_000);
   const existing = new Map(

@@ -16,7 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { organization, user } from "./auth.ts";
+import { organization, session, user } from "./auth.ts";
 
 export const tenantColumns = {
   workspaceId: uuid()
@@ -674,6 +674,8 @@ export const pushSubscriptions = pgTable(
     userId: uuid()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** The sign-in it was made under: signing out (or the session expiring) stops delivery and removes it. */
+    sessionId: uuid().references(() => session.id, { onDelete: "cascade" }),
     endpoint: text().notNull(),
     p256dh: text().notNull(),
     auth: text().notNull(),
