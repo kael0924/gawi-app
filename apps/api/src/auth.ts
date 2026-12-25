@@ -3,7 +3,7 @@ import { createDb, type Db, schema } from "@gawi/db";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { admin, organization } from "better-auth/plugins";
-import { ac, roles } from "./lib/access.ts";
+import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
@@ -44,14 +44,19 @@ export function createAuth(db: Db) {
       organization({
         ac,
         roles,
+        requireEmailVerificationOnInvitation: true,
         organizationHooks: {
           beforeCreateInvitation: async ({ organization }) =>
             keepPersonalPrivate(
               organization,
               "Your personal workspace is private. Create a shared workspace to invite people.",
             ),
-          beforeAcceptInvitation: async ({ organization }) =>
-            keepPersonalPrivate(organization, "This workspace is private."),
+          beforeAcceptInvitation: async ({ organization, user }) => {
+            keepPersonalPrivate(organization, "This workspace is private.");
+            // Otherwise anyone could sign up with the invitee's address and take their seat.
+            if (!user.emailVerified)
+              throw new APIError("FORBIDDEN", { message: "Verify your email before joining a workspace." });
+          },
           beforeAddMember: async ({ organization }) => keepPersonalPrivate(organization, "This workspace is private."),
           beforeRemoveMember: async ({ organization }) =>
             keepPersonalPrivate(organization, "You can't leave your personal workspace."),
@@ -69,7 +74,7 @@ export function createAuth(db: Db) {
           },
         },
       }),
-      admin(),
+      admin({ ac: adminAccess, roles: adminRoles }),
     ],
   });
   return auth;

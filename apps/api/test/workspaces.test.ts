@@ -55,6 +55,32 @@ describe("personal workspace privacy", () => {
   });
 });
 
+describe("invitations", () => {
+  it("an unverified account cannot accept an invitation sent to its address", async () => {
+    const owner = await signUp(app, "inviter@example.com");
+    const org = (await (
+      await post("/organization/create", owner.headers, { name: "Team", slug: "team-inviter" })
+    ).json()) as {
+      id: string;
+    };
+    const inv = (await (
+      await post("/organization/invite-member", owner.headers, {
+        email: "victim@example.com",
+        role: "member",
+        organizationId: org.id,
+      })
+    ).json()) as { id: string };
+    // Someone signs up with the invitee's address but never verifies it.
+    const impostor = await signUp(app, "victim@example.com");
+    expect(inv.id).toBeTruthy();
+    const res = await post("/organization/accept-invitation", impostor.headers, { invitationId: inv.id });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { message?: string }).message).toMatch(/verif/i);
+    const me = (await (await app.request("/api/me", { headers: impostor.headers })).json()) as Me;
+    expect(me.workspaces.map((w) => w.id)).not.toContain(org.id);
+  });
+});
+
 describe("requireWorkspace", () => {
   it("lets the owner in and returns their role", async () => {
     const a = await signUp(app, "guard1@example.com");
@@ -102,5 +128,23 @@ describe("requireWorkspace", () => {
       .set({ role: "superuser" })
       .where(and(eq(schema.member.organizationId, org.id), eq(schema.member.userId, bId)));
     expect((await app.request(`/api/test/${org.id}/read`, { headers: b.headers })).status).toBe(403);
+  });
+});
+
+describe("app admins", () => {
+  it("can list users but cannot impersonate anyone", async () => {
+    const { eq, schema } = await import("@gawi/db");
+    const adm = await signUp(app, "boss@example.com");
+    await db.update(schema.user).set({ role: "admin" }).where(eq(schema.user.email, "boss@example.com"));
+    const target = await signUp(app, "target@example.com");
+    const targetId = (
+      (await (await app.request("/api/me", { headers: target.headers })).json()) as { user: { id: string } }
+    ).user.id;
+    const list = await app.request("/api/auth/admin/list-users", { headers: adm.headers });
+    expect(list.status).toBe(200);
+    const imp = await post("/admin/impersonate-user", adm.headers, { userId: targetId });
+    expect(imp.status).toBe(403);
+    const pw = await post("/admin/set-user-password", adm.headers, { userId: targetId, newPassword: "taken-over-123" });
+    expect(pw.status).toBe(403);
   });
 });

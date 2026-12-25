@@ -16,7 +16,7 @@ pnpm db:seed                  # demo accounts below
 pnpm dev                      # web on :3000, API on :3001
 ```
 
-Demo accounts (local only): `mika@example.com` / `gawi-demo-2026`, and admin `admin@example.com` / `gawi-admin-2026`.
+Demo accounts (local databases only): `mika@example.com` / `gawi-demo-2026`, and `admin@example.com`, whose password is printed once when it is created (or set `SEED_ADMIN_PASSWORD`). The seed refuses non-local databases and never changes an existing account.
 
 ## Checks
 

@@ -11,3 +11,20 @@ export const roles = {
   member: ac.newRole({ ...memberAc.statements, content: ["read", "write"] }),
   viewer: ac.newRole({ content: ["read"] }),
 };
+
+/**
+ * App-admin powers (Better Auth admin plugin). Admins manage accounts but never see content (PLAN §5-6),
+ * so they get no impersonation and cannot change another user's password or email (both allow account takeover).
+ */
+const adminStatement = {
+  user: ["list", "get", "ban", "delete", "set-role"],
+  session: ["list", "revoke", "delete"],
+} as const;
+export const adminAccess = createAccessControl(adminStatement);
+export const adminRoles = {
+  admin: adminAccess.newRole({
+    user: ["list", "get", "ban", "delete", "set-role"],
+    session: ["list", "revoke", "delete"],
+  }),
+  user: adminAccess.newRole({ user: [], session: [] }),
+};

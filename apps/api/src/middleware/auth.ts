@@ -41,6 +41,9 @@ export function requireWorkspace(opts: { minRole?: WorkspaceRole; personalOnly?:
     if (level < rank[opts.minRole ?? "viewer"]) throw new HTTPException(403, { message: "You can't do that here" });
     if (opts.personalOnly && (m.kind !== "personal" || m.role.trim() !== "owner"))
       throw new HTTPException(403, { message: "This is only available in your personal workspace" });
+    // Defence in depth: an impersonated session (admin acting as a user) never reaches user content.
+    if ((c.var.session as { impersonatedBy?: string | null } | null)?.impersonatedBy)
+      throw new HTTPException(403, { message: "Not available while acting as another user" });
     c.set("workspace", { id: workspaceId, ...m });
     await next();
   });
