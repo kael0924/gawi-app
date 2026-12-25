@@ -75,9 +75,14 @@ export function useUpdateNote(ws: string) {
 
 export function useDeleteNote(ws: string) {
   const refresh = useRefresh(ws);
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => call(w.notes[":id"].$delete({ param: { workspaceId: ws, id } })),
-    onSuccess: refresh,
+    onSuccess: (_r, id) => {
+      // Drop it from every cached list now, so the list never shows the deleted note while it refetches.
+      qc.setQueriesData<NoteSummary[]>({ queryKey: ["notes", ws] }, (list) => list?.filter((n) => n.id !== id));
+      refresh();
+    },
     onError: (e) => toast.error(e.message),
   });
 }

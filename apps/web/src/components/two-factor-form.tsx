@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { GawiLockup } from "@/components/brand/gawi-mark";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { safeNext } from "./auth-form";
 
 /** Second step of sign-in: a code from the authenticator app, or one of the backup codes. */
 export function TwoFactorForm() {
-  const router = useRouter();
   const next = useSearchParams().get("next");
   const [backup, setBackup] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +36,9 @@ export function TwoFactorForm() {
         return setError("That sign-in attempt has ended. Go back and enter your password again.");
       return setError(error.message ?? "That code didn't work. Try again.");
     }
-    router.replace(safeNext(next));
-    router.refresh();
+    // A full load into the app: no state from the signed-out pages carries over, and a client-side refresh here
+    // would re-request the auth pages' segments at the new URL (404s in production).
+    window.location.replace(safeNext(next));
   }
 
   return (

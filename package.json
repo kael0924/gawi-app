@@ -14,7 +14,8 @@
     "format": "biome check --write .",
     "db:generate": "pnpm --filter @gawi/db generate",
     "db:migrate": "pnpm --filter @gawi/db migrate",
-    "db:seed": "pnpm --filter @gawi/api seed"
+    "db:seed": "pnpm --filter @gawi/api seed",
+    "e2e": "pnpm --filter @gawi/web e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

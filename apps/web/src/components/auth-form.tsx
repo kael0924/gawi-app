@@ -42,8 +42,9 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     // Two-step sign-in is on: no session yet, a code comes first.
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect)
       return router.push(next ? `/two-factor?next=${encodeURIComponent(next)}` : "/two-factor");
-    router.replace(safeNext(next));
-    router.refresh();
+    // A full load into the app: no state from the signed-out pages carries over, and a client-side refresh here
+    // would re-request the auth pages' segments at the new URL (404s in production).
+    window.location.replace(safeNext(next));
   }
 
   return (

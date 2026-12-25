@@ -1,0 +1,67 @@
+// Shared bits for the e2e specs. Every spec is a scripted walk through one module that records PASS/FAIL
+// checks and console errors, then fails the test if any check failed or anything was logged as an error.
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, expect } from "@playwright/test";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, "../../..");
+
+export const BASE = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+/** Local database the dev server uses (only the review spec seeds rows directly). */
+export const DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgres://localhost:5432/gawi_dev";
+/** Screenshots for a human to look at; under test-results/ (gitignored). */
+export const SHOTS = resolve(here, "../test-results/shots");
+mkdirSync(SHOTS, { recursive: true });
+
+/** The newest dev-stub email to `to` whose subject contains `subject`, waiting up to 10 s (lib/mailer.ts). */
+export async function mailLink(to, subject = "") {
+  const file = resolve(root, ".dev/mail.jsonl");
+  for (let i = 0; i < 40; i++) {
+    if (existsSync(file)) {
+      const mails = readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l));
+      const hit = mails.reverse().find((m) => m.to === to && m.subject.includes(subject));
+      if (hit?.link) return hit.link;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`no dev email to ${to} (${subject || "any subject"}); is the API running in development?`);
+}
+
+/** Fails the test on any FAIL line or console error, after printing them all. */
+export function verdict(results, errs) {
+  console.log(results.join("\n"));
+  expect(
+    results.filter((r) => r.startsWith("FAIL")),
+    "failed checks",
+  ).toEqual([]);
+  expect(errs, "console errors").toEqual([]);
+}
+
+/**
+ * Chrome with the limits a standalone script gets: 30 s per action and 60 s per navigation. Pages a spec opens
+ * itself get no limit from the test runner, so one stuck wait would otherwise hold the test to its full timeout.
+ */
+export async function launch() {
+  // E2E_HEADED=1 opens visible windows; E2E_SLOWMO=300 pauses that many ms per action so a person can follow.
+  const b = await chromium.launch({
+    channel: "chrome",
+    headless: process.env.E2E_HEADED !== "1",
+    slowMo: Number(process.env.E2E_SLOWMO ?? 0),
+  });
+  const limit = (target) => {
+    target.setDefaultTimeout(30_000);
+    target.setDefaultNavigationTimeout(60_000);
+    return target;
+  };
+  const newContext = b.newContext.bind(b);
+  const newPage = b.newPage.bind(b);
+  b.newContext = async (...a) => limit(await newContext(...a));
+  b.newPage = async (...a) => limit(await newPage(...a));
+  return b;
+}

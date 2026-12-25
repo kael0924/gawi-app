@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const apiOrigin = process.env.API_ORIGIN ?? "http://localhost:3001";
 const dev = process.env.NODE_ENV !== "production";
+// A production build served over plain http on localhost (the e2e suite): leave out the https-only headers,
+// which would upgrade localhost requests to https. Never set this for a deployed build.
+const httpsOnly = !dev && process.env.LOCAL_HTTP_BUILD !== "1";
 
 // Content Security Policy. Scripts and connections stay on our own origin; no framing, plugins or
 // cross-origin form posts. 'unsafe-inline' for scripts is needed by Next's inline bootstrap without
@@ -18,7 +21,7 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-  ...(dev ? [] : ["upgrade-insecure-requests"]),
+  ...(httpsOnly ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const securityHeaders = [
@@ -28,7 +31,7 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }]),
+  ...(httpsOnly ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }] : []),
 ];
 
 const nextConfig: NextConfig = {
