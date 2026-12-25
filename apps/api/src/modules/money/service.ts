@@ -264,6 +264,12 @@ async function decorate(ctx: Ctx, rows: (typeof X.$inferSelect | Pick<typeof X.$
   }));
 }
 
+/** In a shared workspace, a transaction (and the XP it earned) is its recorder's or an admin's to change. */
+function assertCanChange(ctx: Ctx, createdBy: string | null) {
+  if (createdBy && createdBy !== ctx.userId && !ctx.isAdmin)
+    throw new HTTPException(403, { message: "Only the person who recorded this, or an admin, can change it" });
+}
+
 export async function createTransaction(
   ctx: Ctx,
   input: TxIn,
@@ -314,6 +320,7 @@ export async function updateTransaction(ctx: Ctx, id: string, patch: z.infer<typ
     .from(X)
     .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)));
   if (!cur) return null;
+  assertCanChange(ctx, cur.createdBy);
   const next = {
     ...cur,
     ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
@@ -340,6 +347,12 @@ export async function updateTransaction(ctx: Ctx, id: string, patch: z.infer<typ
 /** Soft delete so the web app can offer Undo; today's XP for it is taken back. */
 export async function deleteTransaction(ctx: Ctx, id: string) {
   return ctx.db.transaction(async (tx) => {
+    const [cur] = await tx
+      .select({ createdBy: X.createdBy })
+      .from(X)
+      .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId), isNull(X.deletedAt)));
+    if (!cur) return false;
+    assertCanChange(ctx, cur.createdBy);
     const rows = await tx
       .update(X)
       .set({ deletedAt: new Date() })
@@ -351,6 +364,12 @@ export async function deleteTransaction(ctx: Ctx, id: string) {
 }
 
 export async function restoreTransaction(ctx: Ctx, id: string) {
+  const [cur] = await ctx.db
+    .select({ createdBy: X.createdBy })
+    .from(X)
+    .where(and(eq(X.id, id), eq(X.workspaceId, ctx.workspaceId)));
+  if (!cur) return null;
+  assertCanChange(ctx, cur.createdBy);
   const rows = await ctx.db
     .update(X)
     .set({ deletedAt: null })
