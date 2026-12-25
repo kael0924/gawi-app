@@ -45,7 +45,7 @@ for r in csv.DictReader(open(f"{src}/food_portion.csv", encoding="utf-8")):
     f = r["fdc_id"]
     if f not in ids or not r["gram_weight"]:
         continue
-    unit = (r["modifier"] or r["portion_description"]).strip().replace("NLEA serving", "serving (US label size)")
+    unit = (r["modifier"] or r["portion_description"]).strip().replace("NLEA serving", "serving (US label size)").replace("NLEA Serving", "serving (US label size)")
     if not unit:
         continue
     label = f"{num(float(r['amount'] or 1))} {unit}"
