@@ -94,7 +94,8 @@ export function createAuth(db: Db) {
     // Settings → Profile. Email is stubbed for now (lib/mailer.ts).
     emailVerification: {
       sendOnSignUp: false,
-      autoSignInAfterVerification: true,
+      // Verification starts while signed in; a link opened elsewhere must not skip sign-in (or its 2FA step).
+      autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({ user, url }) => {
         await sendMail({

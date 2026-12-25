@@ -39,6 +39,19 @@ async function inviteAndJoin(owner: U, ws: string, role: string) {
 }
 
 describe("shared workspaces", () => {
+  it("opening a verification link signs nobody in", async () => {
+    const email = `sw-${uniq()}@example.com`;
+    const u = await signUpWithWorkspace(app, email);
+    expect((await auth(u, "/send-verification-email", { email, callbackURL: "/today" })).status).toBe(200);
+    const link = new URL(lastMailTo(email)!.link!);
+    const r = await app.request(link.pathname + link.search); // no session: another device
+    expect(r.headers.getSetCookie().some((c) => /session_token=[^;]+/.test(c) && !/session_token=;/.test(c))).toBe(
+      false,
+    );
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+    expect(row?.emailVerified).toBe(true);
+  });
+
   it("creates with a clean name and no logo; rejects blank or long names", async () => {
     const owner = await signUpWithWorkspace(app, `sw-${uniq()}@example.com`);
     const ws = await create(owner, "  Santos Home  ");
