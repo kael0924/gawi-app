@@ -4,7 +4,9 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { Auth } from "./auth.ts";
 import { sessionMiddleware } from "./middleware/auth.ts";
+import { trackerRoutes } from "./modules/trackers/routes.ts";
 import { meRoutes } from "./routes/me.ts";
+import { progressRoutes } from "./routes/progress.ts";
 import type { AppEnv } from "./types.ts";
 
 export function createApp(deps: { db: Db; auth: Auth }) {
@@ -19,7 +21,9 @@ export function createApp(deps: { db: Db; auth: Auth }) {
     .on(["GET", "POST"], "/api/auth/*", (c) => deps.auth.handler(c.req.raw))
     .get("/api/health", (c) => c.json({ ok: true }))
     .use("/api/*", sessionMiddleware)
-    .route("/api/me", meRoutes);
+    .route("/api/me", meRoutes)
+    .route("/api/progress", progressRoutes)
+    .route("/api/w/:workspaceId/trackers", trackerRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

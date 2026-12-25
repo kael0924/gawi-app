@@ -1,0 +1,23 @@
+"use client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { call, client } from "./client";
+
+export const useProgress = () => useQuery({ queryKey: ["progress"], queryFn: () => call(client.api.progress.$get()) });
+
+type Progress = { totalXp: number; level: number; streak: number };
+
+/** After any XP-changing action: refresh the HUD and say what happened. */
+export function useXpFeedback() {
+  const qc = useQueryClient();
+  return (xp: number, progress?: Progress, label?: string) => {
+    const before = qc.getQueryData<Progress>(["progress"]);
+    qc.invalidateQueries({ queryKey: ["progress"] });
+    if (xp > 0) {
+      const levelUp = before && progress && progress.level > before.level;
+      toast.success(levelUp ? `Level ${progress.level}` : `+${xp} XP`, {
+        description: levelUp ? `You reached level ${progress.level}. +${xp} XP` : label,
+      });
+    }
+  };
+}

@@ -21,6 +21,8 @@ export type NavItem = {
   personalOnly?: boolean;
   /** Which phase builds the page. */
   phase: "1a" | "1b";
+  /** Has its own route (no placeholder). */
+  built?: boolean;
 };
 
 // Mirrors docs/design/gawi-proposal/cshell.js NAV.
@@ -36,7 +38,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Track",
     items: [
-      { slug: "trackers", label: "Trackers", icon: Target, personalOnly: true, phase: "1b" },
+      { slug: "trackers", label: "Trackers", icon: Target, personalOnly: true, phase: "1b", built: true },
       { slug: "food", label: "Food", icon: Utensils, personalOnly: true, phase: "1b" },
     ],
   },

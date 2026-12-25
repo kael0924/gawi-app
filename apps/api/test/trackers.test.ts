@@ -1,0 +1,98 @@
+import { PRESETS } from "@gawi/validation";
+import { afterAll, describe, expect, it } from "vitest";
+import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
+
+const { app, db } = setupApp();
+afterAll(() => db.$pool.end());
+
+describe("trackers", () => {
+  it("creates a preset, logs entries, awards and takes back XP", async () => {
+    const u = await signUpWithWorkspace(app, "trk-owner@example.com");
+    const base = `/api/w/${u.personalId}/trackers`;
+    const created = await req(app, "POST", base, u.headers, PRESETS.water);
+    expect(created.status).toBe(201);
+    const water = (await created.json()) as { id: string };
+
+    const e1 = (await (await req(app, "POST", `${base}/${water.id}/entries`, u.headers, { value: 2500 })).json()) as {
+      entry: { id: string };
+      xp: number;
+      progress: { totalXp: number; streak: number };
+    };
+    expect(e1.xp).toBe(5);
+    const e2 = (await (await req(app, "POST", `${base}/${water.id}/entries`, u.headers, { value: 500 })).json()) as {
+      entry: { id: string };
+      xp: number;
+      progress: { totalXp: number };
+    };
+    expect(e2.xp).toBe(25); // +5 log +20 daily goal (3000 ml)
+    expect(e2.progress.totalXp).toBe(30);
+
+    const list = (await (await req(app, "GET", base, u.headers)).json()) as {
+      today: number;
+      goalMet: boolean;
+      streak: number;
+    }[];
+    expect(list[0]).toMatchObject({ today: 3000, goalMet: true, streak: 1 });
+
+    // Undo the second entry: goal no longer met, both its +5 and the +20 come back off.
+    const undo = (await (await req(app, "DELETE", `${base}/entries/${e2.entry.id}`, u.headers)).json()) as {
+      xp: number;
+      progress: { totalXp: number };
+    };
+    expect(undo.xp).toBe(-25);
+    expect(undo.progress.totalXp).toBe(5);
+  });
+
+  it("gives no XP for back-filled days but still records them", async () => {
+    const u = await signUpWithWorkspace(app, "trk-backfill@example.com");
+    const base = `/api/w/${u.personalId}/trackers`;
+    const w = (await (await req(app, "POST", base, u.headers, PRESETS.weight)).json()) as { id: string };
+    const old = await req(app, "POST", `${base}/${w.id}/entries`, u.headers, {
+      value: 110,
+      occurredAt: "2026-01-05T08:00:00+08:00",
+    });
+    expect(((await old.json()) as { xp: number }).xp).toBe(0);
+    await req(app, "POST", `${base}/${w.id}/entries`, u.headers, { value: 90 });
+    const detail = (await (await req(app, "GET", `${base}/${w.id}`, u.headers)).json()) as {
+      comparison: { baseline: { value: number }; current: { value: number }; good: boolean };
+    };
+    expect(detail.comparison).toMatchObject({ baseline: { value: 110 }, current: { value: 90 }, good: true });
+  });
+
+  it("keeps trackers inside their workspace", async () => {
+    const a = await signUpWithWorkspace(app, "trk-a@example.com");
+    const b = await signUpWithWorkspace(app, "trk-b@example.com");
+    const t = (await (await req(app, "POST", `/api/w/${a.personalId}/trackers`, a.headers, PRESETS.sleep)).json()) as {
+      id: string;
+    };
+    // B can't reach A's workspace at all.
+    expect((await req(app, "GET", `/api/w/${a.personalId}/trackers`, b.headers)).status).toBe(404);
+    // B can't use A's tracker id through B's own workspace either.
+    expect((await req(app, "GET", `/api/w/${b.personalId}/trackers/${t.id}`, b.headers)).status).toBe(404);
+    expect(
+      (await req(app, "POST", `/api/w/${b.personalId}/trackers/${t.id}/entries`, b.headers, { value: 1 })).status,
+    ).toBe(404);
+    expect((await req(app, "DELETE", `/api/w/${b.personalId}/trackers/${t.id}`, b.headers)).status).toBe(404);
+  });
+
+  it("refuses trackers in a shared workspace", async () => {
+    const u = await signUpWithWorkspace(app, "trk-shared@example.com");
+    const org = (await (
+      await req(app, "POST", "/api/auth/organization/create", u.headers, { name: "Home", slug: "home-trk" })
+    ).json()) as {
+      id: string;
+    };
+    expect((await req(app, "GET", `/api/w/${org.id}/trackers`, u.headers)).status).toBe(403);
+  });
+
+  it("validates input in plain words", async () => {
+    const u = await signUpWithWorkspace(app, "trk-valid@example.com");
+    const r = await req(app, "POST", `/api/w/${u.personalId}/trackers`, u.headers, {
+      ...PRESETS.skill,
+      name: "Coding",
+      goalValue: 12,
+    });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error: string }).error).toMatch(/10/);
+  });
+});

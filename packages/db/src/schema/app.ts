@@ -1,5 +1,17 @@
 // Gawi domain tables. Every tenant table spreads `tenantColumns` (PLAN §5).
-import { timestamp, uuid } from "drizzle-orm/pg-core";
+
+import {
+  date,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { organization, user } from "./auth.ts";
 
 export const tenantColumns = {
@@ -15,3 +27,74 @@ export const tenantColumns = {
     .$onUpdate(() => new Date())
     .notNull(),
 };
+
+/* ---------- Trackers (PLAN §7 tracker engine) ---------- */
+export const trackerDefinitions = pgTable(
+  "tracker_definitions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    presetKey: text(),
+    name: text().notNull(),
+    /** number | duration (minutes) | yes_no | rating (1-10) */
+    type: text().notNull(),
+    unit: text().notNull().default(""),
+    /** sum | avg | latest — how a day's entries combine */
+    aggregation: text().notNull(),
+    goalValue: doublePrecision(),
+    /** increase (reach at least) | decrease (stay at or under) */
+    direction: text().notNull().default("increase"),
+    /** daily | days | weekly */
+    schedule: text().notNull().default("daily"),
+    days: jsonb().$type<number[]>().notNull().default([]),
+    quickAdd: jsonb().$type<number[]>().notNull().default([]),
+    icon: text().notNull().default("target"),
+    color: text().notNull().default("task"),
+    category: text().notNull().default("custom"),
+    sortOrder: integer().notNull().default(0),
+    archivedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("tracker_definitions_workspace_idx").on(t.workspaceId)],
+);
+
+export const trackerEntries = pgTable(
+  "tracker_entries",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ...tenantColumns,
+    trackerId: uuid()
+      .notNull()
+      .references(() => trackerDefinitions.id, { onDelete: "cascade" }),
+    value: doublePrecision().notNull(),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
+    endedAt: timestamp({ withTimezone: true }),
+    /** The day this entry counts toward, in the user's timezone (sleep counts toward the wake day). */
+    localDate: date({ mode: "string" }).notNull(),
+    note: text(),
+    /** manual | quick_log | voice | ai | import */
+    source: text().notNull().default("manual"),
+  },
+  (t) => [index("tracker_entries_tracker_date_idx").on(t.trackerId, t.localDate)],
+);
+
+/* ---------- Game layer: XP ledger (PLAN §7 game rules) ---------- */
+export const xpEvents = pgTable(
+  "xp_events",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    amount: integer().notNull(),
+    /** tracker_entry | goal_met | task_done | diary | streak | goal_step | goal_done | ... */
+    sourceType: text().notNull(),
+    sourceId: text().notNull(),
+    localDate: date({ mode: "string" }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    // One award per source: re-awarding is a no-op, reversing deletes the row.
+    uniqueIndex("xp_events_source_uq").on(t.userId, t.sourceType, t.sourceId),
+    index("xp_events_user_date_idx").on(t.userId, t.localDate),
+  ],
+);

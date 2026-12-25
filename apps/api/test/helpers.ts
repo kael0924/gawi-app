@@ -23,3 +23,22 @@ export async function signUp(app: ReturnType<typeof setupApp>["app"], email: str
     .join("; ");
   return { cookie, headers: { cookie, origin } };
 }
+
+type App = ReturnType<typeof setupApp>["app"];
+type H = Record<string, string>;
+export const req = (app: App, method: string, path: string, headers: H, body?: unknown) =>
+  app.request(path, {
+    method,
+    headers: { ...headers, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+/** Signs up and returns headers plus the personal workspace id. */
+export async function signUpWithWorkspace(app: App, email: string) {
+  const u = await signUp(app, email);
+  const me = (await (await app.request("/api/me", { headers: u.headers })).json()) as {
+    user: { id: string };
+    workspaces: { id: string; kind: string }[];
+  };
+  return { ...u, userId: me.user.id, personalId: me.workspaces.find((w) => w.kind === "personal")!.id };
+}

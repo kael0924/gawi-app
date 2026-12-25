@@ -1,10 +1,10 @@
 "use client";
 import { Ellipsis, House, ListTodo, Plus, Target, Wallet } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { openQuickLog } from "./app-header";
+import { isActive, useCurrentPath } from "./current-path";
 import { useWorkspace } from "./workspace-context";
 
 const tab =
@@ -12,7 +12,7 @@ const tab =
 
 /** Phone-only bottom navigation (proposal cshell.js tabbar). */
 export function TabBar() {
-  const pathname = usePathname();
+  const pathname = useCurrentPath();
   const { toggleSidebar } = useSidebar();
   const { workspace } = useWorkspace();
   const track =
@@ -21,7 +21,7 @@ export function TabBar() {
       : { href: "/tasks", label: "Tasks", icon: ListTodo };
   const main = ["/today", track.href, "/money"];
   const link = (href: string, label: string, Icon: typeof House) => (
-    <Link href={href} className={tab} aria-current={pathname === href ? "page" : undefined}>
+    <Link href={href} className={tab} aria-current={isActive(pathname, href) ? "page" : undefined}>
       <Icon className="size-5" />
       {label}
     </Link>

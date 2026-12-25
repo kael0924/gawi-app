@@ -1,7 +1,7 @@
 "use client";
 import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { GawiTile } from "@/components/brand/gawi-mark";
 import {
@@ -28,6 +28,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Me } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { isActive, useCurrentPath } from "./current-path";
 import { NAV } from "./nav";
 import { useWorkspace } from "./workspace-context";
 
@@ -122,7 +123,7 @@ export function UserMenu({ user }: { user?: Me["user"] }) {
 }
 
 export function AppSidebar({ user }: { user?: Me["user"] }) {
-  const pathname = usePathname();
+  const pathname = useCurrentPath();
   const { workspace } = useWorkspace();
   const personal = (workspace?.kind ?? "personal") === "personal";
   return (
@@ -144,7 +145,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
               <SidebarMenu>
                 {visible.map((item) => (
                   <SidebarMenuItem key={item.slug}>
-                    <SidebarMenuButton asChild isActive={pathname === `/${item.slug}`}>
+                    <SidebarMenuButton asChild isActive={isActive(pathname, `/${item.slug}`)}>
                       <Link href={`/${item.slug}`}>
                         <item.icon />
                         <span>{item.label}</span>
@@ -160,7 +161,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={pathname === "/settings"}>
+            <SidebarMenuButton asChild isActive={isActive(pathname, "/settings")}>
               <Link href="/settings">
                 <Settings />
                 <span>Settings</span>

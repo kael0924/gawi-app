@@ -1,0 +1,41 @@
+# Gawi build status
+
+Live checklist for Phase 1b and 1c. Update it as each piece lands so any session can pick up from here.
+Design reference for every screen: `docs/design/gawi-proposal/` (views listed in `docs/design/gawi-ux-review.md`).
+
+**Definition of done for a module:** API integration tests pass (including a cross-workspace test, and `personalOnly` where it applies),
+`pnpm typecheck`, `pnpm lint` and `pnpm build` pass, and a signed-in smoke test shows zero console errors on desktop and phone.
+Full browser e2e and design polish come after 1c (requested 2026-12-25).
+
+Branch: `feat/phase-1b` (from `feat/foundation`).
+
+## Shared layer
+- [x] API pattern: shared Zod schemas (`packages/validation`), `@hono/zod-validator` (`lib/validate.ts`), typed Hono client in web (`lib/client.ts`, `call()`)
+- [x] `localDate` helper (`lib/dates.ts`; sleep counts toward the wake day) with tests
+- [x] XP ledger service (`lib/xp.ts`): idempotent per source, reversible; levels and streaks. Rest days still to do
+- [ ] Recurrence (rrule) helper
+- [x] Workspace scoping: every service query filters by `ctx.workspaceId` (`lib/ctx.ts`); cross-workspace tests per module
+- [ ] Local demo data seed for Mika (idempotent, local only)
+
+## Phase 1b modules (dependency order)
+- [x] Trackers (2026-12-25): presets (water, weight, sleep, exercise, habits), custom trackers, skills (rating 1-10), entries, goals, streaks, then vs now, charts. Web: `/trackers`, `/trackers/[id]`; HUD shows real XP. Not yet: sleep bed/wake times, rest days, reordering
+- [ ] Quick log + Today cards wired to trackers
+- [ ] Tasks: lists, due dates, priorities, Today/Upcoming/Board/Completed, recurring
+- [ ] Notes: Tiptap JSON, tags, search, templates
+- [ ] Diary: one entry per day + mood, backfill (no XP for past days), personal only
+- [ ] Money: accounts, transactions (income/expense/transfer), categories, budgets, bills, loans (amortisation, tested), debts, savings goals, reports; centavos
+- [ ] Food: public dataset with source per food, portions, meals, daily calories, custom foods, barcode (Open Food Facts)
+- [ ] Year goals: steps, sizes, linked steps auto-tick, XP bonus
+- [ ] Calendar: in-app month/week/agenda, events, recurrence (Google push stubbed until approved)
+- [ ] Progress page (level ring, activity grid, badges), Today dashboard complete, Year in review
+- [ ] Reminders (web notifications), Settings (profile, timezone, appearance, game, notifications, workspaces & members, security, data)
+- [ ] Shared workspaces: create, switch, invite (email stubbed)
+
+## Phase 1c (needs decisions: AI provider, speech-to-text provider, API key)
+- [ ] Natural-language / voice Quick log (Taglish), confirm before save
+- [ ] AI calorie estimate matched to food data
+- [ ] Receipt scanning
+- [ ] Per-user AI usage limits
+
+## Stubbed until cloud setup is approved
+Email (verification, reset, invites), Google Calendar push, push notifications, Blob storage for photos/audio.

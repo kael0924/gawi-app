@@ -1,0 +1,160 @@
+"use client";
+import { useEffect, useState } from "react";
+import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useAddEntry } from "./api";
+import { fmt } from "./display";
+
+const RATINGS = Array.from({ length: 10 }, (_, i) => String(i + 1));
+
+type Tracker = {
+  id: string;
+  name: string;
+  type: string;
+  unit: string;
+  goalValue: number | null;
+  direction: string;
+  aggregation: string;
+};
+
+/** One dialog for every tracker type: a number, a duration, or a 1-10 rating with a note. */
+export function LogDialog({
+  ws,
+  tracker,
+  last,
+  open,
+  onOpenChange,
+}: {
+  ws: string;
+  tracker: Tracker | null;
+  last?: number | null;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
+  const add = useAddEntry(ws);
+  const [value, setValue] = useState("");
+  const [hours, setHours] = useState("");
+  const [mins, setMins] = useState("");
+  const [rating, setRating] = useState<string>("");
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setValue("");
+      setHours("");
+      setMins("");
+      setRating(last ? String(Math.round(last)) : "");
+      setNote("");
+      setDate("");
+    }
+  }, [open, last]);
+
+  if (!tracker) return null;
+  const t = tracker;
+  const parsed =
+    t.type === "duration"
+      ? (Number(hours) || 0) * 60 + (Number(mins) || 0)
+      : t.type === "rating"
+        ? Number(rating)
+        : Number(value.replace(/,/g, ""));
+  const valid = Number.isFinite(parsed) && parsed > 0;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    // A past date is logged at noon that day so it lands on the right local day.
+    const occurredAt = date ? new Date(`${date}T12:00:00`).toISOString() : undefined;
+    add.mutate(
+      { id: t.id, name: t.name, value: parsed, note: note || undefined, occurredAt },
+      { onSuccess: () => onOpenChange(false) },
+    );
+  };
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t.type === "rating" ? `Rate ${t.name}` : `Log ${t.name}`}
+      description={last != null ? `Last: ${fmt(t, last)}` : undefined}
+    >
+      <form id="log-entry" onSubmit={submit} className="grid gap-4 pb-2">
+        {t.type === "duration" && (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="log-h">Hours</Label>
+              <Input
+                id="log-h"
+                inputMode="numeric"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                placeholder="0"
+                autoFocus
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="log-m">Minutes</Label>
+              <Input
+                id="log-m"
+                inputMode="numeric"
+                value={mins}
+                onChange={(e) => setMins(e.target.value)}
+                placeholder="0"
+              />
+            </div>
+          </div>
+        )}
+        {t.type === "rating" && (
+          <div className="grid gap-1.5">
+            <Label id="log-r">Rating</Label>
+            <ToggleGroup
+              type="single"
+              aria-labelledby="log-r"
+              value={rating}
+              onValueChange={setRating}
+              variant="outline"
+              className="grid w-full grid-cols-5 sm:grid-cols-10"
+            >
+              {RATINGS.map((r) => (
+                <ToggleGroupItem key={r} value={r} className="tabular-nums">
+                  {r}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <div className="flex justify-between text-muted-foreground text-xs">
+              <span>Just starting</span>
+              <span>Expert</span>
+            </div>
+          </div>
+        )}
+        {(t.type === "number" || t.type === "yes_no") && (
+          <div className="grid gap-1.5">
+            <Label htmlFor="log-v">Amount{t.unit ? ` (${t.unit})` : ""}</Label>
+            <Input id="log-v" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="log-n">{t.type === "rating" ? "What changed?" : "Note (optional)"}</Label>
+          <Textarea id="log-n" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="log-d">Date</Label>
+          <Input id="log-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-44" />
+          <p className="text-muted-foreground text-xs">Leave empty for now. Past days are saved but earn no XP.</p>
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!valid || add.isPending}>
+            {add.isPending ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </form>
+    </ResponsiveDialog>
+  );
+}

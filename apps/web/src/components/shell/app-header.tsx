@@ -1,10 +1,11 @@
 "use client";
 import { Flame, Plus } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { useProgress } from "@/lib/progress";
+import { useCurrentPath } from "./current-path";
 import { findItem } from "./nav";
 import { useWorkspace } from "./workspace-context";
 
@@ -14,13 +15,14 @@ export const openQuickLog = () =>
   });
 
 export function AppHeader() {
-  const pathname = usePathname();
+  const pathname = useCurrentPath();
   const { workspace } = useWorkspace();
   const slug = pathname.split("/")[1] ?? "";
   const label = slug === "settings" ? "Settings" : (findItem(slug)?.label ?? "");
-  // Game layer arrives in Phase 1b; a new account starts at level 1 with no streak.
-  const level = 1;
-  const streak = 0;
+  const progress = useProgress().data;
+  const level = progress?.level ?? 1;
+  const streak = progress?.streak ?? 0;
+  const pctToNext = progress ? Math.round((progress.into / progress.next) * 100) : 0;
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:px-4">
       <SidebarTrigger className="-ml-1" />
@@ -32,7 +34,7 @@ export function AppHeader() {
       <span className="flex-1" />
       <Link
         href="/progress"
-        title={`${streak}-day streak · Level ${level}`}
+        title={`${streak}-day streak · Level ${level}${progress ? ` · ${progress.into}/${progress.next} XP` : ""}`}
         className="hidden h-8 items-center gap-2 rounded-md border px-2.5 text-sm hover:bg-accent md:flex"
       >
         <Flame className="size-3.5 text-streak" />
@@ -40,7 +42,7 @@ export function AppHeader() {
         <span className="h-3.5 w-px bg-border" />
         <span className="font-medium">Lv {level}</span>
         <span className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full w-0 bg-xp" />
+          <span className="block h-full bg-xp transition-[width]" style={{ width: `${pctToNext}%` }} />
         </span>
       </Link>
       <Button size="sm" onClick={openQuickLog}>
