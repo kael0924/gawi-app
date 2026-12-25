@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Laptop, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PASSWORD_MIN } from "@/components/auth-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -102,7 +103,14 @@ function PasswordForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="pw-new">New password</Label>
-              <Input id="pw-new" name="new" type="password" autoComplete="new-password" minLength={8} required />
+              <Input
+                id="pw-new"
+                name="new"
+                type="password"
+                autoComplete="new-password"
+                minLength={PASSWORD_MIN}
+                required
+              />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="pw-confirm">Confirm new password</Label>
@@ -111,13 +119,13 @@ function PasswordForm() {
                 name="confirm"
                 type="password"
                 autoComplete="new-password"
-                minLength={8}
+                minLength={PASSWORD_MIN}
                 required
               />
             </div>
           </div>
           <p className="text-muted-foreground text-xs">
-            At least 8 characters. Passwords found in known breaches are refused.
+            At least {PASSWORD_MIN} characters. Passwords found in known breaches are refused.
           </p>
           {error && (
             <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-destructive text-sm">

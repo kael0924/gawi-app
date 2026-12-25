@@ -1,12 +1,12 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { createDb, type Db, schema } from "@gawi/db";
+import { type Db, schema } from "@gawi/db";
 import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
-import { inviteLink, sendMail } from "./lib/mailer.ts";
+import { inviteLink, logMailError, sendMail } from "./lib/mailer.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
@@ -112,12 +112,15 @@ export function createAuth(db: Db) {
       minPasswordLength: 10,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
-      // No email provider yet (needs approval). Locally the link is logged; elsewhere nothing is sent and
-      // the response stays the same, so the endpoint can't be used to find out which emails have accounts.
+      // Sent without waiting, so the response takes the same time whether or not the email has an account.
       sendResetPassword: async ({ user, url }) => {
-        if (process.env.NODE_ENV === "development")
-          console.info(`[dev email] reset password for ${user.email}: ${url}`);
-        else console.warn("[email] password reset requested but email delivery is not configured");
+        void sendMail({
+          kind: "reset-password",
+          to: user.email,
+          subject: "Reset your Gawi password",
+          text: `Open this link to choose a new password: ${url}\nIt works for one hour. If you didn't ask for this, you can ignore this email.`,
+          link: url,
+        }).catch(logMailError);
       },
     },
     user: {
@@ -221,6 +224,3 @@ export function createAuth(db: Db) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
-
-// Used by the Better Auth CLI to generate the Drizzle schema.
-export const auth = createAuth(createDb(process.env.DATABASE_URL ?? "postgres://localhost:5432/gawi_dev"));

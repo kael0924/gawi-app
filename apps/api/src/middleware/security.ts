@@ -4,6 +4,7 @@ import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import { rateLimiter } from "hono-rate-limiter";
 import type { Auth } from "../auth.ts";
+import { limitStore } from "../lib/rate-store.ts";
 import type { AppEnv } from "../types.ts";
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -84,6 +85,7 @@ export const signInBodyLimit = bodyLimit({
 
 /** Cheap per-address cap in front of the per-account limiters (Better Auth's own limit runs later). */
 export const signInPerIp = rateLimiter({
+  store: limitStore("signin-ip"),
   windowMs: 60_000,
   limit: 30,
   standardHeaders: "draft-7",
@@ -100,6 +102,7 @@ const signInMessage = { error: "Too many sign-in attempts. Try again in a few mi
  * across many addresses. Better Auth's own per-IP limit sits on top.
  */
 export const signInPerAccountAndIp = rateLimiter({
+  store: limitStore("signin-acct-ip"),
   windowMs: 15 * 60_000,
   limit: 10,
   standardHeaders: "draft-7",
@@ -109,6 +112,7 @@ export const signInPerAccountAndIp = rateLimiter({
   message: signInMessage,
 });
 export const signInPerAccount = rateLimiter({
+  store: limitStore("signin-acct"),
   windowMs: 15 * 60_000,
   limit: 50,
   standardHeaders: "draft-7",
@@ -123,10 +127,11 @@ const userKey = (c: Context<AppEnv>) => (c.var.user ? `u:${c.var.user.id}` : `ip
 const enabled = () => process.env.NODE_ENV !== "test" || process.env.RATE_LIMIT_TEST === "1";
 
 /**
- * Per-user limits for the app API (Better Auth limits /api/auth itself). In-memory: fine for one server.
- * TODO(scale-out): move to a shared store (Redis/Upstash) when running more than one API instance.
+ * Per-user limits for the app API (Better Auth limits /api/auth itself). Counts are shared through Redis when
+ * it is configured (see lib/rate-store.ts), in memory otherwise.
  */
 export const readLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("read"),
   windowMs: 60_000,
   limit: 300,
   standardHeaders: "draft-7",
@@ -135,6 +140,7 @@ export const readLimit = rateLimiter<AppEnv>({
   message: tooMany,
 });
 export const writeLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("write"),
   windowMs: 60_000,
   limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 5 : 60),
   standardHeaders: "draft-7",
@@ -145,6 +151,7 @@ export const writeLimit = rateLimiter<AppEnv>({
 
 /** Barcode lookups call Open Food Facts, a free community service: keep each user's share small. */
 export const barcodeLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("barcode"),
   windowMs: 60_000,
   limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 3 : 20),
   standardHeaders: "draft-7",
@@ -165,6 +172,7 @@ export function logError(err: unknown) {
 
 /** Exports read every table you own: a few per hour is plenty. */
 export const exportLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("export"),
   windowMs: 10 * 60_000,
   limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
   standardHeaders: "draft-7",
@@ -180,6 +188,7 @@ export const exportLimit = rateLimiter<AppEnv>({
  */
 export const passwordEndpointLimit = (auth: Pick<Auth, "api">) =>
   rateLimiter<AppEnv>({
+    store: limitStore<AppEnv>("pw-endpoint"),
     windowMs: 15 * 60_000,
     limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
     standardHeaders: "draft-7",
@@ -193,6 +202,7 @@ export const passwordEndpointLimit = (auth: Pick<Auth, "api">) =>
 
 /** Password re-checks (delete account): slow down guessing from a stolen session. */
 export const passwordCheckLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("pw-check"),
   windowMs: 15 * 60_000,
   limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
   standardHeaders: "draft-7",

@@ -1,8 +1,10 @@
 // Repeat rules for tasks, bills and events, stored as RFC 5545 RRULE bodies ("FREQ=WEEKLY;BYDAY=FR").
 // Dates are local calendar days, so all maths runs in UTC midnight to avoid timezone drift.
-import rrule from "rrule";
+import * as rruleModule from "rrule";
 
-const { RRule } = rrule;
+// rrule ships CommonJS for Node (only a default export under tsx) and ESM for bundlers (named exports, used by
+// the web build that serves the API on Vercel). Take RRule from whichever shape loaded.
+const { RRule } = (rruleModule as typeof rruleModule & { default?: typeof rruleModule }).default ?? rruleModule;
 
 const FREQS = new Set(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
 const WEEKDAY = /^(MO|TU|WE|TH|FR|SA|SU)$/;

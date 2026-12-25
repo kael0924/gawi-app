@@ -2,8 +2,12 @@
 import { TZDate } from "@date-fns/tz";
 import { addDays, localDateOf } from "../../lib/dates.ts";
 
-/** A due item pushes if the tick reaches it within this window; later than that it only goes in the bell. */
-export const GRACE_MS = 15 * 60_000;
+/**
+ * A due item pushes if the tick reaches it within this window; later than that it only goes in the bell.
+ * 15 minutes for a once-a-minute tick. A scheduler that runs less often sets REMINDER_GRACE_MINUTES above its
+ * worst gap between runs (Vercel Hobby schedules: every 15 minutes with up to 15 minutes of jitter, so 35).
+ */
+export const GRACE_MS = Math.max(1, Number(process.env.REMINDER_GRACE_MINUTES) || 15) * 60_000;
 /** Older than this (after quiet hours) it's dropped: a reminder half a day late helps nobody. */
 export const MAX_LATE_MS = 12 * 3_600_000;
 /** Date-only tasks and bills are reminded at this local time. */

@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
-const apiOrigin = process.env.API_ORIGIN ?? "http://localhost:3001";
 const dev = process.env.NODE_ENV !== "production";
+// Where /api/* goes. Set (or in dev, defaulting to the local API process): Next forwards /api/* there. Unset in a
+// production build (Vercel): the API runs inside this app at src/app/api/[...route]/route.ts.
+const apiOrigin = process.env.API_ORIGIN ?? (dev ? "http://localhost:3001" : undefined);
 // A production build served over plain http on localhost (the e2e suite): leave out the https-only headers,
 // which would upgrade localhost requests to https. Never set this for a deployed build.
 const httpsOnly = !dev && process.env.LOCAL_HTTP_BUILD !== "1";
@@ -52,10 +54,12 @@ const nextConfig: NextConfig = {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },
   },
-  // Same-origin API: the browser talks to /api/*, Next forwards it to the Hono API.
+  // Same-origin API either way: the browser always talks to /api/*.
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
+    return apiOrigin ? [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }] : [];
   },
+  // The API's packages are TypeScript source in the workspace.
+  transpilePackages: ["@gawi/api", "@gawi/db", "@gawi/validation"],
 };
 
 export default nextConfig;

@@ -1,0 +1,92 @@
+# Deploying Gawi to Vercel
+
+Status: code prep done and tested; domain and email DNS done. Database, Redis, env vars and the first deploy are next.
+Every cloud step needs an explicit go-ahead before it runs (PLAN.md: no provisioning without approval).
+
+Target from PLAN.md: Vercel (web + API) and Neon Postgres in Singapore, Upstash Redis for rate limits,
+Resend for email. Google sign-in and Google Calendar push are not built yet, so they are not part of this deploy.
+
+## Decisions (answered 2026-12-26)
+
+1. **One Vercel project.** The Hono API is mounted inside the Next.js app at `/api` (`app/api/[...route]/route.ts`
+   calls `handleApiRequest` from `@gawi/api/vercel`). One deploy, one URL, no proxy hop. Local dev and the e2e builds
+   still run the API as its own process and set `API_ORIGIN`, which makes `next.config.ts` rewrite `/api/*` to it.
+2. **Reminders every 15 minutes, free.** A Vercel Schedule (Hobby allows every 15 minutes, with up to 15 minutes of
+   jitter) calls `POST /api/internal/reminders/run` with `Authorization: Bearer CRON_SECRET`. Two runs can be up to
+   about 30 minutes apart, so production sets `REMINDER_GRACE_MINUTES=35`: a reminder that came due since the last run
+   is still sent instead of being skipped as stale. A reminder can arrive up to about 30 minutes late.
+3. **Domain: `gawi.forgeplayground.com`** (DNS at GoDaddy). The app and its email share the subdomain; nothing on
+   `forgeplayground.com` itself changes.
+
+## What is set up
+
+| Where | What | State |
+|---|---|---|
+| Vercel | Project `gawi` in team "Kael's projects" (personal account, not the ai-officer team) | Created, empty, not connected to GitHub. Framework Next.js, root `apps/web`, functions in `sin1` |
+| Vercel | Domain `gawi.forgeplayground.com` on the project | Verified. HTTPS certificate is issued once something is deployed |
+| GoDaddy | `CNAME gawi → c1cde5996f94fee2.vercel-dns-017.com` | Live |
+| Resend | Domain `gawi.forgeplayground.com`, set up with Resend's GoDaddy auto-configure | Verified. DKIM at `resend._domainkey.gawi`; `send.gawi` points at Resend for bounces and SPF |
+
+Resend settings for the domain: click tracking and open tracking **off** (click tracking rewrites the reset and verify links).
+
+## Code prep (done)
+
+| Gap | Fix |
+|---|---|
+| API was only a long-running Node server | `apps/api/src/vercel.ts` builds the app once per instance (Neon pool registered with `attachDatabasePool`); `server.ts` stays for local dev |
+| Next hands route handlers a `NextRequest`, which Better Auth cannot clone (sign-up returned 500) | The route handler passes the API a plain `Request` copy |
+| Email only went to the dev outbox | `lib/mailer.ts` sends with Resend when `RESEND_API_KEY` and `MAIL_FROM` are set. Without them, production logs a warning and sends nothing |
+| No password reset email or page | Better Auth `sendResetPassword` now mails the link; new `/forgot-password` and `/reset-password` pages; "Forgot password?" on sign-in. The reply is the same whether or not the account exists; links work once, for an hour |
+| Sign-up and settings said 8 characters, the server requires 10 | Both say and enforce 10 (`PASSWORD_MIN`) |
+| Rate limits counted per function instance | `lib/rate-store.ts`: Upstash Redis store when `UPSTASH_REDIS_REST_URL`/`_TOKEN` are set, memory otherwise or if Redis errors |
+| Reminders ticked inside the server process | `apps/web/vercel.json` schedule (above); `REMINDERS_TICK=off` |
+| Migrations folder and a CJS-only `rrule` import broke the Vercel bundle | `runMigrations` moved to `@gawi/db/migrate`; namespace import for `rrule` |
+| Client IP for rate limits | `TRUSTED_IP_HEADER=x-real-ip` (Vercel overwrites it) |
+
+Checked before commit: API typecheck and 140 tests, web typecheck, Biome, the 20 Playwright specs in split mode, a
+password-reset run through the browser (email, link, new password works, old one refused, reused link refused), and
+`apps/web/e2e/smoke.mjs` against the Vercel-mode build behind local HTTPS (16 of 16).
+
+## Limits that shape the plan (checked 2026-12-26)
+
+- **Vercel Hobby**: cron jobs at most once a day; Schedules at most every 15 minutes. Per-minute timing needs Pro.
+- **Neon Free**: 100 CU-hours a month, scale to zero after 5 minutes idle. A 15-minute tick lets it sleep most of the time;
+  a per-minute tick (about 182 CU-hours) would not fit.
+- **Upstash Redis Free**: 500K commands a month, enough for rate limits at this scale.
+- **Resend Free**: 100 emails a day, 3,000 a month.
+
+## Remaining steps (each cloud step waits for a go-ahead)
+
+1. **Neon**: project in AWS Singapore, Free plan; pooled connection string; run migrations from this machine
+   (`DATABASE_URL=<neon> pnpm --filter @gawi/db migrate`), never in the build. No demo seed in production.
+2. **Upstash Redis**: database in Singapore, Free plan; REST URL and token.
+3. **Env vars** in the Vercel project (table below). Secrets are generated on this machine or pasted by you into
+   Vercel directly; none go in the repo or the chat.
+4. **Connect GitHub** (`kael0924/gawi-app`) and deploy a **preview** from `feat/phase-1b`.
+5. **Smoke test**: `SMOKE_URL=<preview url> CRON_SECRET=<secret> node apps/web/e2e/smoke.mjs` from `apps/web`.
+6. **Production**: merge `feat/phase-1b` into `main` (or promote the preview); `gawi.forgeplayground.com` serves it.
+   Run the smoke test against the domain, and check that a reset email arrives at a real inbox.
+
+## Production env vars
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | Neon pooled connection string |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` (new, not the local one) |
+| `BETTER_AUTH_URL` | `https://gawi.forgeplayground.com` |
+| `TRUSTED_IP_HEADER` | `x-real-ip` |
+| `CRON_SECRET` | `openssl rand -hex 32` |
+| `REMINDERS_TICK` | `off` |
+| `REMINDER_GRACE_MINUTES` | `35` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` (new pair) |
+| `VAPID_SUBJECT` | `https://gawi.forgeplayground.com` |
+| `RESEND_API_KEY` | A Resend API key with sending access to `gawi.forgeplayground.com` only |
+| `MAIL_FROM` | `Gawi <no-reply@gawi.forgeplayground.com>` |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | From Upstash |
+
+Preview deployments get their own `BETTER_AUTH_URL` problem: auth checks the origin, so a preview URL only works if
+`BETTER_AUTH_URL` for the Preview environment is set to that preview's URL (or a fixed branch alias).
+
+## Cost at launch
+
+$0 a month: Vercel Hobby, Neon Free, Upstash Free, Resend Free. The domain is already paid for.

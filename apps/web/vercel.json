@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "schedules": {
+    "reminders": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/internal/reminders/run"
+    }
+  }
+}

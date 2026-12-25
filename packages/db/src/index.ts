@@ -32,5 +32,4 @@ export {
   sum,
 } from "drizzle-orm";
 export type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-export { runMigrations } from "./migrate.ts";
 export { schema };

@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 
+/** The server's minimum (Better Auth emailAndPassword.minPasswordLength). */
+export const PASSWORD_MIN = 10;
+
 /** Only same-site paths. Resolves with the browser's URL parser so tricks like "/\t/evil.com" can't escape. */
 export function safeNext(next: string | null) {
   if (!next?.startsWith("/")) return "/today";
@@ -68,16 +71,26 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           <Input id="email" name="email" type="email" autoComplete="email" required />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-baseline justify-between gap-2">
+            <Label htmlFor="password">Password</Label>
+            {!signUp && (
+              <Link
+                href="/forgot-password"
+                className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Forgot password?
+              </Link>
+            )}
+          </div>
           <Input
             id="password"
             name="password"
             type="password"
-            minLength={8}
+            minLength={signUp ? PASSWORD_MIN : undefined}
             autoComplete={signUp ? "new-password" : "current-password"}
             required
           />
-          {signUp && <p className="text-muted-foreground text-xs">At least 8 characters.</p>}
+          {signUp && <p className="text-muted-foreground text-xs">At least {PASSWORD_MIN} characters.</p>}
         </div>
         {error && (
           <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-destructive text-sm">

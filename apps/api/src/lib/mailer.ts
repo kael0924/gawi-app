@@ -1,32 +1,71 @@
 /**
- * Email is stubbed until a provider is approved (PLAN: React Email + Resend). In development each message is
- * printed to the API console and appended to .dev/mail.jsonl at the repo root (gitignored; the e2e tests read
- * links from it); API tests read `outbox`. In production nothing is
- * sent and nothing about the message is logged (owners can still copy invite links from the app).
+ * Email. With RESEND_API_KEY and MAIL_FROM set, messages go out through Resend. Without them:
+ * - development: each message is printed to the API console and appended to .dev/mail.jsonl at the repo root
+ *   (gitignored; the e2e tests read links from it);
+ * - test: API tests read `outbox`;
+ * - production: nothing is sent and nothing about the message is logged (owners can still copy invite links).
  */
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Resend } from "resend";
 
-export type Mail = { kind: "invite" | "verify-email"; to: string; subject: string; text: string; link?: string };
+export type Mail = {
+  kind: "invite" | "verify-email" | "reset-password";
+  to: string;
+  subject: string;
+  text: string;
+  link?: string;
+};
 
 export const outbox: Mail[] = [];
 const PROD = process.env.NODE_ENV === "production";
+const TEST = process.env.NODE_ENV === "test";
 const DEV_FILE = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../.dev/mail.jsonl");
 
+let resend: Resend | null | undefined;
+function provider() {
+  if (resend === undefined) {
+    const key = process.env.RESEND_API_KEY;
+    resend = key && process.env.MAIL_FROM && !TEST ? new Resend(key) : null;
+  }
+  return resend;
+}
+
 export async function sendMail(mail: Mail): Promise<{ sent: boolean }> {
+  const r = provider();
+  if (r) {
+    const { error } = await r.emails.send({
+      from: process.env.MAIL_FROM!,
+      to: mail.to,
+      subject: mail.subject,
+      text: mail.text,
+      tags: [{ name: "kind", value: mail.kind.replace(/[^a-z0-9_-]/gi, "_") }],
+    });
+    // The error names the problem (bad key, unverified domain, quota), never the recipient or the link.
+    if (error) {
+      console.error(`[mail] ${mail.kind} failed: ${error.name}: ${error.message}`);
+      return { sent: false };
+    }
+    return { sent: true };
+  }
   if (PROD) {
     console.warn(`[mail] ${mail.kind} not sent: no email provider configured`);
     return { sent: false };
   }
   outbox.push(mail);
   if (outbox.length > 50) outbox.shift();
-  if (process.env.NODE_ENV !== "test") {
+  if (!TEST) {
     console.info(`[mail:dev] to ${mail.to} | ${mail.subject}${mail.link ? `\n[mail:dev] link: ${mail.link}` : ""}`);
     await mkdir(dirname(DEV_FILE), { recursive: true });
     await appendFile(DEV_FILE, `${JSON.stringify({ ...mail, at: new Date().toISOString() })}\n`);
   }
   return { sent: false };
+}
+
+/** For sends that aren't awaited: log the failure without the address or link. */
+export function logMailError(e: unknown) {
+  console.error(`[mail] send threw: ${e instanceof Error ? e.message : String(e)}`);
 }
 
 const WEB = () => process.env.BETTER_AUTH_URL ?? "http://localhost:3000";

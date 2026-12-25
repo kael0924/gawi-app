@@ -1,4 +1,6 @@
-import { createDb, runMigrations, sql } from "@gawi/db";
+import { createDb, sql } from "@gawi/db";
+// A subpath of its own: it points at the migrations folder, which the web build must not try to bundle.
+import { runMigrations } from "@gawi/db/migrate";
 
 export default async function setup() {
   const db = createDb(process.env.TEST_DATABASE_URL ?? "postgres://localhost:5432/gawi_test");
