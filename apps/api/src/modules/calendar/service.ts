@@ -14,6 +14,9 @@ const E = schema.calendarEvents;
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const T = schema.tasks;
 export const CALENDAR_MAX_ITEMS = 3000;
+/** Rows read per kind for one request, and events kept per workspace. */
+const MAX_ROWS = 2000;
+export const MAX_EVENTS_PER_WORKSPACE = 5000;
 const BL = schema.moneyBills;
 
 export type CalendarItem = {
@@ -103,6 +106,11 @@ function expandEvent(e: EventRow, from: string, to: string): CalendarItem[] {
 export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   const { from, to } = q;
   const items: CalendarItem[] = [];
+  let truncated = false;
+  const full = () => {
+    if (items.length >= CALENDAR_MAX_ITEMS) truncated = true;
+    return truncated;
+  };
 
   const events = await ctx.db
     .select()
@@ -113,9 +121,11 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
         lte(E.startDate, to),
         or(isNotNull(E.recurrence), gte(sql`coalesce(${E.endDate}, ${E.startDate})`, from)),
       ),
-    );
-  for (const e of events) {
-    if (items.length > CALENDAR_MAX_ITEMS) break;
+    )
+    .limit(MAX_ROWS + 1);
+  if (events.length > MAX_ROWS) truncated = true;
+  for (const e of events.slice(0, MAX_ROWS)) {
+    if (full()) break;
     items.push(...expandEvent(e, from, to));
   }
 
@@ -131,8 +141,11 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
         or(gte(T.dueDate, from), and(isNotNull(T.recurrence), ne(T.status, "done"))),
       ),
     )
-    .orderBy(asc(T.dueDate), asc(T.dueTime));
-  for (const t of tasks) {
+    .orderBy(asc(T.dueDate), asc(T.dueTime))
+    .limit(MAX_ROWS + 1);
+  if (tasks.length > MAX_ROWS) truncated = true;
+  for (const t of tasks.slice(0, MAX_ROWS)) {
+    if (full()) break;
     const due = t.dueDate!;
     const done = t.status === "done";
     const common = {
@@ -153,8 +166,11 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   const bills = await ctx.db
     .select()
     .from(BL)
-    .where(and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt), isNotNull(BL.nextDue), lte(BL.nextDue, to)));
-  for (const b of bills) {
+    .where(and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt), isNotNull(BL.nextDue), lte(BL.nextDue, to)))
+    .limit(MAX_ROWS + 1);
+  if (bills.length > MAX_ROWS) truncated = true;
+  for (const b of bills.slice(0, MAX_ROWS)) {
+    if (full()) break;
     const next = b.nextDue!;
     const common = {
       kind: "bill" as const,
@@ -169,6 +185,7 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   }
 
   for (const l of await listLoans(ctx)) {
+    if (full()) break;
     for (const row of l.schedule.slice(l.paidCount)) {
       if (row.due > to) break;
       if (row.due < from) continue;
@@ -188,7 +205,7 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
 
   const order = { event: 0, task: 1, bill: 2, loan: 3 };
   // A bounded answer even for a workspace full of daily repeats.
-  const truncated = items.length > CALENDAR_MAX_ITEMS;
+  if (items.length > CALENDAR_MAX_ITEMS) truncated = true;
   items.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||
@@ -228,6 +245,9 @@ function normalise<T extends Partial<EventInput>>(e: T): T {
 
 export async function createEvent(ctx: Ctx, input: EventInput) {
   const v = normalise(input);
+  const [n] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(E).where(eq(E.workspaceId, ctx.workspaceId));
+  if ((n?.n ?? 0) >= MAX_EVENTS_PER_WORKSPACE)
+    throw new HTTPException(409, { message: `A workspace can hold up to ${MAX_EVENTS_PER_WORKSPACE} events` });
   const [row] = await ctx.db
     .insert(E)
     .values({

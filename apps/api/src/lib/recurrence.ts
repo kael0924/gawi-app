@@ -43,14 +43,121 @@ export function isValidRule(rule: string): boolean {
   return true;
 }
 
-export function nextOccurrence(rule: string, after: string): string | null {
-  // Re-checked here too, so a rule stored before this check existed can't stall the server.
+type Parsed = { freq: string; interval: number; byday: number[]; bymonthday: number[]; bymonth: number[] };
+const WD = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+
+function parse(rule: string): Parsed | null {
   if (!isValidRule(rule)) return null;
-  const opts = RRule.parseString(rule);
-  const start = new Date(`${after}T00:00:00Z`);
-  const r = new RRule({ ...opts, dtstart: start });
-  const next = r.after(start, false);
-  return next ? next.toISOString().slice(0, 10) : null;
+  const m = new Map(rule.split(";").map((p) => p.split("=") as [string, string]));
+  const list = (k: string) => (m.get(k) ? m.get(k)!.split(",") : []);
+  return {
+    freq: m.get("FREQ")!,
+    interval: Number(m.get("INTERVAL") ?? 1),
+    byday: list("BYDAY").map((d) => WD.indexOf(d)),
+    bymonthday: list("BYMONTHDAY").map(Number),
+    bymonth: list("BYMONTH").map(Number),
+  };
+}
+
+const DAY_MS = 86_400_000;
+const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
+const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** Monday = 0 */
+const weekday = (t: number) => (new Date(t).getUTCDay() + 6) % 7;
+const daysIn = (y: number, m0: number) => new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+
+/**
+ * Dates of one repeat period (a day, week, month or year), in order. Days a month doesn't have are
+ * skipped, as RFC 5545 says.
+ */
+function periodDates(r: Parsed, start: number, k: number): { first: number; dates: number[] } {
+  const s = new Date(start);
+  if (r.freq === "DAILY") {
+    const t = start + k * r.interval * DAY_MS;
+    return { first: t, dates: [t] };
+  }
+  if (r.freq === "WEEKLY") {
+    const monday = start - weekday(start) * DAY_MS + k * r.interval * 7 * DAY_MS;
+    const days = r.byday.length ? [...r.byday].sort() : [weekday(start)];
+    return { first: monday, dates: days.map((d) => monday + d * DAY_MS) };
+  }
+  const monthDays = (y: number, m0: number) => {
+    const n = daysIn(y, m0);
+    const wanted = r.bymonthday.length ? r.bymonthday : [s.getUTCDate()];
+    return [...new Set(wanted.map((d) => (d === -1 ? n : d)).filter((d) => d <= n))]
+      .sort((a, b) => a - b)
+      .map((d) => Date.UTC(y, m0, d));
+  };
+  if (r.freq === "MONTHLY") {
+    const total = s.getUTCMonth() + k * r.interval;
+    const y = s.getUTCFullYear() + Math.floor(total / 12);
+    const m0 = ((total % 12) + 12) % 12;
+    return { first: Date.UTC(y, m0, 1), dates: monthDays(y, m0) };
+  }
+  // YEARLY: BYMONTH, or every month when only BYMONTHDAY is given, or the start's month and day.
+  const y = s.getUTCFullYear() + k * r.interval;
+  const months = r.bymonth.length
+    ? [...r.bymonth].sort((a, b) => a - b).map((m) => m - 1)
+    : r.bymonthday.length
+      ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      : [s.getUTCMonth()];
+  return { first: Date.UTC(y, 0, 1), dates: months.flatMap((m0) => monthDays(y, m0)) };
+}
+
+/** The last period that starts at least one whole period before `from`, counted exactly. */
+function periodBefore(r: Parsed, s0: number, from: number) {
+  if (from <= s0) return 0;
+  const a = new Date(s0);
+  const b = new Date(from);
+  const units =
+    r.freq === "DAILY"
+      ? Math.floor((from - s0) / DAY_MS)
+      : r.freq === "WEEKLY"
+        ? Math.floor((from - (s0 - weekday(s0) * DAY_MS)) / DAY_MS / 7)
+        : r.freq === "MONTHLY"
+          ? (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth())
+          : b.getUTCFullYear() - a.getUTCFullYear();
+  return Math.max(0, Math.floor(units / r.interval) - 1);
+}
+
+/**
+ * Walks repeat periods from the one just before `lo` and stops once a period starts after `hi`, so the
+ * work is bounded by the range, not by how old the start is, and a rule that never matches costs nothing.
+ */
+function walk(r: Parsed, start: string, lo: string, hi: string, limit: number, maxPeriods: number) {
+  const s0 = ms(start);
+  const from = ms(lo);
+  const to = ms(hi);
+  let k = periodBefore(r, s0, from);
+  const out: string[] = [];
+  for (let n = 0; n < maxPeriods && out.length < limit; n++, k++) {
+    const p = periodDates(r, s0, k);
+    if (p.first > to) break;
+    for (const t of p.dates) if (t >= s0 && t >= from && t <= to && out.length < limit) out.push(iso(t));
+  }
+  return out;
+}
+
+/** The first occurrence strictly after `after`, phased from `after` itself (or null if none in ~50 years). */
+export function nextOccurrence(rule: string, after: string): string | null {
+  const r = parse(rule);
+  if (!r) return null;
+  const next = walk(r, after, iso(ms(after) + DAY_MS), iso(ms(after) + 366 * 50 * DAY_MS), 1, 3000);
+  return next[0] ?? null;
+}
+
+/**
+ * Occurrence dates of a rule that starts on `start`, between `from` and `to` (inclusive), at most `limit`.
+ * The start date itself counts as the first occurrence, like a calendar event's first day.
+ */
+export function occurrencesBetween(rule: string, start: string, from: string, to: string, limit = 400): string[] {
+  const r = parse(rule);
+  if (!r || to < start || to < from) return [];
+  const lo = from > start ? from : start;
+  // The calendar asks for at most 93 days, which is at most ~100 periods of any kind.
+  const out = new Set(walk(r, start, lo, to, limit, 400));
+  if (start >= from && start <= to) out.add(start);
+  return [...out].sort().slice(0, limit);
 }
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -70,56 +177,4 @@ export function describeRule(rule: string): string {
   } catch {
     return "Repeats";
   }
-}
-
-/**
- * Moves a rule's start forward by whole repeat periods so it lands shortly before `from`, keeping the
- * pattern identical. Without this, an old start (or a far-future range) makes rrule walk every period in
- * between. Implicit parts that rrule takes from the start date (weekday, day of month, month) are made
- * explicit first, so moving the start can't change them.
- */
-function fastForward(opts: ReturnType<typeof RRule.parseString>, start: string, from: string) {
-  const s = new Date(`${start}T00:00:00Z`);
-  const f = new Date(`${from}T00:00:00Z`);
-  const n = opts.interval ?? 1;
-  const o = { ...opts };
-  if (f <= s) return { o, dtstart: s };
-  if (o.freq === RRule.DAILY || o.freq === RRule.WEEKLY) {
-    const period = n * (o.freq === RRule.WEEKLY ? 7 : 1);
-    const gap = Math.floor((f.getTime() - s.getTime()) / 86_400_000);
-    const k = Math.max(0, Math.floor(gap / period) - 1);
-    if (o.freq === RRule.WEEKLY && o.byweekday == null) o.byweekday = [(s.getUTCDay() + 6) % 7];
-    return { o, dtstart: new Date(s.getTime() + k * period * 86_400_000) };
-  }
-  const months = (f.getUTCFullYear() - s.getUTCFullYear()) * 12 + (f.getUTCMonth() - s.getUTCMonth());
-  if (o.freq === RRule.MONTHLY) {
-    const k = Math.max(0, Math.floor(months / n) - 1);
-    if (o.bymonthday == null) o.bymonthday = [s.getUTCDate()];
-    return { o, dtstart: new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + k * n, 1)) };
-  }
-  // YEARLY
-  const k = Math.max(0, Math.floor(Math.floor(months / 12) / n) - 1);
-  if (o.bymonth == null && o.bymonthday == null) {
-    o.bymonth = [s.getUTCMonth() + 1];
-    o.bymonthday = [s.getUTCDate()];
-  } else if (o.bymonthday == null) o.bymonthday = [s.getUTCDate()];
-  return { o, dtstart: new Date(Date.UTC(s.getUTCFullYear() + k * n, 0, 1)) };
-}
-
-/**
- * Occurrence dates of a rule that starts on `start`, between `from` and `to` (inclusive), at most `limit`.
- * The start date itself counts as the first occurrence, like a calendar event's first day.
- */
-export function occurrencesBetween(rule: string, start: string, from: string, to: string, limit = 400): string[] {
-  if (!isValidRule(rule) || to < start) return [];
-  const lo = from > start ? from : start;
-  const { o, dtstart } = fastForward(RRule.parseString(rule), start, lo);
-  const r = new RRule({ ...o, dtstart });
-  const out = new Set<string>();
-  if (start >= from && start <= to) out.add(start);
-  for (const d of r.between(new Date(`${lo}T00:00:00Z`), new Date(`${to}T00:00:00Z`), true, (_d, i) => i < limit)) {
-    const day = d.toISOString().slice(0, 10);
-    if (day >= start) out.add(day);
-  }
-  return [...out].sort().slice(0, limit);
 }

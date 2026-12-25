@@ -1,6 +1,6 @@
 import { schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
-import { occurrencesBetween } from "../src/lib/recurrence.ts";
+import { nextOccurrence, occurrencesBetween } from "../src/lib/recurrence.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -67,6 +67,18 @@ describe("recurrence expansion", () => {
       "2027-07-15",
       "2027-10-15",
     ]);
+    // Rules that can never match (April 31st, Feb 30th via the start's day) return nothing, quickly.
+    expect(occurrencesBetween("FREQ=YEARLY;BYMONTH=4", "1900-01-31", "2199-01-01", "2199-03-31")).toEqual([]);
+    expect(
+      occurrencesBetween("FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31", "1900-04-01", "2199-01-01", "2199-03-31"),
+    ).toEqual([]);
+    expect(nextOccurrence("FREQ=YEARLY;BYMONTH=4", "2026-01-31")).toBeNull();
+    // Next occurrence keeps its old behaviour.
+    expect(nextOccurrence("FREQ=MONTHLY;BYMONTHDAY=5", "2026-12-05")).toBe("2027-01-05");
+    expect(nextOccurrence("FREQ=MONTHLY;BYMONTHDAY=-1", "2027-01-31")).toBe("2027-02-28");
+    expect(nextOccurrence("FREQ=WEEKLY;BYDAY=MO,TH", "2026-12-24")).toBe("2026-12-28");
+    expect(nextOccurrence("FREQ=YEARLY", "2024-02-29")).toBe("2028-02-29");
+    expect(nextOccurrence("FREQ=WEEKLY;INTERVAL=2", "2026-12-25")).toBe("2027-01-08");
     expect(performance.now() - t0).toBeLessThan(500);
     expect(occurrencesBetween("FREQ=DAILY", "2027-02-01", "2027-01-01", "2027-01-31")).toEqual([]);
   });
