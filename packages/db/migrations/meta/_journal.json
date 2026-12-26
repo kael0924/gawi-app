@@ -211,6 +211,13 @@
       "when": 1798304812900,
       "tag": "0029_restaurant_foods",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798317475383,
+      "tag": "0030_shakeys_foods",
+      "breakpoints": true
     }
   ]
 }

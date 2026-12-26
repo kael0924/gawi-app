@@ -4,9 +4,13 @@ Every row was copied from the chain's own Philippine website (see each row's sou
   McDonald's Philippines  mcdonalds.com.ph/our-food/*  "View Food Information" (kcal, protein, carbs, fat). The site
                           says the values come from third-party testing in December 2019. No serving size given.
   Starbucks Philippines   starbucks.ph/menu  (kcal only; the site says drinks are based on the standard Tall recipe).
+  Shakey's Philippines    shakeyspizza.ph/nutrition-information  (tables published as images). Read twice, independently,
+                          and kept only where both readings agreed. Pizza is per slice. Rows whose protein, fat and
+                          carbs contradict the printed kcal (Shakey's own errors) and the mislabelled "Mashed Potato"
+                          row are left out.
 Chains that publish no figures for their Philippine menu are left out rather than filled from other countries' menus.
 
-Usage: python3 -I build.py <output .sql>
+Usage: python3 -I build.py <output .sql> [chain ...]   (no chains = all)
 Once a database outside this machine has run it, write changes into a NEW migration: drizzle never re-runs an
 applied one.
 """
@@ -14,6 +18,7 @@ import os
 import sys
 
 out = sys.argv[1]
+only = set(sys.argv[2:])
 here = os.path.dirname(os.path.abspath(__file__))
 CHAINS = {
     "mcdonalds-ph": {
@@ -25,6 +30,11 @@ CHAINS = {
         "brand": "Starbucks",
         "serving": "1 drink, standard recipe (Tall where sizes apply)",
         "note": "Published by Starbucks Philippines on starbucks.ph (standard Tall recipe)",
+    },
+    "shakeys-ph": {
+        "brand": "Shakey's",
+        "serving": "1 order, as sold",
+        "note": "Published by Shakey's Philippines on shakeyspizza.ph",
     },
 }
 
@@ -39,15 +49,18 @@ refs = set()
 for line in open(os.path.join(here, "menu.tsv"), encoding="utf-8"):
     if line.startswith("#") or not line.strip():
         continue
-    chain, ref, name, kcal, protein, carbs, fat, url = line.rstrip("\n").split("\t")
+    chain, ref, name, kcal, protein, carbs, fat, url, serving = line.rstrip("\n").split("\t")
+    if only and chain not in only:
+        continue
     c = CHAINS[chain]
+    serving = serving or c["serving"]
     assert ref not in refs, f"duplicate ref {ref}"
     refs.add(ref)
     assert kcal != "" and float(kcal) >= 0, f"{ref} has no kcal"
     assert url.startswith("https://"), f"{ref} has no source"
     stmts.append(
         "INSERT INTO food_items (name, source_name, brand, source, source_ref, basis, serving_label, kcal, protein, carbs, fat) "
-        f"VALUES ({q(name)}, {q(c['note'])}, {q(c['brand'])}, 'restaurant', {q(ref)}, 'per_serving', {q(c['serving'])}, "
+        f"VALUES ({q(name)}, {q(c['note'])}, {q(c['brand'])}, 'restaurant', {q(ref)}, 'per_serving', {q(serving)}, "
         f"{n(kcal)}, {n(protein)}, {n(carbs)}, {n(fat)}) "
         "ON CONFLICT (source, source_ref) WHERE workspace_id IS NULL AND source_ref IS NOT NULL DO UPDATE SET "
         "name = excluded.name, source_name = excluded.source_name, brand = excluded.brand, serving_label = excluded.serving_label, "

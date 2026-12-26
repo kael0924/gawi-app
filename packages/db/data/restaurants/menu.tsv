@@ -1,122 +1,342 @@
 # Fast food menu items, copied from each chain's own Philippine website on 2026-12-27. Never type values
-# from anywhere else. Empty = not published. Columns: chain, ref, name, kcal, protein, carbs, fat, source_url
-mcdonalds-ph	mcdonalds-ph:burger-mcdo	Burger McDo	354	13	43	14	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:quarter-pounder-with-cheese	Quarter Pounder with Cheese	521	31	41	25	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:double-cheeseburger	Double Cheeseburger	469	27	39	22	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:cheeseburger	Cheeseburger	324	16	37	12	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:mcchicken-sandwich	McChicken Sandwich	358	16	40	16	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:crispy-chicken-sandwich	Crispy Chicken Sandwich	387	16	42	16	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:big-mac	Big Mac	752	29	59	43	https://mcdonalds.com.ph/our-food/burgers
-mcdonalds-ph	mcdonalds-ph:cheesy-eggdesal	Cheesy Eggdesal	248	14	31	7	https://mcdonalds.com.ph/our-food/breakfast
-mcdonalds-ph	mcdonalds-ph:sausage-mcmuffin-with-egg	Sausage McMuffin with Egg	409	24	37	18	https://mcdonalds.com.ph/our-food/breakfast
-mcdonalds-ph	mcdonalds-ph:sausage-platter-with-rice	Sausage Platter with Rice	520	25	55	22	https://mcdonalds.com.ph/our-food/breakfast
-mcdonalds-ph	mcdonalds-ph:hash-browns	Hash Browns	135	1	10	8	https://mcdonalds.com.ph/our-food/breakfast
-mcdonalds-ph	mcdonalds-ph:2pc-hotcakes-with-sausage	2pc. Hotcakes with Sausage	392	15	58	11	https://mcdonalds.com.ph/our-food/breakfast
-mcdonalds-ph	mcdonalds-ph:2pc-hotcakes	2pc. Hotcakes	295	7	55	5	https://mcdonalds.com.ph/our-food/breakfast
-mcdonalds-ph	mcdonalds-ph:1pc-chicken-mcdo-with-mcspaghetti	1pc. Chicken McDo with McSpaghetti	679	34	73	28	https://mcdonalds.com.ph/our-food/chicken-platters
-mcdonalds-ph	mcdonalds-ph:2pc-chicken-mcdo-with-rice	2pc. Chicken McDo with Rice	809	47	72	36	https://mcdonalds.com.ph/our-food/chicken-platters
-mcdonalds-ph	mcdonalds-ph:1pc-chicken-mcdo-with-rice	1pc. Chicken McDo with Rice	504	26	59	18	https://mcdonalds.com.ph/our-food/chicken-platters
-mcdonalds-ph	mcdonalds-ph:6pc-chicken-mcnuggets-with-fries	6pc. Chicken McNuggets with Fries	547	37		27	https://mcdonalds.com.ph/our-food/chicken-platters
-mcdonalds-ph	mcdonalds-ph:crispy-chicken-fillet-with-rice	Crispy Chicken Fillet with Rice	363	14	57	8	https://mcdonalds.com.ph/our-food/chicken-platters
-mcdonalds-ph	mcdonalds-ph:coke	Coke	71	0	18	0	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:coke-zero	Coke Zero	0	0		0	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:mcflurry-with-oreo-cookies	McFlurry with Oreo Cookies	542	7	19	49	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:hot-fudge-sundae	Hot Fudge Sundae	400	6	23	32	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:hot-caramel-sundae	Hot Caramel Sundae	413	5	27	31	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:mccafe-premium-roast-coffee	McCafé Premium Roast Coffee	1	0	0	0	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:orange-juice	Orange Juice	92	0	23	0	https://mcdonalds.com.ph/our-food/drinks-desserts
-mcdonalds-ph	mcdonalds-ph:fries	Fries	321	5	43	14	https://mcdonalds.com.ph/our-food/fries
-mcdonalds-ph	mcdonalds-ph:mccafe-americano	McCafé Americano	8	1	1	0	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-espresso	McCafé Espresso	8	1	1	0	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-cafe-latte	McCafé Cafe Latte	152	6	14	8	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-macchiato	McCafé Macchiato	18	0	2	1	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-iced-americano	McCafé Iced Americano	82	0	20	0	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-iced-latte	McCafé Iced Latte	143	4	21	5	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-iced-double-choco-frappe	McCafé Iced Double Choco Frappe	251	2	33	13	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-caramel-frappe	McCafé Caramel Frappe	112	5	11	6	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-mocha-frappe	McCafé Mocha Frappe	241	4		3	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:mccafe-latte-frappe	McCafé Latte Frappe	194	4	33	10	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:blueberry-cheesecake	Blueberry Cheesecake	503	20	52	30	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:dark-chocolate-cake	Dark Chocolate Cake	489	4	59	27	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:oreo-cheesecake	Oreo Cheesecake	574	8	47	39	https://mcdonalds.com.ph/our-food/mccafe
-mcdonalds-ph	mcdonalds-ph:chocolate-chip-cookie	Chocolate Chip Cookie	166	2	23	7	https://mcdonalds.com.ph/our-food/mccafe
-starbucks-ph	starbucks-ph:hot-brewed-coffee	Hot Brewed Coffee	3				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:salted-caramel-cold-brew	Salted Caramel Cold Brew	78				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:nitro-vanilla-sweet-cream-cold-brew	Nitro Vanilla Sweet Cream Cold Brew	92				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:nitro-cold-brew	Nitro Cold Brew	1				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:cold-brew	Cold Brew	1				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:vanilla-sweet-cream-cold-brew	Vanilla Sweet Cream Cold Brew	91				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:dark-caramel-nitro-cold-brew	Dark Caramel Nitro Cold Brew	49				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:caffe-misto	Caffe Misto	94				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:flat-white	Flat White	145				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:espresso	Espresso	5				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:espresso-macchiato	Espresso Macchiato	10				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:espresso-con-panna	Espresso Con Panna	30				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-caramel-macchiato	Iced Caramel Macchiato	200				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-cappuccino	Iced Cappuccino	118				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-caffe-mocha	Iced Caffe Mocha	280				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-americano	Iced Americano	9				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-white-chocolate-mocha	Iced White Chocolate Mocha	361				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-caffe-latte	Iced Caffe Latte	149				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:cold-foam-iced-espresso	Cold Foam Iced Espresso	80				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:chai-tea-cream-frappuccino	Chai Tea Cream Frappuccino	241				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:white-chocolate-cream-frappuccino	White Chocolate Cream Frappuccino	267				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:caramel-cream-frappuccino	Caramel Cream Frappuccino	250				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:strawberries-cream-frappuccino	Strawberries & Cream Frappuccino	268				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:pure-matcha-cream-frappuccino	Pure Matcha Cream Frappuccino	244				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:vanilla-cream-frappuccino	Vanilla Cream Frappuccino	232				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:chocolate-chip-cream-frappuccino	Chocolate Chip Cream Frappuccino	297				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:chocolate-cream-frappuccino	Chocolate Cream Frappuccino	252				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:espresso-frappuccino	Espresso Frappuccino	144				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:white-mocha-frappuccino	White Mocha Frappuccino	304				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:dark-caramel-coffee-frappuccino	Dark Caramel Coffee Frappuccino	532				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:triple-mocha-frappuccino	Triple Mocha Frappuccino	529				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:coffee-jelly-frappuccino	Coffee Jelly Frappuccino	381				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:caramel-frappuccino	Caramel Frappuccino	281				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:coffee-frappuccino	Coffee Frappuccino	162				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:mocha-frappuccino	Mocha Frappuccino	268				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:java-chip-frappuccino	Java Chip Frappuccino	314				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:dark-mocha-frappuccino	Dark Mocha Frappuccino	318				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:full-leaf-brewed-tea	Full Leaf Brewed Tea	0				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-black-tea-latte	Iced Black Tea Latte	86				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-pure-matcha-and-espresso-fusion	Iced Pure Matcha and Espresso Fusion	214				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-chai-tea-latte	Iced Chai Tea Latte	177				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-pure-matcha-latte	Iced Pure Matcha Latte	193				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-shaken-teas	Iced Shaken Teas	32				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-shaken-hibiscus-tea-with-pomegranate-pearls	Iced Shaken Hibiscus Tea with Pomegranate Pearls	77				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-ruby-grapefruit-and-honey-black-tea	Iced Ruby Grapefruit and Honey Black Tea	117				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-vanilla-cold-foam-coffee-jelly-black-tea	Iced Vanilla Cold Foam Coffee Jelly Black Tea	766				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:pink-drink-with-strawberry-aca-starbucks-refreshers	Pink Drink with Strawberry Açaí Starbucks Refreshers™	179				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:strawberry-aca-with-lemonade-starbucks-refreshers	Strawberry Açaí with Lemonade Starbucks Refreshers™	111				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:mango-dragonfruit-with-lemonade-starbucks-refreshers	Mango Dragonfruit with Lemonade Starbucks Refreshers™	125				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:dragon-drink-with-mango-dragonfruit-starbucks-refreshers	Dragon Drink with Mango Dragonfruit Starbucks Refreshers™	193				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:frozen-strawberry-acai-lemonade-starbucks-refreshers-beverage	Frozen Strawberry Acai Lemonade Starbucks Refreshers™ Beverage	176				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:frozen-mango-dragonfruit-lemonade-starbucks-refreshers-beverage	Frozen Mango Dragonfruit Lemonade Starbucks Refreshers™ Beverage	200				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:signature-hot-chocolate	Signature Hot Chocolate	280				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:white-hot-chocolate	White Hot Chocolate	350				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-chocolate-milk	Iced Chocolate Milk	287				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-signature-chocolate	Iced Signature Chocolate	300				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-white-chocolate	Iced White Chocolate	366				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-classic-chocolate	Iced Classic Chocolate	290				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:steamed-milk	Steamed Milk	189				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew	Starbucks Reserve Cold Brew	5				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-nitro-cold-brew	Starbucks Reserve Nitro Cold Brew	5				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-vanilla-sweet-cream-cold-brew	Starbucks Reserve Vanilla Sweet Cream Cold Brew	90				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-espresso-con-panna	Starbucks Reserve Espresso Con Panna	30				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-espresso-macchiato	Starbucks Reserve Espresso Macchiato	10				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-espresso	Starbucks Reserve Espresso	7				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-starbucks-reserve-dark-chocolate-mocha	Iced Starbucks Reserve Dark Chocolate Mocha	250				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-starbucks-reserve-caff-latte	Iced Starbucks Reserve Caffè Latte	145				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-starbucks-reserve-cappuccino	Iced Starbucks Reserve Cappuccino	116				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-starbucks-reserve-americano	Iced Starbucks Reserve Americano	7				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-cortado	Starbucks Reserve Cortado	51				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-house-affogato	Starbucks Reserve House Affogato	220				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-classic-affogato	Starbucks Reserve Classic Affogato	240				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-nitro-cold-brew-float	Starbucks Reserve Nitro Cold Brew Float	190				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew-float	Starbucks Reserve Cold Brew Float	190				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew-malt	Starbucks Reserve Cold Brew Malt	450				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:iced-starbucks-reserve-vanilla-bean-latte	Iced Starbucks Reserve Vanilla Bean Latte	174				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-hazelnut-bianco	Starbucks Reserve Hazelnut Bianco	310				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-shakerato	Starbucks Reserve Shakerato	25				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-shakerato-bianco-deconstructed	Starbucks Reserve Shakerato Bianco Deconstructed	71				https://www.starbucks.ph/menu
-starbucks-ph	starbucks-ph:starbucks-reserve-shakerato-bianco	Starbucks Reserve Shakerato Bianco	248				https://www.starbucks.ph/menu
+# from anywhere else. Empty = not published. Columns: chain, ref, name, kcal, protein, carbs, fat, source_url, serving (empty = chain default)
+mcdonalds-ph	mcdonalds-ph:burger-mcdo	Burger McDo	354	13	43	14	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:quarter-pounder-with-cheese	Quarter Pounder with Cheese	521	31	41	25	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:double-cheeseburger	Double Cheeseburger	469	27	39	22	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:cheeseburger	Cheeseburger	324	16	37	12	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:mcchicken-sandwich	McChicken Sandwich	358	16	40	16	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:crispy-chicken-sandwich	Crispy Chicken Sandwich	387	16	42	16	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:big-mac	Big Mac	752	29	59	43	https://mcdonalds.com.ph/our-food/burgers	
+mcdonalds-ph	mcdonalds-ph:cheesy-eggdesal	Cheesy Eggdesal	248	14	31	7	https://mcdonalds.com.ph/our-food/breakfast	
+mcdonalds-ph	mcdonalds-ph:sausage-mcmuffin-with-egg	Sausage McMuffin with Egg	409	24	37	18	https://mcdonalds.com.ph/our-food/breakfast	
+mcdonalds-ph	mcdonalds-ph:sausage-platter-with-rice	Sausage Platter with Rice	520	25	55	22	https://mcdonalds.com.ph/our-food/breakfast	
+mcdonalds-ph	mcdonalds-ph:hash-browns	Hash Browns	135	1	10	8	https://mcdonalds.com.ph/our-food/breakfast	
+mcdonalds-ph	mcdonalds-ph:2pc-hotcakes-with-sausage	2pc. Hotcakes with Sausage	392	15	58	11	https://mcdonalds.com.ph/our-food/breakfast	
+mcdonalds-ph	mcdonalds-ph:2pc-hotcakes	2pc. Hotcakes	295	7	55	5	https://mcdonalds.com.ph/our-food/breakfast	
+mcdonalds-ph	mcdonalds-ph:1pc-chicken-mcdo-with-mcspaghetti	1pc. Chicken McDo with McSpaghetti	679	34	73	28	https://mcdonalds.com.ph/our-food/chicken-platters	
+mcdonalds-ph	mcdonalds-ph:2pc-chicken-mcdo-with-rice	2pc. Chicken McDo with Rice	809	47	72	36	https://mcdonalds.com.ph/our-food/chicken-platters	
+mcdonalds-ph	mcdonalds-ph:1pc-chicken-mcdo-with-rice	1pc. Chicken McDo with Rice	504	26	59	18	https://mcdonalds.com.ph/our-food/chicken-platters	
+mcdonalds-ph	mcdonalds-ph:6pc-chicken-mcnuggets-with-fries	6pc. Chicken McNuggets with Fries	547	37		27	https://mcdonalds.com.ph/our-food/chicken-platters	
+mcdonalds-ph	mcdonalds-ph:crispy-chicken-fillet-with-rice	Crispy Chicken Fillet with Rice	363	14	57	8	https://mcdonalds.com.ph/our-food/chicken-platters	
+mcdonalds-ph	mcdonalds-ph:coke	Coke	71	0	18	0	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:coke-zero	Coke Zero	0	0		0	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:mcflurry-with-oreo-cookies	McFlurry with Oreo Cookies	542	7	19	49	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:hot-fudge-sundae	Hot Fudge Sundae	400	6	23	32	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:hot-caramel-sundae	Hot Caramel Sundae	413	5	27	31	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:mccafe-premium-roast-coffee	McCafé Premium Roast Coffee	1	0	0	0	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:orange-juice	Orange Juice	92	0	23	0	https://mcdonalds.com.ph/our-food/drinks-desserts	
+mcdonalds-ph	mcdonalds-ph:fries	Fries	321	5	43	14	https://mcdonalds.com.ph/our-food/fries	
+mcdonalds-ph	mcdonalds-ph:mccafe-americano	McCafé Americano	8	1	1	0	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-espresso	McCafé Espresso	8	1	1	0	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-cafe-latte	McCafé Cafe Latte	152	6	14	8	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-macchiato	McCafé Macchiato	18	0	2	1	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-iced-americano	McCafé Iced Americano	82	0	20	0	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-iced-latte	McCafé Iced Latte	143	4	21	5	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-iced-double-choco-frappe	McCafé Iced Double Choco Frappe	251	2	33	13	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-caramel-frappe	McCafé Caramel Frappe	112	5	11	6	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-mocha-frappe	McCafé Mocha Frappe	241	4		3	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:mccafe-latte-frappe	McCafé Latte Frappe	194	4	33	10	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:blueberry-cheesecake	Blueberry Cheesecake	503	20	52	30	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:dark-chocolate-cake	Dark Chocolate Cake	489	4	59	27	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:oreo-cheesecake	Oreo Cheesecake	574	8	47	39	https://mcdonalds.com.ph/our-food/mccafe	
+mcdonalds-ph	mcdonalds-ph:chocolate-chip-cookie	Chocolate Chip Cookie	166	2	23	7	https://mcdonalds.com.ph/our-food/mccafe	
+starbucks-ph	starbucks-ph:hot-brewed-coffee	Hot Brewed Coffee	3				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:salted-caramel-cold-brew	Salted Caramel Cold Brew	78				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:nitro-vanilla-sweet-cream-cold-brew	Nitro Vanilla Sweet Cream Cold Brew	92				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:nitro-cold-brew	Nitro Cold Brew	1				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:cold-brew	Cold Brew	1				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:vanilla-sweet-cream-cold-brew	Vanilla Sweet Cream Cold Brew	91				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:dark-caramel-nitro-cold-brew	Dark Caramel Nitro Cold Brew	49				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:caffe-misto	Caffe Misto	94				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:flat-white	Flat White	145				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:espresso	Espresso	5				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:espresso-macchiato	Espresso Macchiato	10				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:espresso-con-panna	Espresso Con Panna	30				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-caramel-macchiato	Iced Caramel Macchiato	200				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-cappuccino	Iced Cappuccino	118				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-caffe-mocha	Iced Caffe Mocha	280				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-americano	Iced Americano	9				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-white-chocolate-mocha	Iced White Chocolate Mocha	361				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-caffe-latte	Iced Caffe Latte	149				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:cold-foam-iced-espresso	Cold Foam Iced Espresso	80				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:chai-tea-cream-frappuccino	Chai Tea Cream Frappuccino	241				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:white-chocolate-cream-frappuccino	White Chocolate Cream Frappuccino	267				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:caramel-cream-frappuccino	Caramel Cream Frappuccino	250				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:strawberries-cream-frappuccino	Strawberries & Cream Frappuccino	268				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:pure-matcha-cream-frappuccino	Pure Matcha Cream Frappuccino	244				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:vanilla-cream-frappuccino	Vanilla Cream Frappuccino	232				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:chocolate-chip-cream-frappuccino	Chocolate Chip Cream Frappuccino	297				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:chocolate-cream-frappuccino	Chocolate Cream Frappuccino	252				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:espresso-frappuccino	Espresso Frappuccino	144				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:white-mocha-frappuccino	White Mocha Frappuccino	304				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:dark-caramel-coffee-frappuccino	Dark Caramel Coffee Frappuccino	532				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:triple-mocha-frappuccino	Triple Mocha Frappuccino	529				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:coffee-jelly-frappuccino	Coffee Jelly Frappuccino	381				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:caramel-frappuccino	Caramel Frappuccino	281				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:coffee-frappuccino	Coffee Frappuccino	162				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:mocha-frappuccino	Mocha Frappuccino	268				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:java-chip-frappuccino	Java Chip Frappuccino	314				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:dark-mocha-frappuccino	Dark Mocha Frappuccino	318				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:full-leaf-brewed-tea	Full Leaf Brewed Tea	0				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-black-tea-latte	Iced Black Tea Latte	86				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-pure-matcha-and-espresso-fusion	Iced Pure Matcha and Espresso Fusion	214				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-chai-tea-latte	Iced Chai Tea Latte	177				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-pure-matcha-latte	Iced Pure Matcha Latte	193				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-shaken-teas	Iced Shaken Teas	32				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-shaken-hibiscus-tea-with-pomegranate-pearls	Iced Shaken Hibiscus Tea with Pomegranate Pearls	77				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-ruby-grapefruit-and-honey-black-tea	Iced Ruby Grapefruit and Honey Black Tea	117				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-vanilla-cold-foam-coffee-jelly-black-tea	Iced Vanilla Cold Foam Coffee Jelly Black Tea	766				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:pink-drink-with-strawberry-aca-starbucks-refreshers	Pink Drink with Strawberry Açaí Starbucks Refreshers™	179				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:strawberry-aca-with-lemonade-starbucks-refreshers	Strawberry Açaí with Lemonade Starbucks Refreshers™	111				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:mango-dragonfruit-with-lemonade-starbucks-refreshers	Mango Dragonfruit with Lemonade Starbucks Refreshers™	125				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:dragon-drink-with-mango-dragonfruit-starbucks-refreshers	Dragon Drink with Mango Dragonfruit Starbucks Refreshers™	193				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:frozen-strawberry-acai-lemonade-starbucks-refreshers-beverage	Frozen Strawberry Acai Lemonade Starbucks Refreshers™ Beverage	176				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:frozen-mango-dragonfruit-lemonade-starbucks-refreshers-beverage	Frozen Mango Dragonfruit Lemonade Starbucks Refreshers™ Beverage	200				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:signature-hot-chocolate	Signature Hot Chocolate	280				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:white-hot-chocolate	White Hot Chocolate	350				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-chocolate-milk	Iced Chocolate Milk	287				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-signature-chocolate	Iced Signature Chocolate	300				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-white-chocolate	Iced White Chocolate	366				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-classic-chocolate	Iced Classic Chocolate	290				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:steamed-milk	Steamed Milk	189				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew	Starbucks Reserve Cold Brew	5				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-nitro-cold-brew	Starbucks Reserve Nitro Cold Brew	5				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-vanilla-sweet-cream-cold-brew	Starbucks Reserve Vanilla Sweet Cream Cold Brew	90				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-espresso-con-panna	Starbucks Reserve Espresso Con Panna	30				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-espresso-macchiato	Starbucks Reserve Espresso Macchiato	10				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-espresso	Starbucks Reserve Espresso	7				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-dark-chocolate-mocha	Iced Starbucks Reserve Dark Chocolate Mocha	250				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-caff-latte	Iced Starbucks Reserve Caffè Latte	145				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-cappuccino	Iced Starbucks Reserve Cappuccino	116				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-americano	Iced Starbucks Reserve Americano	7				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-cortado	Starbucks Reserve Cortado	51				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-house-affogato	Starbucks Reserve House Affogato	220				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-classic-affogato	Starbucks Reserve Classic Affogato	240				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-nitro-cold-brew-float	Starbucks Reserve Nitro Cold Brew Float	190				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew-float	Starbucks Reserve Cold Brew Float	190				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew-malt	Starbucks Reserve Cold Brew Malt	450				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-vanilla-bean-latte	Iced Starbucks Reserve Vanilla Bean Latte	174				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-hazelnut-bianco	Starbucks Reserve Hazelnut Bianco	310				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-shakerato	Starbucks Reserve Shakerato	25				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-shakerato-bianco-deconstructed	Starbucks Reserve Shakerato Bianco Deconstructed	71				https://www.starbucks.ph/menu	
+starbucks-ph	starbucks-ph:starbucks-reserve-shakerato-bianco	Starbucks Reserve Shakerato Bianco	248				https://www.starbucks.ph/menu	
+shakeys-ph	shakeys-ph/classic-hero	Classic Hero	586	26	60	27	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/classic-hero-bundle	Classic Hero Bundle	996	30	106	50	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/hero-burger	Hero Burger	620	33	49	30	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/mojos-n-dip	Mojos 'n Dip	555	8	51	36	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/basket-of-mojos	Basket of Mojos	1490	22	150	90	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/mojos-supreme	Mojos Supreme	1887	29	199	109	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-and-mojos-solo-pack	Chicken and Mojos (Solo Pack)	705	48	71	23	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-and-mojos-buddy-pack	Chicken and Mojos (Buddy Pack)	983	78	90	32	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-and-mojos-family-pack	Chicken and Mojos (Family Pack)	1301	109	114	43	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-and-mojos-party-pack	Chicken and Mojos (Party Pack)	2642	194	248	92	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-and-mojos-blowout-pack	Chicken and Mojos (Blowout Pack)	3754	314	324	128	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/buffalo-wings-solo	Buffalo Wings (Solo)	810	43	23	47	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/buffalo-wings-buddy	Buffalo Wings (Buddy)	1443	84	39	79	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/buffalo-wings-family	Buffalo Wings (Family)	2315	129	71	128	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/mozzarella-cheese-sticks-8-pieces	Mozzarella Cheese Sticks (8 pieces)	509	20	21	38	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/calamari-crunch-to-share	Calamari Crunch (To Share)	891	27	61	56	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/captain-s-choice-to-share	Captain's Choice (To Share)	1423	63	103	82	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/wings-n-rings-to-share	Wings N' Rings (To Share)	1182	59	75	70	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/tender-crrrunch-solo	Tender Crrrunch (Solo)	403	32	27	19	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/tender-crrrunch-basket	Tender Crrrunch (Basket)	671	53	45	32	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/garlic-bread-loaf	Garlic Bread Loaf	73	2	10	1	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/garlic-bread-stick	Garlic Bread Stick	102	2	15	1	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/garlic-bread-1-4	Garlic Bread 1/4	102	2	15	1	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/skilleti-solo	Skilleti (Solo)	733	31	108	15	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/skilleti-platter	Skilleti (Platter)	2272	102	312	54	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/carbonara-supreme-solo	Carbonara Supreme (Solo)	1067	29	95	59	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/carbonara-supreme-platter	Carbonara Supreme (Platter)	2605	71	246	136	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/bacon-and-cheese-pasta-solo	Bacon and Cheese Pasta (Solo)	562	21	48	45	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/shrimp-aglio-olio-solo	Shrimp Aglio Olio (Solo)	874	27	85	45	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/shrimp-aglio-olio-platter	Shrimp Aglio Olio (Platter)	2278	66	235	111	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/seafood-marinara-solo	Seafood Marinara (Solo)	958	45	97	39	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/seafood-marinara-platter	Seafood Marinara (Platter)	2000	99	215	78	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/bol-skilleti-and-hawaiian	BOL Skilleti and Hawaiian	734	33	104	16	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/bol-skilleti-and-pepperoni	BOL Skilleti and Pepperoni	735	33	103	17	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/bol-carbonara-and-hawaiian	BOL Carbonara and Hawaiian	800	33	104	23	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/bol-carbonara-and-pepperoni	BOL Carbonara and Pepperoni	802	33	103	24	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/2pcs-chicken-n-rice	2pcs Chicken N' Rice	446	31	58	8	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/salad-chicken-n-pizza	Salad Chicken N' Pizza	575	25	65	22	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/super-bol	Super BOL	810	30	98	28	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-thigh-fillet-with-truffle-cream-sauce	Chicken Thigh Fillet with Truffle Cream Sauce	916	31	90	62	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/extra-rice	Extra Rice	104	2	24	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-n-corn-soup-solo-side	Chicken n' Corn Soup (Solo Side)	80	6	7	2	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/chicken-n-corn-soup-solo	Chicken n' Corn Soup (Solo)	136	11	13	3	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/creamy-mushroom-soup-solo-side	Creamy Mushroom Soup (Solo Side)	194	3	19	13	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/creamy-mushroom-soup-solo	Creamy Mushroom Soup (Solo)	309	6	29	27	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/side-salad-solo-side	Side Salad (Solo Side)	102	1	4	9	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/caesar-salad-solo-side	Caesar Salad (Solo Side)	252	6	8	22	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/caesar-salad-full-solo	Caesar Salad (Full Solo)	352	9	11	30	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/caesar-salad-family	Caesar Salad (Family)	1036	26	31	90	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/tuna-caesar-salad-solo-side	Tuna Caesar Salad (Solo Side)	232	5	7	21	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/tuna-caesar-salad-full-solo	Tuna Caesar Salad (Full Solo)	310	7	9	28	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/tuna-caesar-salad-family	Tuna Caesar Salad (Family)	926	19	27	83	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/zesty-blt-salad-solo-side	Zesty BLT Salad (Solo Side)	194	5	14	13	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/zesty-blt-salad-full-solo	Zesty BLT Salad (Full Solo)	261	7	19	17	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/zesty-blt-salad-family	Zesty BLT Salad (Family)	760	20	53	52	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/greek-salad-solo-side	Greek Salad (Solo Side)	166	3	10	13	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/greek-salad-full-solo	Greek Salad (Full Solo)	228	6	13	17	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/greek-salad-family	Greek Salad (Family)	602	13	34	45	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/vanilla-milkshake-glass	Vanilla Milkshake (Glass)	621	13	72	32	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/strawberry-milkshake-glass	Strawberry Milkshake (Glass)	564	12	58	31	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/6-choc-o-s-mores-pizza	6" Choc'O S'mores Pizza	753	16	115	25	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/seasalt-brownies	Seasalt Brownies	449	6	61	22	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/rootbeer-float-glass	Rootbeer Float (Glass)	184	2	29	7	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/houseblend-iced-tea-glass	Houseblend Iced Tea (Glass)	53	0	13	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/houseblend-iced-tea-pitcher	Houseblend Iced Tea (Pitcher)	240	0	58	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/houseblend-iced-tea-bottle	Houseblend Iced Tea (Bottle)	180	0	43	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/lemonade-glass	Lemonade (Glass)	20	0	5	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/lemonade-pitcher	Lemonade (Pitcher)	109	0	26	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/lemonade-bottle	Lemonade (Bottle)	84	0	20	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/coke-glass	Coke (Glass)	101	0	25	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/coke-pitcher	Coke (Pitcher)	586	0	147	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/coke-can	Coke (Can)	135	0	34	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/coke-zero-glass	Coke Zero (Glass)	0	0	0	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/coke-zero-pitcher	Coke Zero (Pitcher)	0	0	0	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/coke-zero-can	Coke Zero (Can)	0	0	0	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/sprite-glass	Sprite (Glass)	48	0	12	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/sprite-pitcher	Sprite (Pitcher)	278	0	70	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/sprite-can	Sprite (Can)	64	0	16	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/pineapple-juice-glass	Pineapple Juice (Glass)	120	0	29	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/black-coffee-with-sugar-and-creamer-cup	Black Coffee with Sugar and Creamer (Cup)	35	0	7	1	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/san-miguel-pale-pilsen-can	San Miguel Pale Pilsen (Can)	132	0	10	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/san-miguel-light-can	San Miguel Light (Can)	99	0	3	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/san-miguel-draft-glass	San Miguel Draft (Glass)	96	0	7	0	https://www.shakeyspizza.ph/nutrition-information	
+shakeys-ph	shakeys-ph/classic-cheese-pizza-thin-crust-regular	Classic Cheese pizza (Thin Crust, Regular)	133	5	10	7	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/classic-cheese-pizza-thin-crust-large	Classic Cheese pizza (Thin Crust, Large)	183	7	14	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/classic-cheese-pizza-thin-crust-party	Classic Cheese pizza (Thin Crust, Party)	200	7	16	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/classic-cheese-pizza-hand-tossed-regular	Classic Cheese pizza (Hand-tossed, Regular)	171	5	20	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/classic-cheese-pizza-hand-tossed-large	Classic Cheese pizza (Hand-tossed, Large)	224	7	26	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/classic-cheese-pizza-hand-tossed-party	Classic Cheese pizza (Hand-tossed, Party)	259	8	30	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-thin-crust-regular	Hawaiian Delight pizza (Thin Crust, Regular)	147	5	12	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-thin-crust-large	Hawaiian Delight pizza (Thin Crust, Large)	200	8	16	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-thin-crust-party	Hawaiian Delight pizza (Thin Crust, Party)	215	8	18	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-hand-tossed-regular	Hawaiian Delight pizza (Hand-tossed, Regular)	185	6	22	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-hand-tossed-large	Hawaiian Delight pizza (Hand-tossed, Large)	241	8	28	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-hand-tossed-party	Hawaiian Delight pizza (Hand-tossed, Party)	278	9	32	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hawaiian-delight-pizza-americana	Hawaiian Delight Pizza Americana	728	38	86	46	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-pizza-thin-crust-regular	Pepperoni pizza (Thin Crust, Regular)	148	6	11	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-pizza-thin-crust-large	Pepperoni pizza (Thin Crust, Large)	203	8	14	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-pizza-thin-crust-party	Pepperoni pizza (Thin Crust, Party)	222	8	16	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-pizza-hand-tossed-regular	Pepperoni pizza (Hand-tossed, Regular)	187	6	20	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-pizza-hand-tossed-large	Pepperoni pizza (Hand-tossed, Large)	245	8	26	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-pizza-hand-tossed-party	Pepperoni pizza (Hand-tossed, Party)	286	10	30	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/garlic-n-cheese-pizza-thin-crust-large	Garlic N' Cheese pizza (Thin Crust, Large)	186	7	15	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/garlic-n-cheese-pizza-thin-crust-party	Garlic N' Cheese pizza (Thin Crust, Party)	203	8	16	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/garlic-n-cheese-pizza-hand-tossed-regular	Garlic N' Cheese pizza (Hand-tossed, Regular)	173	6	20	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/garlic-n-cheese-pizza-hand-tossed-large	Garlic N' Cheese pizza (Hand-tossed, Large)	228	7	27	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/garlic-n-cheese-pizza-hand-tossed-party	Garlic N' Cheese pizza (Hand-tossed, Party)	263	9	31	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-thin-crust-regular	Beef N' Onion pizza (Thin Crust, Regular)	156	6	11	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-thin-crust-large	Beef N' Onion pizza (Thin Crust, Large)	215	8	16	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-thin-crust-party	Beef N' Onion pizza (Thin Crust, Party)	236	9	17	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-hand-tossed-regular	Beef N' Onion pizza (Hand-tossed, Regular)	194	7	21	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-hand-tossed-large	Beef N' Onion pizza (Hand-tossed, Large)	256	9	27	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-hand-tossed-party	Beef N' Onion pizza (Hand-tossed, Party)	303	11	32	18	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/beef-n-onion-pizza-americana	Beef N' Onion Pizza Americana	757	40	80	51	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-four-cheese-pizza-thin-crust-regular	Truffle Four Cheese pizza (Thin Crust, Regular)	150	6	11	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-four-cheese-pizza-thin-crust-large	Truffle Four Cheese pizza (Thin Crust, Large)	203	7	15	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-four-cheese-pizza-thin-crust-party	Truffle Four Cheese pizza (Thin Crust, Party)	223	8	17	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-four-cheese-pizza-hand-tossed-regular	Truffle Four Cheese pizza (Hand-tossed, Regular)	187	6	20	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-four-cheese-pizza-hand-tossed-large	Truffle Four Cheese pizza (Hand-tossed, Large)	244	8	26	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-four-cheese-pizza-hand-tossed-party	Truffle Four Cheese pizza (Hand-tossed, Party)	287	9	31	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/angus-steakhouse-pizza-thin-crust-regular	Angus Steakhouse pizza (Thin Crust, Regular)	174	9	12	6	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/angus-steakhouse-pizza-thin-crust-large	Angus Steakhouse pizza (Thin Crust, Large)	227	11	16	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/angus-steakhouse-pizza-hand-tossed-regular	Angus Steakhouse pizza (Hand-tossed, Regular)	214	9	21	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/angus-steakhouse-pizza-hand-tossed-large	Angus Steakhouse pizza (Hand-tossed, Large)	270	12	27	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/angus-steakhouse-pizza-hand-tossed-party	Angus Steakhouse pizza (Hand-tossed, Party)	310	13	32	18	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-primo-pizza-thin-crust-regular	Scallop Primo pizza (Thin Crust, Regular)	164	7	12	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-primo-pizza-thin-crust-large	Scallop Primo pizza (Thin Crust, Large)	218	9	16	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-primo-pizza-thin-crust-party	Scallop Primo pizza (Thin Crust, Party)	238	10	17	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-primo-pizza-hand-tossed-regular	Scallop Primo pizza (Hand-tossed, Regular)	202	8	21	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-primo-pizza-hand-tossed-large	Scallop Primo pizza (Hand-tossed, Large)	260	10	27	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-primo-pizza-hand-tossed-party	Scallop Primo pizza (Hand-tossed, Party)	305	11	32	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/belly-buster-pizza-thin-crust-regular	Belly Buster pizza (Thin Crust, Regular)	173	7	12	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/belly-buster-pizza-thin-crust-large	Belly Buster pizza (Thin Crust, Large)	235	10	16	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/belly-buster-pizza-thin-crust-party	Belly Buster pizza (Thin Crust, Party)	250	10	17	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/belly-buster-pizza-hand-tossed-regular	Belly Buster pizza (Hand-tossed, Regular)	211	8	21	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/belly-buster-pizza-hand-tossed-large	Belly Buster pizza (Hand-tossed, Large)	276	10	28	16	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/belly-buster-pizza-hand-tossed-party	Belly Buster pizza (Hand-tossed, Party)	319	12	32	19	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/friday-special-pizza-thin-crust-regular	Friday Special pizza (Thin Crust, Regular)	141	6	11	7	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/friday-special-pizza-thin-crust-large	Friday Special pizza (Thin Crust, Large)	196	9	14	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/friday-special-pizza-thin-crust-party	Friday Special pizza (Thin Crust, Party)	214	10	16	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/friday-special-pizza-hand-tossed-regular	Friday Special pizza (Hand-tossed, Regular)	180	7	20	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/friday-special-pizza-hand-tossed-large	Friday Special pizza (Hand-tossed, Large)	238	10	26	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/friday-special-pizza-hand-tossed-party	Friday Special pizza (Hand-tossed, Party)	276	12	30	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/glazed-bacon-pizza-thin-crust-regular	Glazed Bacon pizza (Thin Crust, Regular)	194	9	13	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/glazed-bacon-pizza-thin-crust-large	Glazed Bacon pizza (Thin Crust, Large)	262	12	17	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/glazed-bacon-pizza-thin-crust-party	Glazed Bacon pizza (Thin Crust, Party)	270	12	18	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/glazed-bacon-pizza-hand-tossed-regular	Glazed Bacon pizza (Hand-tossed, Regular)	232	9	22	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/glazed-bacon-pizza-hand-tossed-large	Glazed Bacon pizza (Hand-tossed, Large)	303	12	29	18	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/glazed-bacon-pizza-americana	Glazed Bacon Pizza Americana	669	29	57	51	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-thin-crust-regular	Scallop and Shrimp pizza (Thin Crust, Regular)	131	7	13	6	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-thin-crust-large	Scallop and Shrimp pizza (Thin Crust, Large)	152	8	15	7	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-thin-crust-party	Scallop and Shrimp pizza (Thin Crust, Party)	150	8	15	7	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-hand-tossed-regular	Scallop and Shrimp pizza (Hand-tossed, Regular)	183	10	21	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-hand-tossed-large	Scallop and Shrimp pizza (Hand-tossed, Large)	236	12	27	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-hand-tossed-party	Scallop and Shrimp pizza (Hand-tossed, Party)	260	13	30	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/scallop-and-shrimp-pizza-americana	Scallop and Shrimp Pizza Americana	569	30	74	20	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-thin-crust-regular	Shakey's Special pizza (Thin Crust, Regular)	163	7	11	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-thin-crust-large	Shakey's Special pizza (Thin Crust, Large)	219	9	15	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-thin-crust-party	Shakey's Special pizza (Thin Crust, Party)	236	10	17	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-hand-tossed-regular	Shakey's Special pizza (Hand-tossed, Regular)	201	7	21	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-hand-tossed-large	Shakey's Special pizza (Hand-tossed, Large)	261	10	27	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-hand-tossed-party	Shakey's Special pizza (Hand-tossed, Party)	303	11	31	18	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/shakey-s-special-pizza-americana	Shakey's Special Pizza Americana	760	42	79	51	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-thin-crust-regular	Manager's Choice pizza (Thin Crust, Regular)	158	7	11	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-thin-crust-large	Manager's Choice pizza (Thin Crust, Large)	213	9	15	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-thin-crust-party	Manager's Choice pizza (Thin Crust, Party)	233	10	17	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-hand-tossed-regular	Manager's Choice pizza (Hand-tossed, Regular)	196	7	21	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-hand-tossed-large	Manager's Choice pizza (Hand-tossed, Large)	255	9	27	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-hand-tossed-party	Manager's Choice pizza (Hand-tossed, Party)	301	11	31	18	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/manager-s-choice-pizza-americana	Manager's Choice Pizza Americana	745	41	79	50	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-greens-pizza-thin-crust-regular	Truffle Greens pizza (Thin Crust, Regular)	151	6	12	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-greens-pizza-thin-crust-large	Truffle Greens pizza (Thin Crust, Large)	209	8	16	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-greens-pizza-thin-crust-party	Truffle Greens pizza (Thin Crust, Party)	228	8	18	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-greens-pizza-hand-tossed-regular	Truffle Greens pizza (Hand-tossed, Regular)	189	6	21	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-greens-pizza-hand-tossed-large	Truffle Greens pizza (Hand-tossed, Large)	250	8	28	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/truffle-greens-pizza-hand-tossed-party	Truffle Greens pizza (Hand-tossed, Party)	293	10	32	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-crrrunch-pizza-thin-crust-regular	Pepperoni Crrrunch pizza (Thin Crust, Regular)	153	6	12	8	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-crrrunch-pizza-thin-crust-large	Pepperoni Crrrunch pizza (Thin Crust, Large)	210	8	16	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-crrrunch-pizza-thin-crust-party	Pepperoni Crrrunch pizza (Thin Crust, Party)	227	9	17	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-crrrunch-pizza-hand-tossed-regular	Pepperoni Crrrunch pizza (Hand-tossed, Regular)	191	6	21	10	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-crrrunch-pizza-hand-tossed-large	Pepperoni Crrrunch pizza (Hand-tossed, Large)	251	8	28	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pepperoni-crrrunch-pizza-hand-tossed-party	Pepperoni Crrrunch pizza (Hand-tossed, Party)	293	10	32	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-thin-crust-regular	Hi-Protein pizza (Thin Crust, Regular)	178	7	11	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-thin-crust-large	Hi-Protein pizza (Thin Crust, Large)	236	9	15	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-thin-crust-party	Hi-Protein pizza (Thin Crust, Party)	252	10	17	15	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-hand-tossed-regular	Hi-Protein pizza (Hand-tossed, Regular)	217	8	21	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-hand-tossed-large	Hi-Protein pizza (Hand-tossed, Large)	277	10	27	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-hand-tossed-party	Hi-Protein pizza (Hand-tossed, Party)	347	13	31	22	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/hi-protein-pizza-americana	Hi-Protein Pizza Americana	795	43	78	55	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-thin-crust-regular	Pizza Bianca pizza (Thin Crust, Regular)	144	7	12	7	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-thin-crust-large	Pizza Bianca pizza (Thin Crust, Large)	170	9	14	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-thin-crust-party	Pizza Bianca pizza (Thin Crust, Party)	173	9	14	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-hand-tossed-regular	Pizza Bianca pizza (Hand-tossed, Regular)	196	10	20	9	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-hand-tossed-large	Pizza Bianca pizza (Hand-tossed, Large)	254	12	26	11	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-hand-tossed-party	Pizza Bianca pizza (Hand-tossed, Party)	287	14	29	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/pizza-bianca-pizza-americana	Pizza Bianca Pizza Americana	655	34	71	27	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/creammmy-spinach-pizza-thin-crust-regular	Creammmy Spinach pizza (Thin Crust, Regular)	160	7	12	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/creammmy-spinach-pizza-thin-crust-large	Creammmy Spinach pizza (Thin Crust, Large)	209	10	16	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/creammmy-spinach-pizza-thin-crust-party	Creammmy Spinach pizza (Thin Crust, Party)	205	9	16	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/creammmy-spinach-pizza-hand-tossed-regular	Creammmy Spinach pizza (Hand-tossed, Regular)	196	9	20	13	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/creammmy-spinach-pizza-hand-tossed-large	Creammmy Spinach pizza (Hand-tossed, Large)	264	13	27	18	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/creammmy-spinach-pizza-hand-tossed-party	Creammmy Spinach pizza (Hand-tossed, Party)	305	14	30	21	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-shrimp-pizza-thin-crust-regular	Spinach & Shrimp pizza (Thin Crust, Regular)	157	8	12	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-shrimp-pizza-thin-crust-party	Spinach & Shrimp pizza (Thin Crust, Party)	201	11	15	16	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-shrimp-pizza-hand-tossed-regular	Spinach & Shrimp pizza (Hand-tossed, Regular)	193	10	20	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-shrimp-pizza-hand-tossed-large	Spinach & Shrimp pizza (Hand-tossed, Large)	262	14	26	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-shrimp-pizza-hand-tossed-party	Spinach & Shrimp pizza (Hand-tossed, Party)	300	16	30	20	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-thin-crust-regular	Spinach & Glazed Bacon pizza (Thin Crust, Regular)	190	9	13	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-thin-crust-large	Spinach & Glazed Bacon pizza (Thin Crust, Large)	245	12	17	19	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-thin-crust-party	Spinach & Glazed Bacon pizza (Thin Crust, Party)	240	12	17	19	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-hand-tossed-regular	Spinach & Glazed Bacon pizza (Hand-tossed, Regular)	227	11	21	14	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-hand-tossed-large	Spinach & Glazed Bacon pizza (Hand-tossed, Large)	300	15	28	20	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-hand-tossed-party	Spinach & Glazed Bacon pizza (Hand-tossed, Party)	346	17	32	23	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-glazed-bacon-pizza-americana	Spinach & Glazed Bacon Pizza Americana	831	44	68	63	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-mushroom-pizza-thin-crust-regular	Spinach & Mushroom pizza (Thin Crust, Regular)	164	7	14	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-mushroom-pizza-thin-crust-large	Spinach & Mushroom pizza (Thin Crust, Large)	217	10	19	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-mushroom-pizza-thin-crust-party	Spinach & Mushroom pizza (Thin Crust, Party)	212	9	18	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-mushroom-pizza-hand-tossed-regular	Spinach & Mushroom pizza (Hand-tossed, Regular)	200	9	22	12	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-mushroom-pizza-hand-tossed-large	Spinach & Mushroom pizza (Hand-tossed, Large)	272	13	29	17	https://www.shakeyspizza.ph/nutrition-information	1 slice
+shakeys-ph	shakeys-ph/spinach-and-mushroom-pizza-hand-tossed-party	Spinach & Mushroom pizza (Hand-tossed, Party)	312	15	34	20	https://www.shakeyspizza.ph/nutrition-information	1 slice
