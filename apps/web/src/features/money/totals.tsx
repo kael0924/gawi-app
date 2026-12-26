@@ -21,8 +21,23 @@ const plural = (code: string) => {
  * Your money and what you owe, side by side and never netted. With accounts in more than one currency, each
  * currency gets its own pair unless the workspace chose to see everything in one currency.
  */
-export function TotalsCard({ data, ym, current }: { data: Overview; ym: string; current: boolean }) {
+export function TotalsCard({
+  data,
+  ym,
+  current,
+  onEditAccount,
+}: {
+  data: Overview;
+  ym: string;
+  current: boolean;
+  onEditAccount?: (a: Overview["accounts"][number]) => void;
+}) {
   const many = data.groups.length > 1;
+  // A cash or bank account below zero almost always means its starting balance was never set.
+  const below = (cur: string) =>
+    data.accounts.filter(
+      (a) => !a.liability && !a.archived && a.balance < 0 && (data.groups.length === 1 || a.currency === cur),
+    );
   return (
     <Card className="gap-0 p-0">
       {data.groups.map((g, i) => (
@@ -34,6 +49,28 @@ export function TotalsCard({ data, ym, current }: { data: Overview; ym: string; 
             label={many ? `Your money in ${plural(g.currency)}` : "Your money"}
             big={i === 0}
             value={formatPesos(g.assets, { currency: g.currency })}
+            tone={g.assets < 0 ? "warn" : undefined}
+            extra={
+              below(g.currency).length > 0 && (
+                <p className="text-warn text-xs">
+                  Below zero because{" "}
+                  {below(g.currency).map((a, k, all) => (
+                    <span key={a.id}>
+                      {k > 0 && (k === all.length - 1 ? " and " : ", ")}
+                      <button
+                        type="button"
+                        className="font-medium underline underline-offset-4"
+                        onClick={() => onEditAccount?.(a)}
+                      >
+                        {a.name}
+                      </button>
+                    </span>
+                  ))}{" "}
+                  {below(g.currency).length === 1 ? "shows" : "show"} less than zero. Set the starting balance to what
+                  was really in it.
+                </p>
+              )
+            }
             note={
               <>
                 {i === 0 && "In cash, e-wallets and banks."}
@@ -77,6 +114,7 @@ function Side({
   extra,
   big,
   border,
+  tone,
 }: {
   label: string;
   value: string;
@@ -84,11 +122,16 @@ function Side({
   extra?: React.ReactNode;
   big: boolean;
   border?: boolean;
+  tone?: "warn";
 }) {
   return (
     <div className={cn("grid content-start gap-2 p-5", border && "border-t sm:border-t-0")}>
       <p className="text-muted-foreground text-sm">{label}</p>
-      <span className={cn("font-semibold tabular-nums tracking-tight", big ? "text-3xl" : "text-2xl")}>{value}</span>
+      <span
+        className={cn("font-semibold tabular-nums tracking-tight", big ? "text-3xl" : "text-2xl", tone && "text-warn")}
+      >
+        {value}
+      </span>
       <p className="text-muted-foreground text-xs empty:hidden">{note}</p>
       {extra}
     </div>

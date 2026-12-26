@@ -200,7 +200,7 @@ function Body({
     <>
       <TotalsPicker ws={ws} data={data} />
       <div className="grid gap-4 md:grid-cols-2">
-        <TotalsCard data={data} ym={ym} current={current} />
+        <TotalsCard data={data} ym={ym} current={current} onEditAccount={onEditAccount} />
         <Card className="gap-3 p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-muted-foreground text-sm">Spent in {monthName(ym, { year: !current })}</p>
