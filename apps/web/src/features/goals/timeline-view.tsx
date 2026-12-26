@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
+import { TimelineBody, TimelineSkeleton } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { shortDate } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ export function GoalTimelineView() {
   const today = useToday();
   const { year, setYear } = useGoalYear();
   const q = useGoals(workspace?.id, year);
-  if (!workspace || !today) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!workspace || !today) return <TimelineSkeleton />;
   const current = Number(today.slice(0, 4));
   const data = q.data;
   const y = data?.year ?? year ?? current;
@@ -48,7 +48,7 @@ export function GoalTimelineView() {
         </div>
       </header>
       {!data ? (
-        <Skeleton className="h-80 rounded-xl" />
+        <TimelineBody />
       ) : goals.length === 0 ? (
         <Card className="px-6 py-12 text-center text-muted-foreground text-sm">
           No goals due in {y}.{" "}

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import { Empty } from "@/components/common/empty";
 import { PersonalOnly } from "@/components/common/personal-only";
+import { DetailSkeleton } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import {
   AlertDialog,
@@ -28,7 +29,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TrackerReminders } from "@/features/reminders/reminders";
 import { longDate, shortDate, signed, time } from "@/lib/format";
@@ -67,14 +67,7 @@ export function TrackerDetailView() {
   const series = q.data?.series ?? [];
 
   if (workspace && workspace.kind !== "personal") return <PersonalOnly what="Trackers" />;
-  if (q.isPending || !ws)
-    return (
-      <div className="mx-auto grid w-full max-w-5xl gap-4">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-36 rounded-xl" />
-        <Skeleton className="h-72 rounded-xl" />
-      </div>
-    );
+  if (q.isPending || !ws) return <DetailSkeleton grid />;
   if (q.isError)
     return (
       <div className="mx-auto w-full max-w-5xl">

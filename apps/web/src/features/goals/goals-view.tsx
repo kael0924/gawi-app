@@ -3,12 +3,12 @@ import { ArrowRight, ChevronLeft, ChevronRight, Link2, Plus } from "lucide-react
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { GoalsBody, GoalsSkeleton } from "@/components/common/skeletons";
 import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
 import { num, shortDate } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
@@ -81,7 +81,7 @@ export function GoalsView() {
   const q = useGoals(ws, year);
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  if (!ws || !today) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!ws || !today) return <GoalsSkeleton />;
   const current = Number(today.slice(0, 4));
   const data = q.data;
   const y = data?.year ?? year ?? current;
@@ -117,11 +117,7 @@ export function GoalsView() {
       </header>
 
       {!data ? (
-        <div className="grid gap-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-40 rounded-xl" />
-          ))}
-        </div>
+        <GoalsBody />
       ) : data.goals.length === 0 ? (
         <Card className="grid justify-items-center gap-3 px-6 py-12 text-center">
           <StatusArt kind="empty" className="mb-1 w-24" />

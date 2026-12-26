@@ -2,12 +2,12 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ReviewBody } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { openQuickLog } from "@/components/shell/quick-log";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MOOD_COLOR, MOODS } from "@/features/diary/display";
 import { pesos } from "@/features/money/display";
@@ -120,16 +120,7 @@ export function ReviewView() {
     return (
       <div className="mx-auto grid w-full max-w-5xl gap-5">
         {header}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-48" />
-          ))}
-        </div>
+        <ReviewBody />
       </div>
     );
   const d = q.data;

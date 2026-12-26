@@ -3,10 +3,10 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { DetailSkeleton } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useAccounts, useLoan } from "./api";
@@ -45,7 +45,7 @@ export function LoanView() {
         </Link>
       </div>
     );
-  if (!l) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!l) return <DetailSkeleton />;
   const n = l.schedule.length;
   const status = (r: number) => (r <= l.paidCount ? "paid" : r === l.paidCount + 1 ? "next" : "upcoming");
   return (

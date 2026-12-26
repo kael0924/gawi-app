@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { ProgressSkeleton } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Badge as Chip } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useGoals } from "@/features/goals/api";
 import { useMe } from "@/lib/api";
@@ -72,17 +72,7 @@ export function ProgressView() {
         {q.error.message}
       </StatusPanel>
     );
-  if (!q.data)
-    return (
-      <div className="mx-auto grid w-full max-w-5xl gap-5">
-        <Skeleton className="h-10 w-48" />
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Skeleton className="h-44" />
-          <Skeleton className="h-44" />
-        </div>
-        <Skeleton className="h-48" />
-      </div>
-    );
+  if (!q.data) return <ProgressSkeleton />;
   const d = q.data;
   const fresh = d.player.totalXp === 0;
   const earned = d.badges.filter((b) => b.earnedOn).length;

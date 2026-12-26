@@ -4,11 +4,11 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { CalendarBody, CalendarSkeleton } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useUpdateTask } from "@/features/tasks/api";
 import { time12 } from "@/features/tasks/dates";
@@ -70,7 +70,7 @@ export function CalendarView() {
     setEventTarget({ mode: "new", date: d ?? selected ?? (date === today || !today ? date : date) });
   };
 
-  if (!ws || !today || !date) return <Skeleton className="mx-auto h-[70svh] w-full max-w-5xl rounded-xl" />;
+  if (!ws || !today || !date) return <CalendarSkeleton />;
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4">
@@ -140,7 +140,7 @@ export function CalendarView() {
         </p>
       )}
       {q.isPending ? (
-        <Skeleton className="h-[60svh] w-full rounded-xl" />
+        <CalendarBody />
       ) : q.isError ? (
         <StatusPanel
           kind="error"

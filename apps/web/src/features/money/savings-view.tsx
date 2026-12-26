@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Empty } from "@/components/common/empty";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { ProgressRows } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,7 +16,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { longDate } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
@@ -49,7 +49,7 @@ export function SavingsView() {
         }
       />
       {!goals.data ? (
-        <Skeleton className="h-28 rounded-xl" />
+        <ProgressRows n={2} />
       ) : goals.data.length === 0 ? (
         <Empty
           icon={PiggyBank}

@@ -3,13 +3,13 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { CompareBody } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDaysLocal } from "@/lib/format";
@@ -115,7 +115,7 @@ export function CompareView() {
           {q.error.message}
         </StatusPanel>
       ) : !q.data ? (
-        <Skeleton className="h-72 w-full" />
+        <CompareBody />
       ) : (
         <div
           className={cn("grid gap-5 transition-opacity", q.isPlaceholderData && "opacity-50")}

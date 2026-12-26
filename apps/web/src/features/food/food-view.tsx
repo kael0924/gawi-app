@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PersonalOnly } from "@/components/common/personal-only";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { FoodDayBody, FoodSkeleton } from "@/components/common/skeletons";
 import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysLocal, longDate, num } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
@@ -41,7 +41,7 @@ export function FoodView() {
   const pathname = usePathname();
   if (workspace && workspace.kind !== "personal") return <PersonalOnly what="Meals and calories" />;
   const ws = workspace?.id;
-  if (!ws || !today) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!ws || !today) return <FoodSkeleton />;
   const raw = params.get("date");
   const date = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw <= today ? raw : today;
   const go = (d: string) => router.replace(d === today ? pathname : `${pathname}?date=${d}`, { scroll: false });
@@ -89,10 +89,7 @@ function FoodDayPage({ ws, date, today, go }: { ws: string; date: string; today:
       </header>
 
       {q.isPending || !q.data ? (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <Skeleton className="h-72 rounded-xl" />
-          <Skeleton className="h-96 rounded-xl" />
-        </div>
+        <FoodDayBody />
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <CaloriesCard day={q.data} onGoals={() => setGoalsOpen(true)} />

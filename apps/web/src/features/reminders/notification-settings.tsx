@@ -2,9 +2,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { SettingsCard } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Row, Section, SettingsHeader } from "@/features/settings/parts";
 import { useMe } from "@/lib/api";
@@ -147,7 +147,10 @@ export function NotificationSettingsView() {
       />
       <PushCard />
       {!s ? (
-        <Skeleton className="h-56 rounded-xl" />
+        <>
+          <SettingsCard rows={3} />
+          <SettingsCard rows={1} />
+        </>
       ) : (
         <>
           <Section title="What to send" description="These apply to the bell and to push.">

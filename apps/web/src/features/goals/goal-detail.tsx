@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { DetailSkeleton } from "@/components/common/skeletons";
 import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import {
@@ -28,7 +29,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { num, shortDate } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
@@ -70,7 +70,7 @@ export function GoalDetailView() {
   const today = useToday();
   const ws = workspace?.id;
   const q = useGoal(ws, id);
-  if (!ws || !today || q.isPending) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!ws || !today || q.isPending) return <DetailSkeleton tiles={0} />;
   if (!q.data)
     return (
       <Card className="mx-auto grid w-full max-w-lg justify-items-center gap-3 px-6 py-12 text-center">

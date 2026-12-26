@@ -3,13 +3,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { SettingsCard } from "@/components/common/skeletons";
 import { PersonAvatar } from "@/components/shell/avatars";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { removePicture } from "@/features/files/api";
 import { PicturePicker } from "@/features/files/picture-picker";
 import { VerifyEmailButton } from "@/features/workspaces/invite-view";
@@ -92,7 +92,7 @@ export function ProfileView() {
     return (
       <div className="grid gap-5">
         <SettingsHeader title="Profile" description="How you appear to the people you share a workspace with." />
-        <Skeleton className="h-72 rounded-xl" />
+        <SettingsCard rows={3} avatar />
       </div>
     );
   const changes = {

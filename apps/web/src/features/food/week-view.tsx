@@ -3,12 +3,12 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from "recharts";
 import { PersonalOnly } from "@/components/common/personal-only";
+import { FoodSkeleton, FoodWeekBody } from "@/components/common/skeletons";
 import { StatusArt } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
-import { Skeleton } from "@/components/ui/skeleton";
 import { addDaysLocal, longDate, num, shortDate } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { mealNow } from "./add-food-dialog";
@@ -27,7 +27,7 @@ export function FoodWeekView() {
   const pathname = usePathname();
   if (workspace && workspace.kind !== "personal") return <PersonalOnly what="Meals and calories" />;
   const ws = workspace?.id;
-  if (!ws || !today) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!ws || !today) return <FoodSkeleton week />;
   const raw = params.get("end");
   const end = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw < today ? raw : today;
   const go = (d: string) => router.replace(d >= today ? pathname : `${pathname}?end=${d}`, { scroll: false });
@@ -63,7 +63,7 @@ function Week({ ws, end, today, go }: { ws: string; end: string; today: string; 
         </div>
       </header>
       {!w ? (
-        <Skeleton className="h-80 rounded-xl" />
+        <FoodWeekBody />
       ) : w.loggedDays < 3 ? (
         <Card className="grid justify-items-center gap-3 px-6 py-12 text-center">
           <StatusArt kind="empty" className="mb-1 w-24" />

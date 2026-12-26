@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PersonalOnly } from "@/components/common/personal-only";
+import { DiarySkeleton, Lines } from "@/components/common/skeletons";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
 import { TagInput } from "@/components/editor/tag-input";
 import { useWorkspace } from "@/components/shell/workspace-context";
@@ -16,7 +17,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Attachments } from "@/features/files/attachments";
 import { fmt } from "@/features/trackers/display";
@@ -36,7 +36,7 @@ export function DiaryView({ date }: { date?: string }) {
   if (workspace && workspace.kind !== "personal") return <PersonalOnly what="Diary entries" />;
   const ws = workspace?.id;
   const day = date ?? today;
-  if (!ws || !today || !day) return <Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />;
+  if (!ws || !today || !day) return <DiarySkeleton />;
   if (day > today)
     return (
       <div className="mx-auto grid max-w-md gap-2 py-14 text-center">
@@ -88,9 +88,9 @@ function DayPage({ ws, day, today }: { ws: string; day: string; today: string })
         </Button>
       </div>
       {q.isPending ? (
-        <div className="grid gap-3 p-6">
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-40 w-full" />
+        <div className="grid gap-5 p-6">
+          <Lines n={2} />
+          <Lines n={5} className="min-h-40" />
         </div>
       ) : q.data ? (
         <Entry ws={ws} data={q.data} today={today} />

@@ -3,9 +3,9 @@ import { Plus, Target } from "lucide-react";
 import { useState } from "react";
 import { Empty } from "@/components/common/empty";
 import { PersonalOnly } from "@/components/common/personal-only";
+import { TrackerCards } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useShowXp } from "@/lib/preferences";
 import { type TrackerCard as T, useTrackers } from "./api";
 import { GROUPS } from "./display";
@@ -40,12 +40,7 @@ export function TrackersView() {
       }
     >
       {q.isPending || !ws ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: static skeletons
-            <Skeleton key={i} className="h-[178px] rounded-xl" />
-          ))}
-        </div>
+        <TrackerCards />
       ) : q.isError ? (
         <Empty
           icon={Target}

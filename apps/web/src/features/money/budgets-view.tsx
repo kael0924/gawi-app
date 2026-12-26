@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, MoreHorizontal, PiggyBank, Plus } from "luci
 import { useEffect, useState } from "react";
 import { Empty } from "@/components/common/empty";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { ProgressRows } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -16,7 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { type Budget, useBudgets, useCategories, useDeleteBudget, useSaveBudget } from "./api";
@@ -86,10 +86,7 @@ export function BudgetsView() {
       </div>
 
       {!budgets.data ? (
-        <div className="grid gap-3">
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
-        </div>
+        <ProgressRows />
       ) : list.length === 0 ? (
         <Empty
           icon={PiggyBank}

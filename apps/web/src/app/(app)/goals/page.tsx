@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { GoalsSkeleton } from "@/components/common/skeletons";
 import { GoalsView } from "@/features/goals/goals-view";
 
 export const metadata: Metadata = { title: "Goals" };
 
 export default function Page() {
   return (
-    <Suspense fallback={<Skeleton className="mx-auto h-[60svh] w-full max-w-5xl rounded-xl" />}>
+    <Suspense fallback={<GoalsSkeleton />}>
       <GoalsView />
     </Suspense>
   );

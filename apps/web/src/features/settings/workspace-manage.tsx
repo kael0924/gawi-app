@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
+import { WorkspaceManageSkeleton } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { PersonAvatar, WorkspaceMark } from "@/components/shell/avatars";
 import { Badge } from "@/components/ui/badge";
@@ -333,7 +334,7 @@ export function WorkspaceManageView({ id }: { id: string }) {
       <ChevronLeft className="size-4" /> Workspaces
     </Link>
   );
-  if (!hydrated || !me) return <Skeleton className="h-96 rounded-xl" />;
+  if (!hydrated || !me) return <WorkspaceManageSkeleton />;
   if (!ws || ws.kind === "personal")
     return (
       <div className="grid gap-4">

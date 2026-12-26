@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Empty } from "@/components/common/empty";
+import { MoneyOverviewBody } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,7 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { AccountDialog } from "./account-dialog";
@@ -438,16 +438,5 @@ function Accounts({ ws, accounts, onEdit }: { ws: string; accounts: Account[]; o
 }
 
 function OverviewSkeleton() {
-  return (
-    <div className="grid gap-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Skeleton className="h-40 rounded-xl" />
-        <Skeleton className="h-40 rounded-xl" />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-72 rounded-xl" />
-        <Skeleton className="h-72 rounded-xl" />
-      </div>
-    </div>
-  );
+  return <MoneyOverviewBody />;
 }

@@ -2,6 +2,7 @@
 import { Check, Flame, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { TodaySkeleton } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { openQuickLog } from "@/components/shell/quick-log";
 import { useWorkspace } from "@/components/shell/workspace-context";
@@ -9,7 +10,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useSaveDay } from "@/features/diary/api";
 import { MOODS } from "@/features/diary/display";
@@ -44,18 +44,7 @@ export function TodayView() {
   const q = useTodayScreen(ws);
   const [logging, setLogging] = useState<TodayCard | null>(null);
   const [addingFood, setAddingFood] = useState(false);
-  if (!me.data || !workspace || !ws || !q.data)
-    return (
-      <div className="mx-auto grid w-full max-w-5xl gap-6">
-        <Skeleton className="h-14 w-72" />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-36" />
-          ))}
-        </div>
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
+  if (!me.data || !workspace || !ws || !q.data) return <TodaySkeleton />;
   const d = q.data;
   const tz = me.data.user.timezone ?? "Asia/Manila";
   const now = new Date();

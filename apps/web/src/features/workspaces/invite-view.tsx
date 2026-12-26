@@ -5,10 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CodeInput } from "@/components/common/code-input";
+import { InviteSkeleton } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { useQuery } from "@/lib/query";
@@ -95,7 +95,7 @@ export function InviteView() {
     queryFn: () => unwrap(authClient.organization.getInvitation({ query: { id } })),
   });
 
-  if (!hydrated || inv.isPending || !me) return <Skeleton className="mx-auto h-72 w-full max-w-md rounded-xl" />;
+  if (!hydrated || inv.isPending || !me) return <InviteSkeleton />;
   // The server checks the recipient before verification, so this error means "yours, once you verify".
   if (inv.isError && /verification required/i.test(inv.error.message))
     return (
