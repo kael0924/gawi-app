@@ -179,7 +179,7 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
             setMood(next);
             save.mutate({ mood: next });
           }}
-          className="grid w-full grid-cols-5 [&>*]:min-w-0 [&>*]:px-1"
+          className="grid w-full grid-cols-5 [&>*]:min-w-0 [&>*]:px-0.5 [&>*]:text-[13px] sm:[&>*]:px-1 sm:[&>*]:text-sm"
         >
           {MOODS.map((m, i) => (
             <ToggleGroupItem
