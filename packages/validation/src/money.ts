@@ -89,6 +89,11 @@ export const INSTITUTIONS: Institution[] = [
   I("eastwest", "EastWest Bank", "EW", "bank", ["east west"]),
   I("psbank", "PSBank", "PS", "bank", ["philippine savings bank"]),
   I("aub", "Asia United Bank", "AUB", "bank"),
+  // Lending inside the GCash and Shopee apps; separate accounts so each loan has its own balance.
+  I("gloan", "GLoan", "GL", "lending", ["g loan", "gcash loan", "gcash gloan", "fuse lending"]),
+  I("ggives", "GGives", "GG", "bnpl", ["g gives", "gcash ggives", "fuse financing"]),
+  I("spaylater", "SPayLater", "SPL", "bnpl", ["shopee paylater", "shopee pay later", "spay later", "s paylater"]),
+  I("sloan", "SLoan", "SL", "lending", ["shopee loan", "shopee loans", "s loan", "sloans"]),
   I("billease", "BillEase", "BE", "bnpl"),
   I("atome", "Atome", "AT", "bnpl"),
   I("homecredit", "Home Credit", "HC", "bnpl"),

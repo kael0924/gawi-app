@@ -32,18 +32,28 @@ export function totalsByCurrency(items: { balance: number; currency: string }[])
 /** Two-letter monogram for an institution: labels only, never a logo (PLAN §7). */
 /** Logos we ship in /public/institutions (official app icons or marks, shown as published). */
 const LOGOS = new Set(
-  "atome aub bdo billease bpi chinabank cimb coinsph eastwest gcash gotyme grabpay gsis homecredit kredivo landbank maya mayabank megapeso metrobank mocamoca pagibig pnb psbank rcbc seabank securitybank shopeepay sss tala tonik unionbank uniondigital".split(
+  "atome aub bdo billease bpi chinabank cimb coinsph eastwest gcash ggives gloan gotyme grabpay gsis homecredit kredivo landbank maya mayabank megapeso metrobank mocamoca pagibig pnb psbank rcbc seabank securitybank shopeepay sss tala tonik unionbank uniondigital".split(
     " ",
   ),
 );
 /** Marks on a transparent background: padded on a white tile so they read in dark mode too. */
-const PADDED = new Set(["shopeepay", "unionbank", "seabank"]);
+const PADDED = new Set(["shopeepay", "unionbank", "seabank", "gloan", "ggives"]);
+const SVG = new Set(["unionbank", "gloan", "ggives"]);
 
-/** An institution picked for it, or one whose name is exactly the account's name ("GCash", "BPI"). */
+/**
+ * An institution picked for it, or one whose name starts the account's or bill's name: "GCash", "GLoan 2" and
+ * "Shopee loan (phone)" all find theirs. The longest name wins, so "Shopee loan" is SLoan, not ShopeePay.
+ */
 export function logoFor(institutionId: string | null | undefined, name: string) {
   if (institutionId) return institutionId;
   const n = name.trim().toLowerCase();
-  return INSTITUTIONS.find((i) => i.name.toLowerCase() === n || i.aliases.includes(n) || i.id === n)?.id ?? null;
+  let best: { id: string; len: number } | null = null;
+  for (const i of INSTITUTIONS)
+    for (const w of [i.id, i.name.toLowerCase(), ...i.aliases]) {
+      const starts = n === w || (n.startsWith(w) && !/[a-z0-9]/.test(n[w.length]!));
+      if (starts && (!best || w.length > best.len)) best = { id: i.id, len: w.length };
+    }
+  return best?.id ?? null;
 }
 
 /** An institution's logo when we have one, otherwise its initials. */
@@ -64,7 +74,7 @@ export function Monogram({
       >
         {/* biome-ignore lint/performance/noImgElement: tiny static icons, no optimisation needed */}
         <img
-          src={`/institutions/${logo}.${logo === "unionbank" ? "svg" : "png"}`}
+          src={`/institutions/${logo}.${SVG.has(logo) ? "svg" : "png"}`}
           alt=""
           className={cn("size-full", PADDED.has(logo) ? "object-contain p-[12%]" : "object-cover")}
         />

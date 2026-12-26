@@ -1,6 +1,7 @@
 export * from "./calendar.ts";
 export * from "./common.ts";
 export * from "./diary.ts";
+export * from "./files.ts";
 export * from "./food.ts";
 export * from "./goals.ts";
 export * from "./loan.ts";
@@ -13,4 +14,3 @@ export * from "./review.ts";
 export * from "./settings.ts";
 export * from "./tasks.ts";
 export * from "./trackers.ts";
-export * from "./files.ts";
