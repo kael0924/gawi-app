@@ -134,7 +134,7 @@ export function NotificationSettingsView() {
   const settings = useNotificationSettings();
   const save = useSaveNotificationSettings();
   const me = useMe();
-  const ids = { reminders: useId(), bills: useId(), quiet: useId() };
+  const ids = { reminders: useId(), bills: useId(), events: useId(), digest: useId(), quiet: useId() };
   const s = settings.data;
   const set = (patch: Partial<NotificationSettings>) => s && save.mutate({ ...s, ...patch });
   const tz = me.data?.user.timezone ?? "your time zone";
@@ -164,6 +164,22 @@ export function NotificationSettingsView() {
               htmlFor={ids.bills}
               hint="3 days before and on the due day, at 9:00 AM."
               control={<Switch id={ids.bills} checked={s.bills} onCheckedChange={(v) => set({ bills: v })} />}
+            />
+            <Row
+              label="Calendar events"
+              htmlFor={ids.events}
+              hint="30 minutes before an event starts. All-day events at 9:00 AM."
+              control={<Switch id={ids.events} checked={s.events} onCheckedChange={(v) => set({ events: v })} />}
+            />
+          </Section>
+          <Section title="Email" description="Tasks and trackers stay in the bell and push, so your inbox stays quiet.">
+            <Row
+              label="Morning summary"
+              htmlFor={ids.digest}
+              hint="One email around 7:00 AM with the day's events and bills. Only on days that have any, and only once your email is confirmed."
+              control={
+                <Switch id={ids.digest} checked={s.emailDigest} onCheckedChange={(v) => set({ emailDigest: v })} />
+              }
             />
           </Section>
           <Section title="Quiet hours" description="Push notifications wait until quiet hours end. Nothing is lost.">

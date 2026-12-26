@@ -12,6 +12,7 @@
     "start": "NODE_ENV=production tsx src/server.ts"
   },
   "devDependencies": {
+    "@types/react": "^19.3.4",
     "@types/web-push": "^3.6.4",
     "auth": "^1.7.32",
     "tsx": "^4.23.16",
@@ -30,6 +31,9 @@
     "date-fns": "^4.4.0",
     "hono": "^5.0.5",
     "hono-rate-limiter": "^0.5.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-email": "^6.11.23",
     "resend": "^6.51.2",
     "rrule": "^2.8.1",
     "web-push": "^4.0.0",

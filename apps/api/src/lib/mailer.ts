@@ -12,10 +12,12 @@ import { waitUntil } from "@vercel/functions";
 import { Resend } from "resend";
 
 export type Mail = {
-  kind: "welcome" | "invite" | "verify-email" | "reset-password";
+  kind: "welcome" | "invite" | "verify-email" | "reset-password" | "account-deleted" | "daily-digest";
   to: string;
   subject: string;
+  /** Plain text, rendered from the same template as `html`. Tests and the dev log read this. */
   text: string;
+  html?: string;
   link?: string;
 };
 
@@ -41,6 +43,7 @@ export async function sendMail(mail: Mail): Promise<{ sent: boolean }> {
       to: mail.to,
       subject: mail.subject,
       text: mail.text,
+      ...(mail.html ? { html: mail.html } : {}),
       tags: [{ name: "kind", value: mail.kind.replace(/[^a-z0-9_-]/gi, "_") }],
     });
     // The error names the problem (bad key, unverified domain, quota), never the recipient or the link.
@@ -59,7 +62,7 @@ export async function sendMail(mail: Mail): Promise<{ sent: boolean }> {
   if (!TEST) {
     console.info(`[mail:dev] to ${mail.to} | ${mail.subject}${mail.link ? `\n[mail:dev] link: ${mail.link}` : ""}`);
     await mkdir(dirname(DEV_FILE), { recursive: true });
-    await appendFile(DEV_FILE, `${JSON.stringify({ ...mail, at: new Date().toISOString() })}\n`);
+    await appendFile(DEV_FILE, `${JSON.stringify({ ...mail, html: undefined, at: new Date().toISOString() })}\n`);
   }
   return { sent: false };
 }
@@ -73,8 +76,8 @@ export function logMailError(e: unknown) {
  * Send without making the request wait. On Vercel, work left running after the response can be frozen, so the
  * send is handed to waitUntil, which keeps the function alive until it settles. Elsewhere it simply runs.
  */
-export function sendMailInBackground(mail: Mail) {
-  waitUntil(sendMail(mail).catch(logMailError));
+export function sendMailInBackground(mail: Mail | Promise<Mail>) {
+  waitUntil(Promise.resolve(mail).then(sendMail).catch(logMailError));
 }
 
 const WEB = () => process.env.BETTER_AUTH_URL ?? "http://localhost:3000";

@@ -1,5 +1,6 @@
 import { and, eq, schema } from "@gawi/db";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { outbox } from "../src/lib/mailer.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -53,7 +54,8 @@ describe("export", () => {
 
 describe("delete account", () => {
   it("needs the password, removes personal data, and hands shared rows to the owner", async () => {
-    const a = await signUpWithWorkspace(app, `del-a-${uniq()}@example.com`);
+    const aEmail = `del-a-${uniq()}@example.com`;
+    const a = await signUpWithWorkspace(app, aEmail);
     const b = await signUpWithWorkspace(app, `del-b-${uniq()}@example.com`);
     const home = await sharedHome(b, [a]);
     await task(a, a.personalId, "A private");
@@ -73,6 +75,12 @@ describe("delete account", () => {
     expect((await req(app, "POST", "/api/me/delete", a.headers, {})).status).toBe(400);
     const ok = await req(app, "POST", "/api/me/delete", a.headers, { password: "correct-horse-1" });
     expect(ok.status).toBe(200);
+    // A goodbye email, sent only after the delete went through, with nothing the person typed in it.
+    await vi.waitFor(() => expect(outbox.some((m) => m.to === aEmail && m.kind === "account-deleted")).toBe(true));
+    const bye = outbox.find((m) => m.to === aEmail && m.kind === "account-deleted")!;
+    expect(bye.subject).toBe("Your Gawi account is deleted");
+    expect(bye.text).toContain("Thank you for using Gawi");
+    expect(bye.html).toContain("<html");
 
     expect(await db.select().from(schema.user).where(eq(schema.user.id, a.userId))).toHaveLength(0);
     expect(await db.select().from(schema.organization).where(eq(schema.organization.id, a.personalId))).toHaveLength(0);

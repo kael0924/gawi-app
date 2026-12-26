@@ -3,7 +3,9 @@ import { eq, schema } from "@gawi/db";
 import { deleteAccountInput, preferencesInput, profileInput } from "@gawi/validation";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { accountDeletedMail } from "../emails/mails.tsx";
 import { isTimeZone, safeTimeZone, timeZones } from "../lib/dates.ts";
+import { sendMailInBackground } from "../lib/mailer.ts";
 import { v } from "../lib/validate.ts";
 import { listWorkspaces } from "../lib/workspaces.ts";
 import { requireUser } from "../middleware/auth.ts";
@@ -79,6 +81,9 @@ export const meRoutes = new Hono<AppEnv>()
     } catch {
       throw new HTTPException(400, { message: "That password isn't right." });
     }
-    await deleteAccount(c.var.db, c.var.user!.id);
+    const { id, email } = c.var.user!;
+    await deleteAccount(c.var.db, id);
+    // After the delete, so a failed delete never says goodbye. The address came from the session, not the form.
+    sendMailInBackground(accountDeletedMail(email));
     return c.json({ ok: true });
   });

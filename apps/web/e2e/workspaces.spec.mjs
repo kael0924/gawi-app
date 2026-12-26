@@ -100,7 +100,7 @@ test("workspaces", async () => {
     ok("workspace hidden until verified", (await vis(p.getByText("Santos Home")).count()) === 0);
     await p.screenshot({ path: `${SS}/ws-invite-unverified.png` });
     await vis(p.getByRole("button", { name: "Send verification link" })).click();
-    const v = await mailLink(bEmail, "Verify your email");
+    const v = await mailLink(bEmail, "Confirm your email");
     ok("verification mail", v.includes("/api/auth/verify-email?token="));
     await p.goto(v);
     await p.waitForURL(`**/invite/**`, { timeout: 20000 });

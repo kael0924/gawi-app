@@ -1,0 +1,42 @@
+// Every email Gawi sends, ready for sendMail: HTML and plain text rendered from one template.
+import type { ReactElement } from "react";
+import { render } from "react-email";
+import type { Mail } from "../lib/mailer.ts";
+import {
+  AccountDeletedEmail,
+  DailyDigestEmail,
+  type DigestLine,
+  InviteEmail,
+  ResetPasswordEmail,
+  VerifyEmail,
+  WelcomeEmail,
+} from "./templates.tsx";
+
+async function compose(
+  kind: Mail["kind"],
+  to: string,
+  subject: string,
+  el: ReactElement,
+  link?: string,
+): Promise<Mail> {
+  const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
+  return { kind, to, subject, html, text, link };
+}
+
+export const welcomeMail = (to: string, url: string) =>
+  compose("welcome", to, "Welcome to Gawi", <WelcomeEmail url={url} />, url);
+export const verifyMail = (to: string, url: string) =>
+  compose("verify-email", to, "Confirm your email for Gawi", <VerifyEmail url={url} />, url);
+export const resetMail = (to: string, url: string) =>
+  compose("reset-password", to, "Reset your Gawi password", <ResetPasswordEmail url={url} />, url);
+export const inviteMail = (to: string, url: string) =>
+  compose("invite", to, "You're invited to a shared workspace on Gawi", <InviteEmail url={url} />, url);
+export const accountDeletedMail = (to: string) =>
+  compose("account-deleted", to, "Your Gawi account is deleted", <AccountDeletedEmail />);
+export const digestMail = (to: string, day: string, events: DigestLine[], bills: DigestLine[]) =>
+  compose(
+    "daily-digest",
+    to,
+    `Today on Gawi: ${events.length + bills.length} on your day`,
+    <DailyDigestEmail day={day} events={events} bills={bills} />,
+  );

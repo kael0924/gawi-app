@@ -63,6 +63,8 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] Env vars, GitHub connected, preview deployed and smoke-tested (15 of 15)
 - [x] Production live at https://gawi.forgeplayground.com (2026-12-26): smoke test 15 of 15, reminders schedule active
 - [ ] A person confirms a reset email arrives in a real inbox
+- [x] Email set (2026-12-26): React Email templates in apps/api/src/emails (one Gawi layout: mark, habit-grid squares, app palette; HTML plus plain text; no text a user typed except event and bill titles in the recipient's own morning email). Welcome (carries the confirm link), confirm email, reset password, invite, account deleted (after the delete succeeds), morning summary (7:00 AM local or when quiet hours end, until noon; only days with events or bills; confirmed addresses only; one per day via notification_settings.digest_sent_on). Calendar events push 30 minutes before (all-day at 9:00 AM) to every member; tasks and trackers stay push-only. Switches in Settings → Notifications. Show/hide on every password field; example placeholders on inputs
+  - Production needs migration 0018 (three notification_settings columns) applied to Neon before this code deploys
 
 ## Stubbed until cloud setup is approved
 Email works once `RESEND_API_KEY` and `MAIL_FROM` are set (production). Still stubbed: Google Calendar push, Blob storage for photos/audio.

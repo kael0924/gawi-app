@@ -4,6 +4,7 @@ import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
+import { inviteMail, resetMail, verifyMail, welcomeMail } from "./emails/mails.tsx";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
 import { inviteLink, sendMail, sendMailInBackground } from "./lib/mailer.ts";
@@ -22,41 +23,6 @@ export const CLIENT_IP_HEADER = "x-gawi-client-ip";
 
 /** The verification email Better Auth sends from the sign-up endpoint itself (not a later "send me a link"). */
 const fromSignUp = (request?: Request) => !!request && new URL(request.url).pathname.endsWith("/sign-up/email");
-
-// Neither email repeats the name typed at sign-up: anyone can sign up with someone else's address, and the
-// message goes out from Gawi's domain.
-function welcomeMail(to: string, url: string) {
-  return {
-    kind: "welcome" as const,
-    to,
-    subject: "Welcome to Gawi",
-    text: [
-      "Welcome to Gawi, and thank you for joining.",
-      "",
-      "Your Personal workspace is ready: habits, tasks, money, food, goals, notes and your diary, all in one place.",
-      "",
-      "One quick step: confirm this is your email, so you can reset your password and join shared workspaces.",
-      url,
-      "The link works for one hour. You can send a new one from Settings, Profile.",
-      "",
-      "A good place to start: open Today and add one habit you want to keep.",
-      "",
-      "Gawi",
-      "",
-      "If you didn't create a Gawi account, ignore this email and the address stays unconfirmed.",
-    ].join("\n"),
-    link: url,
-  };
-}
-function verifyMail(to: string, url: string) {
-  return {
-    kind: "verify-email" as const,
-    to,
-    subject: "Verify your email for Gawi",
-    text: `Open this link to verify your email: ${url}\nIt works for one hour.`,
-    link: url,
-  };
-}
 
 function cleanWorkspaceName(input: unknown) {
   const name = String(input ?? "").trim();
@@ -150,13 +116,7 @@ export function createAuth(db: Db) {
       revokeSessionsOnPasswordReset: true,
       // Sent without waiting, so the response takes the same time whether or not the email has an account.
       sendResetPassword: async ({ user, url }) => {
-        sendMailInBackground({
-          kind: "reset-password",
-          to: user.email,
-          subject: "Reset your Gawi password",
-          text: `Open this link to choose a new password: ${url}\nIt works for one hour. If you didn't ask for this, you can ignore this email.`,
-          link: url,
-        });
+        sendMailInBackground(resetMail(user.email, url));
       },
     },
     user: {
@@ -209,13 +169,7 @@ export function createAuth(db: Db) {
         sendInvitationEmail: async ({ id, email }) => {
           // Names are typed by the inviter, so they stay out of the email (it goes out from Gawi's domain to an
           // address the inviter chose): the invite page shows who invited you, after you sign in.
-          await sendMail({
-            kind: "invite",
-            to: email,
-            subject: "You're invited to a shared workspace on Gawi",
-            text: `Someone invited you to a shared workspace on Gawi. Open this link to see the invite: ${inviteLink(id)}\n\nIf you weren't expecting this, you can ignore this email.`,
-            link: inviteLink(id),
-          });
+          await sendMail(await inviteMail(email, inviteLink(id)));
         },
         organizationHooks: {
           // Names come from the client: same rule as people's names; no logo URLs (shown to every member).

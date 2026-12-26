@@ -39,6 +39,8 @@ export const notificationSettingsInput = z
   .object({
     reminders: z.boolean(),
     bills: z.boolean(),
+    events: z.boolean().default(true),
+    emailDigest: z.boolean().default(true),
     quietEnabled: z.boolean(),
     quietFrom: time,
     quietTo: time,

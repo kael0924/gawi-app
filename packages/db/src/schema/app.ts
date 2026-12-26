@@ -697,6 +697,12 @@ export const notificationSettings = pgTable("notification_settings", {
     .references(() => user.id, { onDelete: "cascade" }),
   reminders: boolean().notNull().default(true),
   bills: boolean().notNull().default(true),
+  /** Push and bell for calendar events: 30 minutes before a timed one, 9:00 AM on the day for all-day. */
+  events: boolean().notNull().default(true),
+  /** One morning email with the day's events and bills, only on days that have any. */
+  emailDigest: boolean().notNull().default(true),
+  /** Local date of the last morning email, so each day sends at most one. */
+  digestSentOn: date({ mode: "string" }),
   quietEnabled: boolean().notNull().default(true),
   quietFrom: text().notNull().default("22:00"),
   quietTo: text().notNull().default("07:00"),

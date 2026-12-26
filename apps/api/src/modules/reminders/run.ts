@@ -2,9 +2,13 @@
 // Safe to run from several processes at once: the unique occurrence key decides who sends.
 
 import type { Db } from "@gawi/db";
-import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, schema } from "@gawi/db";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, schema, sql } from "@gawi/db";
 import { formatPesos } from "@gawi/validation";
+import { digestMail } from "../../emails/mails.tsx";
+import type { DigestLine } from "../../emails/templates.tsx";
 import { addDays, localDateOf, safeTimeZone, weekdayOf } from "../../lib/dates.ts";
+import { sendMail } from "../../lib/mailer.ts";
+import { occurrencesBetween } from "../../lib/recurrence.ts";
 import { dayValue, goalMet, hasDailyGoal } from "../trackers/logic.ts";
 import { liveSubscriptions, type Payload, pushTo, type Sender } from "./push.ts";
 import {
@@ -27,6 +31,13 @@ const T = schema.tasks;
 const TD = schema.trackerDefinitions;
 const TE = schema.trackerEntries;
 const BL = schema.moneyBills;
+const EV = schema.calendarEvents;
+
+/** Timed events push this long before they start. */
+export const EVENT_LEAD_MINUTES = 30;
+/** The morning email goes out from this local time (later if quiet hours end later), until noon. */
+export const DIGEST_FROM = "07:00";
+const DIGEST_UNTIL = "12:00";
 
 const between = (col: Parameters<typeof gte>[0], a: string, b: string) => and(gte(col, a), lte(col, b));
 
@@ -34,14 +45,21 @@ const between = (col: Parameters<typeof gte>[0], a: string, b: string) => and(gt
 const notBanned = (now: Date) =>
   or(isNull(U.banned), eq(U.banned, false), and(isNotNull(U.banExpires), lte(U.banExpires, now)));
 
-const DEFAULTS = { reminders: true, bills: true, quietEnabled: true, quietFrom: "22:00", quietTo: "07:00" };
+const DEFAULTS = {
+  reminders: true,
+  bills: true,
+  events: true,
+  quietEnabled: true,
+  quietFrom: "22:00",
+  quietTo: "07:00",
+};
 type Settings = typeof DEFAULTS;
 
 type Due = {
   userId: string;
   workspaceId: string;
-  kind: "reminder" | "bill";
-  category: "reminders" | "bills";
+  kind: "reminder" | "bill" | "event";
+  category: "reminders" | "bills" | "events";
   key: string;
   fireAt: Date;
   tz: string;
@@ -51,6 +69,31 @@ type Due = {
 };
 
 export async function runDue(db: Db, now: Date, send: Sender | null) {
+  const out = await runPush(db, now, send);
+  return { ...out, digests: await runDigest(db, now) };
+}
+
+/** Days an event covers, from each occurrence's start through its last day, that fall in [from, to]. */
+function eventDays(e: typeof EV.$inferSelect, from: string, to: string) {
+  const span = e.endDate ? Math.max(0, daysBetween(e.startDate, e.endDate)) : 0;
+  const starts = e.recurrence ? occurrencesBetween(e.recurrence, e.startDate, addDays(from, -span), to) : [e.startDate];
+  return starts.filter((d) => !e.skipDates.includes(d)).map((start) => ({ start, last: addDays(start, span) }));
+}
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/** Events anyone could need now: one-off ones near the window, and every repeating one (expanded later). */
+function eventRowsQuery(db: Db, now: Date, lo: string, hi: string) {
+  return db
+    .select({ ev: EV, userId: M.userId, tz: U.timezone })
+    .from(EV)
+    .innerJoin(M, eq(M.organizationId, EV.workspaceId))
+    .innerJoin(U, and(eq(U.id, M.userId), notBanned(now)))
+    .where(
+      and(lte(EV.startDate, hi), or(isNotNull(EV.recurrence), gte(sql`coalesce(${EV.endDate}, ${EV.startDate})`, lo))),
+    );
+}
+
+async function runPush(db: Db, now: Date, send: Sender | null) {
   const utcToday = now.toISOString().slice(0, 10);
   // Every zone is within ±14 h of UTC, so ±2 days covers anyone's "today" and "yesterday".
   const lo = addDays(utcToday, -2);
@@ -167,7 +210,123 @@ export async function runDue(db: Db, now: Date, send: Sender | null) {
     }
   }
 
+  // Calendar events: every member of the workspace. Timed ones 30 minutes before, all-day ones at 9:00 AM on
+  // the first day. The key carries the date and start time, so moving the event re-arms it.
+  for (const r of await eventRowsQuery(db, now, lo, hi)) {
+    const tz = safeTimeZone(r.tz);
+    const e = r.ev;
+    for (const { start } of eventDays(e, lo, hi)) {
+      const timed = !e.allDay && !!e.startTime;
+      const at = localToInstant(start, timed ? e.startTime! : DAY_TIME, tz);
+      const fireAt = timed ? new Date(at.getTime() - EVENT_LEAD_MINUTES * 60_000) : at;
+      if (fireAt < e.createdAt) continue;
+      const when = timed ? `Starts at ${time12(e.startTime!)}` : "All day today";
+      due.push({
+        userId: r.userId,
+        workspaceId: e.workspaceId,
+        kind: "event",
+        category: "events",
+        key: `event:${e.id}:${start}T${timed ? e.startTime : ""}`,
+        fireAt,
+        tz,
+        payload: {
+          title: e.title,
+          body: e.location ? `${when} · ${e.location}` : when,
+          url: `/calendar?view=agenda&date=${start}`,
+        },
+      });
+    }
+  }
+
   return deliver(db, now, send, due);
+}
+
+const clip = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
+const dayTitle = (day: string) =>
+  new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+const hhmm = (at: Date, tz: string) =>
+  new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(at);
+
+/**
+ * The morning email: one per person per day, only on days with events or bills, only to confirmed addresses.
+ * Sent from 7:00 AM local (or when quiet hours end, if later) until noon; the claim on digest_sent_on makes it
+ * safe to run from overlapping ticks.
+ */
+export async function runDigest(db: Db, now: Date) {
+  const utcToday = now.toISOString().slice(0, 10);
+  const lo = addDays(utcToday, -1);
+  const hi = addDays(utcToday, 1);
+  const people = await db
+    .select({ id: U.id, email: U.email, tz: U.timezone, s: S })
+    .from(U)
+    .leftJoin(S, eq(S.userId, U.id))
+    .where(and(eq(U.emailVerified, true), notBanned(now), or(isNull(S.userId), eq(S.emailDigest, true))));
+  // Whose morning it is right now, and which day that is for them.
+  const due = new Map<string, { email: string; day: string }>();
+  for (const p of people) {
+    const tz = safeTimeZone(p.tz);
+    const day = localDateOf(now, tz);
+    if (p.s?.digestSentOn === day) continue;
+    const quietEnd = (p.s?.quietEnabled ?? true) ? (p.s?.quietTo ?? DEFAULTS.quietTo) : DIGEST_FROM;
+    const from = quietEnd > DIGEST_FROM && quietEnd < DIGEST_UNTIL ? quietEnd : DIGEST_FROM;
+    const t = hhmm(now, tz);
+    if (t >= from && t < DIGEST_UNTIL) due.set(p.id, { email: p.email, day });
+  }
+  if (!due.size) return 0;
+  const ids = [...due.keys()];
+
+  const events = new Map<string, (DigestLine & { sort: string })[]>();
+  for (const r of await eventRowsQuery(db, now, lo, hi)) {
+    const who = due.get(r.userId);
+    if (!who) continue;
+    const e = r.ev;
+    if (!eventDays(e, who.day, who.day).some((o) => o.start <= who.day && who.day <= o.last)) continue;
+    const timed = !e.allDay && !!e.startTime;
+    const list = events.get(r.userId) ?? [];
+    list.push({
+      when: timed ? time12(e.startTime!) : "All day",
+      title: clip(e.title),
+      sort: timed ? e.startTime! : "",
+    });
+    events.set(r.userId, list);
+  }
+  const bills = new Map<string, DigestLine[]>();
+  const billRows = await db
+    .select({ bill: BL, userId: M.userId })
+    .from(BL)
+    .innerJoin(M, eq(M.organizationId, BL.workspaceId))
+    .where(and(isNull(BL.archivedAt), inArray(M.userId, ids), between(BL.nextDue, lo, hi)));
+  for (const r of billRows) {
+    const who = due.get(r.userId);
+    if (!who || r.bill.nextDue !== who.day) continue;
+    const list = bills.get(r.userId) ?? [];
+    list.push({ when: formatPesos(r.bill.amount), title: clip(r.bill.name) });
+    bills.set(r.userId, list);
+  }
+
+  let sent = 0;
+  for (const [userId, who] of due) {
+    const ev = (events.get(userId) ?? []).sort(
+      (a, b) => a.sort.localeCompare(b.sort) || a.title.localeCompare(b.title),
+    );
+    const bl = bills.get(userId) ?? [];
+    if (!ev.length && !bl.length) continue; // nothing on: no email, and nothing to claim
+    const [claimed] = await db
+      .insert(S)
+      .values({ userId, digestSentOn: who.day })
+      .onConflictDoUpdate({
+        target: S.userId,
+        set: { digestSentOn: who.day },
+        setWhere: or(isNull(S.digestSentOn), ne(S.digestSentOn, who.day)),
+      })
+      .returning({ userId: S.userId });
+    if (!claimed) continue; // another tick sent it
+    const lines = ev.map(({ when, title }) => ({ when, title }));
+    if ((await sendMail(await digestMail(who.email, dayTitle(who.day), lines, bl))).sent) sent++;
+  }
+  return sent;
 }
 
 /** Whether a tracker counts as done on a day: daily goal met, or anything logged when there's no daily goal. */

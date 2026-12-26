@@ -161,6 +161,8 @@ export async function getSettings(db: Db, userId: string) {
   return {
     reminders: s?.reminders ?? true,
     bills: s?.bills ?? true,
+    events: s?.events ?? true,
+    emailDigest: s?.emailDigest ?? true,
     quietEnabled: s?.quietEnabled ?? true,
     quietFrom: s?.quietFrom ?? "22:00",
     quietTo: s?.quietTo ?? "07:00",

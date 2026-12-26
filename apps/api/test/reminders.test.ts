@@ -1,7 +1,8 @@
 import { and, eq, schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
+import { outbox } from "../src/lib/mailer.ts";
 import type { Payload, PushResult, PushTarget } from "../src/modules/reminders/push.ts";
-import { runDue } from "../src/modules/reminders/run.ts";
+import { runDigest, runDue } from "../src/modules/reminders/run.ts";
 import { decide, deliverAt, inQuiet, localToInstant } from "../src/modules/reminders/schedule.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
@@ -386,5 +387,90 @@ describe("reminders", () => {
       req(app, "GET", `${u.w}/reminders?kind=task&targetId=${done.next!.id}`, u.headers),
     );
     expect(carried.map((r) => r.offsetMinutes)).toEqual([1440]);
+  });
+});
+
+describe("calendar events and the morning email", () => {
+  it("pushes timed events 30 minutes ahead and all-day ones at 9:00, to every member, once", async () => {
+    const u = await userWithBrowser();
+    const fake = fakeSender();
+    const ev = (body: Record<string, unknown>) => req(app, "POST", `${u.w}/calendar/events`, u.headers, body);
+    expect(
+      (
+        await ev({
+          title: "Dentist",
+          startDate: "2099-11-03",
+          allDay: false,
+          startTime: "15:00",
+          endTime: "16:00",
+          location: "Makati Med",
+        })
+      ).status,
+    ).toBe(201);
+    expect((await ev({ title: "Lola's birthday", startDate: "2099-11-03" })).status).toBe(201);
+    await runDue(db, at("2099-11-03", "09:02"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint).map((c) => c.payload.title)).toEqual([
+      "Lola's birthday",
+    ]);
+    await runDue(db, at("2099-11-03", "14:20"), fake.send);
+    expect(fake.calls.filter((c) => c.endpoint === u.endpoint)).toHaveLength(1);
+    await runDue(db, at("2099-11-03", "14:31"), fake.send);
+    await runDue(db, at("2099-11-03", "14:33"), fake.send);
+    const dentist = fake.calls.filter((c) => c.endpoint === u.endpoint && c.payload.title === "Dentist");
+    expect(dentist).toHaveLength(1);
+    expect(dentist[0]!.payload.body).toBe("Starts at 3:00 PM · Makati Med");
+    expect(dentist[0]!.payload.url).toBe("/calendar?view=agenda&date=2099-11-03");
+
+    // Switched off: still nothing pushed for the next one.
+    const s = await json<Record<string, unknown>>(req(app, "GET", "/api/notifications/settings", u.headers));
+    expect(s.events).toBe(true);
+    await req(app, "PUT", "/api/notifications/settings", u.headers, { ...s, events: false });
+    await ev({ title: "Team lunch", startDate: "2099-11-04", allDay: false, startTime: "12:00", endTime: "13:00" });
+    await runDue(db, at("2099-11-04", "11:31"), fake.send);
+    expect(fake.calls.some((c) => c.payload.title === "Team lunch")).toBe(false);
+  });
+
+  it("emails confirmed people one morning summary on days with events or bills, and none otherwise", async () => {
+    const u = await userWithBrowser();
+    const email = `dg-${uniq()}@example.com`;
+    await db.update(schema.user).set({ email, emailVerified: true }).where(eq(schema.user.id, u.userId));
+    await req(app, "POST", `${u.w}/calendar/events`, u.headers, {
+      title: "Standup",
+      startDate: "2099-11-15",
+      allDay: false,
+      startTime: "09:30",
+      endTime: "09:45",
+    });
+    await req(app, "POST", `${u.w}/calendar/events`, u.headers, {
+      title: "Weekly review",
+      startDate: "2099-11-08",
+      recurrence: "FREQ=WEEKLY",
+    });
+    await req(app, "POST", `${u.w}/money/bills`, u.headers, {
+      name: "Internet",
+      amount: 169900,
+      recurrence: "FREQ=MONTHLY",
+      nextDue: "2099-11-15",
+    });
+    const mine = () => outbox.filter((m) => m.to === email && m.kind === "daily-digest");
+
+    await runDigest(db, at("2099-11-15", "06:40")); // before 7:00
+    expect(mine()).toHaveLength(0);
+    await runDigest(db, at("2099-11-15", "07:05"));
+    await runDigest(db, at("2099-11-15", "07:20")); // same morning: still one
+    expect(mine()).toHaveLength(1);
+    const m = mine()[0]!;
+    expect(m.subject).toBe("Today on Gawi: 3 on your day");
+    for (const t of ["sunday, november 15", "weekly review", "9:30 am", "standup", "internet", "₱1,699.00"])
+      expect(m.text.toLowerCase()).toContain(t);
+    expect(m.text.indexOf("Weekly review")).toBeLessThan(m.text.indexOf("Standup")); // all-day first
+
+    // A day with nothing on sends nothing; turning it off stops it.
+    await runDigest(db, at("2099-11-16", "07:05"));
+    expect(mine()).toHaveLength(1);
+    const s = await json<Record<string, unknown>>(req(app, "GET", "/api/notifications/settings", u.headers));
+    await req(app, "PUT", "/api/notifications/settings", u.headers, { ...s, emailDigest: false });
+    await runDigest(db, at("2099-11-22", "07:05")); // the weekly review repeats, but the email is off
+    expect(mine()).toHaveLength(1);
   });
 });

@@ -61,7 +61,7 @@ password-reset run through the browser (email, link, new password works, old one
 
 ## Remaining steps (each cloud step waits for a go-ahead)
 
-1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build.
+1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build, and before the code that needs them reaches production (0018, notification settings for events and the morning email, is the next one).
 2. ~~Upstash Redis~~ done.
 3. ~~Env vars~~ set 2026-12-26 (Production and Preview; secrets generated on this machine and sent straight to
    Vercel as Sensitive, with separate auth and cron secrets for Preview). Still to add by hand: `RESEND_API_KEY`.

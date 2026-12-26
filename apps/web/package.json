@@ -27,6 +27,7 @@
     "date-fns": "^4.4.0",
     "hono": "^5.0.5",
     "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
     "radix-ui": "^1.9.1",
