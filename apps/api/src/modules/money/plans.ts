@@ -20,7 +20,7 @@ import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
-import { isValidRule } from "../../lib/recurrence.ts";
+import { isValidRule, nthOccurrence, withUntil } from "../../lib/recurrence.ts";
 import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
 import { syncGoals } from "../goals/service.ts";
 import { billNext, billRepeatText, CUSTOM } from "./bill-schedule.ts";
@@ -118,7 +118,17 @@ function schedule(recurrence: string, dueDates: string[] | null | undefined) {
   return dates;
 }
 
-export async function createBill(ctx: Ctx, input: z.infer<typeof billInput>) {
+/** "After 6 payments" becomes the rule's last day: the 6th due date counting the next one. */
+function endAfter(recurrence: string, nextDue: string | null, n: number | undefined) {
+  if (!n || recurrence === CUSTOM) return recurrence;
+  if (!nextDue || !isValidRule(recurrence)) throw bad("Pick the next due date first");
+  const last = nthOccurrence(recurrence, nextDue, n);
+  if (!last) throw bad("That many payments goes past 50 years");
+  return withUntil(recurrence, last);
+}
+
+export async function createBill(ctx: Ctx, { endsAfter, ...raw }: z.infer<typeof billInput>) {
+  const input = { ...raw, recurrence: endAfter(raw.recurrence, raw.nextDue, endsAfter) };
   const dates = schedule(input.recurrence, input.dueDates);
   await checkRefs(ctx, input);
   const [row] = await ctx.db
@@ -137,15 +147,16 @@ export async function createBill(ctx: Ctx, input: z.infer<typeof billInput>) {
 
 export async function updateBill(ctx: Ctx, id: string, patch: z.infer<typeof billUpdate>) {
   await checkRefs(ctx, patch);
-  const { archived, ...fields } = patch;
+  const { archived, endsAfter, ...fields } = patch;
   const rest: Omit<typeof fields, "nextDue"> & { nextDue?: string | null } = fields;
-  if (patch.recurrence !== undefined || patch.dueDates !== undefined) {
+  if (patch.recurrence !== undefined || patch.dueDates !== undefined || endsAfter) {
     const [cur] = await ctx.db
       .select({ recurrence: BL.recurrence, nextDue: BL.nextDue })
       .from(BL)
       .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId)));
     if (!cur) return null;
-    const recurrence = patch.recurrence ?? cur.recurrence;
+    const recurrence = endAfter(patch.recurrence ?? cur.recurrence, patch.nextDue ?? cur.nextDue, endsAfter);
+    if (recurrence !== cur.recurrence) rest.recurrence = recurrence;
     const dates = schedule(recurrence, patch.dueDates);
     rest.dueDates = dates;
     if (dates) {

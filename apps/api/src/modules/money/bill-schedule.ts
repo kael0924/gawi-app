@@ -25,7 +25,7 @@ export function billDatesBetween(b: BillLike, next: string, from: string, to: st
 }
 
 export function billRepeatText(b: BillLike & { nextDue: string | null }): string {
-  if (b.recurrence !== CUSTOM) return describeRule(b.recurrence);
+  if (b.recurrence !== CUSTOM) return b.nextDue ? describeRule(b.recurrence) : "All paid, no more due dates";
   const left = b.nextDue ? picked(b).filter((d) => d >= b.nextDue!).length : 0;
   return left === 0 ? "Custom dates, none left" : left === 1 ? "Custom dates, 1 left" : `Custom dates, ${left} left`;
 }

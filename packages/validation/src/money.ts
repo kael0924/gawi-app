@@ -225,6 +225,8 @@ export const billInput = z.object({
   categoryId: z.uuid().nullable().optional(),
   /** A loan or card account each payment comes off. */
   payToAccountId: z.uuid().nullable().optional(),
+  /** Ends after this many payments, counting the next due date as the first. Saved as the rule's last day. */
+  endsAfter: z.number().int().min(1, "At least 1 payment").max(600, "At most 600 payments").optional(),
 });
 export const billUpdate = billInput.partial().extend({ archived: z.boolean().optional() });
 export const billPay = z.object({ amount: centavos, accountId: z.uuid(), paidOn: day.optional() });

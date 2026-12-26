@@ -12,7 +12,8 @@ const WEEKDAY = /^(MO|TU|WE|TH|FR|SA|SU)$/;
 /**
  * Strict allow-list. Only the shapes the app creates are accepted (FREQ, INTERVAL 1-366, BYDAY weekdays,
  * BYMONTHDAY 1-31 or -1, BYMONTH 1-12). Anything else (BYSETPOS, BYHOUR, impossible combinations,
- * COUNT/UNTIL, DTSTART, extra lines) is rejected, so rrule can never be asked to search forever.
+ * COUNT, DTSTART, extra lines) is rejected, so rrule can never be asked to search forever. UNTIL (a last day,
+ * YYYYMMDD) is allowed: it only ever shortens a search.
  */
 export function isValidRule(rule: string): boolean {
   if (rule.length > 120 || /[\r\n]/.test(rule)) return false;
@@ -43,6 +44,8 @@ export function isValidRule(rule: string): boolean {
         // Day 29-31 in a specific short month could never happen.
         if (seen.has("BYMONTH") && n > 28) return false;
       }
+    } else if (k === "UNTIL") {
+      if (!/^\d{8}$/.test(v) || Number.isNaN(ms(untilDay(v)))) return false;
     } else if (k === "BYMONTH") {
       if (!/^\d{1,2}$/.test(v) || Number(v) < 1 || Number(v) > 12 || freq !== "YEARLY") return false;
     } else return false;
@@ -50,7 +53,30 @@ export function isValidRule(rule: string): boolean {
   return true;
 }
 
-type Parsed = { freq: string; interval: number; byday: number[]; bymonthday: number[]; bymonth: number[] };
+type Parsed = {
+  freq: string;
+  interval: number;
+  byday: number[];
+  bymonthday: number[];
+  bymonth: number[];
+  /** Last allowed day (UTC ms), or null for no end. */
+  until: number | null;
+};
+const untilDay = (v: string) => `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
+
+/** The rule's last day ("2027-03-10"), or null when it never ends. */
+export function ruleUntil(rule: string): string | null {
+  const m = rule.match(/(?:^|;)UNTIL=(\d{8})(?:;|$)/);
+  return m ? untilDay(m[1]!) : null;
+}
+/** The rule with its end replaced (or removed, with null). */
+export function withUntil(rule: string, day: string | null): string {
+  const base = rule
+    .split(";")
+    .filter((p) => !p.startsWith("UNTIL="))
+    .join(";");
+  return day ? `${base};UNTIL=${day.replaceAll("-", "")}` : base;
+}
 const WD = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 function parse(rule: string): Parsed | null {
@@ -63,6 +89,7 @@ function parse(rule: string): Parsed | null {
     byday: list("BYDAY").map((d) => WD.indexOf(d)),
     bymonthday: list("BYMONTHDAY").map(Number),
     bymonth: list("BYMONTH").map(Number),
+    until: m.get("UNTIL") ? ms(untilDay(m.get("UNTIL")!)) : null,
   };
 }
 
@@ -134,7 +161,7 @@ function periodBefore(r: Parsed, s0: number, from: number) {
 function walk(r: Parsed, start: string, lo: string, hi: string, limit: number, maxPeriods: number) {
   const s0 = ms(start);
   const from = ms(lo);
-  const to = ms(hi);
+  const to = Math.min(ms(hi), r.until ?? Number.POSITIVE_INFINITY);
   let k = periodBefore(r, s0, from);
   const out: string[] = [];
   for (let n = 0; n < maxPeriods && out.length < limit; n++, k++) {
@@ -171,6 +198,20 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 
 /** Short human text: "Weekly on Friday", "Every 2 weeks on Monday", "Monthly". */
 export function describeRule(rule: string): string {
+  const until = ruleUntil(rule);
+  const base = describeBase(withUntil(rule, null));
+  if (!until) return base;
+  const d = new Date(`${until}T00:00:00Z`);
+  return `${base}, until ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
+}
+
+/** The date of the nth occurrence, counting `start` as the first; null if it doesn't happen within ~50 years. */
+export function nthOccurrence(rule: string, start: string, n: number): string | null {
+  const far = new Date(Date.parse(`${start}T00:00:00Z`) + 366 * 50 * DAY_MS).toISOString().slice(0, 10);
+  return occurrencesBetween(withUntil(rule, null), start, start, far, n)[n - 1] ?? null;
+}
+
+function describeBase(rule: string): string {
   try {
     const o = RRule.parseString(rule);
     const n = o.interval ?? 1;

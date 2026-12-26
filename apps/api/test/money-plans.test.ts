@@ -125,6 +125,40 @@ describe("bills", () => {
     const last = await json<B>(req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers));
     expect(last).toMatchObject({ nextDue: null, repeatText: "Custom dates, none left" });
   });
+
+  it("a repeating bill can end after a number of payments or on a date", async () => {
+    const { u, m, cash } = await setup("ble");
+    type B = { id: string; nextDue: string | null; recurrence: string; repeatText: string };
+    const b = await json<B>(
+      req(app, "POST", `${m}/bills`, u.headers, {
+        name: "Phone plan",
+        amount: 99900,
+        recurrence: "FREQ=MONTHLY",
+        nextDue: "2027-01-15",
+        endsAfter: 3,
+      }),
+    );
+    expect(b).toMatchObject({ recurrence: "FREQ=MONTHLY;UNTIL=20270315", repeatText: "Monthly, until Mar 15, 2027" });
+    for (const next of ["2027-02-15", "2027-03-15"]) {
+      const r = await json<B>(req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers));
+      expect(r.nextDue).toBe(next);
+    }
+    await json(req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 99900, accountId: cash.id }));
+    const done = (await json<B[]>(req(app, "GET", `${m}/bills`, u.headers))).find((x) => x.id === b.id)!;
+    expect(done).toMatchObject({ nextDue: null, repeatText: "All paid, no more due dates" });
+    // An end date set directly, and removed again.
+    const d = await json<B>(
+      req(app, "POST", `${m}/bills`, u.headers, {
+        name: "Gym",
+        amount: 150000,
+        recurrence: "FREQ=MONTHLY;UNTIL=20270601",
+        nextDue: "2027-01-01",
+      }),
+    );
+    expect(d.repeatText).toBe("Monthly, until Jun 1, 2027");
+    const open = await json<B>(req(app, "PATCH", `${m}/bills/${d.id}`, u.headers, { recurrence: "FREQ=MONTHLY" }));
+    expect(open.repeatText).toBe("Monthly");
+  });
 });
 
 describe("paying down a loan account", () => {

@@ -108,6 +108,18 @@ function PayDownField({
   );
 }
 
+/** A repeat rule's last day ("UNTIL=20270315" -> "2027-03-15") and the rule without it. */
+const untilOf = (rule: string) => {
+  const m = rule.match(/(?:^|;)UNTIL=(\d{4})(\d{2})(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+};
+const baseRule = (rule: string) =>
+  rule
+    .split(";")
+    .filter((p) => !p.startsWith("UNTIL="))
+    .join(";");
+type Ends = "never" | "date" | "count";
+
 export function BillDialog({
   ws,
   bill,
@@ -127,6 +139,9 @@ export function BillDialog({
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [payToId, setPayToId] = useState("");
+  const [ends, setEnds] = useState<Ends>("never");
+  const [endDate, setEndDate] = useState("");
+  const [count, setCount] = useState("");
   const [error, setError] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
   useEffect(() => {
@@ -135,7 +150,10 @@ export function BillDialog({
     setName(bill?.name ?? payTo?.name ?? "");
     setAmount(bill ? pesoText(bill.amount) : "");
     setDue(bill?.nextDue ?? today);
-    setRule(bill?.recurrence ?? "");
+    setRule(baseRule(bill?.recurrence ?? ""));
+    setEndDate(untilOf(bill?.recurrence ?? ""));
+    setEnds(untilOf(bill?.recurrence ?? "") ? "date" : "never");
+    setCount("");
     setDates(bill?.dueDates ?? []);
     setAccountId(bill?.accountId ?? "");
     setCategoryId(bill?.categoryId ?? cats.find((c) => c.name === "Bills and utilities")?.id ?? "");
@@ -151,12 +169,18 @@ export function BillDialog({
     if (!cents) return setError("Enter the usual amount like 2,500.00");
     if (custom && !dates.length) return setError("Tap at least one due date");
     if (!custom && !due) return setError("Pick the next due date");
+    const n = Number(count);
+    if (!custom && ends === "count" && !(Number.isInteger(n) && n >= 1 && n <= 600))
+      return setError("Enter how many payments are left, like 6");
+    if (!custom && ends === "date" && (!endDate || endDate < due))
+      return setError("Pick a last payment date on or after the next due date");
     await save.mutateAsync({
       id: bill?.id,
       name: name.trim(),
       amount: cents,
       nextDue: custom ? dates[0]! : due,
-      recurrence: value,
+      recurrence: !custom && ends === "date" ? `${value};UNTIL=${endDate.replaceAll("-", "")}` : value,
+      ...(!custom && ends === "count" ? { endsAfter: n } : {}),
       dueDates: custom ? dates : null,
       accountId: accountId || null,
       categoryId: categoryId || null,
@@ -221,8 +245,8 @@ export function BillDialog({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {bill && bill.recurrence !== CUSTOM && !options.some((o) => o.value === bill.recurrence) && (
-              <SelectItem value={bill.recurrence}>{bill.repeatText}</SelectItem>
+            {bill && bill.recurrence !== CUSTOM && !options.some((o) => o.value === baseRule(bill.recurrence)) && (
+              <SelectItem value={baseRule(bill.recurrence)}>{bill.repeatText}</SelectItem>
             )}
             {options.map((o) => (
               <SelectItem key={o.value} value={o.value}>
@@ -244,6 +268,45 @@ export function BillDialog({
             }}
           />
         </Field>
+      )}
+      {!custom && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="bill-ends" label="Ends">
+            <Select
+              value={ends}
+              onValueChange={(v) => {
+                setEnds(v as Ends);
+                setError("");
+              }}
+            >
+              <SelectTrigger id="bill-ends" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="never">Never</SelectItem>
+                <SelectItem value="count">After a number of payments</SelectItem>
+                <SelectItem value="date">On a date</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          {ends === "count" && (
+            <Field id="bill-count" label="Payments left">
+              <Input
+                id="bill-count"
+                inputMode="numeric"
+                placeholder="6"
+                value={count}
+                onChange={(e) => setCount(e.target.value.replace(/\D/g, "").slice(0, 3))}
+              />
+              <p className="text-muted-foreground text-xs">Counting the next due date.</p>
+            </Field>
+          )}
+          {ends === "date" && (
+            <Field id="bill-end" label="Last payment">
+              <DateField id="bill-end" value={endDate} onChange={(v) => setEndDate(v ?? "")} />
+            </Field>
+          )}
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="bill-account" label="Usually paid from">
