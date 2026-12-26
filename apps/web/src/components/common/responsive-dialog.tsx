@@ -90,7 +90,7 @@ export function ResponsiveDialog({
             <div
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4",
-                !footer && "pb-[max(1rem,env(safe-area-inset-bottom))]",
+                !footer && "pb-[max(1rem,env(safe-area-inset-bottom))] group-data-keyboard/drawer-content:pb-4",
               )}
               data-vaul-no-drag
               onInput={onInput}
