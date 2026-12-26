@@ -18,6 +18,7 @@ const TYPE_LABEL: Record<string, string> = {
   digital: "Digital banks",
   bank: "Banks",
   bnpl: "Buy now, pay later",
+  lending: "Lending apps",
   gov: "Government",
 };
 const SUGGEST: Record<string, (typeof ACCOUNT_KINDS)[number]> = {
@@ -25,6 +26,7 @@ const SUGGEST: Record<string, (typeof ACCOUNT_KINDS)[number]> = {
   digital: "bank",
   bank: "bank",
   bnpl: "bnpl",
+  lending: "loan",
   gov: "loan",
 };
 
@@ -56,7 +58,7 @@ function InstitutionPicker({
           <span className={cn("flex min-w-0 items-center gap-2 truncate", !value && "text-muted-foreground")}>
             {value ? (
               <>
-                <Monogram text={value.short} className="size-5 text-[8.5px]" />
+                <Monogram text={value.short} logo={value.id} className="size-5 text-[8.5px]" />
                 {value.name}
               </>
             ) : (
@@ -89,7 +91,7 @@ function InstitutionPicker({
                           setOpen(false);
                         }}
                       >
-                        <Monogram text={i.short} className="size-5 text-[8.5px]" />
+                        <Monogram text={i.short} logo={i.id} className="size-5 text-[8.5px]" />
                         {i.name}
                         <Check className={cn("ml-auto size-4", value?.id === i.id ? "opacity-100" : "opacity-0")} />
                       </CommandItem>

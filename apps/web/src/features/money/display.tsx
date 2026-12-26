@@ -1,4 +1,4 @@
-import { formatPesos } from "@gawi/validation";
+import { formatPesos, INSTITUTIONS } from "@gawi/validation";
 import { cn } from "@/lib/utils";
 
 export const pesos = formatPesos;
@@ -9,7 +9,46 @@ export function Amount({ value, className, sign }: { value: number; className?: 
 }
 
 /** Two-letter monogram for an institution: labels only, never a logo (PLAN §7). */
-export function Monogram({ text, className }: { text?: string | null; className?: string }) {
+/** Logos we ship in /public/institutions (official app icons or marks, shown as published). */
+const LOGOS = new Set(
+  "atome aub bdo billease bpi chinabank cimb coinsph eastwest gcash gotyme grabpay gsis homecredit landbank maya mayabank metrobank mocamoca pagibig pnb psbank rcbc seabank securitybank shopeepay sss tonik unionbank uniondigital".split(
+    " ",
+  ),
+);
+/** Marks on a transparent background: padded on a white tile so they read in dark mode too. */
+const PADDED = new Set(["shopeepay", "unionbank", "seabank"]);
+
+/** An institution picked for it, or one whose name is exactly the account's name ("GCash", "BPI"). */
+export function logoFor(institutionId: string | null | undefined, name: string) {
+  if (institutionId) return institutionId;
+  const n = name.trim().toLowerCase();
+  return INSTITUTIONS.find((i) => i.name.toLowerCase() === n || i.aliases.includes(n) || i.id === n)?.id ?? null;
+}
+
+/** An institution's logo when we have one, otherwise its initials. */
+export function Monogram({
+  text,
+  logo,
+  className,
+}: {
+  text?: string | null;
+  logo?: string | null;
+  className?: string;
+}) {
+  if (logo && LOGOS.has(logo))
+    return (
+      <span
+        aria-hidden
+        className={cn("grid size-8 shrink-0 place-items-center overflow-hidden rounded-md border bg-white", className)}
+      >
+        {/* biome-ignore lint/performance/noImgElement: tiny static icons, no optimisation needed */}
+        <img
+          src={`/institutions/${logo}.${logo === "unionbank" ? "svg" : "png"}`}
+          alt=""
+          className={cn("size-full", PADDED.has(logo) ? "object-contain p-[12%]" : "object-cover")}
+        />
+      </span>
+    );
   return (
     <span
       aria-hidden

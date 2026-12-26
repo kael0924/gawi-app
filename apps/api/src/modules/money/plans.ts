@@ -205,7 +205,11 @@ export async function skipBill(ctx: Ctx, id: string) {
 /* ---------- Loans ---------- */
 const inst = (id: string | null, other: string | null) => {
   const i = INSTITUTIONS.find((x) => x.id === id);
-  return i ? { name: i.name, short: i.short } : other ? { name: other, short: other.slice(0, 2).toUpperCase() } : null;
+  return i
+    ? { id: i.id, name: i.name, short: i.short }
+    : other
+      ? { id: null, name: other, short: other.slice(0, 2).toUpperCase() }
+      : null;
 };
 
 export async function listLoans(ctx: Ctx, id?: string) {

@@ -46,7 +46,8 @@ export const INSTITUTIONS: Institution[] = [
   I("mayabank", "Maya Bank", "MB", "digital", ["maya savings"]),
   I("tonik", "Tonik", "TN", "digital"),
   I("uniondigital", "UnionDigital Bank", "UD", "digital", ["union digital"]),
-  I("seabank", "SeaBank", "SB", "digital", ["sea bank"]),
+  // SeaBank Philippines is now MariBank; the id stays so saved accounts keep their label.
+  I("seabank", "MariBank", "MB", "digital", ["seabank", "sea bank", "mari bank"]),
   I("cimb", "CIMB Bank Philippines", "CI", "digital", ["cimb"]),
   I("bdo", "BDO Unibank", "BDO", "bank", ["banco de oro"]),
   I("bpi", "Bank of the Philippine Islands", "BPI", "bank", ["bpi"]),
@@ -63,6 +64,7 @@ export const INSTITUTIONS: Institution[] = [
   I("billease", "BillEase", "BE", "bnpl"),
   I("atome", "Atome", "AT", "bnpl"),
   I("homecredit", "Home Credit", "HC", "bnpl"),
+  I("mocamoca", "MocaMoca", "MM", "lending", ["moca moca", "copperstone"]),
   I("sss", "SSS", "SSS", "gov", ["social security system"]),
   I("pagibig", "Pag-IBIG Fund", "PI", "gov", ["hdmf"]),
   I("gsis", "GSIS", "GS", "gov"),

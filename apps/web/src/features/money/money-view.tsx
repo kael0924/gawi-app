@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { AccountDialog } from "./account-dialog";
 import { type Account, type Overview, type Tx, useDeleteAccount, useOverview, useUpdateAccount } from "./api";
 import { dueText } from "./bills-view";
-import { ACCOUNT_GROUPS, Amount, Bar, Monogram, monthName, pesos, shiftMonth } from "./display";
+import { ACCOUNT_GROUPS, Amount, Bar, logoFor, Monogram, monthName, pesos, shiftMonth } from "./display";
 import { MoneyHeader } from "./money-nav";
 import { TxDialog } from "./tx-dialog";
 import { TxRow } from "./tx-row";
@@ -404,7 +404,10 @@ function Accounts({ ws, accounts, onEdit }: { ws: string; accounts: Account[]; o
             <ul className="divide-y">
               {items.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <Monogram text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()} />
+                  <Monogram
+                    text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
+                    logo={logoFor(a.institution?.id, a.name)}
+                  />
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(a)}>
                     <span className="block truncate font-medium text-sm">{a.name}</span>
                     <span className="block truncate text-muted-foreground text-xs">
