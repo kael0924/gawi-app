@@ -245,8 +245,8 @@ export function SignUpFlow() {
   const heading = ["Start with your email.", "Now a password.", "Check your inbox.", "You're in."][step];
 
   return (
-    <div className="relative grid w-full max-w-[1080px] gap-5 lg:grid-cols-[minmax(0,1fr)_440px]">
-      <section className="flex min-h-[580px] flex-col rounded-2xl border bg-background/85 p-7 shadow-[0_24px_60px_-32px_rgba(0,0,0,.25)] backdrop-blur-[2px] sm:p-12">
+    <div className="relative grid w-full max-w-[1080px] overflow-hidden rounded-2xl border bg-background/85 shadow-[0_24px_60px_-32px_rgba(0,0,0,.25)] backdrop-blur-[2px] lg:grid-cols-[minmax(0,1fr)_440px]">
+      <section className="flex min-h-[580px] flex-col p-7 sm:p-12">
         <header className="flex items-center justify-between gap-4">
           <GawiLockup size={28} />
           <p className="text-muted-foreground text-sm">
@@ -415,7 +415,7 @@ export function SignUpFlow() {
         </ol>
       </section>
 
-      <aside className="hidden flex-col items-center justify-center gap-7 rounded-2xl border bg-card/90 p-10 lg:flex">
+      <aside className="hidden flex-col items-center justify-center gap-7 border-l bg-muted/40 p-10 lg:flex">
         <SquareArt step={step} email={email} score={score} code={code} />
         <AnimatePresence mode="wait">
           <motion.p

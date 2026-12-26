@@ -131,6 +131,48 @@ export const signInPerAccount = rateLimiter({
   message: signInMessage,
 });
 
+/**
+ * Email confirmation codes (emailOTP) can only be sent to, and checked for, the signed-in account's own address:
+ * nobody can ask Gawi to email codes to someone else, or guess codes for an account they aren't signed in to.
+ */
+async function otpEmail(c: Context) {
+  const body = (await c.req.raw
+    .clone()
+    .json()
+    .catch(() => null)) as { email?: unknown } | null;
+  return typeof body?.email === "string" ? body.email.trim().toLowerCase().slice(0, 254) : "";
+}
+export const otpOwnEmail = createMiddleware<AppEnv>(async (c, next) => {
+  const email = await otpEmail(c);
+  const user = c.var.user ?? (await c.var.auth.api.getSession({ headers: c.req.raw.headers }))?.user ?? null;
+  if (!user) throw new HTTPException(401, { message: "Sign in to continue" });
+  if (!email || user.email.toLowerCase() !== email)
+    throw new HTTPException(403, { message: "You can only confirm your own email" });
+  await next();
+});
+const otpMessage = { error: "Too many codes for this email today. Try again tomorrow." };
+/** Wrong codes per address per day, whatever the IP (Better Auth's per-IP limit sits on top). */
+export const otpVerifyPerAccount = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("otp-verify-acct"),
+  windowMs: 24 * 60 * 60_000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  skipSuccessfulRequests: true,
+  skip: () => !signInEnabled(),
+  keyGenerator: async (c) => `otpv:${emailKey(await otpEmail(c))}`,
+  message: otpMessage,
+});
+/** Codes sent per address per day. */
+export const otpSendPerAccount = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("otp-send-acct"),
+  windowMs: 24 * 60 * 60_000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  skip: () => !signInEnabled(),
+  keyGenerator: async (c) => `otps:${emailKey(await otpEmail(c))}`,
+  message: otpMessage,
+});
+
 const tooMany = { error: "Too many requests. Please wait a moment and try again." };
 const userKey = (c: Context<AppEnv>) => (c.var.user ? `u:${c.var.user.id}` : `ip:${clientIp(c)}`);
 const enabled = () => process.env.NODE_ENV !== "test" || process.env.RATE_LIMIT_TEST === "1";

@@ -139,6 +139,8 @@ export function createAuth(db: Db) {
       "/email-otp/request-email-change",
       "/email-otp/change-email",
       "/email-otp/check-verification-otp",
+      // Replaced by /email-otp/send-verification-otp, which only sends to the signed-in account's own address.
+      "/send-verification-email",
     ],
     hooks: {
       // "Trust this device" is not offered: enforce it here, not only by leaving it out of the UI.

@@ -74,7 +74,12 @@ describe("welcome email", () => {
   it("only confirmation codes: passwordless sign-in and reset-by-code are off", async () => {
     const email = `sw-${uniq()}@example.com`;
     await signUpWithWorkspace(app, email);
-    for (const path of ["/sign-in/email-otp", "/forget-password/email-otp", "/email-otp/reset-password"])
+    for (const path of [
+      "/sign-in/email-otp",
+      "/forget-password/email-otp",
+      "/email-otp/reset-password",
+      "/send-verification-email",
+    ])
       expect(
         (await req(app, "POST", `/api/auth${path}`, {}, { email, otp: "123456", password: "x".repeat(12) })).status,
       ).toBe(404);
@@ -86,17 +91,20 @@ describe("welcome email", () => {
 });
 
 describe("shared workspaces", () => {
-  it("confirming with a code signs nobody in", async () => {
+  it("codes are only sent to and checked for the signed-in account's own email", async () => {
     const email = `sw-${uniq()}@example.com`;
-    await signUpWithWorkspace(app, email);
+    const u = await signUpWithWorkspace(app, email);
+    const other = await signUpWithWorkspace(app, `sw-${uniq()}@example.com`);
     const otp = await codeFor(email, "welcome");
-    const r = await req(app, "POST", "/api/auth/email-otp/verify-email", {}, { email, otp }); // no session: another device
-    expect(r.status).toBe(200);
-    expect(r.headers.getSetCookie().some((c) => /session_token=[^;]+/.test(c) && !/session_token=;/.test(c))).toBe(
-      false,
+    // No session (another device) or someone else's session: refused, address stays unconfirmed.
+    expect((await req(app, "POST", "/api/auth/email-otp/verify-email", {}, { email, otp })).status).toBe(401);
+    expect((await auth(other, "/email-otp/verify-email", { email, otp })).status).toBe(403);
+    expect((await auth(other, "/email-otp/send-verification-otp", { email, type: "email-verification" })).status).toBe(
+      403,
     );
     const [row] = await db.select().from(schema.user).where(eq(schema.user.email, email));
-    expect(row?.emailVerified).toBe(true);
+    expect(row?.emailVerified).toBe(false);
+    expect((await auth(u, "/email-otp/verify-email", { email, otp })).status).toBe(200);
   });
 
   it("creates with a clean name and no logo; rejects blank or long names", async () => {

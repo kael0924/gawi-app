@@ -10,6 +10,9 @@ import {
   inviteLimit,
   limitBody,
   logError,
+  otpOwnEmail,
+  otpSendPerAccount,
+  otpVerifyPerAccount,
   passwordEndpointLimit,
   readLimit,
   requireJsonSignIn,
@@ -56,6 +59,10 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .use("/api/auth/sign-in/email", signInPerIp)
     .use("/api/auth/sign-in/email", signInPerAccountAndIp)
     .use("/api/auth/sign-in/email", signInPerAccount)
+    .use("/api/auth/email-otp/verify-email", otpOwnEmail)
+    .use("/api/auth/email-otp/verify-email", otpVerifyPerAccount)
+    .use("/api/auth/email-otp/send-verification-otp", otpOwnEmail)
+    .use("/api/auth/email-otp/send-verification-otp", otpSendPerAccount)
     .use("/api/auth/organization/invite-member", invLimit)
     .use("/api/auth/change-password", pwLimit)
     .use("/api/auth/two-factor/enable", pwLimit)
