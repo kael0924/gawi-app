@@ -29,18 +29,6 @@ async function ledgerByDay(db: Db, userId: string) {
   return { days: [...byDay.keys()].sort(), byDay } satisfies Agg;
 }
 
-function longestRun(days: string[]) {
-  let best = 0;
-  let run = 0;
-  let prev: string | null = null;
-  for (const d of days) {
-    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = d;
-  }
-  return best;
-}
-
 /** 0 for no XP, then 1-4 by quartile of the year's active days (GitHub-style). */
 function levels(values: number[]) {
   const sorted = values.filter((v) => v > 0).sort((a, b) => a - b);
@@ -103,7 +91,7 @@ export async function progressPage(db: Db, userId: string, today: string, year?:
     today,
     year: y,
     years: years.includes(y) ? years : [...years, y].sort(),
-    player: { ...player, longestStreak: longestRun(agg.days), firstDay: first ?? null },
+    player: { ...player, firstDay: first ?? null },
     stats: {
       yearXp: yearActive.reduce((s, d) => s + d.xp, 0),
       activeDays: yearActive.length,

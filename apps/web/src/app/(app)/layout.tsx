@@ -1,4 +1,5 @@
 import { OfflineNotice } from "@/components/common/offline-notice";
+import { LevelUpDialog } from "@/components/game/level-up-dialog";
 import { AppShell } from "@/components/shell/app-shell";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -6,6 +7,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <AppShell>
       {children}
       <OfflineNotice />
+      <LevelUpDialog />
     </AppShell>
   );
 }

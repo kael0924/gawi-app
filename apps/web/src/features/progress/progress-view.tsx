@@ -13,7 +13,7 @@ import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useGoals } from "@/features/goals/api";
 import { useMe } from "@/lib/api";
-import { num, shortDate } from "@/lib/format";
+import { addDaysLocal, num, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type Badge, type ProgressPage, useProgressPage } from "./api";
 import { BadgeEmblem } from "./badge-emblem";
@@ -187,6 +187,18 @@ function LevelCard({ d }: { d: ProgressPage }) {
             <Flame className="size-4 text-streak" />
             {p.streak} {p.streak === 1 ? "day" : "days"}
           </span>
+          <span className="block font-normal text-muted-foreground text-xs">
+            {p.restDays > 0
+              ? `${p.restDays} rest ${p.restDays === 1 ? "day" : "days"} saved`
+              : p.level < 8
+                ? "First rest day at level 8"
+                : `Next rest day at ${Math.ceil((p.streak + 1) / 14) * 14} days`}
+          </span>
+          {p.restUsedOn && p.restUsedOn >= addDaysLocal(d.today, -7) && (
+            <span className="block font-normal text-muted-foreground text-xs">
+              A rest day kept it going on {shortDate(p.restUsedOn)}
+            </span>
+          )}
         </Stat>
         <Stat label="Longest">
           {p.longestStreak} {p.longestStreak === 1 ? "day" : "days"}
@@ -458,6 +470,7 @@ const RULES: [string, string][] = [
   ["Meet one of your own daily goals", "+20 XP"],
   ["Tick a year goal step", "+20 XP"],
   ["Finish a year goal", "Small +100, Medium +300, Big +750"],
+  ["Every 7 days in a row", "+25 XP"],
 ];
 
 function XpHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -482,6 +495,10 @@ function XpHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
         <p className="text-muted-foreground">
           Levels 1 and 2 take 100 XP each, then each level takes 100 more than the last. Your streak counts the days in
           a row you earned any XP. Undoing something takes its XP back.
+        </p>
+        <p className="text-muted-foreground">
+          Rest days keep your streak when you miss a day. You get one at level 8 and one for every 14 days in a row, and
+          can hold up to 3. One is used by itself when a day would break your streak.
         </p>
       </div>
     </ResponsiveDialog>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, localDateOf, weekStart } from "../src/lib/dates.ts";
-import { levelFromXp, streakFromDays, xpForNext } from "../src/lib/xp.ts";
+import { addDays as add, addDays, daysBetween, localDateOf, weekStart } from "../src/lib/dates.ts";
+import { levelFromXp, streakState, xpForNext, xpToReach } from "../src/lib/xp.ts";
 
 describe("dates", () => {
   it("uses the user's timezone for the day", () => {
@@ -31,10 +31,28 @@ describe("levels and streaks", () => {
     expect(levelFromXp(1540)).toEqual({ level: 7, into: 340, next: 500 });
   });
   it("counts a streak ending today or yesterday", () => {
-    const days = new Set(["2026-12-23", "2026-12-24", "2026-12-25"]);
-    expect(streakFromDays(days, "2026-12-25")).toBe(3);
-    expect(streakFromDays(days, "2026-12-26")).toBe(3); // nothing yet today: streak still alive
-    expect(streakFromDays(days, "2026-12-27")).toBe(0);
+    const days = [
+      ["2026-12-23", 5],
+      ["2026-12-24", 5],
+      ["2026-12-25", 5],
+    ] as const;
+    expect(streakState(days, "2026-12-25").streak).toBe(3);
+    expect(streakState(days, "2026-12-26").streak).toBe(3); // nothing yet today: streak still alive
+    expect(streakState(days, "2026-12-27").streak).toBe(0);
+  });
+  const run = (from: string, n: number, xp = 5) => Array.from({ length: n }, (_, i) => [add(from, i), xp] as const);
+  it("earns a rest day every 14 streak days and uses it on a missed day", () => {
+    const days = [...run("2026-01-01", 14), ...run("2026-01-16", 3)]; // Jan 15 missed
+    const s = streakState(days, "2026-01-18");
+    expect(s.restUsed).toEqual(["2026-01-15"]);
+    expect(s.streak).toBe(17);
+    expect(s.restDays).toBe(0);
+    // Without a rest day the same gap breaks it.
+    expect(streakState([...run("2026-01-01", 13), ...run("2026-01-15", 3)], "2026-01-17").streak).toBe(3);
+  });
+  it("earns a rest day on reaching level 8 and holds at most 3", () => {
+    expect(streakState([["2026-01-01", xpToReach(8)]], "2026-01-01").restDays).toBe(1);
+    expect(streakState(run("2026-01-01", 70), "2026-03-11").restDays).toBe(3);
   });
 });
 

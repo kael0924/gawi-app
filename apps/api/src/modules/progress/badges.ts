@@ -2,7 +2,7 @@
 // every workspace, so nothing here reads module data. Badges are optional goals: they never expire and are kept
 // once earned, even if the XP behind them is later taken back.
 import { addDays } from "../../lib/dates.ts";
-import { XP, xpForNext } from "../../lib/xp.ts";
+import { XP, xpToReach } from "../../lib/xp.ts";
 
 /** One row per day and source type from xp_events. */
 export type DayRow = { day: string; source: string; n: number; xp: number; big: number };
@@ -45,13 +45,6 @@ function streakBadge(a: Agg, target: number, today: string): BadgeState {
   const alive = prev && (prev === today || prev === addDays(today, -1)) ? run : 0;
   return { value: Math.max(alive, 0), target, earnedOn: null };
 }
-
-/** Total XP needed to reach a level from zero. */
-const xpToReach = (level: number) => {
-  let t = 0;
-  for (let l = 1; l < level; l++) t += xpForNext(l);
-  return t;
-};
 
 const ofSource = (s: string) => (r: DayRow) => (r.source === s ? r.n : 0);
 /** Rows are one per day and source, so this counts days. Used where XP per day is capped. */
