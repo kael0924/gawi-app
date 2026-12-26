@@ -22,15 +22,16 @@ const ALL = Array.from({ length: 140 }, () => ({
 // Drop squares that landed on the same spot.
 const LIT = ALL.filter((d, i) => ALL.findIndex((e) => e.x === d.x && e.y === d.y) === i);
 
-export function QuietField() {
+/** `id` names the dot pattern; give each field on a page its own (a pattern in a hidden subtree draws nothing). */
+export function QuietField({ id = "gawi-field" }: { id?: string }) {
   return (
     <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
       <defs>
-        <pattern id="gawi-field" width={STEP} height={STEP} patternUnits="userSpaceOnUse">
+        <pattern id={id} width={STEP} height={STEP} patternUnits="userSpaceOnUse">
           <rect x={STEP / 2 - 2} y={STEP / 2 - 2} width="4" height="4" rx="1" className="fill-border" />
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#gawi-field)" />
+      <rect width="100%" height="100%" fill={`url(#${id})`} />
       {LIT.map((d) => (
         <rect
           key={`${d.x}-${d.y}`}

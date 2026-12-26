@@ -6,9 +6,10 @@ import { type FormEvent, useState } from "react";
 import {
   AUTH_BUTTON,
   AUTH_INPUT,
+  AUTH_LEAD,
   AUTH_PASSWORD,
-  AuthAssure,
   AuthError,
+  AuthField,
   AuthHeading,
   AuthShell,
 } from "@/components/auth/auth-shell";
@@ -21,7 +22,6 @@ import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
 
 /** The server's minimum (Better Auth emailAndPassword.minPasswordLength). */
 export const PASSWORD_MIN = 10;
@@ -117,50 +117,49 @@ export function SignInForm() {
     >
       <form onSubmit={onSubmit} className="grid gap-5">
         <AuthHeading>{done ? "You're in." : "Welcome back."}</AuthHeading>
-        <p className="text-lg text-muted-foreground">Sign in to pick up where you left off.</p>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          aria-label="Email"
-          autoFocus
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className={AUTH_INPUT}
-        />
-        <div className="grid gap-2">
+        <p className={AUTH_LEAD}>Sign in to pick up where you left off.</p>
+        <AuthField id="email" label="Email">
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            autoFocus
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={AUTH_INPUT}
+          />
+        </AuthField>
+        <AuthField
+          id="password"
+          label="Password"
+          aside={
+            <Link
+              href="/forgot-password"
+              className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Forgot password?
+            </Link>
+          }
+        >
           <PasswordInput
             id="password"
             name="password"
-            aria-label="Password"
             autoComplete="current-password"
-            placeholder="Password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className={AUTH_PASSWORD}
           />
-          <Link
-            href="/forgot-password"
-            className="justify-self-end text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Forgot your password?
-          </Link>
-        </div>
+        </AuthField>
         {error && <AuthError>{error}</AuthError>}
         <div>
-          <Button
-            type="submit"
-            disabled={pending || done}
-            className={cn(AUTH_BUTTON, (!email.trim() || !password) && "opacity-50")}
-          >
+          <Button type="submit" disabled={pending || done} className={AUTH_BUTTON}>
             {pending ? "Checking…" : done ? "Opening Gawi…" : "Sign in"}
           </Button>
         </div>
-        <AuthAssure>If two-step sign-in is on, we'll ask for your code next.</AuthAssure>
       </form>
     </AuthShell>
   );
