@@ -108,7 +108,9 @@ checks the origin: test previews through that URL. Previews share the production
 
 $0 a month: Vercel Hobby, Neon Free, Upstash Free, Resend Free. The domain is already paid for.
 
-## Quick log helper (Gemini)
-- The owner creates a key in Google AI Studio and adds it in Vercel as `GEMINI_API_KEY` (Production, and Preview if wanted), then redeploys. Never paste the key into chat or commit it.
-- Optional: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `AI_DAILY_PER_USER` (20), `AI_DAILY_TOTAL` (400; keep it under the project's free daily limit shown in AI Studio). `AI_DAILY_PER_USER=0` turns the helper off for everyone.
-- Without the key the Settings switch says "Not set up on this server yet" and Quick log never offers Gemini.
+## Quick log helper (Gemini, each person's own key)
+- People connect their own Google AI Studio key in Settings → Quick log; it uses their account's free limits. Gawi has no Gemini key of its own.
+- `AI_KEY_SECRET` (32 random bytes, base64) encrypts the stored keys (AES-256-GCM, bound to the user id). Set in Vercel for Production and Preview (sensitive) with the same value, since they share one database. Not in Development: local runs use their own secret in .env and their own database. Never print, change or commit it: a new value makes every saved key unreadable, and people then have to connect again.
+- Optional `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+- Without `AI_KEY_SECRET` Settings says "Not set up on this server yet" and Quick log never offers Gemini.
+- Table `user_ai_keys` (migration 0032). Keys are never returned by the API (only the last four characters), never logged, deleted on Disconnect and with the account.

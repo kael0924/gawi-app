@@ -1,15 +1,25 @@
-// Quick log helper (Gemini, opt-in). The person's line goes to the API with only the names Gawi needs to match
-// against; Gemini answers with names, never ids, and the app maps those to its own records. Nothing is saved:
+// Quick log helper (Gemini, with the person's own API key). The line goes to the API with only the names Gawi
+// needs to match against; Gemini answers with names, never ids, and the app maps those to its own records. Nothing is saved:
 // every answer opens the same review form as the in-app parser.
 import { z } from "zod";
 import { MEALS as MEAL_VALUES, type Meal } from "./food.ts";
 import type { QuickLogContext, QuickLogDraft } from "./quick-log.ts";
 
-/** Per-person daily cap unless AI_DAILY_PER_USER says otherwise. */
-export const AI_DEFAULT_DAILY_PER_USER = 20;
 export const AI_MAX_TEXT = 300;
 
 const name = z.string().trim().min(1).max(80);
+
+/** A Google AI Studio key ("AIza…", 39 characters today); the shape is checked loosely and Google decides. */
+export const aiKeyInput = z
+  .object({
+    key: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]{30,200}$/, "That doesn't look like a Gemini API key. Copy it again from AI Studio"),
+    /** The person read Google's data-use warning. */
+    accepted: z.literal(true),
+  })
+  .strict();
 export const aiQuickLogInput = z
   .object({
     text: z.string().trim().min(1, "Type what happened").max(AI_MAX_TEXT, `Keep it under ${AI_MAX_TEXT} characters`),

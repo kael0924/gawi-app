@@ -11,7 +11,7 @@
     "dev": {
       "cache": false,
       "persistent": true,
-      "passThroughEnv": ["GEMINI_API_KEY", "GEMINI_MODEL", "AI_DAILY_PER_USER", "AI_DAILY_TOTAL"]
+      "passThroughEnv": ["AI_KEY_SECRET", "GEMINI_MODEL"]
     }
   }
 }

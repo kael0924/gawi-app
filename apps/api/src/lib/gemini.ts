@@ -6,16 +6,16 @@ import {
 } from "@gawi/validation";
 
 /**
- * Gemini (Google AI Studio key, free tier) for the Quick log helper. Only called for people who turned the helper
- * on; the free tier lets Google use and review what is sent, which Settings says before it can be turned on.
- * Nothing here logs the person's text.
+ * Gemini for the Quick log helper, called with the person's own API key (their Google account, their limits and
+ * Google's terms for that account). Settings shows Google's data-use warning before a key can be connected.
+ * Nothing here logs the person's text or key.
  */
-export const geminiKey = () => process.env.GEMINI_API_KEY || "";
+const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const model = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
 export class GeminiError extends Error {
   constructor(
-    readonly reason: "busy" | "setup" | "failed",
+    readonly reason: "busy" | "key" | "setup" | "failed",
     message: string,
   ) {
     super(message);
@@ -34,12 +34,25 @@ const SYSTEM = [
   "If unsure, answer kind unknown. Never invent names that are not in the lists.",
 ].join(" ");
 
-export async function askGemini(input: AiQuickLogInput): Promise<AiQuickLogResult> {
-  const key = geminiKey();
-  if (!key) throw new GeminiError("setup", "The Quick log helper isn't set up on this server yet");
+/** Asks Google whether a key works, without spending a generation. */
+export async function checkGeminiKey(key: string): Promise<"ok" | "invalid" | "busy" | "failed"> {
+  try {
+    const res = await fetch(`${BASE}/models?pageSize=1`, {
+      headers: { "x-goog-api-key": key },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.ok) return "ok";
+    if (res.status === 400 || res.status === 401 || res.status === 403) return "invalid";
+    return res.status === 429 ? "busy" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+export async function askGemini(key: string, input: AiQuickLogInput): Promise<AiQuickLogResult> {
   let res: Response;
   try {
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model()}:generateContent`, {
+    res = await fetch(`${BASE}/models/${model()}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
       signal: AbortSignal.timeout(15_000),
@@ -57,9 +70,16 @@ export async function askGemini(input: AiQuickLogInput): Promise<AiQuickLogResul
   } catch {
     throw new GeminiError("failed", "Couldn't reach Gemini. Try again in a moment");
   }
-  if (res.status === 429) throw new GeminiError("busy", "Gemini's free allowance is busy or used up. Try again later");
-  if (res.status === 400 || res.status === 403 || res.status === 404) {
-    // Wrong key, model or request: an owner problem, not the person's. Status only; the body can echo the request.
+  if (res.status === 429)
+    throw new GeminiError("busy", "Your Gemini allowance is used up for now. It resets daily; short lines still work");
+  if (res.status === 401 || res.status === 403)
+    throw new GeminiError("key", "Google no longer accepts your Gemini key. Add a new one in Settings → Quick log");
+  if (res.status === 400 || res.status === 404) {
+    // An expired or malformed key also answers 400; the body says which, so read only its reason code.
+    const why = ((await res.json().catch(() => null)) as { error?: { details?: { reason?: string }[] } } | null)?.error
+      ?.details?.[0]?.reason;
+    if (why === "API_KEY_INVALID" || why === "API_KEY_EXPIRED")
+      throw new GeminiError("key", "Google no longer accepts your Gemini key. Add a new one in Settings → Quick log");
     console.error(`[gemini] request refused (${res.status})`);
     throw new GeminiError("setup", "The Quick log helper isn't working right now");
   }

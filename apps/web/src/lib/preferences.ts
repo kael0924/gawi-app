@@ -30,7 +30,7 @@ export const useShowXp = () => useMe().data?.preferences.showXp ?? false;
 export function useSavePreferences() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations" | "aiAssist">>) =>
+    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations">>) =>
       call(client.api.me.preferences.$patch({ json })),
     onMutate: async (patch: Partial<Preferences>) => {
       await qc.cancelQueries({ queryKey: ["me"] });
@@ -42,10 +42,7 @@ export function useSavePreferences() {
       if (ctx?.prev) qc.setQueryData(["me"], ctx.prev);
       toast.error(e.message);
     },
-    onSettled: (_d, _e, patch) => {
-      qc.invalidateQueries({ queryKey: ["me"] });
-      if ("aiAssist" in patch) qc.invalidateQueries({ queryKey: ["ai"] });
-    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["me"] }),
   });
 }
 

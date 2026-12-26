@@ -1,19 +1,42 @@
 "use client";
+import { ExternalLink } from "lucide-react";
 import { useId, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { resetTime, useAiStatus } from "@/lib/ai";
-import { usePreferences, useSavePreferences } from "@/lib/preferences";
-import { Row, Section, SettingsHeader } from "./parts";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAiStatus, useConnectKey, useDisconnectKey } from "@/lib/ai";
+import { shortDate } from "@/lib/format";
+import { Section, SettingsHeader } from "./parts";
+
+const STUDIO = "https://aistudio.google.com/apikey";
 
 export function QuickLogView() {
-  const p = usePreferences();
-  const save = useSavePreferences();
-  const status = useAiStatus().data;
+  const q = useAiStatus();
+  const s = q.data;
+  const connect = useConnectKey();
+  const disconnect = useDisconnectKey();
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState("");
   const id = useId();
-  const [asking, setAsking] = useState(false);
-  const available = status?.available ?? false;
+  const close = () => {
+    setOpen(false);
+    setKey("");
+    connect.reset();
+  };
+
+  const footer = !s?.available ? undefined : s.connected ? (
+    <>
+      <Button variant="ghost" onClick={() => disconnect.mutate()} disabled={disconnect.isPending}>
+        Disconnect
+      </Button>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Replace key
+      </Button>
+    </>
+  ) : (
+    <Button onClick={() => setOpen(true)}>Connect your key</Button>
+  );
 
   return (
     <div className="grid gap-5">
@@ -21,67 +44,112 @@ export function QuickLogView() {
         title="Quick log"
         description="Short lines like “grab 180” or “tubig 2 baso” are read inside Gawi and never leave it."
       />
-      <Section title="Helper for longer sentences">
-        <Row
-          label="Ask Gemini when Gawi isn't sure"
-          htmlFor={id}
-          muted={!available}
-          hint={
-            !status
-              ? "Checking…"
-              : !available
-                ? "Not set up on this server yet."
-                : p.aiAssist
-                  ? `On. ${status.left} of ${status.limit} lookups left today. The count resets at ${resetTime(status.resetsAt)}.`
-                  : "Off. Quick log shows an “Ask Gemini” button only after you turn this on."
-          }
-          control={
-            <Switch
-              id={id}
-              checked={p.aiAssist}
-              disabled={!available && !p.aiAssist}
-              onCheckedChange={(on) => (on ? setAsking(true) : save.mutate({ aiAssist: false }))}
-            />
-          }
-        />
+      <Section
+        title="Gemini helper"
+        description="For longer sentences Gawi can't read on its own, using your own free Gemini key."
+        footer={footer}
+      >
+        <div className="grid gap-2 px-5 py-4 text-sm">
+          {!s ? (
+            <p className="text-muted-foreground">Checking…</p>
+          ) : !s.available ? (
+            <p className="text-muted-foreground">Not set up on this server yet.</p>
+          ) : !s.connected ? (
+            <ol className="grid list-decimal gap-1.5 pl-5">
+              <li>
+                Open{" "}
+                <a
+                  className="inline-flex items-center gap-1 underline underline-offset-4"
+                  href={STUDIO}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Google AI Studio <ExternalLink className="size-3" />
+                </a>{" "}
+                and sign in with your Google account.
+              </li>
+              <li>Choose “Create API key”, then copy it.</li>
+              <li>Come back here, tap “Connect your key” and paste it.</li>
+            </ol>
+          ) : s.status === "invalid" ? (
+            <p className="text-destructive">
+              Google no longer accepts your key ending in {s.last4}. Create a new one in AI Studio and replace it.
+            </p>
+          ) : (
+            <>
+              <p className="font-medium">Connected: key ending in {s.last4}</p>
+              <p className="text-muted-foreground">
+                Checked with Google {s.verifiedAt ? shortDate(String(s.verifiedAt).slice(0, 10)) : ""}. Quick log shows
+                “Ask Gemini” when it isn't sure what you meant.
+              </p>
+            </>
+          )}
+        </div>
         <div className="grid gap-2 bg-muted/50 px-5 py-3 text-muted-foreground text-sm">
           <p>
-            When you tap “Ask Gemini”, Gawi sends that one line to Google, with the names of your trackers, accounts and
-            spending categories so it can match them. It never sends amounts you saved, your notes or your diary.
+            When you tap “Ask Gemini”, Gawi sends that one line to Google with your key, plus the names of your
+            trackers, accounts and spending categories so it can match them. Never your saved entries, notes or diary.
           </p>
-          <p>Gawi always shows you the result first. Nothing is saved until you tap Save.</p>
+          <p>
+            Your key is stored encrypted and is never shown again, not even to you. Its free limits are your Google
+            account's. Nothing is saved until you check the result and tap Save.
+          </p>
         </div>
       </Section>
 
       <ResponsiveDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title="Turn on the Quick log helper?"
+        open={open}
+        onOpenChange={(o) => (o ? setOpen(true) : close())}
+        title={s?.connected ? "Replace your Gemini key" : "Connect your Gemini key"}
         description="Read this first: it changes where some of your words go."
         footer={
           <>
-            <Button variant="outline" onClick={() => setAsking(false)}>
-              Keep it off
+            <Button variant="outline" onClick={close}>
+              Cancel
             </Button>
-            <Button
-              onClick={() => save.mutate({ aiAssist: true }, { onSuccess: () => setAsking(false) })}
-              disabled={save.isPending}
-            >
-              Turn on
+            <Button type="submit" form={`${id}-form`} disabled={connect.isPending || key.trim().length < 30}>
+              {connect.isPending ? "Checking with Google…" : "Check and connect"}
             </Button>
           </>
         }
       >
-        <div className="grid gap-3 pb-4 text-sm">
+        <form
+          id={`${id}-form`}
+          className="grid gap-4 pb-4 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            connect.mutate(key.trim(), { onSuccess: close });
+          }}
+        >
           <p>
-            The helper uses Google's free Gemini service. On the free service,{" "}
+            Gemini's free tier is Google's service under your Google account.{" "}
             <strong className="font-medium">
-              Google may keep what you send, use it to improve its products, and people at Google may read it.
-            </strong>
+              On the free tier, Google may keep what you send, use it to improve its products, and people at Google may
+              read it.
+            </strong>{" "}
+            Only lines you send with “Ask Gemini” go to Google. Don't send anything private.
           </p>
-          <p>Only the lines you choose to send with “Ask Gemini” go to Google. Don't send anything private.</p>
-          <p className="text-muted-foreground">You can turn this off here at any time. It stops right away.</p>
-        </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-key`}>API key</Label>
+            <Input
+              id={`${id}-key`}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Paste the key from AI Studio"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              aria-invalid={connect.isError || undefined}
+            />
+            {connect.isError ? (
+              <p className="text-destructive text-sm">{connect.error.message}</p>
+            ) : (
+              <p className="text-muted-foreground text-xs">
+                Gawi checks it with Google, then keeps it encrypted. You can disconnect it here at any time.
+              </p>
+            )}
+          </div>
+        </form>
       </ResponsiveDialog>
     </div>
   );

@@ -9,8 +9,7 @@ import { useAccounts, useCategories } from "@/features/money/api";
 import { useCreateTask } from "@/features/tasks/api";
 import type { TrackerCard } from "@/features/trackers/api";
 import { fmt } from "@/features/trackers/display";
-import { resetTime, useAiStatus, useAskAi } from "@/lib/ai";
-import { usePreferences } from "@/lib/preferences";
+import { useAiStatus, useAskAi } from "@/lib/ai";
 
 // Minimal typing for the browser speech API (Chrome and Safari prefix it).
 type Recognition = {
@@ -51,8 +50,8 @@ export function QuickLogInput({
   const [listening, setListening] = useState(false);
   const rec = useRef<Recognition | null>(null);
   const [canSpeak, setCanSpeak] = useState(false);
-  const aiOn = usePreferences().aiAssist;
   const ai = useAiStatus().data;
+  const aiOn = !!ai?.available && !!ai.connected && ai.status === "ok";
   const ask = useAskAi();
   /** Gemini's answer, kept only while the text is the line it answered. */
   const [aiDraft, setAiDraft] = useState<{ text: string; draft: QuickLogDraft } | null>(null);
@@ -71,7 +70,7 @@ export function QuickLogInput({
     if (draft.kind === "unknown" && fromAi) draft = aiDraft.draft;
     if (draft.kind === "food" && !personal) draft = { kind: "unknown" };
   }
-  const canAsk = ready && aiOn && !!ai?.available && draft.kind === "unknown" && !fromAi && text.trim().length > 0;
+  const canAsk = ready && aiOn && draft.kind === "unknown" && !fromAi && text.trim().length > 0;
   const askGemini = () => {
     const line = text;
     ask.mutate(
@@ -211,13 +210,7 @@ export function QuickLogInput({
               </Button>
             )}
             {canAsk && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={askGemini}
-                disabled={ask.isPending || (ai?.left ?? 0) <= 0}
-              >
+              <Button type="button" size="sm" variant="outline" onClick={askGemini} disabled={ask.isPending}>
                 {ask.isPending ? "Asking…" : "Ask Gemini"}
               </Button>
             )}
@@ -225,16 +218,14 @@ export function QuickLogInput({
         )}
         {canAsk && (
           <p className="text-muted-foreground text-xs">
-            {ask.isError
-              ? ask.error.message
-              : (ai?.left ?? 0) > 0
-                ? `Sends this line to Google. ${ai?.left} left today.`
-                : `No Gemini lookups left today. More at ${resetTime(ai?.resetsAt)}.`}
+            {ask.isError ? ask.error.message : "Sends this line to Google with your Gemini key."}
           </p>
         )}
         {ready && !aiOn && ai?.available && draft.kind === "unknown" && text.trim().length > 12 && (
           <p className="text-muted-foreground text-xs">
-            Longer sentences can go to Gemini if you turn on the helper in{" "}
+            {ai.connected
+              ? "Your Gemini key needs replacing in "
+              : "Longer sentences can go to Gemini if you connect your own key in "}
             <Link href="/settings/quick-log" className="underline underline-offset-4">
               Settings
             </Link>

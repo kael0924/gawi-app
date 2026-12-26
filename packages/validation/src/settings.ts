@@ -11,8 +11,6 @@ export const preferencesInput = z
     theme: z.enum(THEMES),
     showXp: z.boolean(),
     celebrations: z.boolean(),
-    /** Quick log helper (Gemini). The app shows Google's data-use warning before sending true. */
-    aiAssist: z.boolean(),
     hiddenModules: z.array(z.enum(HIDEABLE_MODULES)).max(HIDEABLE_MODULES.length),
     /** true marks onboarding done (finished or skipped); it can't be undone from the client. */
     onboarded: z.literal(true),

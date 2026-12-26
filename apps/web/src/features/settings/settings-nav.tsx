@@ -68,7 +68,7 @@ export function SettingsList() {
     appearance: `${THEME[p.theme]} theme`,
     game: p.showXp ? `XP on · celebrations ${p.celebrations ? "on" : "off"}` : "XP off",
     notifications: "Push, reminders, quiet hours",
-    "quick-log": p.aiAssist ? "Gemini helper on" : "Gemini helper off",
+    "quick-log": p.aiAssist ? "Your Gemini key is connected" : "Gemini helper: not connected",
     workspaces: me ? `${me.workspaces.length} workspace${me.workspaces.length === 1 ? "" : "s"}` : "",
     security: "Password, signed-in devices",
     data: "Download your data, delete account",

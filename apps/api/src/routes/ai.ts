@@ -1,96 +1,88 @@
 import { eq, schema } from "@gawi/db";
-import { AI_DEFAULT_DAILY_PER_USER, aiQuickLogInput } from "@gawi/validation";
+import { aiKeyInput, aiQuickLogInput } from "@gawi/validation";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { addDays, todayIn } from "../lib/dates.ts";
-import { askGemini, GeminiError, geminiKey } from "../lib/gemini.ts";
-import { dailyCounter } from "../lib/rate-store.ts";
+import { askGemini, checkGeminiKey, GeminiError } from "../lib/gemini.ts";
+import { boxReady, open, seal } from "../lib/secret-box.ts";
 import { v } from "../lib/validate.ts";
 import { requireUser } from "../middleware/auth.ts";
-import { aiBurstLimit } from "../middleware/security.ts";
+import { aiBurstLimit, aiKeyLimit } from "../middleware/security.ts";
 import type { AppEnv } from "../types.ts";
 
-/** Whole numbers from env, with a floor of 0 (0 turns the helper off for everyone). */
-const envInt = (name: string, fallback: number) => {
-  const n = Number(process.env[name]);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
-};
-export const perUserLimit = () => envInt("AI_DAILY_PER_USER", AI_DEFAULT_DAILY_PER_USER);
-/** Everyone together, kept under the Google project's own daily limit (which resets at midnight Pacific). */
-export const totalLimit = () => envInt("AI_DAILY_TOTAL", 400);
-
-const perUser = dailyCounter("ai-day");
-const total = dailyCounter("ai-total");
-const PACIFIC = "America/Los_Angeles";
 /**
- * Both counts use Google's day (midnight Pacific), which the person can't move: keying on their own timezone
- * would let a timezone change start a fresh day.
+ * Quick log helper with the person's own Gemini key. The key is checked with Google, stored encrypted
+ * (lib/secret-box), used only on the server for that person's own requests, and never sent back: the app only
+ * ever sees its last four characters.
  */
-const pacificDay = () => todayIn(PACIFIC);
-/** The moment the next Pacific day starts (07:00 or 08:00 UTC, depending on daylight saving). */
-export function nextReset(now = new Date()): Date {
-  const [y, m, d] = addDays(todayIn(PACIFIC, now), 1).split("-").map(Number) as [number, number, number];
-  for (const h of [7, 8]) {
-    const at = new Date(Date.UTC(y, m - 1, d, h));
-    const hour = new Intl.DateTimeFormat("en-US", { timeZone: PACIFIC, hour: "numeric", hourCycle: "h23" }).format(at);
-    if (Number(hour) === 0) return at;
-  }
-  return new Date(Date.UTC(y, m - 1, d, 8));
+const K = schema.userAiKeys;
+const P = schema.userPreferences;
+type Vars = { var: AppEnv["Variables"] };
+
+async function keyRow(c: Vars) {
+  const [row] = await c.var.db.select().from(K).where(eq(K.userId, c.var.user!.id));
+  return row ?? null;
 }
 
-async function aiAssistOf(c: { var: AppEnv["Variables"] }) {
-  const P = schema.userPreferences;
-  const [p] = await c.var.db.select({ on: P.aiAssist }).from(P).where(eq(P.userId, c.var.user!.id));
-  return p?.on ?? false;
+const view = (row: typeof K.$inferSelect | null) => ({
+  available: boxReady(),
+  connected: Boolean(row),
+  status: (row?.status ?? null) as "ok" | "invalid" | null,
+  last4: row?.last4 ?? null,
+  verifiedAt: row?.verifiedAt ?? null,
+});
+
+async function setConsent(c: Vars, on: boolean) {
+  const userId = c.var.user!.id;
+  const set = on ? { aiAssist: true, aiAssistOn: new Date() } : { aiAssist: false };
+  await c.var.db
+    .insert(P)
+    .values({ userId, ...set })
+    .onConflictDoUpdate({ target: P.userId, set });
 }
 
 export const aiRoutes = new Hono<AppEnv>()
   .use(requireUser)
-  /** Whether the helper can be used, how many lookups are left today, and when the count resets. */
-  .get("/quick-log", async (c) => {
-    const user = c.var.user!;
-    const limit = perUserLimit();
-    const used = Math.min(await perUser.peek(`${user.id}:${pacificDay()}`), limit);
-    return c.json({
-      available: Boolean(geminiKey()) && limit > 0,
-      on: await aiAssistOf(c),
-      used,
-      limit,
-      left: limit - used,
-      resetsAt: nextReset().toISOString(),
-    });
+  /** Whether a key is connected and still accepted. Never the key itself. */
+  .get("/quick-log", async (c) => c.json(view(await keyRow(c))))
+  /** Connect or replace a key: Google checks it first, then it's stored encrypted. */
+  .put("/key", aiKeyLimit, v("json", aiKeyInput), async (c) => {
+    if (!boxReady()) throw new HTTPException(503, { message: "Connecting keys isn't set up on this server yet" });
+    const { key } = c.req.valid("json");
+    const check = await checkGeminiKey(key);
+    if (check === "invalid")
+      throw new HTTPException(400, { message: "Google didn't accept that key. Copy it again from AI Studio" });
+    if (check !== "ok") throw new HTTPException(503, { message: "Couldn't check the key with Google. Try again" });
+    const userId = c.var.user!.id;
+    const values = { secret: seal(key, userId), last4: key.slice(-4), status: "ok", verifiedAt: new Date() };
+    await c.var.db
+      .insert(K)
+      .values({ userId, ...values })
+      .onConflictDoUpdate({ target: K.userId, set: values });
+    await setConsent(c, true);
+    return c.json(view(await keyRow(c)));
+  })
+  /** Disconnect: the stored key is deleted at once. */
+  .delete("/key", async (c) => {
+    await c.var.db.delete(K).where(eq(K.userId, c.var.user!.id));
+    await setConsent(c, false);
+    return c.json(view(null));
   })
   .post("/quick-log", aiBurstLimit, v("json", aiQuickLogInput), async (c) => {
-    const user = c.var.user!;
-    if (!geminiKey() || perUserLimit() === 0)
-      throw new HTTPException(503, { message: "The Quick log helper isn't set up on this server yet" });
-    if (!(await aiAssistOf(c)))
-      throw new HTTPException(403, { message: "Turn on the Quick log helper in Settings first" });
-
-    const limit = perUserLimit();
-    const day = pacificDay();
-    const mine = `${user.id}:${day}`;
-    const all = `all:${day}`;
-    const used = await perUser.hit(mine);
-    if (used > limit) {
-      await perUser.undo(mine);
-      throw new HTTPException(429, {
-        message: `You've used today's ${limit} helper lookups. Short lines still work without it.`,
-      });
-    }
-    if ((await total.hit(all)) > totalLimit()) {
-      await Promise.all([perUser.undo(mine), total.undo(all)]);
-      throw new HTTPException(429, {
-        message: "Gawi's shared helper allowance is used up for today. Short lines still work without it.",
-      });
+    const row = await keyRow(c);
+    if (!row) throw new HTTPException(403, { message: "Connect your Gemini key in Settings → Quick log first" });
+    if (row.status !== "ok")
+      throw new HTTPException(403, { message: "Google no longer accepts your Gemini key. Add a new one in Settings" });
+    const key = open(row.secret, row.userId);
+    if (!key) {
+      // The server secret changed or the row was altered: the stored key can't be used again.
+      await c.var.db.update(K).set({ status: "invalid" }).where(eq(K.userId, row.userId));
+      throw new HTTPException(403, { message: "Your Gemini key needs to be added again in Settings" });
     }
     try {
-      const result = await askGemini(c.req.valid("json"));
-      return c.json({ result, used, limit, left: limit - used, resetsAt: nextReset().toISOString() });
+      return c.json({ result: await askGemini(key, c.req.valid("json")) });
     } catch (e) {
-      // A failed lookup doesn't count against anyone.
-      await Promise.all([perUser.undo(mine), total.undo(all)]);
-      if (e instanceof GeminiError) throw new HTTPException(e.reason === "busy" ? 429 : 503, { message: e.message });
-      throw e;
+      if (!(e instanceof GeminiError)) throw e;
+      if (e.reason === "key") await c.var.db.update(K).set({ status: "invalid" }).where(eq(K.userId, row.userId));
+      throw new HTTPException(e.reason === "busy" ? 429 : e.reason === "key" ? 403 : 503, { message: e.message });
     }
   });

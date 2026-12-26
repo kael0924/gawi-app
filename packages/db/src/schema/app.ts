@@ -803,6 +803,30 @@ export const userPreferences = pgTable("user_preferences", {
     .notNull(),
 });
 
+/**
+ * A person's own Gemini API key for the Quick log helper. Encrypted with AES-256-GCM under AI_KEY_SECRET (a
+ * server secret that is never in the database), bound to the user id, so a database copy alone can't use it.
+ * The API never returns the key, only its last four characters.
+ */
+export const userAiKeys = pgTable("user_ai_keys", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** gemini (the only one for now) */
+  provider: text().notNull().default("gemini"),
+  /** "v1.<iv>.<tag>.<ciphertext>", base64url parts. */
+  secret: text().notNull(),
+  last4: text().notNull(),
+  /** ok | invalid (Google refused it later; the person needs to add a new one) */
+  status: text().notNull().default("ok"),
+  verifiedAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
 /* ---------- Files (photos and PDFs on notes, diary and tasks; avatars; workspace images) ---------- */
 /**
  * One row per stored file. The bytes live in private Blob storage (local disk in development) under `pathname`,

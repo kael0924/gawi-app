@@ -321,3 +321,14 @@ export const aiBurstLimit = rateLimiter<AppEnv>({
   skip: () => !enabled(),
   message: tooMany,
 });
+
+/** Connecting a key calls Google; a few tries per person per 10 minutes is plenty. */
+export const aiKeyLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("ai-key"),
+  windowMs: 10 * 60_000,
+  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 2 : 5),
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => `aik:${userKey(c)}`,
+  skip: () => !enabled(),
+  message: tooMany,
+});
