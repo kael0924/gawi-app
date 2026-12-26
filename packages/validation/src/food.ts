@@ -10,12 +10,13 @@ export const MEAL_LABEL: Record<Meal, string> = {
   snack: "Snacks",
 };
 
-export const FOOD_SOURCES = ["usda", "off", "user"] as const;
+export const FOOD_SOURCES = ["usda", "off", "restaurant", "user"] as const;
 export type FoodSource = (typeof FOOD_SOURCES)[number];
 /** Said in words on every item, so trust never depends on colour. */
 export const FOOD_SOURCE_LABEL: Record<FoodSource, string> = {
   usda: "USDA FoodData Central",
   off: "Open Food Facts",
+  restaurant: "Restaurant menu",
   user: "My food",
 };
 

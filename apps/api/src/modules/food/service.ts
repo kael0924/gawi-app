@@ -87,7 +87,10 @@ export async function searchFoods(ctx: Ctx, q: string) {
         usable(ctx),
         isNull(F.archivedAt),
         // Brand counts too, so "Lucky Me" finds the noodles even when the product name leaves it out.
-        ...words.map((w) => ilike(sql`${F.name} || ' ' || coalesce(${F.brand}, '')`, esc(w))),
+        // Apostrophes are ignored on both sides, so "mcdonalds" finds McDonald's.
+        ...words.map((w) =>
+          ilike(sql`replace(${F.name} || ' ' || coalesce(${F.brand}, ''), chr(39), '')`, esc(w.replace(/'/g, ""))),
+        ),
       ),
     )
     .orderBy(

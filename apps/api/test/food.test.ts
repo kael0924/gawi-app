@@ -106,6 +106,32 @@ describe("food", () => {
     expect(day(addDays(today, -3)).balance).toBeNull();
   });
 
+  it("finds fast food by chain, with or without the apostrophe, and logs it per serving", async () => {
+    const u = await signUpWithWorkspace(app, `food-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    const search = async (q: string) =>
+      (await json<{ foods: Food[] }>(req(app, "GET", `${base}/search?q=${encodeURIComponent(q)}`, u.headers))).foods;
+    for (const q of ["big mac", "mcdonalds big mac", "mcdo big mac", "McDonald's big mac"]) {
+      expect((await search(q)).map((f) => f.name), q).toContain("Big Mac");
+    }
+    const mac = (await search("big mac")).find((f) => f.name === "Big Mac")!;
+    expect(mac).toMatchObject({ source: "restaurant", basis: "per_serving", kcal: 752, protein: 29 });
+
+    const add = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs`, u.headers, { date: today, meal: "lunch", foodId: mac.id, quantity: 1.5 }),
+    );
+    expect(add.item.kcal).toBeCloseTo(1128, 5);
+    expect(add.item.grams).toBeNull();
+
+    // Starbucks publishes calories only: the rest stays unknown, never 0.
+    const frap = (await search("starbucks mocha frappuccino")).find((f) => f.name === "Mocha Frappuccino")!;
+    expect(frap).toMatchObject({ kcal: 268, protein: null });
+    const drink = await json<{ item: Item }>(
+      req(app, "POST", `${base}/logs`, u.headers, { date: today, meal: "snack", foodId: frap.id, quantity: 1 }),
+    );
+    expect(drink.item).toMatchObject({ kcal: 268, protein: null });
+  });
+
   it("searches, logs with portions, totals on the server, and caps XP", async () => {
     const u = await signUpWithWorkspace(app, `food-${uniq()}`);
     const base = `/api/w/${u.personalId}/food`;

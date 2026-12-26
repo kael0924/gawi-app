@@ -284,7 +284,9 @@ function SearchStep({
           <div className="grid gap-1">
             {recent ? (
               <p className="text-muted-foreground text-xs">
-                {foods.length ? "Foods you log often" : "Type to search over 140 foods from USDA FoodData Central."}
+                {foods.length
+                  ? "Foods you log often"
+                  : "Type to search everyday foods, packaged products, or McDonald's and Starbucks menu items."}
               </p>
             ) : (
               foods.some((f) => f.source === "usda") && (
@@ -309,7 +311,8 @@ function SearchStep({
                   </span>
                   <span className="truncate text-muted-foreground text-xs">{kcalPreview(f)}</span>
                 </span>
-                {f.source !== "usda" && <SourceBadge source={f.source} />}
+                {/* Restaurant rows already name the chain beside the food. */}
+                {f.source !== "usda" && f.source !== "restaurant" && <SourceBadge source={f.source} />}
               </button>
             ))}
           </div>
@@ -419,6 +422,10 @@ function PortionStep({
             </a>{" "}
             (ODbL), added by its community. Check it against the label.
           </p>
+        )}
+        {food.source === "restaurant" && food.sourceName && (
+          // Restaurant numbers are the chain's own, so say whose and how they were measured.
+          <p className="text-muted-foreground text-xs">{food.sourceName}. Your order may differ if you change it.</p>
         )}
         <div className="grid gap-2">
           <Label>Portion</Label>

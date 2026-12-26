@@ -1,0 +1,122 @@
+# Fast food menu items, copied from each chain's own Philippine website on 2026-12-27. Never type values
+# from anywhere else. Empty = not published. Columns: chain, ref, name, kcal, protein, carbs, fat, source_url
+mcdonalds-ph	mcdonalds-ph:burger-mcdo	Burger McDo	354	13	43	14	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:quarter-pounder-with-cheese	Quarter Pounder with Cheese	521	31	41	25	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:double-cheeseburger	Double Cheeseburger	469	27	39	22	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:cheeseburger	Cheeseburger	324	16	37	12	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:mcchicken-sandwich	McChicken Sandwich	358	16	40	16	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:crispy-chicken-sandwich	Crispy Chicken Sandwich	387	16	42	16	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:big-mac	Big Mac	752	29	59	43	https://mcdonalds.com.ph/our-food/burgers
+mcdonalds-ph	mcdonalds-ph:cheesy-eggdesal	Cheesy Eggdesal	248	14	31	7	https://mcdonalds.com.ph/our-food/breakfast
+mcdonalds-ph	mcdonalds-ph:sausage-mcmuffin-with-egg	Sausage McMuffin with Egg	409	24	37	18	https://mcdonalds.com.ph/our-food/breakfast
+mcdonalds-ph	mcdonalds-ph:sausage-platter-with-rice	Sausage Platter with Rice	520	25	55	22	https://mcdonalds.com.ph/our-food/breakfast
+mcdonalds-ph	mcdonalds-ph:hash-browns	Hash Browns	135	1	10	8	https://mcdonalds.com.ph/our-food/breakfast
+mcdonalds-ph	mcdonalds-ph:2pc-hotcakes-with-sausage	2pc. Hotcakes with Sausage	392	15	58	11	https://mcdonalds.com.ph/our-food/breakfast
+mcdonalds-ph	mcdonalds-ph:2pc-hotcakes	2pc. Hotcakes	295	7	55	5	https://mcdonalds.com.ph/our-food/breakfast
+mcdonalds-ph	mcdonalds-ph:1pc-chicken-mcdo-with-mcspaghetti	1pc. Chicken McDo with McSpaghetti	679	34	73	28	https://mcdonalds.com.ph/our-food/chicken-platters
+mcdonalds-ph	mcdonalds-ph:2pc-chicken-mcdo-with-rice	2pc. Chicken McDo with Rice	809	47	72	36	https://mcdonalds.com.ph/our-food/chicken-platters
+mcdonalds-ph	mcdonalds-ph:1pc-chicken-mcdo-with-rice	1pc. Chicken McDo with Rice	504	26	59	18	https://mcdonalds.com.ph/our-food/chicken-platters
+mcdonalds-ph	mcdonalds-ph:6pc-chicken-mcnuggets-with-fries	6pc. Chicken McNuggets with Fries	547	37		27	https://mcdonalds.com.ph/our-food/chicken-platters
+mcdonalds-ph	mcdonalds-ph:crispy-chicken-fillet-with-rice	Crispy Chicken Fillet with Rice	363	14	57	8	https://mcdonalds.com.ph/our-food/chicken-platters
+mcdonalds-ph	mcdonalds-ph:coke	Coke	71	0	18	0	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:coke-zero	Coke Zero	0	0		0	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:mcflurry-with-oreo-cookies	McFlurry with Oreo Cookies	542	7	19	49	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:hot-fudge-sundae	Hot Fudge Sundae	400	6	23	32	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:hot-caramel-sundae	Hot Caramel Sundae	413	5	27	31	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:mccafe-premium-roast-coffee	McCafé Premium Roast Coffee	1	0	0	0	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:orange-juice	Orange Juice	92	0	23	0	https://mcdonalds.com.ph/our-food/drinks-desserts
+mcdonalds-ph	mcdonalds-ph:fries	Fries	321	5	43	14	https://mcdonalds.com.ph/our-food/fries
+mcdonalds-ph	mcdonalds-ph:mccafe-americano	McCafé Americano	8	1	1	0	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-espresso	McCafé Espresso	8	1	1	0	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-cafe-latte	McCafé Cafe Latte	152	6	14	8	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-macchiato	McCafé Macchiato	18	0	2	1	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-iced-americano	McCafé Iced Americano	82	0	20	0	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-iced-latte	McCafé Iced Latte	143	4	21	5	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-iced-double-choco-frappe	McCafé Iced Double Choco Frappe	251	2	33	13	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-caramel-frappe	McCafé Caramel Frappe	112	5	11	6	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-mocha-frappe	McCafé Mocha Frappe	241	4		3	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:mccafe-latte-frappe	McCafé Latte Frappe	194	4	33	10	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:blueberry-cheesecake	Blueberry Cheesecake	503	20	52	30	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:dark-chocolate-cake	Dark Chocolate Cake	489	4	59	27	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:oreo-cheesecake	Oreo Cheesecake	574	8	47	39	https://mcdonalds.com.ph/our-food/mccafe
+mcdonalds-ph	mcdonalds-ph:chocolate-chip-cookie	Chocolate Chip Cookie	166	2	23	7	https://mcdonalds.com.ph/our-food/mccafe
+starbucks-ph	starbucks-ph:hot-brewed-coffee	Hot Brewed Coffee	3				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:salted-caramel-cold-brew	Salted Caramel Cold Brew	78				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:nitro-vanilla-sweet-cream-cold-brew	Nitro Vanilla Sweet Cream Cold Brew	92				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:nitro-cold-brew	Nitro Cold Brew	1				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:cold-brew	Cold Brew	1				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:vanilla-sweet-cream-cold-brew	Vanilla Sweet Cream Cold Brew	91				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:dark-caramel-nitro-cold-brew	Dark Caramel Nitro Cold Brew	49				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:caffe-misto	Caffe Misto	94				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:flat-white	Flat White	145				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:espresso	Espresso	5				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:espresso-macchiato	Espresso Macchiato	10				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:espresso-con-panna	Espresso Con Panna	30				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-caramel-macchiato	Iced Caramel Macchiato	200				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-cappuccino	Iced Cappuccino	118				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-caffe-mocha	Iced Caffe Mocha	280				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-americano	Iced Americano	9				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-white-chocolate-mocha	Iced White Chocolate Mocha	361				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-caffe-latte	Iced Caffe Latte	149				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:cold-foam-iced-espresso	Cold Foam Iced Espresso	80				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:chai-tea-cream-frappuccino	Chai Tea Cream Frappuccino	241				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:white-chocolate-cream-frappuccino	White Chocolate Cream Frappuccino	267				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:caramel-cream-frappuccino	Caramel Cream Frappuccino	250				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:strawberries-cream-frappuccino	Strawberries & Cream Frappuccino	268				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:pure-matcha-cream-frappuccino	Pure Matcha Cream Frappuccino	244				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:vanilla-cream-frappuccino	Vanilla Cream Frappuccino	232				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:chocolate-chip-cream-frappuccino	Chocolate Chip Cream Frappuccino	297				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:chocolate-cream-frappuccino	Chocolate Cream Frappuccino	252				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:espresso-frappuccino	Espresso Frappuccino	144				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:white-mocha-frappuccino	White Mocha Frappuccino	304				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:dark-caramel-coffee-frappuccino	Dark Caramel Coffee Frappuccino	532				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:triple-mocha-frappuccino	Triple Mocha Frappuccino	529				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:coffee-jelly-frappuccino	Coffee Jelly Frappuccino	381				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:caramel-frappuccino	Caramel Frappuccino	281				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:coffee-frappuccino	Coffee Frappuccino	162				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:mocha-frappuccino	Mocha Frappuccino	268				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:java-chip-frappuccino	Java Chip Frappuccino	314				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:dark-mocha-frappuccino	Dark Mocha Frappuccino	318				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:full-leaf-brewed-tea	Full Leaf Brewed Tea	0				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-black-tea-latte	Iced Black Tea Latte	86				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-pure-matcha-and-espresso-fusion	Iced Pure Matcha and Espresso Fusion	214				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-chai-tea-latte	Iced Chai Tea Latte	177				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-pure-matcha-latte	Iced Pure Matcha Latte	193				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-shaken-teas	Iced Shaken Teas	32				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-shaken-hibiscus-tea-with-pomegranate-pearls	Iced Shaken Hibiscus Tea with Pomegranate Pearls	77				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-ruby-grapefruit-and-honey-black-tea	Iced Ruby Grapefruit and Honey Black Tea	117				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-vanilla-cold-foam-coffee-jelly-black-tea	Iced Vanilla Cold Foam Coffee Jelly Black Tea	766				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:pink-drink-with-strawberry-aca-starbucks-refreshers	Pink Drink with Strawberry Açaí Starbucks Refreshers™	179				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:strawberry-aca-with-lemonade-starbucks-refreshers	Strawberry Açaí with Lemonade Starbucks Refreshers™	111				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:mango-dragonfruit-with-lemonade-starbucks-refreshers	Mango Dragonfruit with Lemonade Starbucks Refreshers™	125				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:dragon-drink-with-mango-dragonfruit-starbucks-refreshers	Dragon Drink with Mango Dragonfruit Starbucks Refreshers™	193				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:frozen-strawberry-acai-lemonade-starbucks-refreshers-beverage	Frozen Strawberry Acai Lemonade Starbucks Refreshers™ Beverage	176				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:frozen-mango-dragonfruit-lemonade-starbucks-refreshers-beverage	Frozen Mango Dragonfruit Lemonade Starbucks Refreshers™ Beverage	200				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:signature-hot-chocolate	Signature Hot Chocolate	280				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:white-hot-chocolate	White Hot Chocolate	350				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-chocolate-milk	Iced Chocolate Milk	287				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-signature-chocolate	Iced Signature Chocolate	300				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-white-chocolate	Iced White Chocolate	366				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-classic-chocolate	Iced Classic Chocolate	290				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:steamed-milk	Steamed Milk	189				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew	Starbucks Reserve Cold Brew	5				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-nitro-cold-brew	Starbucks Reserve Nitro Cold Brew	5				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-vanilla-sweet-cream-cold-brew	Starbucks Reserve Vanilla Sweet Cream Cold Brew	90				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-espresso-con-panna	Starbucks Reserve Espresso Con Panna	30				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-espresso-macchiato	Starbucks Reserve Espresso Macchiato	10				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-espresso	Starbucks Reserve Espresso	7				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-dark-chocolate-mocha	Iced Starbucks Reserve Dark Chocolate Mocha	250				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-caff-latte	Iced Starbucks Reserve Caffè Latte	145				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-cappuccino	Iced Starbucks Reserve Cappuccino	116				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-americano	Iced Starbucks Reserve Americano	7				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-cortado	Starbucks Reserve Cortado	51				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-house-affogato	Starbucks Reserve House Affogato	220				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-classic-affogato	Starbucks Reserve Classic Affogato	240				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-nitro-cold-brew-float	Starbucks Reserve Nitro Cold Brew Float	190				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew-float	Starbucks Reserve Cold Brew Float	190				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-cold-brew-malt	Starbucks Reserve Cold Brew Malt	450				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:iced-starbucks-reserve-vanilla-bean-latte	Iced Starbucks Reserve Vanilla Bean Latte	174				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-hazelnut-bianco	Starbucks Reserve Hazelnut Bianco	310				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-shakerato	Starbucks Reserve Shakerato	25				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-shakerato-bianco-deconstructed	Starbucks Reserve Shakerato Bianco Deconstructed	71				https://www.starbucks.ph/menu
+starbucks-ph	starbucks-ph:starbucks-reserve-shakerato-bianco	Starbucks Reserve Shakerato Bianco	248				https://www.starbucks.ph/menu
