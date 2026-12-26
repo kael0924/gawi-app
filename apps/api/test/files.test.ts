@@ -241,8 +241,13 @@ describe("cleanup", () => {
     await upload(u, attachPath(u.personalId, n.id), PNG);
     await upload(u, "/api/me/avatar", PNG);
     expect(storedCount()).toBe(before + 2);
-    const r = await req(app, "POST", "/api/auth/admin/remove-user", admin.headers, { userId: u.userId });
-    expect(r.status).toBe(200);
+    // Better Auth's own remove-user is off; Gawi's route runs the full account deletion.
+    expect((await req(app, "POST", "/api/auth/admin/remove-user", admin.headers, { userId: u.userId })).status).toBe(
+      404,
+    );
+    expect((await req(app, "DELETE", `/api/admin/users/${u.userId}`, u.headers)).status).toBe(404);
+    const r = await req(app, "DELETE", `/api/admin/users/${u.userId}`, admin.headers);
+    expect(r.status).toBe(204);
     expect(storedCount()).toBe(before);
     const left = await db.select().from(schema.organization).where(eq(schema.organization.id, u.personalId));
     expect(left).toHaveLength(0);
