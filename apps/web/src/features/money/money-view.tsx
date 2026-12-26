@@ -163,6 +163,22 @@ function Body({
               <p className="text-muted-foreground">You owe</p>
               <Amount value={data.owed} className="font-medium" />
             </div>
+            {(() => {
+              const parts = [
+                data.owedParts.accounts > 0 && `${pesos(data.owedParts.accounts)} on credit accounts`,
+                data.owedParts.loans > 0 && `${pesos(data.owedParts.loans)} in loans`,
+                data.owedParts.people > 0 && `${pesos(data.owedParts.people)} to people`,
+              ].filter(Boolean);
+              const notes = [
+                parts.length > 1 || (parts.length === 1 && data.owedParts.accounts === 0)
+                  ? `You owe ${parts.join(", ")}.`
+                  : null,
+                data.owedToYou > 0 ? `People owe you ${pesos(data.owedToYou)}, counted in net worth.` : null,
+              ].filter(Boolean);
+              return notes.length ? (
+                <p className="col-span-2 text-muted-foreground text-xs">{notes.join(" ")}</p>
+              ) : null;
+            })()}
           </div>
         </Card>
         <Card className="gap-3 p-5">

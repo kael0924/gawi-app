@@ -127,6 +127,44 @@ describe("bills", () => {
   });
 });
 
+describe("overview owed", () => {
+  it("counts money owed to people and unpaid loans; money owed to you adds to net worth", async () => {
+    const { u, m } = await setup("ow");
+    type Ov = {
+      netWorth: number;
+      assets: number;
+      owed: number;
+      owedToYou: number;
+      owedParts: { people: number; loans: number };
+    };
+    const before = await json<Ov>(req(app, "GET", `${m}/overview`, u.headers));
+    await req(app, "POST", `${m}/debts`, u.headers, {
+      person: "Mommy",
+      direction: "i_owe",
+      total: 2100000,
+      startedOn: today,
+    });
+    await req(app, "POST", `${m}/debts`, u.headers, {
+      person: "Ate",
+      direction: "they_owe",
+      total: 50000,
+      startedOn: today,
+    });
+    await req(app, "POST", `${m}/loans`, u.headers, {
+      name: "Salary loan",
+      principal: 1000000,
+      annualRateBp: 0,
+      termMonths: 10,
+      firstDue: addDays(today, 30),
+    });
+    const ov = await json<Ov>(req(app, "GET", `${m}/overview`, u.headers));
+    expect(ov.owedParts).toMatchObject({ people: 2100000, loans: 1000000 });
+    expect(ov.owed).toBe(before.owed + 3100000);
+    expect(ov.owedToYou).toBe(50000);
+    expect(ov.netWorth).toBe(before.netWorth - 3100000 + 50000);
+  });
+});
+
 describe("loans", () => {
   it("each payment is one expense for the full instalment; the schedule tracks it", async () => {
     const { u, m, cash, totals } = await setup("ln");

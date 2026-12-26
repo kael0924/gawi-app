@@ -558,6 +558,14 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   const accounts = await listAccounts(ctx);
   const assets = accounts.filter((a) => !a.liability).reduce((s, a) => s + a.balance, 0);
   const owed = accounts.filter((a) => a.liability).reduce((s, a) => s + a.balance, 0);
+  // What you owe isn't only cards: unpaid loans and money borrowed from people count too, and money people owe
+  // you is yours. (plans.ts imports this file, so it's loaded lazily.)
+  const plans = await import("./plans.ts");
+  const [loans, debts] = await Promise.all([plans.listLoans(ctx), plans.listDebts(ctx)]);
+  const loansLeft = loans.reduce((s, l) => s + l.remaining, 0);
+  const open = debts.filter((d) => !d.settled);
+  const toPeople = open.filter((d) => d.direction === "i_owe").reduce((s, d) => s + d.left, 0);
+  const owedToYou = open.filter((d) => d.direction === "they_owe").reduce((s, d) => s + d.left, 0);
   const { from, toExcl } = monthRange(ym);
   const isCurrent = ym === ctx.today.slice(0, 7);
   // Last month up to the same day, so a half-finished month is compared fairly.
@@ -644,9 +652,12 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   return {
     month: ym,
     today: ctx.today,
-    netWorth: assets + owed,
+    netWorth: assets + owedToYou + owed - loansLeft - toPeople,
     assets,
-    owed: -owed,
+    owed: -owed + loansLeft + toPeople,
+    /** The parts of `owed`, and money owed to you, for the breakdown under the totals. */
+    owedParts: { accounts: -owed, loans: loansLeft, people: toPeople },
+    owedToYou,
     accounts,
     totals: { ...cur, lastMonthSpentToDate: last.spent },
     categories,
