@@ -1,6 +1,5 @@
 "use client";
 import { CURRENCIES, formatPesos } from "@gawi/validation";
-import { TrendingDown, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,20 +8,20 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { type Overview, type RateRow, useRates, useSavePrefs, useSaveRate } from "./api";
-import { ACCOUNT_GROUPS, monthName } from "./display";
+import { monthName } from "./display";
 
-type Group = Overview["groups"][number];
 /** "Philippine pesos", "US dollars". */
 const plural = (code: string) => {
   const n = CURRENCIES.find((c) => c.code === code)?.name ?? code;
   return n === code ? n : `${n}s`;
 };
 
-type Row = { label: string; value: number; currency: string; warn?: boolean };
+/** Squares in the balance strip: the habit-grid motif, one row. */
+const CELLS = 24;
 
 /**
- * Balances: what you have and what you owe, side by side and never netted. A bar shows the two against each
- * other, and each side is itemised underneath, so the totals explain themselves without sentences.
+ * Balances in Gawi's own language: what you have and what you owe as two plain numbers, never netted, and one
+ * strip of habit-grid squares showing the two against each other. Details live in the Accounts card below.
  */
 export function TotalsCard({
   ws,
@@ -39,162 +38,109 @@ export function TotalsCard({
 }) {
   const [main, ...rest] = data.groups;
   if (!main) return null;
-  const cur = main.currency;
-  const f = (n: number, c = cur) => formatPesos(n, { currency: c });
-  const live = data.accounts.filter((a) => !a.archived);
-
-  // What you have, by kind of account. Only itemised when the parts add up to the headline (not converted).
-  const mine = live.filter((a) => !a.liability && a.currency === cur);
-  const haveRows: Row[] = ACCOUNT_GROUPS.filter((g) => g.label !== "Credit and loans")
-    .map((g) => {
-      const v = mine.filter((a) => (g.kinds as readonly string[]).includes(a.kind)).reduce((s, a) => s + a.balance, 0);
-      return { label: g.label, value: v, currency: cur, warn: v < 0 };
-    })
-    .filter((r) => r.value !== 0);
-  const itemised = haveRows.reduce((s, r) => s + r.value, 0) === main.assets;
-  if (main.owedToYou > 0) haveRows.push({ label: "Owed to you", value: main.owedToYou, currency: cur });
-  const haveOther: Row[] = rest.map((g) => ({
-    label: plural(g.currency),
-    value: g.assets,
-    currency: g.currency,
-    warn: g.assets < 0,
-  }));
-
-  const owed = Math.max(0, main.owed);
-  const oweRows: Row[] = [
-    { label: "Cards and loans", value: main.owedParts.accounts, currency: cur },
-    { label: "Loan plans", value: main.owedParts.loans, currency: cur },
-    { label: "People", value: main.owedParts.people, currency: cur },
-  ].filter((r) => r.value > 0);
-  const oweOther: Row[] = rest
-    .filter((g) => g.owed > 0)
-    .map((g) => ({ label: plural(g.currency), value: g.owed, currency: g.currency }));
-
-  // The bar compares the two sides; a side below zero counts as nothing there.
+  const f = (n: number, c = main.currency) => formatPesos(n, { currency: c });
   const have = Math.max(0, main.assets);
+  const owed = Math.max(0, main.owed);
   const total = have + owed;
-  const share = have > 0 ? Math.round((owed / have) * 100) : null;
-
-  const below = live.filter((a) => !a.liability && a.balance < 0);
-  const paid = data.groups.filter((g) => g.paidDown > 0);
-  const month = monthName(ym, { year: !current });
+  // Each side gets its share of squares; anything owed shows at least one.
+  const owedCells = total === 0 ? 0 : Math.min(CELLS, Math.max(owed > 0 ? 1 : 0, Math.round((owed / total) * CELLS)));
+  const haveCells = total === 0 ? 0 : CELLS - owedCells;
+  const below = data.accounts.filter((a) => !a.archived && !a.liability && a.balance < 0);
+  const others = rest.filter((g) => g.assets !== 0 || g.owed > 0);
 
   return (
-    <Card className="h-full gap-0 p-0">
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-4">
+    <Card className="h-full gap-5 p-5">
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="font-medium text-sm">Balances</h2>
         <TotalsPicker ws={ws} data={data} />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 px-5 pt-3">
-        <Figure label="You have" dot="bg-ok" value={f(main.assets)} warn={main.assets < 0} />
-        <Figure label="You owe" dot="bg-warn" value={f(owed)} align="end" />
+      <div className="grid grid-cols-2 gap-4">
+        <Figure label="You have" cell="bg-[var(--cell-2)]" value={f(main.assets)} warn={main.assets < 0} />
+        <Figure label="You owe" cell="bg-warn" value={f(owed)} end />
       </div>
 
-      <div className="px-5 pt-3">
-        <div
-          className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted"
-          role="img"
-          aria-label={`You have ${f(have)} and owe ${f(owed)}`}
-        >
-          {total > 0 && (
-            <>
-              {have > 0 && <span className="h-full rounded-full bg-ok" style={{ flexGrow: have }} />}
-              {owed > 0 && <span className="h-full min-w-1 rounded-full bg-warn" style={{ flexGrow: owed }} />}
-            </>
-          )}
-        </div>
-        <p className="mt-2 text-muted-foreground text-xs">
-          {owed === 0
-            ? "You don't owe anything."
-            : share === null
-              ? "Add your starting balances to compare."
-              : share <= 100
-                ? `What you owe is ${share}% of what you have.`
-                : `You owe more than you have, by ${f(owed - have)}.`}
-        </p>
+      <div
+        className="grid gap-[3px]"
+        style={{ gridTemplateColumns: `repeat(${CELLS}, minmax(0, 1fr))` }}
+        role="img"
+        aria-label={`You have ${f(have)} and owe ${f(owed)}`}
+      >
+        {Array.from({ length: CELLS }, (_, k) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed squares
+            key={k}
+            className={cn(
+              "aspect-square rounded-[2px] motion-safe:animate-[gi-pop_380ms_ease-out_both]",
+              k < haveCells ? "bg-[var(--cell-2)]" : k < haveCells + owedCells ? "bg-warn" : "bg-[var(--cell-0)]",
+            )}
+            style={{ animationDelay: `${k * 18}ms` }}
+          />
+        ))}
       </div>
 
-      <div className="mt-4 grid flex-1 gap-x-6 gap-y-4 border-t px-5 py-4 sm:grid-cols-2">
-        <Breakdown
-          title="Money"
-          rows={itemised ? haveRows : haveRows.filter((r) => r.label === "Owed to you")}
-          other={haveOther}
-          f={f}
-        />
-        <Breakdown
-          title="Debts"
-          rows={oweRows}
-          other={oweOther}
-          f={f}
-          empty={owed === 0 && !oweOther.length ? "Nothing owed." : undefined}
-        />
-      </div>
-
-      {(below.length > 0 || paid.length > 0 || data.display.missingRate) && (
-        <ul className="grid gap-2 border-t px-5 py-3 text-xs">
-          {below.length > 0 && (
-            <li className="flex gap-2">
-              <TriangleAlert className="mt-px size-3.5 shrink-0 text-warn" aria-hidden />
-              <span>
-                {below.map((a, k) => (
-                  <span key={a.id}>
-                    {k > 0 && (k === below.length - 1 ? " and " : ", ")}
-                    <button
-                      type="button"
-                      className="font-medium underline underline-offset-4"
-                      onClick={() => onEditAccount?.(a)}
-                    >
-                      {a.name}
-                    </button>
-                  </span>
-                ))}{" "}
-                <span className="text-muted-foreground">
-                  {below.length === 1 ? "is" : "are"} below zero. Set the starting balance to what was really in it.
-                </span>
-              </span>
-            </li>
-          )}
-          {paid.map((g) => (
-            <li key={g.currency} className="flex gap-2">
-              <TrendingDown className="mt-px size-3.5 shrink-0 text-ok" aria-hidden />
-              <span className="text-muted-foreground">
-                Paid down <span className="font-medium text-foreground">{f(g.paidDown, g.currency)}</span> of debt in{" "}
-                {month}.
-              </span>
-            </li>
+      <div className="mt-auto grid gap-1.5 text-muted-foreground text-xs">
+        {others.map((g) => (
+          <p key={g.currency}>
+            In {plural(g.currency)}: you have <span className="text-foreground">{f(g.assets, g.currency)}</span>
+            {g.owed > 0 && (
+              <>
+                , you owe <span className="text-foreground">{f(g.owed, g.currency)}</span>
+              </>
+            )}
+            .
+          </p>
+        ))}
+        {data.groups
+          .filter((g) => g.paidDown > 0)
+          .map((g) => (
+            <p key={`p-${g.currency}`}>
+              Paid down <span className="text-ok">{f(g.paidDown, g.currency)}</span> in{" "}
+              {monthName(ym, { year: !current })}.
+            </p>
           ))}
-          {data.display.missingRate && (
-            <li className="flex gap-2">
-              <TriangleAlert className="mt-px size-3.5 shrink-0 text-warn" aria-hidden />
-              <span className="text-muted-foreground">
-                No {data.display.missingRate} rate yet, so totals are in pesos for now.
+        {below.length > 0 && (
+          <p className="text-warn">
+            {below.map((a, k) => (
+              <span key={a.id}>
+                {k > 0 && (k === below.length - 1 ? " and " : ", ")}
+                <button
+                  type="button"
+                  className="font-medium underline underline-offset-4"
+                  onClick={() => onEditAccount?.(a)}
+                >
+                  {a.name}
+                </button>
               </span>
-            </li>
-          )}
-        </ul>
-      )}
+            ))}{" "}
+            {below.length === 1 ? "is" : "are"} below zero. Set its starting balance.
+          </p>
+        )}
+        {data.display.missingRate && (
+          <p className="text-warn">No {data.display.missingRate} rate yet, so totals are in pesos for now.</p>
+        )}
+      </div>
     </Card>
   );
 }
 
 function Figure({
   label,
-  dot,
+  cell,
   value,
   warn,
-  align,
+  end,
 }: {
   label: string;
-  dot: string;
+  cell: string;
   value: string;
   warn?: boolean;
-  align?: "end";
+  end?: boolean;
 }) {
   return (
-    <div className={cn("grid min-w-0 gap-1", align === "end" && "justify-items-end text-right")}>
+    <div className={cn("grid min-w-0 gap-1", end && "justify-items-end text-right")}>
       <p className="inline-flex items-center gap-1.5 text-muted-foreground text-sm">
-        <span className={cn("size-2 rounded-full", dot)} aria-hidden />
+        <span className={cn("size-2.5 rounded-[2px]", cell)} aria-hidden />
         {label}
       </p>
       <span
@@ -205,42 +151,6 @@ function Figure({
       >
         {value}
       </span>
-    </div>
-  );
-}
-
-function Breakdown({
-  title,
-  rows,
-  other,
-  f,
-  empty,
-}: {
-  title: string;
-  rows: Row[];
-  other: Row[];
-  f: (n: number, c?: string) => string;
-  empty?: string;
-}) {
-  if (!rows.length && !other.length && !empty) return <div />;
-  return (
-    <div className="grid min-w-0 content-start gap-2">
-      <p className="font-medium text-muted-foreground text-xs">{title}</p>
-      <ul className="grid gap-1.5 text-sm">
-        {rows.map((r) => (
-          <li key={r.label} className="flex items-baseline justify-between gap-3">
-            <span className="truncate">{r.label}</span>
-            <span className={cn("shrink-0 tabular-nums", r.warn && "text-warn")}>{f(r.value, r.currency)}</span>
-          </li>
-        ))}
-        {other.map((r) => (
-          <li key={r.label} className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-muted-foreground">In {r.label}</span>
-            <span className={cn("shrink-0 tabular-nums", r.warn && "text-warn")}>{f(r.value, r.currency)}</span>
-          </li>
-        ))}
-        {empty && <li className="text-muted-foreground">{empty}</li>}
-      </ul>
     </div>
   );
 }
