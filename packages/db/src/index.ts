@@ -4,7 +4,10 @@ import * as schema from "./schema/index.ts";
 
 export function createDb(url = process.env.DATABASE_URL) {
   if (!url) throw new Error("DATABASE_URL is not set");
-  const pool = new Pool({ connectionString: url });
+  // pg already treats sslmode=require (Neon's default) as verify-full and warns about it; ask for it by name.
+  const pool = new Pool({
+    connectionString: url.replace(/([?&])sslmode=(require|prefer|verify-ca)\b/, "$1sslmode=verify-full"),
+  });
   return Object.assign(drizzle(pool, { schema, casing: "snake_case" }), { $pool: pool });
 }
 

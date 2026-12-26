@@ -65,8 +65,11 @@ password-reset run through the browser (email, link, new password works, old one
 2. ~~Upstash Redis~~ done.
 3. ~~Env vars~~ set 2026-12-26 (Production and Preview; secrets generated on this machine and sent straight to
    Vercel as Sensitive, with separate auth and cron secrets for Preview). Still to add by hand: `RESEND_API_KEY`.
-4. **Connect GitHub** (`kael0924/gawi-app`) and deploy a **preview** from `feat/phase-1b`.
-5. **Smoke test**: `SMOKE_URL=<preview url> CRON_SECRET=<secret> node apps/web/e2e/smoke.mjs` from `apps/web`.
+4. ~~Connect GitHub~~ done: every push to a branch builds a preview; `main` is the production branch.
+   Previews sit behind Vercel's sign-in (Deployment Protection, all but the custom domain). The smoke test gets
+   through with a "Protection Bypass for Automation" token (Settings → Deployment Protection); revoke it there if unused.
+5. ~~Smoke test the preview~~ passed 15 of 15 on 2026-12-26:
+   `SMOKE_URL=https://gawi-git-feat-phase-1b-kaels-projects-cf5ee787.vercel.app SMOKE_BYPASS=<token> node e2e/smoke.mjs` from `apps/web`.
 6. **Production**: merge `feat/phase-1b` into `main` (or promote the preview); `gawi.forgeplayground.com` serves it.
    Run the smoke test against the domain, and check that a reset email arrives at a real inbox.
 

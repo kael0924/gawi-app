@@ -5,6 +5,7 @@
 //   SMOKE_URL=https://gawi.example node e2e/smoke.mjs
 //   CRON_SECRET=...     also check that the reminders endpoint runs with the secret
 //   SMOKE_INSECURE=1    accept a self-signed certificate (local HTTPS rehearsal only)
+//   SMOKE_BYPASS=...    Vercel "Protection Bypass for Automation" secret, for a preview behind Vercel's sign-in wall
 //   SMOKE_HEADED=1      watch it
 //   SMOKE_SHOTS=dir     save a screenshot there when a page check fails
 import { chromium, request } from "@playwright/test";
@@ -23,10 +24,14 @@ const ok = (name, pass, detail = "") => {
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
 };
 
+// Sent on every request; the browser also gets the bypass as a cookie on its first page.
+const bypass = process.env.SMOKE_BYPASS
+  ? { "x-vercel-protection-bypass": process.env.SMOKE_BYPASS, "x-vercel-set-bypass-cookie": "samesitenone" }
+  : {};
 const api = await request.newContext({
   baseURL: BASE,
   ignoreHTTPSErrors: insecure,
-  extraHTTPHeaders: { Origin: BASE },
+  extraHTTPHeaders: { Origin: BASE, ...bypass },
 });
 const browser = await chromium.launch({ channel: "chrome", headless: process.env.SMOKE_HEADED !== "1" });
 let signedUp = false;
@@ -61,7 +66,11 @@ try {
   ok("create a task", t.status() === 201, String(t.status()));
 
   // The browser sees it
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: insecure, storageState: await api.storageState() });
+  const ctx = await browser.newContext({
+    ignoreHTTPSErrors: insecure,
+    storageState: await api.storageState(),
+    extraHTTPHeaders: bypass,
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
