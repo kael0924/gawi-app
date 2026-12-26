@@ -27,7 +27,8 @@ test("search", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await signUp(p, { name: "Mika Santos", email: `search-${Date.now()}@example.com`, password: "correct-horse-1" });
+  const email = `search-${Date.now()}@example.com`;
+  await signUp(p, { name: "Mika Santos", email, password: "correct-horse-1" });
   const api = (path, method = "GET", body) =>
     p.evaluate(
       async ([path, method, body]) => {
@@ -172,6 +173,17 @@ test("search", async () => {
     await dialog().getByRole("button", { name: "Cancel" }).click();
     await dialog().waitFor({ state: "hidden", timeout: 5000 });
     ok("cancel closes", true);
+  });
+
+  await step("sign-out forgets recent searches", async () => {
+    const recentKeys = () =>
+      p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gawi.search.recent.")).length);
+    ok("recent saved while signed in", (await recentKeys()) === 1);
+    await p.setViewportSize({ width: 1384, height: 900 });
+    await p.getByText(email.slice(0, 12)).filter({ visible: true }).first().click();
+    await p.getByRole("menuitem", { name: "Sign out" }).filter({ visible: true }).click();
+    await p.waitForURL("**/sign-in**", { timeout: 20000 });
+    ok("recent cleared on sign-out", (await recentKeys()) === 0);
   });
 
   await b.close();

@@ -14,6 +14,7 @@ import { dueLabel, time12 } from "@/features/tasks/dates";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { longDate, shortDate } from "@/lib/format";
 import { useQuery } from "@/lib/query";
+import { RECENT_SEARCH_PREFIX } from "@/lib/sign-out";
 import { useToday } from "@/lib/use-today";
 import { type PaletteState, type SearchGroup, type SearchHit, SearchPalette } from "./search-palette";
 
@@ -24,7 +25,7 @@ const s = client.api.w[":workspaceId"].search;
 type Found = InferResponseType<typeof s.$get, 200>;
 
 const RECENT_MAX = 5;
-const recentKey = (ws: string) => `gawi.search.recent.${ws}`;
+const recentKey = (ws: string) => `${RECENT_SEARCH_PREFIX}${ws}`;
 function readRecent(ws: string): SearchHit[] {
   try {
     const v = JSON.parse(localStorage.getItem(recentKey(ws)) ?? "[]");
