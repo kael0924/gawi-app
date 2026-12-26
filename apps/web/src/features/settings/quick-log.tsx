@@ -150,7 +150,7 @@ export function QuickLogView() {
               <p className="text-muted-foreground text-xs">
                 {s?.masked
                   ? `Your current key is ${s.masked}. Paste a new one to replace it.`
-                  : "Gemini keys start with AIza. Gawi checks it with Google, then keeps it encrypted."}
+                  : "Copy the whole key from AI Studio. Gawi checks it with Google, then keeps it encrypted."}
               </p>
             )}
           </div>

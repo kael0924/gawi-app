@@ -9,13 +9,13 @@ export const AI_MAX_TEXT = 300;
 
 const name = z.string().trim().min(1).max(80);
 
-/** A Google AI Studio key ("AIza…", 39 characters today); the shape is checked loosely and Google decides. */
+/** A Google AI Studio key ("AIza…" today; newer formats may contain dots). Checked loosely; Google decides. */
 export const aiKeyInput = z
   .object({
     key: z
       .string()
       .trim()
-      .regex(/^[A-Za-z0-9_-]{30,200}$/, "That doesn't look like a Gemini API key. Copy it again from AI Studio"),
+      .regex(/^[A-Za-z0-9._-]{30,200}$/, "That doesn't look like a Gemini API key. Copy it again from AI Studio"),
     /** The person read Google's data-use warning. */
     accepted: z.literal(true),
   })
