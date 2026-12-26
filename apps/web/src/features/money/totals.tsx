@@ -1,19 +1,11 @@
 "use client";
 import { CURRENCIES, formatPesos } from "@gawi/validation";
-import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { type Overview, type RateRow, useRates, useSavePrefs, useSaveRate } from "./api";
 import { monthName } from "./display";
@@ -29,13 +21,11 @@ const plural = (code: string) => {
  * is ever a minus. Your money, then what you owe split into credit cards, loans and people.
  */
 export function TotalsCard({
-  ws,
   data,
   ym,
   current,
   onEditAccount,
 }: {
-  ws: string;
   data: Overview;
   ym: string;
   current: boolean;
@@ -97,7 +87,6 @@ export function TotalsCard({
             )}
             .
           </p>
-          <TotalsPicker ws={ws} data={data} />
         </div>
         {data.display.missingRate && (
           <p className="text-warn">No {data.display.missingRate} rate yet, so totals are in pesos for now.</p>
@@ -136,8 +125,8 @@ export function TotalsCard({
 }
 
 /**
- * How totals are shown when you have more than one currency: a quiet view option in the card's footer, a menu
- * like "Sort" elsewhere, not a form field. Only appears once there's a choice to make.
+ * How totals are shown when you have more than one currency: a small segmented control beside the exchange
+ * rates it depends on, rather than a dropdown on the overview. Only there once there's a choice to make.
  */
 export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
   const save = useSavePrefs(ws);
@@ -146,41 +135,41 @@ export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
   const value = data.display.totals === "separate" ? "separate" : data.display.currency;
   const codes = [...new Set([...used, data.display.currency])];
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="-my-1 -mr-2 h-7 gap-1 px-2 text-muted-foreground text-xs">
-          {value === "separate" ? "By currency" : `All in ${value}`}
-          <ChevronDown className="size-3.5" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="text-muted-foreground text-xs">Show totals</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(v) =>
-            save.mutate(v === "separate" ? { totals: "separate", currency: "PHP" } : { totals: "convert", currency: v })
-          }
-        >
-          <DropdownMenuRadioItem value="separate">Each currency on its own</DropdownMenuRadioItem>
-          {codes.map((c) => (
-            <DropdownMenuRadioItem key={c} value={c}>
-              All in {plural(c)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+      <span className="text-sm">Show totals</span>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        value={value}
+        onValueChange={(v) =>
+          v &&
+          save.mutate(v === "separate" ? { totals: "separate", currency: "PHP" } : { totals: "convert", currency: v })
+        }
+        aria-label="Show totals"
+      >
+        <ToggleGroupItem value="separate" className="px-2.5" title="Each currency on its own">
+          Separate
+        </ToggleGroupItem>
+        {codes.map((c) => (
+          <ToggleGroupItem key={c} value={c} className="px-2.5" title={`All in ${plural(c)}`}>
+            All {c}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }
 
 /** Rates for the currencies your accounts use: the daily one, or your own (needed for ones the feed lacks). */
-export function RatesList({ ws }: { ws: string }) {
+export function RatesList({ ws, data }: { ws: string; data?: Overview }) {
   const rates = useRates(ws);
   if (!rates.data?.length) return null;
   return (
-    <section aria-label="Exchange rates" className="border-t">
-      <div className="bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs">Exchange rates</div>
-      <ul className="divide-y">
+    <section aria-label="Currencies" className="border-t">
+      <div className="bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs">Currencies</div>
+      {data && <TotalsPicker ws={ws} data={data} />}
+      <ul className="divide-y border-t">
         {rates.data.map((r) => (
           <RateRowView key={r.code} ws={ws} r={r} />
         ))}
