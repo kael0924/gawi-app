@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { GREENS, PixelArt, squaresIn } from "@/components/auth/pixel-art";
 import { safeNext } from "@/components/auth-form";
 import { GawiIcon } from "@/components/brand/gawi-icon";
 import { GawiLockup } from "@/components/brand/gawi-mark";
@@ -18,56 +19,7 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
 const PASSWORD_MIN = 10;
-const GREENS = ["#26a641", "#39d353", "#0e4429", "#4ae168"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// 11 by 9 pictures in habit squares. X = part of the picture, o = outline that lights only at full strength.
-const ART = {
-  mail: [
-    "...........",
-    ".XXXXXXXXX.",
-    ".XX.....XX.",
-    ".X.X...X.X.",
-    ".X..X.X..X.",
-    ".X...X...X.",
-    ".X.......X.",
-    ".XXXXXXXXX.",
-    "...........",
-  ],
-  lock: [
-    "...........",
-    "....ooo....",
-    "...o...o...",
-    "...o...o...",
-    "..XXXXXXX..",
-    "..XXXXXXX..",
-    "..XXX.XXX..",
-    "..XXXXXXX..",
-    "...........",
-  ],
-  open: [
-    "...........",
-    ".XXXXXXXXX.",
-    ".X.X...X.X.",
-    ".X..XXX..X.",
-    ".X.......X.",
-    ".X..XXX..X.",
-    ".X.......X.",
-    ".XXXXXXXXX.",
-    "...........",
-  ],
-  g: [
-    "....XXXX...",
-    "...X....X..",
-    "...X....X..",
-    "...X....X..",
-    "....XXXXX..",
-    ".........X.",
-    "...XXXXX...",
-    "...........",
-    "...........",
-  ],
-};
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -104,50 +56,20 @@ function SquareArt({
   code: string;
   small?: boolean;
 }) {
-  const rows = step === 0 ? ART.mail : step === 1 ? ART.lock : step === 2 ? ART.open : ART.g;
-  const total = rows.join("").split("X").length - 1;
+  const name = (["mail", "lock", "open", "g"] as const)[step];
+  const total = squaresIn(name);
   const lit =
     step === 0
       ? Math.round(total * Math.min(1, email.length / 14))
       : step === 2
         ? Math.round((total * code.length) / 6)
         : total;
-  let n = 0;
   return (
-    <div
-      aria-hidden="true"
-      className={cn("grid grid-cols-[repeat(11,var(--c))]", small ? "gap-1 [--c:14px]" : "gap-[7px] [--c:26px]")}
-    >
-      {rows.flatMap((row, r) =>
-        [...row].map((ch, c) => {
-          const key = `${step}-${r}-${c}`;
-          let color: string | undefined;
-          let on = false;
-          if (ch === "X") {
-            const i = n++;
-            on = step === 1 ? r >= 8 - score : i < lit;
-            if (on) color = GREENS[(r + c) % 4];
-          } else if (ch === "o" && score >= 4) {
-            on = true;
-            color = GREENS[(r + c) % 4];
-          }
-          return (
-            <motion.span
-              key={key}
-              initial={{ scale: 0.6, opacity: 0 }}
-              animate={{ scale: on ? 1 : 0.86, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 500, damping: 26, delay: (r * 11 + c) * 0.004 }}
-              style={color ? { backgroundColor: color } : undefined}
-              className={cn(
-                "size-[var(--c)] transition-colors duration-300",
-                small ? "rounded-[3px]" : "rounded-[7px]",
-                !color && (ch === "." ? "bg-muted" : "bg-zinc-300 dark:bg-zinc-700"),
-              )}
-            />
-          );
-        }),
-      )}
-    </div>
+    <PixelArt
+      name={name}
+      small={small}
+      isOn={({ i, r, ch }) => (ch === "o" ? score >= 4 : step === 1 ? r >= 8 - score : i < lit)}
+    />
   );
 }
 

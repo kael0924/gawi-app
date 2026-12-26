@@ -1,31 +1,43 @@
 "use client";
+// Second step of sign-in, in the same joined card: a code from the authenticator app (the phone fills digit by
+// digit) or one of the backup codes (the shield).
+import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { GawiLockup } from "@/components/brand/gawi-mark";
+import { AUTH_BUTTON, AUTH_INPUT, AuthAssure, AuthError, AuthHeading, AuthShell } from "@/components/auth/auth-shell";
+import { PixelArt, squaresIn } from "@/components/auth/pixel-art";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 import { safeNext } from "./auth-form";
 
-/** Second step of sign-in: a code from the authenticator app, or one of the backup codes. */
+const PHONE = squaresIn("phone");
+const SHIELD = squaresIn("shield");
+
 export function TwoFactorForm() {
   const next = useSearchParams().get("next");
+  const reduce = useReducedMotion();
   const [backup, setBackup] = useState(false);
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [shake, setShake] = useState(0);
+  const clean = code.replace(/\s+/g, "");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const code = String(new FormData(e.currentTarget).get("code")).replace(/\s+/g, "");
+    if (pending || done) return;
     setPending(true);
     setError(null);
     const { error } = backup
-      ? await authClient.twoFactor.verifyBackupCode({ code })
-      : await authClient.twoFactor.verifyTotp({ code });
+      ? await authClient.twoFactor.verifyBackupCode({ code: clean })
+      : await authClient.twoFactor.verifyTotp({ code: clean });
     setPending(false);
     if (error) {
+      setShake((s) => s + 1);
       if (error.status === 429)
         return setError("Too many wrong codes. Sign-in is locked for 15 minutes; try again after that.");
       // The sign-in attempt expired or used up its 5 tries: start again from the password.
@@ -36,65 +48,86 @@ export function TwoFactorForm() {
         return setError("That sign-in attempt has ended. Go back and enter your password again.");
       return setError(error.message ?? "That code didn't work. Try again.");
     }
+    setDone(true);
     // A full load into the app: no state from the signed-out pages carries over, and a client-side refresh here
     // would re-request the auth pages' segments at the new URL (404s in production).
-    window.location.replace(safeNext(next));
+    setTimeout(() => window.location.replace(safeNext(next)), reduce ? 0 : 550);
   }
 
+  const lit = backup
+    ? Math.round(SHIELD * Math.min(1, clean.length / 10))
+    : Math.round((PHONE * Math.min(6, clean.length)) / 6);
+  const art = (small?: boolean) =>
+    done ? (
+      <PixelArt name="g" small={small} isOn={() => true} />
+    ) : (
+      <PixelArt
+        name={backup ? "shield" : "phone"}
+        small={small}
+        busy={pending}
+        shake={shake}
+        isOn={({ i }) => i < lit}
+      />
+    );
+  const caption = done
+    ? "Welcome back."
+    : error
+      ? "Not that one. Try the newest code."
+      : backup
+        ? "Each backup code works once."
+        : "Open your authenticator app. The code changes every 30 seconds.";
+
   return (
-    <div className="w-full">
-      <div className="mb-8">
-        <GawiLockup size={30} />
-      </div>
-      <h1 className="font-semibold text-2xl tracking-tight">Two-step sign-in</h1>
-      <p className="mt-1 text-muted-foreground text-sm">
-        {backup
-          ? "Enter one of the backup codes you saved. Each one works once."
-          : "Enter the 6-digit code from your authenticator app."}
-      </p>
-      <form key={backup ? "backup" : "app"} onSubmit={onSubmit} className="mt-6 grid gap-4">
-        <div className="grid gap-2">
-          <Label htmlFor="code">{backup ? "Backup code" : "Code"}</Label>
-          <Input
-            id="code"
-            name="code"
-            autoComplete="one-time-code"
-            placeholder={backup ? "abcde-fghij" : "123456"}
-            inputMode={backup ? "text" : "numeric"}
-            pattern={backup ? undefined : "[0-9 ]{6,7}"}
-            maxLength={backup ? 32 : 7}
-            autoFocus
-            required
-            className="font-mono tracking-widest"
-          />
-        </div>
-        {error && (
-          <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-destructive text-sm">
-            {error}
-          </p>
-        )}
-        <Button type="submit" disabled={pending}>
-          {pending ? "Checking…" : "Continue"}
-        </Button>
-      </form>
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <button
-          type="button"
-          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          onClick={() => {
-            setBackup((b) => !b);
-            setError(null);
-          }}
-        >
-          {backup ? "Use the authenticator app instead" : "Use a backup code"}
-        </button>
-        <Link
-          href="/sign-in"
-          className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
+    <AuthShell
+      corner={
+        <Link href="/sign-in" className="font-medium text-foreground underline underline-offset-4">
           Back to sign in
         </Link>
-      </div>
-    </div>
+      }
+      art={art()}
+      smallArt={art(true)}
+      caption={caption}
+      captionKey={caption}
+    >
+      <form key={backup ? "backup" : "app"} onSubmit={onSubmit} className="grid gap-5">
+        <AuthHeading>{done ? "You're in." : "One more step."}</AuthHeading>
+        <p className="text-lg text-muted-foreground">
+          {backup ? "Enter one of the backup codes you saved." : "Enter the 6-digit code from your authenticator app."}
+        </p>
+        <Input
+          id="code"
+          name="code"
+          aria-label={backup ? "Backup code" : "Code"}
+          autoComplete="one-time-code"
+          placeholder={backup ? "abcde-fghij" : "123 456"}
+          inputMode={backup ? "text" : "numeric"}
+          pattern={backup ? undefined : "[0-9 ]{6,7}"}
+          maxLength={backup ? 32 : 7}
+          autoFocus
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className={cn(AUTH_INPUT, "font-mono tracking-[0.3em] md:text-xl")}
+        />
+        {error && <AuthError>{error}</AuthError>}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Button type="submit" disabled={pending || done} className={cn(AUTH_BUTTON, !clean && "opacity-50")}>
+            {pending ? "Checking…" : done ? "Opening Gawi…" : "Continue"}
+          </Button>
+          <button
+            type="button"
+            className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+            onClick={() => {
+              setBackup((b) => !b);
+              setCode("");
+              setError(null);
+            }}
+          >
+            {backup ? "Use the authenticator app instead" : "Use a backup code"}
+          </button>
+        </div>
+        <AuthAssure>Five wrong codes and you'll start again from your password.</AuthAssure>
+      </form>
+    </AuthShell>
   );
 }

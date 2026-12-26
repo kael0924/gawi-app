@@ -94,6 +94,8 @@ test("security", async () => {
       (await vis(p.getByRole("button", { name: "Sign out", exact: true })).count()) === 1,
     );
     expected.add("401/api/me");
+    // The signed-out phone still has the app open: its bell keeps polling once a minute and gets 401s.
+    expected.add("401/api/notifications");
     const r = await q.evaluate(async () => (await fetch("/api/me")).status);
     ok(`phone session gone (${r})`, r === 401);
   });
@@ -138,7 +140,7 @@ test("security", async () => {
     await p.fill("#password", PW2);
     expected.add("401/api/auth/sign-in/email");
     await p.click("button[type=submit]");
-    await vis(p.getByText("Invalid email or password")).waitFor({ timeout: 10000 });
+    await vis(p.getByText("That email and password don't match")).waitFor({ timeout: 10000 });
     ok("can't sign in again", p.url().includes("/sign-in"));
   });
   await step("phone layout", async () => {

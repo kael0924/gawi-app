@@ -1,13 +1,26 @@
 "use client";
+// Sign-in, in the same joined card as sign-up. Email and password sit together (password managers fill both at
+// once). The key on the right fills as you type, ripples while the details are checked, shakes when they don't
+// match, and turns into the "g" as you're let in.
+import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { GawiLockup } from "@/components/brand/gawi-mark";
+import {
+  AUTH_BUTTON,
+  AUTH_INPUT,
+  AUTH_PASSWORD,
+  AuthAssure,
+  AuthError,
+  AuthHeading,
+  AuthShell,
+} from "@/components/auth/auth-shell";
+import { PixelArt, squaresIn } from "@/components/auth/pixel-art";
 import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
 /** The server's minimum (Better Auth emailAndPassword.minPasswordLength). */
 export const PASSWORD_MIN = 10;
@@ -24,92 +37,129 @@ export function safeNext(next: string | null) {
   }
 }
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+const KEY = squaresIn("key");
+
+export function SignInForm() {
   const router = useRouter();
   const next = useSearchParams().get("next");
+  const reduce = useReducedMotion();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const signUp = mode === "sign-up";
+  const [done, setDone] = useState(false);
+  const [shake, setShake] = useState(0);
+
+  // The key fills by column: the bow with the email, the blade with the password.
+  const progress = 0.45 * Math.min(1, email.trim().length / 14) + 0.55 * Math.min(1, password.length / PASSWORD_MIN);
+  const lit = Math.round(KEY * progress);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    const email = String(f.get("email"));
-    const password = String(f.get("password"));
+    if (pending || done) return;
     setPending(true);
     setError(null);
-    const { data, error } = signUp
-      ? await authClient.signUp.email({ email, password, name: String(f.get("name")) })
-      : await authClient.signIn.email({ email, password });
+    const { data, error } = await authClient.signIn.email({ email: email.trim(), password });
     setPending(false);
-    if (error) return setError(error.message ?? "That didn't work. Try again.");
+    if (error) {
+      setShake((s) => s + 1);
+      return setError(
+        error.status === 429
+          ? "Too many tries. Wait a few minutes, then try again."
+          : error.status === 401 || /invalid/i.test(error.message ?? "")
+            ? "That email and password don't match. Try again, or reset your password."
+            : (error.message ?? "That didn't work. Try again."),
+      );
+    }
     // Two-step sign-in is on: no session yet, a code comes first.
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect)
       return router.push(next ? `/two-factor?next=${encodeURIComponent(next)}` : "/two-factor");
+    setDone(true);
     // A full load into the app: no state from the signed-out pages carries over, and a client-side refresh here
     // would re-request the auth pages' segments at the new URL (404s in production).
-    window.location.replace(safeNext(next));
+    setTimeout(() => window.location.replace(safeNext(next)), reduce ? 0 : 550);
   }
 
+  const art = (small?: boolean) =>
+    done ? (
+      <PixelArt name="g" small={small} isOn={() => true} />
+    ) : (
+      <PixelArt name="key" order="col" small={small} busy={pending} shake={shake} isOn={({ i }) => i < lit} />
+    );
+  const caption = done
+    ? "Welcome back."
+    : error
+      ? "Not quite. The key didn't fit."
+      : pending
+        ? "Checking your key…"
+        : password.length >= PASSWORD_MIN
+          ? "Ready when you are."
+          : email
+            ? "Now your password."
+            : "Your squares are right where you left them.";
+
   return (
-    <div className="w-full">
-      <div className="mb-8">
-        <GawiLockup size={30} />
-      </div>
-      <h1 className="font-semibold text-2xl tracking-tight">{signUp ? "Create your account" : "Welcome back"}</h1>
-      <p className="mt-1 text-muted-foreground text-sm">
-        {signUp ? "Your private Personal workspace is set up for you." : "Sign in to pick up where you left off."}
-      </p>
-      <form onSubmit={onSubmit} className="mt-6 grid gap-4">
-        {signUp && (
-          <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" autoComplete="name" placeholder="Your name" required />
-          </div>
-        )}
+    <AuthShell
+      corner={
+        <>
+          <span className="hidden sm:inline">New to Gawi? </span>
+          <Link href="/sign-up" className="font-medium text-foreground underline underline-offset-4">
+            Create an account
+          </Link>
+        </>
+      }
+      art={art()}
+      smallArt={art(true)}
+      caption={caption}
+      captionKey={caption}
+    >
+      <form onSubmit={onSubmit} className="grid gap-5">
+        <AuthHeading>{done ? "You're in." : "Welcome back."}</AuthHeading>
+        <p className="text-lg text-muted-foreground">Sign in to pick up where you left off.</p>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          aria-label="Email"
+          autoFocus
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className={AUTH_INPUT}
+        />
         <div className="grid gap-2">
-          <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
-        </div>
-        <div className="grid gap-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <Label htmlFor="password">Password</Label>
-            {!signUp && (
-              <Link
-                href="/forgot-password"
-                className="text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
-              >
-                Forgot password?
-              </Link>
-            )}
-          </div>
           <PasswordInput
             id="password"
             name="password"
-            minLength={signUp ? PASSWORD_MIN : undefined}
-            autoComplete={signUp ? "new-password" : "current-password"}
+            aria-label="Password"
+            autoComplete="current-password"
+            placeholder="Password"
             required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={AUTH_PASSWORD}
           />
-          {signUp && <p className="text-muted-foreground text-xs">At least {PASSWORD_MIN} characters.</p>}
+          <Link
+            href="/forgot-password"
+            className="justify-self-end text-muted-foreground text-sm underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Forgot your password?
+          </Link>
         </div>
-        {error && (
-          <p role="alert" className="rounded-md bg-danger-bg px-3 py-2 text-destructive text-sm">
-            {error}
-          </p>
-        )}
-        <Button type="submit" disabled={pending}>
-          {pending ? "Please wait…" : signUp ? "Create account" : "Sign in"}
-        </Button>
+        {error && <AuthError>{error}</AuthError>}
+        <div>
+          <Button
+            type="submit"
+            disabled={pending || done}
+            className={cn(AUTH_BUTTON, (!email.trim() || !password) && "opacity-50")}
+          >
+            {pending ? "Checking…" : done ? "Opening Gawi…" : "Sign in"}
+          </Button>
+        </div>
+        <AuthAssure>If two-step sign-in is on, we'll ask for your code next.</AuthAssure>
       </form>
-      <p className="mt-6 text-muted-foreground text-sm">
-        {signUp ? "Already have an account? " : "New to Gawi? "}
-        <Link
-          className="font-medium text-foreground underline underline-offset-4"
-          href={signUp ? "/sign-in" : "/sign-up"}
-        >
-          {signUp ? "Sign in" : "Create an account"}
-        </Link>
-      </p>
-    </div>
+    </AuthShell>
   );
 }
