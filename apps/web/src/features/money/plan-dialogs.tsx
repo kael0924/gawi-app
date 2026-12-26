@@ -1,6 +1,7 @@
 "use client";
 import { formatPesos, monthlyPayment, parsePesos } from "@gawi/validation";
 import { type ReactNode, useEffect, useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -152,7 +153,7 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
           />
         </Field>
         <Field id="bill-due" label="Next due">
-          <Input id="bill-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <DateField id="bill-due" value={due} onChange={(v) => v && setDue(v)} />
         </Field>
       </div>
       <Field id="bill-repeat" label="Repeats">
@@ -254,7 +255,7 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
           <AccountSelect id="pay-account" accounts={accounts} value={accountId} onChange={setAccountId} />
         </Field>
         <Field id="pay-date" label="Paid on">
-          <Input id="pay-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+          <DateField id="pay-date" max={today} value={on} onChange={(v) => v && setOn(v)} />
         </Field>
       </div>
       <FormError error={error} />
@@ -367,7 +368,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="loan-first" label="First payment due">
-          <Input id="loan-first" type="date" value={first} onChange={(e) => setFirst(e.target.value)} />
+          <DateField id="loan-first" value={first} onChange={(v) => v && setFirst(v)} />
         </Field>
         <Field id="loan-account" label="Usually paid from">
           <AccountSelect
@@ -429,7 +430,7 @@ export function PayLoanDialog({ ws, loan, open, onOpenChange }: DialogProps & { 
           <AccountSelect id="lpay-account" accounts={accounts} value={accountId} onChange={setAccountId} />
         </Field>
         <Field id="lpay-date" label="Paid on">
-          <Input id="lpay-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+          <DateField id="lpay-date" max={today} value={on} onChange={(v) => v && setOn(v)} />
         </Field>
       </div>
       <p className="text-muted-foreground text-xs">
@@ -533,7 +534,7 @@ export function DebtDialog({ ws, open, onOpenChange }: DialogProps) {
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="debt-date" label="Since">
-          <Input id="debt-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+          <DateField id="debt-date" max={today} value={on} onChange={(v) => v && setOn(v)} />
         </Field>
         <Field id="debt-account" label={direction === "they_owe" ? "Lent from" : "Received into"}>
           <AccountSelect
@@ -599,7 +600,7 @@ export function DebtPaymentDialog({ ws, debt, open, onOpenChange }: DialogProps 
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="dpay-date" label="On">
-          <Input id="dpay-date" type="date" max={today} value={on} onChange={(e) => setOn(e.target.value)} />
+          <DateField id="dpay-date" max={today} value={on} onChange={(v) => v && setOn(v)} />
         </Field>
         <Field id="dpay-account" label={theyPay ? "Received into" : "Paid from"}>
           <AccountSelect

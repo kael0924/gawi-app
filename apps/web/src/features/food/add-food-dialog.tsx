@@ -529,6 +529,7 @@ function CustomStep({
   );
   return (
     <ResponsiveDialog
+      guard
       open={open}
       onOpenChange={onOpenChange}
       title="Create custom food"

@@ -100,3 +100,42 @@ export async function launch() {
   b.newPage = async (...a) => limit(await newPage(...a));
   return b;
 }
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** Sets a DateField (components/common/date-field.tsx): opens it by id, jumps to the month and clicks the day. */
+export async function pickDate(p, selector, ymd) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  await p.locator(selector).filter({ visible: true }).click();
+  const pop = p.locator("[data-radix-popper-content-wrapper]").last();
+  const [month, year] = [pop.locator("select").nth(0), pop.locator("select").nth(1)];
+  await year.selectOption(String(y));
+  await month.selectOption(String(m - 1));
+  await pop.getByRole("button", { name: new RegExp(`${MONTHS[m - 1]} ${d}(st|nd|rd|th)?, ${y}`) }).click();
+}
+
+/** Sets a TimeField: opens it by id and clicks the 15-minute slot ("08:00" → "8:00 AM"). */
+export async function pickTime(p, selector, hhmm) {
+  const [h, min] = hhmm.split(":").map(Number);
+  const label = `${((h + 11) % 12) + 1}:${String(min).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  await p.locator(selector).filter({ visible: true }).click();
+  // The previous field's popover may still be fading out, so look only in the newest one.
+  await p
+    .locator("[data-radix-popper-content-wrapper]")
+    .last()
+    .getByRole("option", { name: label, exact: true })
+    .click();
+}

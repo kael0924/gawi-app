@@ -49,14 +49,50 @@ export function useAddEntry(ws: string) {
   });
 }
 
+type DeletedEntry = {
+  id: string;
+  trackerId: string;
+  value: number;
+  occurredAt: string;
+  endedAt?: string | null;
+  note?: string | null;
+};
+
+/** Delete an entry, with Undo: entries are removed for good on the server, so Undo logs the same entry again. */
 export function useDeleteEntry(ws: string) {
   const invalidate = useInvalidate(ws);
   const xp = useXpFeedback();
   return useMutation({
-    mutationFn: (id: string) => call(t.entries[":id"].$delete({ param: { workspaceId: ws, id } })),
-    onSuccess: (r) => {
+    // A bare id (unticking a habit) deletes quietly; a full entry (the Entries list) offers Undo.
+    mutationFn: (e: string | DeletedEntry) =>
+      call(t.entries[":id"].$delete({ param: { workspaceId: ws, id: typeof e === "string" ? e : e.id } })),
+    onSuccess: (r, e) => {
       invalidate();
       xp(0, r.progress);
+      if (typeof e === "string") return;
+      toast("Entry deleted", {
+        action: {
+          label: "Undo",
+          onClick: () =>
+            call(
+              t[":id"].entries.$post({
+                param: { workspaceId: ws, id: e.trackerId },
+                json: {
+                  value: e.value,
+                  occurredAt: e.occurredAt,
+                  ...(e.endedAt ? { endedAt: e.endedAt } : {}),
+                  ...(e.note ? { note: e.note } : {}),
+                },
+              }),
+            ).then(
+              (res) => {
+                invalidate();
+                xp(0, res.progress);
+              },
+              (err: Error) => toast.error(err.message),
+            ),
+        },
+      });
     },
     onError: (e) => toast.error(e.message),
   });

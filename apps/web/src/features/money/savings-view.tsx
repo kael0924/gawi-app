@@ -3,6 +3,7 @@ import { formatPesos, parsePesos } from "@gawi/validation";
 import { Check, MoreHorizontal, PiggyBank, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { DateField } from "@/components/common/date-field";
 import { Empty } from "@/components/common/empty";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { ProgressRows } from "@/components/common/skeletons";
@@ -226,7 +227,7 @@ function GoalDialog({
             />
           </Field>
           <Field id="goal-date" label="By (optional)">
-            <Input id="goal-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField id="goal-date" value={date} onChange={setDate} clearable />
           </Field>
         </div>
         <Field

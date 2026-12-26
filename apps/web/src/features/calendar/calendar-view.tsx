@@ -247,7 +247,8 @@ function MonthView({
         <div className="grid grid-cols-7 border-b text-center text-muted-foreground text-xs">
           {WEEKDAYS.map((d) => (
             <div key={d} className="py-2">
-              {mobile ? d[0] : d}
+              {/* Two letters on phones: one letter can't tell Saturday from Sunday. */}
+              {mobile ? d.slice(0, 2) : d}
             </div>
           ))}
         </div>

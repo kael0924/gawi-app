@@ -1,6 +1,7 @@
 "use client";
 import { Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { DateField, TimeField } from "@/components/common/date-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
@@ -36,20 +37,31 @@ export function TaskSheet({
   const body = task ? (
     <Editor key={task.id} ws={ws} task={task} lists={lists} members={members} shared={shared} onClose={onClose} />
   ) : null;
+  // Title and notes save on blur: blur first so an edit still being typed is saved before the sheet unmounts.
+  const close = () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    onClose();
+  };
   if (mobile)
     return (
-      <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
+      <Drawer open={open} onOpenChange={(o) => !o && close()}>
         <DrawerContent>
           <DrawerHeader className="text-left group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left">
             <DrawerTitle>Task</DrawerTitle>
             <DrawerDescription className="sr-only">Edit task details</DrawerDescription>
           </DrawerHeader>
-          <div className="max-h-[75vh] overflow-y-auto px-4 pb-6">{body}</div>
+          {/* Scrolling inside the sheet must not drag it closed (and lose the last edit). */}
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+            data-vaul-no-drag
+          >
+            {body}
+          </div>
         </DrawerContent>
       </Drawer>
     );
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+    <Sheet open={open} onOpenChange={(o) => !o && close()}>
       <SheetContent className="w-full gap-0 sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Task</SheetTitle>
@@ -119,21 +131,16 @@ function Editor({
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="ts-due">Due date</Label>
-          <Input
-            id="ts-due"
-            type="date"
-            value={t.dueDate ?? ""}
-            onChange={(e) => save({ dueDate: e.target.value || null })}
-          />
+          <DateField id="ts-due" value={t.dueDate} onChange={(v) => save({ dueDate: v || null })} clearable />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ts-time">Time</Label>
-          <Input
+          <TimeField
             id="ts-time"
-            type="time"
-            value={t.dueTime ?? ""}
-            onChange={(e) => save({ dueTime: e.target.value || null })}
+            value={t.dueTime}
+            onChange={(v) => save({ dueTime: v || null })}
             disabled={!t.dueDate}
+            clearable
           />
         </div>
         <div className="grid gap-1.5">

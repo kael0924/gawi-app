@@ -1,6 +1,7 @@
 "use client";
 import { formatPesos, parsePesos } from "@gawi/validation";
 import { useEffect, useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,6 +122,7 @@ export function TxDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
+      guard
       title={tx ? "Edit transaction" : "Add transaction"}
       description={type === "transfer" ? "Moving money between your accounts is never counted as spending." : undefined}
       footer={
@@ -235,13 +237,7 @@ export function TxDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="tx-date">Date</Label>
-            <Input
-              id="tx-date"
-              type="date"
-              max={tx ? undefined : today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateField id="tx-date" max={tx ? undefined : today} value={date} onChange={(v) => v && setDate(v)} />
           </div>
           {type !== "transfer" && (
             <div className="grid gap-2">

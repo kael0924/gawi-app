@@ -72,10 +72,11 @@ export function GoalTimelineView() {
                 {MONTHS.map((m, i) => (
                   <span
                     key={m}
-                    className="absolute top-0 text-[11px] text-muted-foreground"
+                    className="absolute top-0 text-muted-foreground text-xs"
                     style={{ left: `${pos(`${y}-${String(i + 1).padStart(2, "0")}-01`, y)}%` }}
                   >
-                    <span className="md:hidden">{m[0]}</span>
+                    {/* Phones: every third month (Jan, Apr, Jul, Oct) instead of J F M A M J J… */}
+                    <span className="md:hidden">{i % 3 === 0 ? m : ""}</span>
                     <span className="hidden md:inline">{m}</span>
                   </span>
                 ))}

@@ -2,6 +2,7 @@
 import { ArrowLeftRight, Plus, Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useMemo, useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { Empty } from "@/components/common/empty";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
@@ -138,22 +139,24 @@ export function TransactionsView() {
             </SelectContent>
           </Select>
           <div className="col-span-2 flex items-center gap-2">
-            <Input
+            <DateField
               aria-label="From"
-              type="date"
-              className="w-full sm:w-36"
+              placeholder="From"
+              className="w-full sm:w-40"
               value={filters.from ?? ""}
               max={filters.to || today}
-              onChange={(e) => set("from", e.target.value || undefined)}
+              onChange={(v) => set("from", v || undefined)}
+              clearable
             />
             <span className="text-muted-foreground text-xs">to</span>
-            <Input
+            <DateField
               aria-label="To"
-              type="date"
-              className="w-full sm:w-36"
+              placeholder="To"
+              className="w-full sm:w-40"
               value={filters.to ?? ""}
               min={filters.from}
-              onChange={(e) => set("to", e.target.value || undefined)}
+              onChange={(v) => set("to", v || undefined)}
+              clearable
             />
           </div>
         </div>

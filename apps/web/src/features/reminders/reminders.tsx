@@ -3,9 +3,9 @@ import { TASK_OFFSETS } from "@gawi/validation";
 import { Bell, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { TimeField } from "@/components/common/date-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -150,14 +150,7 @@ export function TrackerReminders({ ws, trackerId, hasGoal }: { ws: string; track
         <div className="flex flex-wrap items-end gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="rem-time">Time</Label>
-            <Input
-              id="rem-time"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="w-32"
-              required
-            />
+            <TimeField id="rem-time" value={time} onChange={(v) => v && setTime(v)} className="w-36" />
           </div>
           <div className="grid gap-1.5">
             <span className="font-medium text-sm" id="rem-days">

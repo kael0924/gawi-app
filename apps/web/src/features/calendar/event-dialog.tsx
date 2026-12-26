@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { DateField, TimeField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { repeatOptions } from "@/features/tasks/dates";
 import { longDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { type CalendarEvent, useCreateEvent, useDeleteEvent, useEvent, useUpdateEvent } from "./api";
 
 export type EventTarget = { mode: "new"; date: string } | { mode: "edit"; id: string; on: string } | null;
@@ -29,7 +31,7 @@ export function EventDialog({
   const q = useEvent(ws, editId);
   const title = target?.mode === "new" ? "New event" : canWrite ? "Edit event" : "Event";
   return (
-    <ResponsiveDialog open={!!target} onOpenChange={(o) => !o && onClose()} title={title}>
+    <ResponsiveDialog open={!!target} onOpenChange={(o) => !o && onClose()} title={title} guard={canWrite}>
       {target?.mode === "new" && (
         <EventForm key={`new-${target.date}`} ws={ws} date={target.date} canWrite onDone={onClose} />
       )}
@@ -156,36 +158,31 @@ function EventForm({
           <Label htmlFor="ev-allday">All day</Label>
           <Switch id="ev-allday" checked={f.allDay} onCheckedChange={(v) => set({ allDay: v })} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        {/* Two dates fit side by side on a phone; a date plus two times don't, so the times get their own row. */}
+        <div className={cn("grid gap-3", f.allDay ? "grid-cols-2" : "sm:grid-cols-2")}>
           <div className="grid gap-1.5">
             <Label htmlFor="ev-start">{f.allDay ? "Starts" : "Date"}</Label>
-            <Input id="ev-start" type="date" value={f.startDate} onChange={(e) => set({ startDate: e.target.value })} />
+            <DateField id="ev-start" value={f.startDate} onChange={(v) => v && set({ startDate: v })} />
           </div>
           {f.allDay ? (
             <div className="grid gap-1.5">
               <Label htmlFor="ev-end">Ends</Label>
-              <Input
+              <DateField
                 id="ev-end"
-                type="date"
                 value={f.endDate || f.startDate}
                 min={f.startDate}
-                onChange={(e) => set({ endDate: e.target.value })}
+                onChange={(v) => v && set({ endDate: v })}
               />
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <div className="grid gap-1.5">
                 <Label htmlFor="ev-from">From</Label>
-                <Input
-                  id="ev-from"
-                  type="time"
-                  value={f.startTime}
-                  onChange={(e) => set({ startTime: e.target.value })}
-                />
+                <TimeField id="ev-from" value={f.startTime} onChange={(v) => v && set({ startTime: v })} />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="ev-to">To</Label>
-                <Input id="ev-to" type="time" value={f.endTime} onChange={(e) => set({ endTime: e.target.value })} />
+                <TimeField id="ev-to" value={f.endTime} onChange={(v) => v && set({ endTime: v })} />
               </div>
             </div>
           )}

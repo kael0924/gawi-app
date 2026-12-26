@@ -3,12 +3,12 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { CompareBody } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -137,30 +137,30 @@ function CustomRanges({ a, b, onApply }: { a: string; b: string; onApply: (a: st
     <Card className="flex flex-row flex-wrap items-end gap-4 p-4">
       <fieldset className="grid gap-1.5">
         <legend className="mb-1.5 font-medium text-sm">Period A</legend>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Label htmlFor="cmp-af" className="sr-only">
             Period A from
           </Label>
-          <Input id="cmp-af" type="date" value={af} onChange={(e) => setA([e.target.value, at])} className="w-40" />
+          <DateField id="cmp-af" value={af} onChange={(v) => v && setA([v, at])} className="w-full sm:w-40" />
           <span className="text-muted-foreground text-sm">to</span>
           <Label htmlFor="cmp-at" className="sr-only">
             Period A to
           </Label>
-          <Input id="cmp-at" type="date" value={at} onChange={(e) => setA([af, e.target.value])} className="w-40" />
+          <DateField id="cmp-at" value={at} onChange={(v) => v && setA([af, v])} className="w-full sm:w-40" />
         </div>
       </fieldset>
       <fieldset className="grid gap-1.5">
         <legend className="mb-1.5 font-medium text-sm">Period B</legend>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
           <Label htmlFor="cmp-bf" className="sr-only">
             Period B from
           </Label>
-          <Input id="cmp-bf" type="date" value={bf} onChange={(e) => setB([e.target.value, bt])} className="w-40" />
+          <DateField id="cmp-bf" value={bf} onChange={(v) => v && setB([v, bt])} className="w-full sm:w-40" />
           <span className="text-muted-foreground text-sm">to</span>
           <Label htmlFor="cmp-bt" className="sr-only">
             Period B to
           </Label>
-          <Input id="cmp-bt" type="date" value={bt} onChange={(e) => setB([bf, e.target.value])} className="w-40" />
+          <DateField id="cmp-bt" value={bt} onChange={(v) => v && setB([bf, v])} className="w-full sm:w-40" />
         </div>
       </fieldset>
       <Button disabled={!valid} onClick={() => onApply(`${af}..${at}`, `${bf}..${bt}`)}>

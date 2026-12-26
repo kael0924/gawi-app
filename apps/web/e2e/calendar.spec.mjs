@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, pickTime, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("calendar", async () => {
   const B = BASE;
@@ -142,11 +142,11 @@ test("calendar", async () => {
       .click();
     await vis(p.getByLabel("Title")).fill("Team lunch");
     await vis(p.getByRole("switch", { name: "All day" })).click();
-    await p.locator("#ev-from").fill("12:00");
-    await p.locator("#ev-to").fill("11:00");
+    await pickTime(p, "#ev-from", "12:00");
+    await pickTime(p, "#ev-to", "11:00");
     await vis(p.getByRole("button", { name: "Add event" })).click();
     ok("end before start refused", (await vis(p.getByRole("alert")).textContent()) === "End after it starts");
-    await p.locator("#ev-to").fill("13:00");
+    await pickTime(p, "#ev-to", "13:00");
     await vis(p.getByRole("button", { name: "Add event" })).click();
     await vis(p.getByRole("button", { name: /Team lunch/ }))
       .first()

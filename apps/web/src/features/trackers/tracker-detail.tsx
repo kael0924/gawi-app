@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { DateField } from "@/components/common/date-field";
 import { Empty } from "@/components/common/empty";
 import { PersonalOnly } from "@/components/common/personal-only";
 import { DetailSkeleton } from "@/components/common/skeletons";
@@ -28,7 +29,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TrackerReminders } from "@/features/reminders/reminders";
 import { longDate, shortDate, signed, time } from "@/lib/format";
@@ -157,12 +157,11 @@ export function TrackerDetailView() {
               <ToggleGroupItem value="custom">Pick a date</ToggleGroupItem>
             </ToggleGroup>
             {baseline === "custom" && (
-              <Input
-                type="date"
+              <DateField
                 aria-label="Compare from date"
                 value={customDate}
-                onChange={(e) => setCustomDate(e.target.value)}
-                className="h-8 w-40"
+                onChange={setCustomDate}
+                className="w-full sm:w-40"
               />
             )}
           </div>
@@ -341,10 +340,9 @@ export function TrackerDetailView() {
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="size-8"
                   aria-label="Delete entry"
                   disabled={delEntry.isPending}
-                  onClick={() => delEntry.mutate(e.id)}
+                  onClick={() => delEntry.mutate({ ...e, trackerId: t.id })}
                 >
                   <Trash2 className="size-4" />
                 </Button>

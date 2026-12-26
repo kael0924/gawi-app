@@ -2,6 +2,7 @@
 import { GOAL_MAX_STEPS, GOAL_MIN_STEPS, GOAL_SIZE_LABEL, type GoalSize, suggestSize } from "@gawi/validation";
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,12 +94,18 @@ export function GoalDialog({
   };
 
   const focusKey = useRef<string | null>(null);
+  // Typed something that closing would lose (asks before a swipe, Esc or outside tap throws it away).
+  const dirty = goal
+    ? title !== goal.title || why !== (goal.why ?? "")
+    : !!(title.trim() || why.trim() || steps.some((x) => x.title.trim()));
   const setStep = (i: number, d: StepDraft) => setSteps((s) => s.map((x, j) => (j === i ? d : x)));
 
   return (
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
+      dirty={dirty}
+      discardLabel={goal ? "Discard your edits?" : "Discard this goal?"}
       title={goal ? "Edit goal" : "New goal"}
       description={goal ? "Steps are edited on the goal itself." : "Gawi never adds goals for you. This one is yours."}
       footer={
@@ -145,13 +152,12 @@ export function GoalDialog({
         </div>
         <div className="grid gap-2">
           <Label htmlFor="goal-due">Due date</Label>
-          <Input
+          <DateField
             id="goal-due"
-            type="date"
             value={due}
             min={goal?.startDate ?? today}
-            onChange={(e) => setDue(e.target.value)}
-            className="w-48"
+            onChange={setDue}
+            className="w-full sm:w-48"
           />
         </div>
 
@@ -160,7 +166,8 @@ export function GoalDialog({
             <legend className="mb-2 font-medium text-sm">Steps</legend>
             {steps.map((s, i) => (
               <div key={s.key} className="grid gap-2 rounded-md border p-2 sm:border-0 sm:p-0">
-                <div className="flex flex-wrap items-center gap-2">
+                {/* Phones: step name and remove on one line, kind below. Wider screens: all on one line. */}
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex">
                   <Input
                     aria-label={`Step ${i + 1}`}
                     ref={(el) => {
@@ -175,10 +182,22 @@ export function GoalDialog({
                     value={s.title}
                     maxLength={120}
                     onChange={(e) => setStep(i, { ...s, title: e.target.value })}
+                    onKeyDown={(e) => {
+                      // Enter in the last step starts the next one, so a list can be typed without the mouse.
+                      if (e.key !== "Enter" || i !== steps.length - 1 || !s.title.trim()) return;
+                      if (steps.length >= GOAL_MAX_STEPS) return;
+                      e.preventDefault();
+                      const d = newDraft();
+                      focusKey.current = d.key;
+                      setSteps((x) => [...x, d]);
+                    }}
                     className="min-w-0 flex-1 basis-48"
                   />
-                  <KindToggle draft={s} onChange={(d) => setStep(i, d)} label={`Step ${i + 1} kind`} />
+                  <div className="col-span-2 row-start-2">
+                    <KindToggle draft={s} onChange={(d) => setStep(i, d)} label={`Step ${i + 1} kind`} />
+                  </div>
                   <Button
+                    className="col-start-2 row-start-1"
                     type="button"
                     variant="ghost"
                     size="icon"

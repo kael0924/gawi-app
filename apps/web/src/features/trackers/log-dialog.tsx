@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -159,7 +160,14 @@ export function LogDialog({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="log-d">Date</Label>
-          <Input id="log-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-44" />
+          <DateField
+            id="log-d"
+            value={date}
+            onChange={setDate}
+            placeholder="Today"
+            clearable
+            className="w-full sm:w-44"
+          />
           <p className="text-muted-foreground text-xs">
             Leave empty for now.{showXp && " Past days are saved but earn no XP."}
           </p>

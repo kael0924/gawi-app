@@ -249,18 +249,23 @@ function HistoryCard({ d }: { d: ProgressPage }) {
 
 function ActivityCard({ d, onYear }: { d: ProgressPage; onYear: (y: number) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
-  // Only the months you could have been active: from the month of your first XP (or this month, for a new
-  // account) to the current month. A full year of empty squares before you joined reads as failure.
+  // The whole year, January to December. Days before you started and days still to come are drawn as faint
+  // outlines, so an empty start of the year reads as "not yet", never as missed days.
   const shown = useMemo(() => {
-    const ym = (date: string) => date.slice(0, 7);
-    const start = ym(d.player.firstDay ?? d.today);
-    const end = ym(d.today);
-    const days = d.activity.filter((a) => ym(a.date) >= start && ym(a.date) <= end);
-    return days.length ? days : d.activity;
+    const byDate = new Map(d.activity.map((a) => [a.date, a]));
+    const days: { date: string; xp: number; level: number; out: "before" | "after" | null }[] = [];
+    const start = d.player.firstDay ?? d.today;
+    for (let t = Date.UTC(d.year, 0, 1); t <= Date.UTC(d.year, 11, 31); t += 86_400_000) {
+      const date = new Date(t).toISOString().slice(0, 10);
+      const a = byDate.get(date);
+      const out = date < start ? "before" : date > d.today ? "after" : null;
+      days.push({ date, xp: a?.xp ?? 0, level: a?.level ?? 0, out });
+    }
+    return days;
   }, [d]);
   // Weeks start on Monday, like the Calendar and Diary. Pad so the first day sits on its weekday.
   const firstDow = (new Date(`${shown[0]!.date}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const cells: (ProgressPage["activity"][number] | null)[] = [...Array(firstDow).fill(null), ...shown];
+  const cells: ((typeof shown)[number] | null)[] = [...Array(firstDow).fill(null), ...shown];
   const weeks = Math.ceil(cells.length / 7);
   const monthCols = MONTHS.flatMap((m, i) => {
     const idx = shown.findIndex((a) => Number(a.date.slice(5, 7)) === i + 1);
@@ -346,12 +351,25 @@ function ActivityCard({ d, onYear }: { d: ProgressPage; onYear: (y: number) => v
             c ? (
               <span
                 key={c.date}
-                title={`${longDay(c.date)}: ${c.xp ? `${num(c.xp)} XP` : "no XP"}`}
+                title={`${longDay(c.date)}: ${
+                  c.out === "after"
+                    ? "still to come"
+                    : c.out === "before" && !c.xp
+                      ? "before you started"
+                      : c.xp
+                        ? `${num(c.xp)} XP`
+                        : "no XP"
+                }`}
                 className={cn(
                   "aspect-square rounded-[2px]",
+                  c.out && !c.xp && "border border-border/70 border-dashed",
                   c.date === d.today && "outline outline-1 outline-foreground outline-offset-1",
                 )}
-                style={{ background: LEVEL_BG[c.level], gridRow: (i % 7) + 2, gridColumn: Math.floor(i / 7) + 2 }}
+                style={{
+                  background: c.out && !c.xp ? "transparent" : LEVEL_BG[c.level],
+                  gridRow: (i % 7) + 2,
+                  gridColumn: Math.floor(i / 7) + 2,
+                }}
               />
             ) : null,
           )}

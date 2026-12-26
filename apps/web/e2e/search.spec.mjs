@@ -201,7 +201,12 @@ test("search", async () => {
     await p.getByRole("button", { name: "Search", exact: true }).waitFor({ timeout: 30000 });
     await p.getByRole("button", { name: "Search", exact: true }).click();
     await dialog().waitFor({ timeout: 5000 });
-    const box = await dialog().boundingBox();
+    // The dialog zooms in from 95%: measure once it has settled, not mid-animation.
+    let box = await dialog().boundingBox();
+    for (let i = 0; i < 20 && !(box && box.width >= 389 && box.height >= 840); i++) {
+      await p.waitForTimeout(100);
+      box = await dialog().boundingBox();
+    }
     ok("fills the screen", box && box.width >= 389 && box.height >= 840);
     ok("phone no overflow", (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
     await p.screenshot({ path: `${SHOTS}/search-phone.png` });

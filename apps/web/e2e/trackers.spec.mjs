@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, pickDate, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("trackers", async () => {
   const B = BASE;
@@ -74,7 +74,7 @@ test("trackers", async () => {
   await p.waitForURL(/trackers\/.+/);
   await p.getByRole("button", { name: "Log", exact: true }).click();
   await p.fill("#log-v", "110");
-  await p.fill("#log-d", "2026-01-05");
+  await pickDate(p, "#log-d", "2026-01-05");
   await p.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await p.waitForTimeout(600);
   await p.getByRole("button", { name: "Log", exact: true }).click();

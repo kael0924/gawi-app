@@ -320,8 +320,8 @@ function MonthPanel({ ws, day, today }: { ws: string; day: string; today: string
       </div>
       <fieldset className="grid grid-cols-7 gap-1" aria-label={`${monthLabel(month)} moods`}>
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-          <span key={d} className="text-center text-[11px] text-muted-foreground" title={d}>
-            {d[0]}
+          <span key={d} className="text-center text-muted-foreground text-xs" title={d}>
+            {d.slice(0, 2)}
           </span>
         ))}
         {days.map((d, i) => {

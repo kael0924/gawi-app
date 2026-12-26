@@ -3,6 +3,7 @@ import { ArrowRight, ChevronLeft, MoreHorizontal, Plus } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { DetailSkeleton } from "@/components/common/skeletons";
 import { StatusArt } from "@/components/common/status-art";
@@ -432,12 +433,12 @@ function StepDialog({
             <Label htmlFor="step-due">
               Due <span className="font-normal text-muted-foreground">(optional)</span>
             </Label>
-            <Input
+            <DateField
               id="step-due"
-              type="date"
               value={d.dueDate}
-              onChange={(e) => setD({ ...d, dueDate: e.target.value })}
-              className="w-44"
+              onChange={(v) => setD({ ...d, dueDate: v })}
+              clearable
+              className="w-full sm:w-44"
             />
           </div>
           <div className="grid gap-2">

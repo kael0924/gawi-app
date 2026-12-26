@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, pickTime, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("reminders", async () => {
   const B = BASE;
@@ -90,7 +90,7 @@ test("reminders", async () => {
   await step("tracker reminder", async () => {
     await p.goto(`${B}/trackers/${water.id}`);
     await vis(p.getByRole("heading", { name: "Reminders" })).waitFor({ timeout: 30000 });
-    await p.fill("#rem-time", "08:00");
+    await pickTime(p, "#rem-time", "08:00");
     for (const d of ["Mon", "Wed", "Fri"])
       await vis(p.getByRole("radio", { name: d }).or(p.getByRole("button", { name: d })))
         .first()

@@ -127,6 +127,7 @@ export function TrackerForm({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
+      guard
       title={editing ? `Edit ${editing.name}` : "New tracker"}
       description={editing ? undefined : "Start from a preset or make your own."}
     >
