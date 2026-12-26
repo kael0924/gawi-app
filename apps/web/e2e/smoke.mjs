@@ -19,9 +19,17 @@ const insecure = process.env.SMOKE_INSECURE === "1";
 const email = `smoke-${Date.now()}@example.com`;
 const password = `smoke-${crypto.randomUUID()}`;
 const results = [];
+// Playwright errors carry a call log that can list request headers: keep only the first part, and blank out the
+// secrets (bypass token, cron secret) and the throwaway password wherever they appear.
+const secrets = [process.env.SMOKE_BYPASS, process.env.CRON_SECRET, password].filter(Boolean);
+const redact = (text) => {
+  let t = String(text).split("Call log:")[0].trim().slice(0, 300);
+  for (const s of secrets) t = t.split(s).join("[redacted]");
+  return t;
+};
 const ok = (name, pass, detail = "") => {
   results.push({ name, pass });
-  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${redact(detail)})` : ""}`);
 };
 
 // Sent on every request; the browser also gets the bypass as a cookie on its first page.
@@ -119,8 +127,12 @@ try {
   ok("no unexpected error", false, e instanceof Error ? e.message : String(e));
 } finally {
   if (signedUp) {
-    const del = await api.post("/api/me/delete", { data: { password } });
-    ok("delete the smoke account", del.ok(), String(del.status()));
+    try {
+      const del = await api.post("/api/me/delete", { data: { password } });
+      ok("delete the smoke account", del.ok(), String(del.status()));
+    } catch (e) {
+      ok("delete the smoke account", false, e instanceof Error ? e.message : String(e));
+    }
   }
   await browser.close();
   await api.dispose();
