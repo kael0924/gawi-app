@@ -179,8 +179,11 @@ const rule = z.string().trim().min(1, "Pick how often it repeats").max(120);
 export const billInput = z.object({
   name: z.string().trim().min(1, "Name the bill").max(60),
   amount: centavos,
+  /** An RRULE, or "CUSTOM" with dueDates. */
   recurrence: rule,
   nextDue: day,
+  /** Picked due dates when recurrence is "CUSTOM", e.g. a loan due Jan 10, Jan 25, Feb 9. */
+  dueDates: z.array(day).max(120, "At most 120 dates").nullable().optional(),
   accountId: z.uuid().nullable().optional(),
   categoryId: z.uuid().nullable().optional(),
 });

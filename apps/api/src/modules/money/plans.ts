@@ -19,9 +19,10 @@ import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
-import { describeRule, isValidRule, nextOccurrence } from "../../lib/recurrence.ts";
+import { isValidRule } from "../../lib/recurrence.ts";
 import { getProgress } from "../../lib/xp.ts";
 import { syncGoals } from "../goals/service.ts";
+import { billNext, billRepeatText, CUSTOM } from "./bill-schedule.ts";
 import { assertCanChange, createTransaction, listAccounts } from "./service.ts";
 
 const A = schema.moneyAccounts;
@@ -78,8 +79,9 @@ export async function listBills(ctx: Ctx) {
     name: b.name,
     amount: b.amount,
     recurrence: b.recurrence,
-    repeatText: describeRule(b.recurrence),
+    repeatText: billRepeatText(b),
     nextDue: b.nextDue,
+    dueDates: b.recurrence === CUSTOM ? [...new Set(b.dueDates ?? [])].sort() : null,
     accountId: b.accountId,
     categoryId: b.categoryId,
     lastPaid: lastPaid.get(b.id) ?? null,
@@ -87,20 +89,54 @@ export async function listBills(ctx: Ctx) {
   }));
 }
 
+/** Custom dates: sorted, unique, at least one. Rules: no stored dates. */
+function schedule(recurrence: string, dueDates: string[] | null | undefined) {
+  if (recurrence !== CUSTOM) {
+    if (!isValidRule(recurrence)) throw bad("That repeat rule isn't supported");
+    return null;
+  }
+  const dates = [...new Set(dueDates ?? [])].sort();
+  if (!dates.length) throw bad("Pick at least one due date");
+  return dates;
+}
+
 export async function createBill(ctx: Ctx, input: z.infer<typeof billInput>) {
-  if (!isValidRule(input.recurrence)) throw bad("That repeat rule isn't supported");
+  const dates = schedule(input.recurrence, input.dueDates);
   await checkRefs(ctx, input);
   const [row] = await ctx.db
     .insert(BL)
-    .values({ ...input, workspaceId: ctx.workspaceId, createdBy: ctx.userId })
+    .values({
+      ...input,
+      dueDates: dates,
+      // With picked dates, the first one is next due.
+      nextDue: dates ? dates[0]! : input.nextDue,
+      workspaceId: ctx.workspaceId,
+      createdBy: ctx.userId,
+    })
     .returning({ id: BL.id });
   return (await listBills(ctx)).find((b) => b.id === row!.id)!;
 }
 
 export async function updateBill(ctx: Ctx, id: string, patch: z.infer<typeof billUpdate>) {
-  if (patch.recurrence && !isValidRule(patch.recurrence)) throw bad("That repeat rule isn't supported");
   await checkRefs(ctx, patch);
-  const { archived, ...rest } = patch;
+  const { archived, ...fields } = patch;
+  const rest: Omit<typeof fields, "nextDue"> & { nextDue?: string | null } = fields;
+  if (patch.recurrence !== undefined || patch.dueDates !== undefined) {
+    const [cur] = await ctx.db
+      .select({ recurrence: BL.recurrence, nextDue: BL.nextDue })
+      .from(BL)
+      .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId)));
+    if (!cur) return null;
+    const recurrence = patch.recurrence ?? cur.recurrence;
+    const dates = schedule(recurrence, patch.dueDates);
+    rest.dueDates = dates;
+    if (dates) {
+      // Editing the list keeps already-paid dates behind you: next due is the first picked date on or after
+      // the current one. Switching from a rule starts at the earliest picked date.
+      const from = cur.recurrence === CUSTOM ? cur.nextDue : null;
+      rest.nextDue = (from ? dates.find((d) => d >= from) : dates[0]) ?? null;
+    }
+  }
   const rows = await ctx.db
     .update(BL)
     .set({ ...rest, ...(archived !== undefined ? { archivedAt: archived ? new Date() : null } : {}) })
@@ -150,7 +186,7 @@ export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPa
     );
     await tx
       .update(BL)
-      .set({ nextDue: nextOccurrence(b.recurrence, due) })
+      .set({ nextDue: billNext(b, due) })
       .where(eq(BL.id, id));
     return r;
   });
@@ -161,7 +197,7 @@ export async function skipBill(ctx: Ctx, id: string) {
   if (!b?.nextDue) return null;
   await ctx.db
     .update(BL)
-    .set({ nextDue: nextOccurrence(b.recurrence, b.nextDue) })
+    .set({ nextDue: billNext(b, b.nextDue) })
     .where(and(eq(BL.id, id), eq(BL.nextDue, b.nextDue)));
   return (await listBills(ctx)).find((x) => x.id === id) ?? null;
 }

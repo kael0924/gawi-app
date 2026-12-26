@@ -63,6 +63,7 @@ export async function withPortions(db: Db, foods: FoodRow[]) {
     brand: f.brand,
     source: f.source,
     sourceRef: f.sourceRef,
+    imageUrl: f.imageUrl,
     basis: f.basis,
     servingLabel: f.servingLabel,
     kcal: f.kcal,
@@ -81,10 +82,19 @@ export async function searchFoods(ctx: Ctx, q: string) {
   const rows = await ctx.db
     .select()
     .from(F)
-    .where(and(usable(ctx), isNull(F.archivedAt), ...words.map((w) => ilike(F.name, esc(w)))))
+    .where(
+      and(
+        usable(ctx),
+        isNull(F.archivedAt),
+        // Brand counts too, so "Lucky Me" finds the noodles even when the product name leaves it out.
+        ...words.map((w) => ilike(sql`${F.name} || ' ' || coalesce(${F.brand}, '')`, esc(w))),
+      ),
+    )
     .orderBy(
-      // Your own foods first, then names that start with the search, then shorter (more general) names.
+      // Your own foods first, then everyday foods before packaged products, then names that start with the
+      // search, then shorter (more general) names.
       desc(sql`${F.workspaceId} is not null`),
+      desc(sql`${F.source} = 'usda'`),
       desc(sql`lower(${F.name}) like ${`${words[0]!.replace(/[\\%_]/g, (m) => `\\${m}`)}%`}`),
       asc(sql`length(${F.name})`),
       asc(F.name),

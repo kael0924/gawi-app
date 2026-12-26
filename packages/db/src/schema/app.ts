@@ -324,6 +324,8 @@ export const moneyBills = pgTable(
     recurrence: text().notNull(),
     /** Null once a bill has no more occurrences. */
     nextDue: date({ mode: "string" }),
+    /** When recurrence is "CUSTOM": the picked due dates (uneven loan schedules). */
+    dueDates: date({ mode: "string" }).array(),
     accountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
     categoryId: uuid().references(() => moneyCategories.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
@@ -435,6 +437,11 @@ export const foodItems = pgTable(
     source: text().notNull(),
     /** FoodData Central fdc_id, or a barcode. */
     sourceRef: text(),
+    /**
+     * Photo of the food: an Open Food Facts front-of-pack image URL (CC BY-SA, credited on screen). Built-in USDA
+     * foods use bundled photos looked up by fdc_id, so this stays null for them.
+     */
+    imageUrl: text(),
     /** per_100g: values are per 100 g and portions carry grams | per_serving: values are per servingLabel */
     basis: text().notNull().default("per_100g"),
     servingLabel: text(),

@@ -191,6 +191,11 @@ const OFF_HOST = "https://world.openfoodfacts.org";
 const userAgent = () => process.env.OFF_USER_AGENT || "Gawi/0.1";
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** Only Open Food Facts' own image host: a product record can't point the app at any other site. */
+export const offImage = (v: unknown) =>
+  typeof v === "string" && /^https:\/\/images\.openfoodfacts\.org\/images\/products\/[\w./-]+\.(jpg|png|webp)$/.test(v)
+    ? v
+    : null;
 
 async function cached(ctx: Ctx, codes: string[]) {
   const [row] = await ctx.db
@@ -206,7 +211,7 @@ export async function lookupBarcode(ctx: Ctx, code: string) {
   let body: { status?: number; code?: string; product?: Record<string, unknown> };
   try {
     const res = await fetch(
-      `${OFF_HOST}/api/v2/product/${code}.json?fields=code,product_name,brands,serving_size,serving_quantity,nutriments`,
+      `${OFF_HOST}/api/v2/product/${code}.json?fields=code,product_name,brands,serving_size,serving_quantity,nutriments,image_front_small_url`,
       { headers: { "User-Agent": userAgent(), Accept: "application/json" }, signal: AbortSignal.timeout(6000) },
     );
     if (res.status === 404) body = { status: 0 };
@@ -237,6 +242,7 @@ export async function lookupBarcode(ctx: Ctx, code: string) {
       sourceName: name,
       source: "off",
       sourceRef: ref,
+      imageUrl: offImage(p.image_front_small_url),
       basis: "per_100g",
       kcal,
       protein: num(n.proteins_100g),

@@ -1,0 +1,1 @@
+ALTER TABLE "money_bills" ADD COLUMN "due_dates" date[];

@@ -7,6 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, occurrencesBetween } from "../../lib/recurrence.ts";
+import { billDatesBetween, billRepeatText } from "../money/bill-schedule.ts";
 import { listLoans } from "../money/plans.ts";
 
 const E = schema.calendarEvents;
@@ -189,10 +190,10 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       id: b.id,
       title: b.name,
       amount: b.amount,
-      repeatText: describeRule(b.recurrence),
+      repeatText: billRepeatText(b),
     };
     if (next >= from) push(base({ ...common, date: next, overdue: next < ctx.today }));
-    for (const d of occurrencesBetween(b.recurrence, next, from, to, 100))
+    for (const d of billDatesBetween(b, next, from, to, 100))
       if (d !== next && !push(base({ ...common, date: d, projected: true }))) break;
   }
 

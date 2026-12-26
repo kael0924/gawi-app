@@ -283,3 +283,94 @@ export function TimeField({
     </FieldShell>
   );
 }
+
+const chip = (s: string) =>
+  toDate(s).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: toDate(s).getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  });
+
+/**
+ * Pick any number of dates on a calendar, for schedules no rule describes (a loan due Jan 10, Jan 25, Feb 9).
+ * Tap a day to add or remove it. "Next month too" copies the latest month's days one month on.
+ */
+export function MultiDateField({
+  id,
+  value,
+  onChange,
+  max = 120,
+}: {
+  id?: string;
+  value: string[];
+  onChange: (value: string[]) => void;
+  max?: number;
+}) {
+  const sorted = useMemo(() => [...new Set(value)].sort(), [value]);
+  const set = (next: string[]) => onChange([...new Set(next)].sort().slice(0, max));
+  const last = sorted.at(-1);
+  const copyNextMonth = () => {
+    if (!last) return;
+    const month = last.slice(0, 7);
+    const [y, m] = month.split("-").map(Number) as [number, number];
+    const ny = m === 12 ? y + 1 : y;
+    const nm = m === 12 ? 1 : m + 1;
+    const days = new Date(ny, nm, 0).getDate();
+    const added = sorted
+      .filter((d) => d.startsWith(month))
+      .map((d) => Math.min(Number(d.slice(8)), days))
+      .map((d) => `${ny}-${String(nm).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+    set([...sorted, ...added]);
+  };
+  return (
+    <div id={id} className="grid gap-2 rounded-lg border p-2">
+      <Calendar
+        mode="multiple"
+        weekStartsOn={1}
+        selected={sorted.map(toDate)}
+        defaultMonth={sorted[0] ? toDate(sorted[0]) : undefined}
+        onSelect={(ds) => set((ds ?? []).map(fromDate))}
+        className="mx-auto p-1 [--cell-size:--spacing(9)] sm:[--cell-size:--spacing(8)]"
+      />
+      <div className="grid gap-2 border-t pt-2">
+        {sorted.length ? (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Picked due dates">
+            {sorted.map((d) => (
+              <li
+                key={d}
+                className="inline-flex h-7 items-center gap-1 rounded-full border bg-muted/50 pr-1 pl-2.5 text-xs tabular-nums"
+              >
+                {chip(d)}
+                <button
+                  type="button"
+                  aria-label={`Remove ${chip(d)}`}
+                  onClick={() => set(sorted.filter((x) => x !== d))}
+                  className="grid size-5 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted-foreground text-xs">Tap each due date on the calendar.</p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-muted-foreground text-xs">
+            {sorted.length === 1 ? "1 date" : `${sorted.length} dates`}
+          </span>
+          <div className="flex gap-1">
+            {sorted.length > 0 && (
+              <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => set([])}>
+                Clear
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={copyNextMonth} disabled={!last}>
+              Next month too
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

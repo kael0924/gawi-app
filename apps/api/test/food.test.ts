@@ -163,7 +163,8 @@ describe("food", () => {
     // Someone else can't see, log or change it.
     const bBase = `/api/w/${b.personalId}/food`;
     const s = await json<{ foods: Food[] }>(req(app, "GET", `${bBase}/search?q=kare-kare`, b.headers));
-    expect(s.foods.length).toBe(0);
+    // Shared products may match the word; the other person's own food must not.
+    expect(s.foods.some((x) => x.id === food.id || x.mine)).toBe(false);
     const steal = await req(app, "POST", `${bBase}/logs`, b.headers, {
       date: today,
       meal: "dinner",

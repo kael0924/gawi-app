@@ -83,6 +83,48 @@ describe("bills", () => {
     const skipped = await json<{ nextDue: string }>(req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers));
     expect(skipped.nextDue).toBe("2027-02-05");
   });
+
+  it("custom dates: uneven loan schedule moves date by date, then runs out", async () => {
+    const { u, m, cash } = await setup("blc");
+    type B = { id: string; nextDue: string | null; dueDates: string[] | null; repeatText: string };
+    expect(
+      (await req(app, "POST", `${m}/bills`, u.headers, { name: "X", amount: 1, recurrence: "CUSTOM", nextDue: today }))
+        .status,
+    ).toBe(400);
+    const b = await json<B>(
+      req(app, "POST", `${m}/bills`, u.headers, {
+        name: "Moca Moca",
+        amount: 150000,
+        recurrence: "CUSTOM",
+        nextDue: "2027-03-01",
+        dueDates: ["2027-01-25", "2027-01-10", "2027-02-09", "2027-01-25"],
+      }),
+    );
+    expect(b).toMatchObject({ nextDue: "2027-01-10", dueDates: ["2027-01-10", "2027-01-25", "2027-02-09"] });
+    expect(b.repeatText).toBe("Custom dates, 3 left");
+    const pay = await json<{ transaction: { id: string } }>(
+      req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 150000, accountId: cash.id }),
+    );
+    const get = async () => (await json<B[]>(req(app, "GET", `${m}/bills`, u.headers))).find((x) => x.id === b.id)!;
+    expect((await get()).nextDue).toBe("2027-01-25");
+    // Undo and redo follow the picked dates too.
+    await req(app, "DELETE", `${m}/transactions/${pay.transaction.id}`, u.headers);
+    expect((await get()).nextDue).toBe("2027-01-10");
+    await req(app, "POST", `${m}/transactions/${pay.transaction.id}/restore`, u.headers);
+    expect((await get()).nextDue).toBe("2027-01-25");
+    // Adding a later date keeps the paid one behind.
+    const edited = await json<B>(
+      req(app, "PATCH", `${m}/bills/${b.id}`, u.headers, {
+        dueDates: ["2027-01-10", "2027-01-25", "2027-02-09", "2027-02-24"],
+      }),
+    );
+    expect(edited).toMatchObject({ nextDue: "2027-01-25", repeatText: "Custom dates, 3 left" });
+    await req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers);
+    await req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers);
+    expect((await get()).nextDue).toBe("2027-02-24");
+    const last = await json<B>(req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers));
+    expect(last).toMatchObject({ nextDue: null, repeatText: "Custom dates, none left" });
+  });
 });
 
 describe("loans", () => {

@@ -1,7 +1,7 @@
 "use client";
 import { formatPesos, monthlyPayment, parsePesos } from "@gawi/validation";
 import { type ReactNode, useEffect, useState } from "react";
-import { DateField } from "@/components/common/date-field";
+import { DateField, MultiDateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { repeatOptions } from "@/features/tasks/dates";
 import { useToday } from "@/lib/use-today";
+import { cn } from "@/lib/utils";
 import {
   type Bill,
   type Debt,
@@ -78,6 +79,7 @@ function Form({
 }
 
 /* ---------- Bills ---------- */
+const CUSTOM = "CUSTOM";
 export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bill?: Bill | null }) {
   const today = useToday();
   const accounts = useAccounts(ws).data ?? [];
@@ -87,6 +89,7 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState("");
   const [rule, setRule] = useState("");
+  const [dates, setDates] = useState<string[]>([]);
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [error, setError] = useState("");
@@ -97,23 +100,28 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
     setAmount(bill ? pesoText(bill.amount) : "");
     setDue(bill?.nextDue ?? today);
     setRule(bill?.recurrence ?? "");
+    setDates(bill?.dueDates ?? []);
     setAccountId(bill?.accountId ?? "");
     setCategoryId(bill?.categoryId ?? cats.find((c) => c.name === "Bills and utilities")?.id ?? "");
     setError("");
   }, [open, bill]);
   const options = repeatOptions(due || today).filter((o) => o.value !== "none");
   const value = rule || options.find((o) => o.value.startsWith("FREQ=MONTHLY"))?.value || "";
+  // Loans like Moca Moca fall on uneven days, so a bill can also run on dates picked one by one.
+  const custom = value === CUSTOM;
   const submit = async () => {
     const cents = parsePesos(amount);
     if (!name.trim()) return setError("Name the bill");
     if (!cents) return setError("Enter the usual amount like 2,500.00");
-    if (!due) return setError("Pick the next due date");
+    if (custom && !dates.length) return setError("Tap at least one due date");
+    if (!custom && !due) return setError("Pick the next due date");
     await save.mutateAsync({
       id: bill?.id,
       name: name.trim(),
       amount: cents,
-      nextDue: due,
+      nextDue: custom ? dates[0]! : due,
       recurrence: value,
+      dueDates: custom ? dates : null,
       accountId: accountId || null,
       categoryId: categoryId || null,
     });
@@ -141,7 +149,7 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
           }}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={cn("grid gap-4", !custom && "sm:grid-cols-2")}>
         <Field id="bill-amount" label="Usual amount">
           <PesoInput
             id="bill-amount"
@@ -152,17 +160,27 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
             }}
           />
         </Field>
-        <Field id="bill-due" label="Next due">
-          <DateField id="bill-due" value={due} onChange={(v) => v && setDue(v)} />
-        </Field>
+        {!custom && (
+          <Field id="bill-due" label="Next due">
+            <DateField id="bill-due" value={due} onChange={(v) => v && setDue(v)} />
+          </Field>
+        )}
       </div>
       <Field id="bill-repeat" label="Repeats">
-        <Select value={value} onValueChange={setRule}>
+        <Select
+          value={value}
+          onValueChange={(v) => {
+            setRule(v);
+            // Start the picker from the date already chosen.
+            if (v === CUSTOM && !dates.length && bill?.nextDue) setDates([bill.nextDue]);
+            setError("");
+          }}
+        >
           <SelectTrigger id="bill-repeat" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {bill && !options.some((o) => o.value === bill.recurrence) && (
+            {bill && bill.recurrence !== CUSTOM && !options.some((o) => o.value === bill.recurrence) && (
               <SelectItem value={bill.recurrence}>{bill.repeatText}</SelectItem>
             )}
             {options.map((o) => (
@@ -170,9 +188,22 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
                 {o.label}
               </SelectItem>
             ))}
+            <SelectItem value={CUSTOM}>Custom dates</SelectItem>
           </SelectContent>
         </Select>
       </Field>
+      {custom && (
+        <Field id="bill-dates" label="Due dates">
+          <MultiDateField
+            id="bill-dates"
+            value={dates}
+            onChange={(v) => {
+              setDates(v);
+              setError("");
+            }}
+          />
+        </Field>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="bill-account" label="Usually paid from">
           <AccountSelect

@@ -16,9 +16,9 @@ import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
-import { nextOccurrence } from "../../lib/recurrence.ts";
 import { isMember, listMembers } from "../../lib/workspaces.ts";
 import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
+import { billNext } from "./bill-schedule.ts";
 
 const A = schema.moneyAccounts;
 const C = schema.moneyCategories;
@@ -399,7 +399,7 @@ export async function restoreTransaction(ctx: Ctx, id: string) {
     if (b?.nextDue === due)
       await ctx.db
         .update(schema.moneyBills)
-        .set({ nextDue: nextOccurrence(b.recurrence, due) })
+        .set({ nextDue: billNext(b, due) })
         .where(eq(schema.moneyBills.id, billId));
   }
   const rows = await ctx.db
