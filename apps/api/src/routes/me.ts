@@ -1,6 +1,6 @@
 import type { Db } from "@gawi/db";
 import { eq, schema } from "@gawi/db";
-import { deleteAccountInput, preferencesInput, profileInput } from "@gawi/validation";
+import { deleteAccountInput, type HideableModule, preferencesInput, profileInput } from "@gawi/validation";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { accountDeletedMail } from "../emails/mails.tsx";
@@ -18,9 +18,14 @@ const DEFAULTS = { theme: "system" as "light" | "dark" | "system", showXp: true,
 
 async function preferences(db: Db, userId: string) {
   const [p] = await db.select().from(P).where(eq(P.userId, userId));
-  return p
-    ? { theme: p.theme as typeof DEFAULTS.theme, showXp: p.showXp, celebrations: p.celebrations }
-    : { ...DEFAULTS };
+  return {
+    theme: (p?.theme ?? DEFAULTS.theme) as typeof DEFAULTS.theme,
+    showXp: p?.showXp ?? DEFAULTS.showXp,
+    celebrations: p?.celebrations ?? DEFAULTS.celebrations,
+    hiddenModules: (p?.hiddenModules ?? []) as HideableModule[],
+    /** No row yet means a brand-new account: onboarding comes first. */
+    onboarded: Boolean(p?.onboardedAt),
+  };
 }
 
 export const meRoutes = new Hono<AppEnv>()
@@ -56,12 +61,17 @@ export const meRoutes = new Hono<AppEnv>()
     return c.json(u!);
   })
   .patch("/preferences", v("json", preferencesInput), async (c) => {
-    const input = c.req.valid("json");
+    const { onboarded, hiddenModules, ...rest } = c.req.valid("json");
     const userId = c.var.user!.id;
+    const set = {
+      ...rest,
+      ...(hiddenModules ? { hiddenModules: [...new Set(hiddenModules)] } : {}),
+      ...(onboarded ? { onboardedAt: new Date() } : {}),
+    };
     await c.var.db
       .insert(P)
-      .values({ userId, ...DEFAULTS, ...input })
-      .onConflictDoUpdate({ target: P.userId, set: input });
+      .values({ userId, ...DEFAULTS, ...set })
+      .onConflictDoUpdate({ target: P.userId, set });
     return c.json(await preferences(c.var.db, userId));
   })
   .get("/timezones", (c) => c.json(timeZones()))

@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("notes", async () => {
   const B = BASE;
@@ -25,12 +25,7 @@ test("notes", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Notes Smoke");
-  await p.fill("#email", `notes-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Notes Smoke", email: `notes-${Date.now()}@example.com`, password: "correct-horse-1" });
   await p.goto(`${B}/notes`);
   await step("empty state", async () => {
     await p.getByText("No notes yet").waitFor();

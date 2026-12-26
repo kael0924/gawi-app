@@ -723,6 +723,10 @@ export const userPreferences = pgTable("user_preferences", {
   showXp: boolean().notNull().default(true),
   /** Confetti on finished goals and level ups (reduced motion always wins). */
   celebrations: boolean().notNull().default(true),
+  /** Modules left out of the sidebar (onboarding "What will you keep track of?", Settings → Appearance). */
+  hiddenModules: text().array().notNull().default([]),
+  /** When onboarding was finished or skipped. Null: show onboarding on the next visit. */
+  onboardedAt: timestamp({ withTimezone: true }),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())

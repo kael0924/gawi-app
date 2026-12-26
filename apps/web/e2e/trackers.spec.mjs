@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("trackers", async () => {
   const B = BASE;
@@ -12,12 +12,7 @@ test("trackers", async () => {
   p.on("console", (m) => m.type() === "error" && errs.push(m.text().split("\n")[0].slice(0, 200)));
   p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
   const email = `smoke-${Date.now()}@example.com`;
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Smoke Test");
-  await p.fill("#email", email);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Smoke Test", email: email, password: "correct-horse-1" });
   await p.goto(`${B}/trackers`);
   await p.getByText("Nothing tracked yet").waitFor();
   ok("empty state shows", true);

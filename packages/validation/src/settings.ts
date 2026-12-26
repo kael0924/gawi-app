@@ -2,11 +2,18 @@ import { z } from "zod";
 
 export const THEMES = ["light", "dark", "system"] as const;
 
+/** Modules a person can leave out of their sidebar. Today, Progress and Review always stay. */
+export const HIDEABLE_MODULES = ["trackers", "food", "goals", "tasks", "calendar", "money", "notes", "diary"] as const;
+export type HideableModule = (typeof HIDEABLE_MODULES)[number];
+
 export const preferencesInput = z
   .object({
     theme: z.enum(THEMES),
     showXp: z.boolean(),
     celebrations: z.boolean(),
+    hiddenModules: z.array(z.enum(HIDEABLE_MODULES)).max(HIDEABLE_MODULES.length),
+    /** true marks onboarding done (finished or skipped); it can't be undone from the client. */
+    onboarded: z.literal(true),
   })
   .partial()
   .strict()

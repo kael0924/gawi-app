@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("twofactor", async () => {
   const B = BASE;
@@ -49,12 +49,7 @@ test("twofactor", async () => {
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: B });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Mika Santos");
-  await p.fill("#email", email);
-  await p.fill("#password", PW);
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today", { timeout: 90000 });
+  await signUp(p, { name: "Mika Santos", email: email, password: PW });
   let secret = "",
     codes = [];
   const signOut = async () => {

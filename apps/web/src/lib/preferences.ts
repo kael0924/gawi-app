@@ -7,7 +7,16 @@ import { type Me, type Preferences, useMe } from "./api";
 import { setCelebrations } from "./celebrate";
 import { call, client } from "./client";
 
-export const DEFAULT_PREFERENCES: Preferences = { theme: "system", showXp: true, celebrations: true };
+export const DEFAULT_PREFERENCES: Preferences = {
+  theme: "system",
+  showXp: true,
+  celebrations: true,
+  hiddenModules: [],
+  onboarded: true,
+};
+
+/** Modules this person left out of their sidebar (onboarding or Settings). Pages stay reachable by link. */
+export const useHiddenModules = (): string[] => useMe().data?.preferences.hiddenModules ?? [];
 
 export const usePreferences = (): Preferences => useMe().data?.preferences ?? DEFAULT_PREFERENCES;
 
@@ -20,8 +29,9 @@ export const useShowXp = () => useMe().data?.preferences.showXp ?? false;
 export function useSavePreferences() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: Partial<Preferences>) => call(client.api.me.preferences.$patch({ json })),
-    onMutate: async (patch) => {
+    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations">>) =>
+      call(client.api.me.preferences.$patch({ json })),
+    onMutate: async (patch: Partial<Preferences>) => {
       await qc.cancelQueries({ queryKey: ["me"] });
       const prev = qc.getQueryData<Me>(["me"]);
       if (prev) qc.setQueryData<Me>(["me"], { ...prev, preferences: { ...prev.preferences, ...patch } });

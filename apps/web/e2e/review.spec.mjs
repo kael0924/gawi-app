@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { test } from "@playwright/test";
-import { BASE, DATABASE_URL, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, DATABASE_URL, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("review", async () => {
   const B = BASE;
@@ -28,12 +28,7 @@ test("review", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Mika Santos");
-  await p.fill("#email", `review-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today", { timeout: 90000 });
+  await signUp(p, { name: "Mika Santos", email: `review-${Date.now()}@example.com`, password: "correct-horse-1" });
   const me = await p.evaluate(async () => (await fetch("/api/me")).json());
   const uid = me.user.id;
   const ws = me.workspaces.find((w) => w.kind === "personal").id;

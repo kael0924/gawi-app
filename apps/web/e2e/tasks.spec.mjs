@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("tasks", async () => {
   const B = BASE;
@@ -15,12 +15,7 @@ test("tasks", async () => {
     errs.push(`native dialog: ${d.message()}`);
     d.dismiss();
   });
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Task Smoke");
-  await p.fill("#email", `tasks-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Task Smoke", email: `tasks-${Date.now()}@example.com`, password: "correct-horse-1" });
   await p.goto(`${B}/tasks`);
   await p.getByText("Nothing due today").waitFor();
   ok("empty today", true);

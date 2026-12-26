@@ -134,6 +134,13 @@
       "when": 1798246727799,
       "tag": "0018_notify_events_digest",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798250461487,
+      "tag": "0019_onboarding",
+      "breakpoints": true
     }
   ]
 }

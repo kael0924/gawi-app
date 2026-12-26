@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("money", async () => {
   const B = BASE;
@@ -27,12 +27,7 @@ test("money", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Money Smoke");
-  await p.fill("#email", `money-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Money Smoke", email: `money-${Date.now()}@example.com`, password: "correct-horse-1" });
   await p.goto(`${B}/money`);
   const pick = async (trigger, option) => {
     await vis(p.locator(trigger)).click();

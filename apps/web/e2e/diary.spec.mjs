@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("diary", async () => {
   const B = BASE;
@@ -26,12 +26,7 @@ test("diary", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Diary Smoke");
-  await p.fill("#email", `diary-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Diary Smoke", email: `diary-${Date.now()}@example.com`, password: "correct-horse-1" });
   // A fact for today: log water
   await step("log water via API", async () => {
     const me = await p.evaluate(async () => (await fetch("/api/me")).json());

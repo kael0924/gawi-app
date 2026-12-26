@@ -20,7 +20,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type Workspace = { id: string; name: string; kind: "personal" | "shared"; role: string };
-export type Preferences = { theme: "light" | "dark" | "system"; showXp: boolean; celebrations: boolean };
+export type Preferences = {
+  theme: "light" | "dark" | "system";
+  showXp: boolean;
+  celebrations: boolean;
+  /** Modules left out of the sidebar. */
+  hiddenModules: string[];
+  /** False only for a brand-new account that hasn't finished or skipped onboarding. */
+  onboarded: boolean;
+};
 export type Me = {
   user: {
     id: string;

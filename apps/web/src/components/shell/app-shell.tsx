@@ -1,5 +1,6 @@
 "use client";
-import { type ReactNode, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ApiError, useMe } from "@/lib/api";
@@ -15,9 +16,14 @@ import { WorkspaceProvider } from "./workspace-context";
 /** Each page eases in when you arrive on it, so moving around feels connected instead of a hard cut. */
 function PageEnter({ children }: { children: ReactNode }) {
   const top = useCurrentPath().split("/")[1] ?? "";
+  // The path arrives one effect after the first paint (current-path.tsx). Counting that as a page change would
+  // rebuild the page a moment after it opened and drop anything already clicked, so the first page keeps one key.
+  const first = useRef<string | null>(null);
+  if (first.current === null && top) first.current = top;
+  const key = !top || top === first.current ? "first" : top;
   return (
     <div
-      key={top}
+      key={key}
       className="fade-in-0 slide-in-from-bottom-1 animate-in duration-300 ease-out motion-reduce:animate-none"
     >
       {children}
@@ -29,6 +35,12 @@ function PageEnter({ children }: { children: ReactNode }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const me = useMe();
   const expired = me.error instanceof ApiError && me.error.status === 401;
+  const router = useRouter();
+  // A brand-new account answers a few questions first (finished or skipped, it never comes back).
+  const needsWelcome = me.data ? !me.data.preferences.onboarded : false;
+  useEffect(() => {
+    if (needsWelcome) router.replace("/welcome");
+  }, [needsWelcome, router]);
   useEffect(() => {
     // The cookie exists but the session is gone (expired or revoked): clear it and sign in again.
     if (expired) signOutAndLeave();

@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("progress", async () => {
   const B = BASE;
@@ -24,12 +24,7 @@ test("progress", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Mika Santos");
-  await p.fill("#email", `prog-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today", { timeout: 90000 });
+  await signUp(p, { name: "Mika Santos", email: `prog-${Date.now()}@example.com`, password: "correct-horse-1" });
   const api = (path, method = "GET", body) =>
     p.evaluate(
       async ([path, method, body]) => {

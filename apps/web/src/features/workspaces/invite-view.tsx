@@ -53,7 +53,8 @@ export function VerifyEmailButton({ email }: { email: string; callbackURL?: stri
     try {
       await unwrap(authClient.emailOtp.verifyEmail({ email, otp: v }));
       toast.success("Email confirmed");
-      await qc.invalidateQueries({ queryKey: ["me"] });
+      // Confirming opens things up (the invitation itself, inviting others), so refresh everything on screen.
+      await qc.invalidateQueries();
     } catch (e) {
       setInvalid(true);
       setCode("");

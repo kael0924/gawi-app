@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, mailLink, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, mailCode, mailLink, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("workspaces", async () => {
   const B = BASE;
@@ -37,12 +37,7 @@ test("workspaces", async () => {
     await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: B });
     const p = await ctx.newPage();
     watch(p, name);
-    await p.goto(`${B}/sign-up`);
-    await p.fill("#name", name);
-    await p.fill("#email", email);
-    await p.fill("#password", PW);
-    await p.click("button[type=submit]");
-    await p.waitForURL("**/today", { timeout: 90000 });
+    await signUp(p, { name: name, email: email, password: PW });
     return { ctx, p };
   }
 
@@ -73,10 +68,9 @@ test("workspaces", async () => {
     // Invites go out by email, so the inviter verifies their own address first.
     await vis(p.getByText("verify your own email first")).waitFor({ timeout: 10000 });
     ok("unverified owner asked to verify before inviting", (await p.locator("#inv-email").count()) === 0);
-    await vis(p.getByRole("button", { name: "Send verification link" })).click();
-    await p.waitForTimeout(800);
-    await p.goto(await mailLink(aEmail));
-    await p.waitForURL(`**/settings/workspaces/${wsId}`, { timeout: 20000 });
+    await vis(p.getByRole("button", { name: "Send me a code" })).click();
+    await vis(p.getByLabel("6-digit code")).fill(await mailCode(aEmail, "verify-email"));
+    await p.locator("#inv-email").waitFor({ timeout: 20000 });
     await p.fill("#inv-email", bEmail);
     await vis(p.getByRole("button", { name: "Invite", exact: true })).click();
     await vis(p.getByText("Invitation emailed to")).waitFor({ timeout: 10000 });
@@ -99,11 +93,10 @@ test("workspaces", async () => {
     await vis(p.getByText("Verify your email to see it")).waitFor({ timeout: 20000 });
     ok("workspace hidden until verified", (await vis(p.getByText("Santos Home")).count()) === 0);
     await p.screenshot({ path: `${SS}/ws-invite-unverified.png` });
-    await vis(p.getByRole("button", { name: "Send verification link" })).click();
-    const v = await mailLink(bEmail, "Confirm your email");
-    ok("verification mail", v.includes("/api/auth/verify-email?token="));
-    await p.goto(v);
-    await p.waitForURL(`**/invite/**`, { timeout: 20000 });
+    await vis(p.getByRole("button", { name: "Send me a code" })).click();
+    const code = await mailCode(bEmail, "verify-email");
+    ok("code emailed", /^\d{6}$/.test(code));
+    await vis(p.getByLabel("6-digit code")).fill(code);
     await vis(p.getByRole("button", { name: "Join Santos Home" })).waitFor({ timeout: 20000 });
     ok("verified", !(await vis(p.getByRole("button", { name: "Join Santos Home" })).isDisabled()));
     await vis(p.getByRole("button", { name: "Join Santos Home" })).click();
@@ -163,7 +156,8 @@ test("workspaces", async () => {
     await vis(q.getByRole("button", { name: "New shared workspace" })).waitFor({ timeout: 20000 });
     await vis(q.getByRole("button", { name: "New shared workspace" })).click();
     await q.fill("#ws-name", "Barkada");
-    await vis(q.getByRole("button", { name: "Create workspace" })).click();
+    // The dev server's corner badge sits over this button at phone width; it isn't there in a real build.
+    await vis(q.getByRole("button", { name: "Create workspace" })).dispatchEvent("click");
     await q.waitForURL("**/settings/workspaces/*", { timeout: 20000 });
     await q.waitForTimeout(800);
     ok("phone no overflow", !(await q.evaluate(() => document.documentElement.scrollWidth > innerWidth)));

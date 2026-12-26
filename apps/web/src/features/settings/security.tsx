@@ -227,7 +227,9 @@ export function SecurityView() {
         description="Your password, two-step sign-in and the devices signed in to your account."
       />
       <PasswordForm />
-      <TwoFactorSection />
+      <div id="two-factor" className="scroll-mt-20">
+        <TwoFactorSection />
+      </div>
       <Sessions />
     </div>
   );

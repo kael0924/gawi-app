@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("security", async () => {
   const B = BASE;
@@ -42,12 +42,7 @@ test("security", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Mika Santos");
-  await p.fill("#email", email);
-  await p.fill("#password", PW1);
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today", { timeout: 90000 });
+  await signUp(p, { name: "Mika Santos", email: email, password: PW1 });
   // A second device, as a phone.
   const phone = await b.newContext({
     viewport: { width: 390, height: 844 },
@@ -150,12 +145,7 @@ test("security", async () => {
     const c2 = await b.newContext({ viewport: { width: 390, height: 844 } });
     const r = await c2.newPage();
     watch(r);
-    await r.goto(`${B}/sign-up`);
-    await r.fill("#name", "Mika Santos");
-    await r.fill("#email", `sec2-${Date.now()}@example.com`);
-    await r.fill("#password", PW1);
-    await r.click("button[type=submit]");
-    await r.waitForURL("**/today", { timeout: 90000 });
+    await signUp(r, { name: "Mika Santos", email: `sec2-${Date.now()}@example.com`, password: PW1 });
     for (const s of ["security", "data"]) {
       await r.goto(`${B}/settings/${s}`);
       await r.waitForTimeout(1500);

@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("food", async () => {
   const B = BASE;
@@ -27,12 +27,7 @@ test("food", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Food Smoke");
-  await p.fill("#email", `food-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Food Smoke", email: `food-${Date.now()}@example.com`, password: "correct-horse-1" });
   await p.goto(`${B}/food`);
   await step("empty day", async () => {
     await vis(p.getByRole("heading", { name: "Food", exact: true })).waitFor();

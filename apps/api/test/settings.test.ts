@@ -20,19 +20,38 @@ describe("preferences", () => {
       theme: "system",
       showXp: true,
       celebrations: true,
+      hiddenModules: [],
+      onboarded: false,
     });
     const r = await json<Me["preferences"]>(
       req(app, "PATCH", "/api/me/preferences", a.headers, { theme: "dark", showXp: false }),
     );
-    expect(r).toEqual({ theme: "dark", showXp: false, celebrations: true });
+    expect(r).toEqual({ theme: "dark", showXp: false, celebrations: true, hiddenModules: [], onboarded: false });
     await req(app, "PATCH", "/api/me/preferences", a.headers, { celebrations: false });
     expect((await json<Me>(req(app, "GET", "/api/me", a.headers))).preferences).toEqual({
       theme: "dark",
       showXp: false,
       celebrations: false,
+      hiddenModules: [],
+      onboarded: false,
     });
+    // Onboarding saves the modules to hide and marks itself done; it can't be un-done from the client.
+    const o = await json<Me["preferences"]>(
+      req(app, "PATCH", "/api/me/preferences", a.headers, {
+        hiddenModules: ["food", "diary", "food"],
+        onboarded: true,
+      }),
+    );
+    expect(o).toMatchObject({ hiddenModules: ["food", "diary"], onboarded: true });
     expect((await json<Me>(req(app, "GET", "/api/me", b.headers))).preferences.theme).toBe("system");
-    for (const bad of [{ theme: "purple" }, { accent: "#f0f" }, {}, { showXp: "yes" }])
+    for (const bad of [
+      { theme: "purple" },
+      { accent: "#f0f" },
+      {},
+      { showXp: "yes" },
+      { onboarded: false },
+      { hiddenModules: ["today"] },
+    ])
       expect((await req(app, "PATCH", "/api/me/preferences", a.headers, bad)).status, JSON.stringify(bad)).toBe(400);
   });
 });

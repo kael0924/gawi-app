@@ -30,7 +30,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateWorkspaceDialog } from "@/features/workspaces/create-workspace";
 import type { Me } from "@/lib/api";
-import { useSetTheme, useShowXp } from "@/lib/preferences";
+import { useHiddenModules, useSetTheme, useShowXp } from "@/lib/preferences";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { isActive, useCurrentPath } from "./current-path";
 import { NAV } from "./nav";
@@ -166,6 +166,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
   const { workspace } = useWorkspace();
   const personal = (workspace?.kind ?? "personal") === "personal";
   const showXp = useShowXp();
+  const hidden = useHiddenModules();
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="px-3 pt-3">
@@ -178,7 +179,9 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
       <LayoutGroup id="sidebar-nav">
         <SidebarContent>
           {NAV.map(({ group, items }) => {
-            const visible = items.filter((i) => (personal || !i.personalOnly) && (showXp || i.slug !== "progress"));
+            const visible = items.filter(
+              (i) => (personal || !i.personalOnly) && (showXp || i.slug !== "progress") && !hidden.includes(i.slug),
+            );
             if (!visible.length) return null;
             return (
               <SidebarGroup key={group} className="px-3 py-1">

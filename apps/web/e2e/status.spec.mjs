@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("status", async () => {
   const B = BASE;
@@ -24,12 +24,11 @@ test("status", async () => {
       (m) => m.type() === "error" && !/404|Failed to load resource/.test(m.text()) && errs.push(m.text().slice(0, 200)),
     );
     p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
-    await p.goto(`${B}/sign-up`);
-    await p.fill("#name", "Status Tester");
-    await p.fill("#email", `status-${scheme}-${Date.now()}@example.com`);
-    await p.fill("#password", "correct-horse-1");
-    await p.click("button[type=submit]");
-    await p.waitForURL("**/today", { timeout: 90000 });
+    await signUp(p, {
+      name: "Status Tester",
+      email: `status-${scheme}-${Date.now()}@example.com`,
+      password: "correct-horse-1",
+    });
     await step(`${scheme} 404`, async () => {
       const r = await p.goto(`${B}/no-such-page`);
       await vis(p.getByText("This page isn't here")).waitFor({ timeout: 20000 });

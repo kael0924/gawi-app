@@ -1,7 +1,7 @@
 // The dev server compiles each route on its first visit; a spec that clicks before that finishes clicks a
 // page that isn't interactive yet. Load every route once, one at a time, before any spec starts.
 import { chromium } from "@playwright/test";
-import { BASE } from "./support.mjs";
+import { BASE, signUp } from "./support.mjs";
 
 const ROUTES = [
   "/sign-in",
@@ -38,12 +38,7 @@ export default async function warmUp() {
   try {
     // Signed out: auth pages. Then sign up so the app pages compile too (they redirect when signed out).
     for (const r of ROUTES.slice(0, 3)) await p.goto(`${BASE}${r}`, { waitUntil: "networkidle", timeout: 180_000 });
-    await p.goto(`${BASE}/sign-up`, { waitUntil: "networkidle" });
-    await p.fill("#name", "Warm Up");
-    await p.fill("#email", email);
-    await p.fill("#password", "correct-horse-1");
-    await p.click("button[type=submit]");
-    await p.waitForURL("**/today", { timeout: 180_000 });
+    await signUp(p, { name: "Warm Up", email: email, password: "correct-horse-1" });
     for (const r of ROUTES.slice(3)) await p.goto(`${BASE}${r}`, { waitUntil: "networkidle", timeout: 180_000 });
   } finally {
     await b.close();

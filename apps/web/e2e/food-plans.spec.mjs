@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, verdict } from "./support.mjs";
+import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("food-plans", async () => {
   const B = BASE;
@@ -27,12 +27,7 @@ test("food-plans", async () => {
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 } });
   const p = await ctx.newPage();
   watch(p);
-  await p.goto(`${B}/sign-up`);
-  await p.fill("#name", "Food Two");
-  await p.fill("#email", `food2-${Date.now()}@example.com`);
-  await p.fill("#password", "correct-horse-1");
-  await p.click("button[type=submit]");
-  await p.waitForURL("**/today");
+  await signUp(p, { name: "Food Two", email: `food2-${Date.now()}@example.com`, password: "correct-horse-1" });
   const api = (path, method = "GET", body) =>
     p.evaluate(
       async ([path, method, body]) => {

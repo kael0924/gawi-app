@@ -33,6 +33,41 @@ export async function mailLink(to, subject = "") {
   throw new Error(`no dev email to ${to} (${subject || "any subject"}); is the API running in development?`);
 }
 
+/** The 6-digit code in the newest dev-stub email to `to` of this kind (welcome | verify-email), waiting up to 10 s. */
+export async function mailCode(to, kind = "") {
+  const file = resolve(root, ".dev/mail.jsonl");
+  for (let i = 0; i < 40; i++) {
+    if (existsSync(file)) {
+      const mails = readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l));
+      const hit = mails.reverse().find((m) => m.to === to && m.code && (!kind || m.kind === kind));
+      if (hit) return hit.code;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`no code emailed to ${to}; is the API running in development?`);
+}
+
+/**
+ * New account through the real sign-up: email, password, "I'll do this later" for the code (so the address
+ * stays unconfirmed, as several specs need), then onboarding with just a name and "Skip for now". Lands on /today.
+ */
+export async function signUp(p, { name, email, password }) {
+  await p.goto(`${BASE}/sign-up`);
+  await p.fill("#email", email);
+  await p.keyboard.press("Enter");
+  await p.fill("#password", password);
+  await p.getByRole("button", { name: "Create my account" }).click();
+  await p.getByText("I'll do this later").click();
+  await p.waitForURL("**/welcome", { timeout: 180_000 });
+  await p.getByLabel("Your name").fill(name);
+  await p.getByRole("button", { name: "Skip for now" }).click();
+  await p.waitForURL("**/today", { timeout: 180_000 });
+}
+
 /** Fails the test on any FAIL line or console error, after printing them all. */
 export function verdict(results, errs) {
   console.log(results.join("\n"));
