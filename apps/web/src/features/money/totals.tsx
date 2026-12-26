@@ -16,21 +16,16 @@ const plural = (code: string) => {
   return n === code ? n : `${n}s`;
 };
 
-/** Squares in the balance strip: the habit-grid motif, one row. */
-const CELLS = 24;
-
 /**
- * Balances in Gawi's own language: what you have and what you owe as two plain numbers, never netted, and one
- * strip of habit-grid squares showing the two against each other. Details live in the Accounts card below.
+ * The money overview: each total on its own, side by side and never subtracted from each other, so nothing here
+ * is ever a minus. Your money, then what you owe split into credit cards, loans and people.
  */
 export function TotalsCard({
-  ws,
   data,
   ym,
   current,
   onEditAccount,
 }: {
-  ws: string;
   data: Overview;
   ym: string;
   current: boolean;
@@ -38,51 +33,58 @@ export function TotalsCard({
 }) {
   const [main, ...rest] = data.groups;
   if (!main) return null;
-  const f = (n: number, c = main.currency) => formatPesos(n, { currency: c });
-  const have = Math.max(0, main.assets);
-  const owed = Math.max(0, main.owed);
-  const total = have + owed;
-  // Each side gets its share of squares; anything owed shows at least one.
-  const owedCells = total === 0 ? 0 : Math.min(CELLS, Math.max(owed > 0 ? 1 : 0, Math.round((owed / total) * CELLS)));
-  const haveCells = total === 0 ? 0 : CELLS - owedCells;
+  const cur = main.currency;
+  const f = (n: number, c = cur) => formatPesos(Math.max(0, n), { currency: c });
+  const owing = data.accounts.filter((a) => !a.archived && a.liability && a.currency === cur && a.balance < 0);
+  const sum = (kinds: string[]) => owing.filter((a) => kinds.includes(a.kind)).reduce((t, a) => t - a.balance, 0);
+  // Only split cards from loan accounts when the split adds up to the headline (it won't when converted).
+  const split = owing.reduce((t, a) => t - a.balance, 0) === main.owedParts.accounts;
+  const cards = split ? sum(["credit_card"]) : main.owedParts.accounts;
+  const loans = (split ? sum(["loan", "bnpl", "other"]) : 0) + main.owedParts.loans;
   const below = data.accounts.filter((a) => !a.archived && !a.liability && a.balance < 0);
-  const others = rest.filter((g) => g.assets !== 0 || g.owed > 0);
+
+  const tiles = [
+    {
+      label: "Your money",
+      value: f(main.assets),
+      note: main.owedToYou > 0 ? `Plus ${f(main.owedToYou)} people owe you` : "Cash, e-wallets and banks",
+    },
+    { label: split ? "Credit cards" : "Cards and loan accounts", value: f(cards), note: "Balance to pay" },
+    { label: "Loans", value: f(loans), note: "Left to pay, incl. pay later" },
+    { label: "Owed to people", value: f(main.owedParts.people), note: "Debts you're paying back" },
+  ];
 
   return (
-    <Card className="h-full gap-5 p-5">
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h2 className="font-medium text-sm">Balances</h2>
-        <TotalsPicker ws={ws} data={data} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <Figure label="You have" cell="bg-[var(--cell-2)]" value={f(main.assets)} warn={main.assets < 0} />
-        <Figure label="You owe" cell="bg-warn" value={f(owed)} end />
-      </div>
-
-      <div
-        className="grid gap-[3px]"
-        style={{ gridTemplateColumns: `repeat(${CELLS}, minmax(0, 1fr))` }}
-        role="img"
-        aria-label={`You have ${f(have)} and owe ${f(owed)}`}
-      >
-        {Array.from({ length: CELLS }, (_, k) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed squares
-            key={k}
-            className={cn(
-              "aspect-square rounded-[2px] motion-safe:animate-[gi-pop_380ms_ease-out_both]",
-              k < haveCells ? "bg-[var(--cell-2)]" : k < haveCells + owedCells ? "bg-warn" : "bg-[var(--cell-0)]",
-            )}
-            style={{ animationDelay: `${k * 18}ms` }}
-          />
+    <Card className="h-full gap-0 p-0">
+      <div className="grid grid-cols-2">
+        {tiles.map((t, k) => (
+          <div
+            key={t.label}
+            className={cn("grid content-start gap-1 p-5", k % 2 === 1 && "border-l", k > 1 && "border-t")}
+          >
+            <p className="text-muted-foreground text-sm">{t.label}</p>
+            <span
+              className={cn("truncate font-semibold tabular-nums tracking-tight", k === 0 ? "text-2xl" : "text-xl")}
+            >
+              {t.value}
+            </span>
+            <p className="text-muted-foreground text-xs">{t.note}</p>
+          </div>
         ))}
       </div>
-
-      <div className="mt-auto grid gap-1.5 text-muted-foreground text-xs">
-        {others.map((g) => (
+      <div className="mt-auto grid gap-1 border-t px-5 py-3 text-muted-foreground text-xs">
+        <p>
+          You owe <span className="font-medium text-foreground">{f(main.owed)}</span> in total
+          {main.paidDown > 0 && (
+            <>
+              , and paid down <span className="text-ok">{f(main.paidDown)}</span> in {monthName(ym, { year: !current })}
+            </>
+          )}
+          .
+        </p>
+        {rest.map((g) => (
           <p key={g.currency}>
-            In {plural(g.currency)}: you have <span className="text-foreground">{f(g.assets, g.currency)}</span>
+            In {plural(g.currency)}: your money <span className="text-foreground">{f(g.assets, g.currency)}</span>
             {g.owed > 0 && (
               <>
                 , you owe <span className="text-foreground">{f(g.owed, g.currency)}</span>
@@ -91,14 +93,6 @@ export function TotalsCard({
             .
           </p>
         ))}
-        {data.groups
-          .filter((g) => g.paidDown > 0)
-          .map((g) => (
-            <p key={`p-${g.currency}`}>
-              Paid down <span className="text-ok">{f(g.paidDown, g.currency)}</span> in{" "}
-              {monthName(ym, { year: !current })}.
-            </p>
-          ))}
         {below.length > 0 && (
           <p className="text-warn">
             {below.map((a, k) => (
@@ -113,45 +107,11 @@ export function TotalsCard({
                 </button>
               </span>
             ))}{" "}
-            {below.length === 1 ? "is" : "are"} below zero. Set its starting balance.
+            {below.length === 1 ? "is" : "are"} below zero. Set the starting balance to what was really in it.
           </p>
-        )}
-        {data.display.missingRate && (
-          <p className="text-warn">No {data.display.missingRate} rate yet, so totals are in pesos for now.</p>
         )}
       </div>
     </Card>
-  );
-}
-
-function Figure({
-  label,
-  cell,
-  value,
-  warn,
-  end,
-}: {
-  label: string;
-  cell: string;
-  value: string;
-  warn?: boolean;
-  end?: boolean;
-}) {
-  return (
-    <div className={cn("grid min-w-0 gap-1", end && "justify-items-end text-right")}>
-      <p className="inline-flex items-center gap-1.5 text-muted-foreground text-sm">
-        <span className={cn("size-2.5 rounded-[2px]", cell)} aria-hidden />
-        {label}
-      </p>
-      <span
-        className={cn(
-          "truncate font-semibold text-[clamp(1.25rem,2.6vw,1.875rem)] tabular-nums tracking-tight",
-          warn && "text-warn",
-        )}
-      >
-        {value}
-      </span>
-    </div>
   );
 }
 
@@ -163,15 +123,15 @@ export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
   const value = data.display.totals === "separate" ? "separate" : data.display.currency;
   const codes = [...new Set([...used, data.display.currency])];
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground text-xs">Show</span>
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">Show totals</span>
       <Select
         value={value}
         onValueChange={(v) =>
           save.mutate(v === "separate" ? { totals: "separate", currency: "PHP" } : { totals: "convert", currency: v })
         }
       >
-        <SelectTrigger size="sm" className="h-8 w-auto" aria-label="Show totals">
+        <SelectTrigger size="sm" className="w-auto min-w-48" aria-label="Show totals">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -183,6 +143,11 @@ export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
           ))}
         </SelectContent>
       </Select>
+      {data.display.missingRate && (
+        <span className="text-warn text-xs">
+          No {data.display.missingRate} rate yet, so totals are in pesos for now.
+        </span>
+      )}
     </div>
   );
 }

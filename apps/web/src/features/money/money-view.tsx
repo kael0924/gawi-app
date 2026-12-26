@@ -54,7 +54,7 @@ import {
 } from "./display";
 import { MoneyHeader } from "./money-nav";
 import { BillDialog } from "./plan-dialogs";
-import { RatesList, TotalsCard } from "./totals";
+import { RatesList, TotalsCard, TotalsPicker } from "./totals";
 import { TxDialog } from "./tx-dialog";
 import { TxRow } from "./tx-row";
 
@@ -198,8 +198,9 @@ function Body({
 
   return (
     <>
+      <TotalsPicker ws={ws} data={data} />
       <div className="grid gap-4 md:grid-cols-2">
-        <TotalsCard ws={ws} data={data} ym={ym} current={current} onEditAccount={onEditAccount} />
+        <TotalsCard data={data} ym={ym} current={current} onEditAccount={onEditAccount} />
         <Card className="gap-3 p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-muted-foreground text-sm">Spent in {monthName(ym, { year: !current })}</p>
