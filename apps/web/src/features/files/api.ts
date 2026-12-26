@@ -70,3 +70,12 @@ export function useRemoveAttachment(ws: string, target: AttachTarget, id: string
     },
   });
 }
+
+/** DELETE a profile or workspace picture; resolves when it's gone. */
+export async function removePicture(url: string) {
+  const r = await fetch(url, { method: "DELETE", credentials: "include" });
+  if (!r.ok) {
+    const body = (await r.json().catch(() => ({}))) as { error?: string; message?: string };
+    throw new Error(body.error ?? body.message ?? "Couldn't remove the picture");
+  }
+}

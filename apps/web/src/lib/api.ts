@@ -19,7 +19,14 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export type Workspace = { id: string; name: string; kind: "personal" | "shared"; role: string };
+export type Workspace = {
+  id: string;
+  name: string;
+  kind: "personal" | "shared";
+  role: string;
+  /** The workspace picture (/api/files/:id), set by an admin. */
+  logo: string | null;
+};
 export type Preferences = {
   theme: "light" | "dark" | "system";
   showXp: boolean;
@@ -34,6 +41,8 @@ export type Me = {
     id: string;
     name: string;
     email: string;
+    /** Profile photo (/api/files/:id), or null for initials. */
+    image: string | null;
     role: string;
     timezone: string;
     createdAt: string;

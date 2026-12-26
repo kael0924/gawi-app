@@ -38,6 +38,7 @@ export const meRoutes = new Hono<AppEnv>()
         id: user.id,
         name: user.name,
         email: user.email,
+        image: user.image ?? null,
         role: user.role ?? "user",
         timezone: safeTimeZone(user.timezone),
         createdAt: user.createdAt,

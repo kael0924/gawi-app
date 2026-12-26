@@ -32,6 +32,7 @@ export async function listWorkspaces(db: Db, userId: string) {
       id: schema.organization.id,
       name: schema.organization.name,
       kind: schema.organization.kind,
+      logo: schema.organization.logo,
       role: schema.member.role,
     })
     .from(schema.member)

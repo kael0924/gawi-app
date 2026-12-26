@@ -3,13 +3,15 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { initials } from "@/components/shell/app-sidebar";
+import { PersonAvatar } from "@/components/shell/avatars";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { removePicture } from "@/features/files/api";
+import { PicturePicker } from "@/features/files/picture-picker";
 import { VerifyEmailButton } from "@/features/workspaces/invite-view";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
@@ -130,14 +132,17 @@ export function ProfileView() {
         }
       >
         <div className="grid gap-5 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <span className="grid size-12 place-items-center rounded-full border bg-muted font-semibold text-fg-2">
-              {initials(name || user.name)}
-            </span>
-            <p className="text-muted-foreground text-sm">
-              People you share a workspace with see your name and initials.
-            </p>
-          </div>
+          <PicturePicker
+            preview={<PersonAvatar name={name || user.name} image={user.image} className="size-16 text-lg" />}
+            hasPicture={Boolean(user.image)}
+            url="/api/me/avatar"
+            onRemove={() => removePicture("/api/me/avatar")}
+            hint={
+              user.image
+                ? "People you share a workspace with see this photo."
+                : "Add a photo so people in your shared workspaces know it's you. Until then they see your initials."
+            }
+          />
           <div className="grid gap-1.5">
             <label htmlFor="pf-name" className="font-medium text-sm">
               Full name

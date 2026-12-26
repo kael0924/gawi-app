@@ -71,6 +71,15 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
       habit, look and XP, reminders, calendar (Google shown as "Soon"); live preview builds as you answer; skip any time
   - Production needs migration 0019 (user_preferences.hidden_modules, onboarded_at; marks existing accounts
     onboarded) applied to Neon before this code deploys
+- [x] Files: private Vercel Blob store `gawi-files` (Kael's projects, sin1, all environments, `BLOB_READ_WRITE_TOKEN`
+      set by Vercel); local dev writes to `.dev/files`. Served only through `/api/files/:id` after an access check
+- [x] Photos and PDFs on notes, diary days and tasks (4 MB each, 20 per item, 200 MB per person); photos shrunk and
+      stripped of location data in the browser
+- [x] Profile photos (Settings, Profile) and shared-workspace pictures (admins, workspace page); shown in the
+      sidebar, workspace switcher, members and task assignees
+  - Production needs migration 0020 (files table) applied to Neon before this code deploys
+  - Admins remove people with `DELETE /api/admin/users/:id` (Better Auth's remove-user is off), so their files go too
 
 ## Stubbed until cloud setup is approved
-Email works once `RESEND_API_KEY` and `MAIL_FROM` are set (production). Still stubbed: Google Calendar push, Blob storage for photos/audio.
+Email works once `RESEND_API_KEY` and `MAIL_FROM` are set (production). Still stubbed: Google Calendar push. Voice
+notes (audio) aren't built.

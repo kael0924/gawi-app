@@ -1,18 +1,10 @@
 "use client";
 import { CalendarDays, Flag, ListChecks, Repeat } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/shell/avatars";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import type { Member, Task } from "./api";
 import { dueLabel, time12 } from "./dates";
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
 const PRIO_CLASS = ["", "text-destructive", "text-warn", "text-muted-foreground"];
 const PRIO_TEXT = ["", "High", "Medium", "Low"];
@@ -83,9 +75,12 @@ export function TaskRow({
         </span>
       </button>
       {assignee && (
-        <Avatar className="size-6" title={`Assigned to ${assignee.name}`}>
-          <AvatarFallback className="text-[10px]">{initials(assignee.name)}</AvatarFallback>
-        </Avatar>
+        <PersonAvatar
+          name={assignee.name}
+          image={assignee.image}
+          className="size-6 text-[10px]"
+          title={`Assigned to ${assignee.name}`}
+        />
       )}
     </li>
   );

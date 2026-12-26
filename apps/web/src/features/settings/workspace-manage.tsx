@@ -7,13 +7,15 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { StatusPanel } from "@/components/common/status-art";
-import { initials } from "@/components/shell/app-sidebar";
+import { PersonAvatar, WorkspaceMark } from "@/components/shell/avatars";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { removePicture } from "@/features/files/api";
+import { PicturePicker } from "@/features/files/picture-picker";
 import { VerifyEmailButton } from "@/features/workspaces/invite-view";
 import { useMe } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
@@ -353,6 +355,16 @@ export function WorkspaceManageView({ id }: { id: string }) {
       </div>
       {manager && (
         <Section title="Details">
+          <div className="border-b px-5 py-4">
+            <PicturePicker
+              preview={<WorkspaceMark name={ws.name} logo={ws.logo} className="size-16 rounded-2xl text-2xl" />}
+              hasPicture={Boolean(ws.logo)}
+              url={`/api/w/${id}/files/image`}
+              onRemove={() => removePicture(`/api/w/${id}/files/image`)}
+              label="Add a picture"
+              hint="Shown to members in the workspace switcher. A team logo or a photo of the place works well."
+            />
+          </div>
           <Rename ws={id} name={ws.name} />
         </Section>
       )}
@@ -369,9 +381,7 @@ export function WorkspaceManageView({ id }: { id: string }) {
               myRole === "owner" ? ["owner", "admin", "member", "viewer"] : ["admin", "member", "viewer"];
             return (
               <div key={m.memberId} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border bg-muted font-semibold text-fg-2 text-xs">
-                  {initials(m.name)}
-                </span>
+                <PersonAvatar name={m.name} image={m.image} className="text-xs" />
                 <span className="grid min-w-0 flex-1 basis-40">
                   <span className="truncate text-sm">
                     {m.name}

@@ -23,7 +23,7 @@ export const fileSize = (n: number) =>
 type Pending = { key: string; name: string; progress: number };
 
 /** Nine squares lighting up in order as the upload goes. */
-function FillGrid({ progress }: { progress: number }) {
+export function FillGrid({ progress }: { progress: number }) {
   const lit = Math.round(progress * 9);
   return (
     <div className="grid grid-cols-3 gap-1" aria-hidden="true">

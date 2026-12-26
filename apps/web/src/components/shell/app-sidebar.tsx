@@ -32,17 +32,12 @@ import { CreateWorkspaceDialog } from "@/features/workspaces/create-workspace";
 import type { Me } from "@/lib/api";
 import { useHiddenModules, useSetTheme, useShowXp } from "@/lib/preferences";
 import { signOutAndLeave } from "@/lib/sign-out";
+import { PersonAvatar, WorkspaceMark } from "./avatars";
 import { isActive, useCurrentPath } from "./current-path";
 import { NAV } from "./nav";
 import { useWorkspace } from "./workspace-context";
 
-export const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+export { initials } from "./avatars";
 
 function WorkspaceSwitcher() {
   const { workspace, workspaces, setWorkspaceId } = useWorkspace();
@@ -53,13 +48,7 @@ function WorkspaceSwitcher() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-          {personal ? (
-            <GawiTile size={32} />
-          ) : (
-            <span className="grid size-8 place-items-center rounded-lg bg-primary font-semibold text-primary-foreground text-sm">
-              {workspace.name[0]?.toUpperCase()}
-            </span>
-          )}
+          {personal ? <GawiTile size={32} /> : <WorkspaceMark name={workspace.name} logo={workspace.logo} />}
           <span className="grid flex-1 text-left leading-tight">
             <span className="truncate font-medium">{workspace.name}</span>
             <span className="truncate text-muted-foreground text-xs">
@@ -73,6 +62,11 @@ function WorkspaceSwitcher() {
         <DropdownMenuLabel className="text-muted-foreground text-xs">Workspaces</DropdownMenuLabel>
         {workspaces.map((w) => (
           <DropdownMenuItem key={w.id} onSelect={() => setWorkspaceId(w.id)}>
+            {w.kind === "personal" ? (
+              <GawiTile size={20} />
+            ) : (
+              <WorkspaceMark name={w.name} logo={w.logo} className="size-5 rounded-md text-[10px]" />
+            )}
             <span className="flex-1 truncate">{w.name}</span>
             {w.id === workspace.id && <Check className="size-4" />}
           </DropdownMenuItem>
@@ -100,9 +94,7 @@ export function UserMenu({ user }: { user?: Me["user"] }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-          <span className="grid size-8 place-items-center rounded-full border bg-muted font-semibold text-fg-2 text-xs">
-            {initials(user.name)}
-          </span>
+          <PersonAvatar name={user.name} image={user.image} className="text-xs" />
           <span className="grid flex-1 text-left leading-tight">
             <span className="truncate font-medium">{user.name}</span>
             <span className="truncate text-muted-foreground text-xs">{user.email}</span>

@@ -61,7 +61,7 @@ password-reset run through the browser (email, link, new password works, old one
 
 ## Remaining steps (each cloud step waits for a go-ahead)
 
-1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build, and before the code that needs them reaches production (0018, notification settings for events and the morning email, and 0019, onboarding, are next, in that order).
+1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build, and before the code that needs them reaches production (0018, notification settings for events and the morning email, 0019, onboarding, and 0020, files, are next, in that order). File storage: the private Blob store `gawi-files` is connected to the project, which sets `BLOB_READ_WRITE_TOKEN` in every environment; without it, production uploads answer 503.
 2. ~~Upstash Redis~~ done.
 3. ~~Env vars~~ set 2026-12-26 (Production and Preview; secrets generated on this machine and sent straight to
    Vercel as Sensitive, with separate auth and cron secrets for Preview). Still to add by hand: `RESEND_API_KEY`.
