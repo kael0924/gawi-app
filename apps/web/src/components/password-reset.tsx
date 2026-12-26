@@ -9,11 +9,9 @@ import { type FormEvent, useState } from "react";
 import {
   AUTH_BUTTON,
   AUTH_INPUT,
-  AUTH_LEAD,
   AUTH_PASSWORD,
   AuthAssure,
   AuthError,
-  AuthField,
   AuthHeading,
   AuthShell,
 } from "@/components/auth/auth-shell";
@@ -90,7 +88,7 @@ export function ForgotPasswordForm() {
       {sentTo ? (
         <div className="grid gap-5">
           <AuthHeading>Check your inbox.</AuthHeading>
-          <p className={AUTH_LEAD}>
+          <p className="text-lg text-muted-foreground">
             If there's a Gawi account for <span className="font-medium text-foreground">{sentTo}</span>, a link to
             choose a new password is on its way.
           </p>
@@ -115,24 +113,27 @@ export function ForgotPasswordForm() {
       ) : (
         <form onSubmit={onSubmit} className="grid gap-5" noValidate>
           <AuthHeading>Reset your password.</AuthHeading>
-          <p className={AUTH_LEAD}>Enter your email and we'll send a link to choose a new one.</p>
-          <AuthField id="email" label="Email">
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              autoFocus
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={AUTH_INPUT}
-            />
-          </AuthField>
+          <p className="text-lg text-muted-foreground">Enter your email and we'll send a link to choose a new one.</p>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            aria-label="Email"
+            autoFocus
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={AUTH_INPUT}
+          />
           {error && <AuthError>{error}</AuthError>}
           <div>
-            <Button type="submit" disabled={pending} className={AUTH_BUTTON}>
+            <Button
+              type="submit"
+              disabled={pending}
+              className={cn(AUTH_BUTTON, !EMAIL.test(email.trim()) && "opacity-50")}
+            >
               {pending ? "Sending…" : "Send reset link"}
             </Button>
           </div>
@@ -218,7 +219,9 @@ export function ResetPasswordForm() {
       {expired ? (
         <div className="grid gap-5">
           <AuthHeading>This link has expired.</AuthHeading>
-          <p className={AUTH_LEAD}>Reset links work once, for one hour. Send yourself a fresh one.</p>
+          <p className="text-lg text-muted-foreground">
+            Reset links work once, for one hour. Send yourself a fresh one.
+          </p>
           <div>
             <Button asChild className={AUTH_BUTTON}>
               <Link href="/forgot-password">Send a new link</Link>
@@ -228,7 +231,9 @@ export function ResetPasswordForm() {
       ) : done ? (
         <div className="grid gap-5">
           <AuthHeading>Password changed.</AuthHeading>
-          <p className={AUTH_LEAD}>You were signed out everywhere else. Sign in with your new password.</p>
+          <p className="text-lg text-muted-foreground">
+            You were signed out everywhere else. Sign in with your new password.
+          </p>
           <div>
             <Button asChild className={AUTH_BUTTON}>
               <Link href="/sign-in">Sign in</Link>
@@ -238,18 +243,18 @@ export function ResetPasswordForm() {
       ) : (
         <form onSubmit={onSubmit} className="grid gap-5" noValidate>
           <AuthHeading>Choose a new password.</AuthHeading>
-          <p className={AUTH_LEAD}>Ten characters or more. A short sentence works well.</p>
-          <AuthField id="password" label="New password">
-            <PasswordInput
-              id="password"
-              name="password"
-              autoComplete="new-password"
-              autoFocus
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={AUTH_PASSWORD}
-            />
-          </AuthField>
+          <p className="text-lg text-muted-foreground">Ten characters or more. A short sentence works well.</p>
+          <PasswordInput
+            id="password"
+            name="password"
+            aria-label="New password"
+            autoComplete="new-password"
+            placeholder="New password"
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={AUTH_PASSWORD}
+          />
           <div className="flex items-center gap-3" aria-live="polite">
             <div className="flex gap-1.5" aria-hidden="true">
               {[0, 1, 2, 3].map((i) => (
@@ -269,19 +274,19 @@ export function ResetPasswordForm() {
                   : ["", "Okay", "Good", "Strong", "Very strong"][score]}
             </span>
           </div>
-          <AuthField id="confirm" label="Type it again">
-            <PasswordInput
-              id="confirm"
-              name="confirm"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className={AUTH_PASSWORD}
-            />
-          </AuthField>
+          <PasswordInput
+            id="confirm"
+            name="confirm"
+            aria-label="Type it again"
+            autoComplete="new-password"
+            placeholder="Type it again"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            className={AUTH_PASSWORD}
+          />
           {error && <AuthError>{error}</AuthError>}
           <div>
-            <Button type="submit" disabled={pending} className={AUTH_BUTTON}>
+            <Button type="submit" disabled={pending} className={cn(AUTH_BUTTON, !match && "opacity-50")}>
               {pending ? "Saving…" : "Change password"}
             </Button>
           </div>

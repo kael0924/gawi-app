@@ -3,16 +3,7 @@ import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import {
-  AUTH_BUTTON,
-  AUTH_INPUT,
-  AUTH_LEAD,
-  AuthAssure,
-  AuthError,
-  AuthField,
-  AuthHeading,
-  AuthShell,
-} from "@/components/auth/auth-shell";
+import { AUTH_BUTTON, AUTH_INPUT, AuthAssure, AuthError, AuthHeading, AuthShell } from "@/components/auth/auth-shell";
 import { PixelArt, squaresIn } from "@/components/auth/pixel-art";
 // Second step of sign-in, in the same joined card: a code from the authenticator app (the phone fills digit by
 // digit) or one of the backup codes (the shield).
@@ -102,28 +93,27 @@ export function TwoFactorForm() {
     >
       <form key={backup ? "backup" : "app"} onSubmit={onSubmit} className="grid gap-5">
         <AuthHeading>{done ? "You're in." : "One more step."}</AuthHeading>
-        <p className={AUTH_LEAD}>
+        <p className="text-lg text-muted-foreground">
           {backup ? "Enter one of the backup codes you saved." : "Enter the 6-digit code from your authenticator app."}
         </p>
-        <AuthField id="code" label={backup ? "Backup code" : "6-digit code"}>
-          <Input
-            id="code"
-            name="code"
-            autoComplete="one-time-code"
-            placeholder={backup ? "abcde-fghij" : "123 456"}
-            inputMode={backup ? "text" : "numeric"}
-            pattern={backup ? undefined : "[0-9 ]{6,7}"}
-            maxLength={backup ? 32 : 7}
-            autoFocus
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className={cn(AUTH_INPUT, "font-mono tracking-[0.3em] md:text-xl")}
-          />
-        </AuthField>
+        <Input
+          id="code"
+          name="code"
+          aria-label={backup ? "Backup code" : "Code"}
+          autoComplete="one-time-code"
+          placeholder={backup ? "abcde-fghij" : "123 456"}
+          inputMode={backup ? "text" : "numeric"}
+          pattern={backup ? undefined : "[0-9 ]{6,7}"}
+          maxLength={backup ? 32 : 7}
+          autoFocus
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className={cn(AUTH_INPUT, "font-mono tracking-[0.3em] md:text-xl")}
+        />
         {error && <AuthError>{error}</AuthError>}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <Button type="submit" disabled={pending || done} className={AUTH_BUTTON}>
+          <Button type="submit" disabled={pending || done} className={cn(AUTH_BUTTON, !clean && "opacity-50")}>
             {pending ? "Checking…" : done ? "Opening Gawi…" : "Continue"}
           </Button>
           <button

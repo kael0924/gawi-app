@@ -131,12 +131,7 @@ export function PixelArt({
       initial={false}
       animate={shake && !reduce ? { x: [0, -9, 8, -6, 4, 0] } : { x: 0 }}
       transition={{ duration: 0.42 }}
-      className={cn(
-        "grid",
-        small
-          ? "w-full grid-cols-[repeat(11,minmax(0,1fr))] gap-[5px]"
-          : "grid-cols-[repeat(11,var(--c))] gap-[7px] [--c:26px]",
-      )}
+      className={cn("grid grid-cols-[repeat(11,var(--c))]", small ? "gap-1 [--c:14px]" : "gap-[7px] [--c:26px]")}
     >
       {rows.flatMap((row, r) =>
         [...row].map((ch, c) => {
@@ -157,8 +152,8 @@ export function PixelArt({
               }
               style={color ? { backgroundColor: color } : undefined}
               className={cn(
-                "transition-colors duration-300",
-                small ? "aspect-square w-full rounded-[5px]" : "size-[var(--c)] rounded-[7px]",
+                "size-[var(--c)] transition-colors duration-300",
+                small ? "rounded-[3px]" : "rounded-[7px]",
                 !color && (ch === "." ? "bg-muted" : "bg-zinc-300 dark:bg-zinc-700"),
               )}
             />
