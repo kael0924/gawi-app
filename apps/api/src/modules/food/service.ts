@@ -271,6 +271,8 @@ export async function getSettings(ctx: Ctx) {
     proteinGoal: s?.proteinGoal ?? null,
     carbsGoal: s?.carbsGoal ?? null,
     fatGoal: s?.fatGoal ?? null,
+    maintenanceKcal: s?.maintenanceKcal ?? null,
+    bodyProfile: s?.bodyProfile ?? null,
   };
 }
 

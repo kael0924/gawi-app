@@ -56,12 +56,44 @@ export const foodCopyInput = z
   .refine((v) => v.from !== v.to, { message: "Pick a different day", path: ["from"] });
 
 const goal = (max: number) => z.number().int().min(0).max(max).nullable();
+
+/** Activity multipliers for the Mifflin-St Jeor estimate (resting calories × this = maintenance). */
+export const ACTIVITY_LEVELS = {
+  sedentary: { factor: 1.2, label: "Mostly sitting" },
+  light: { factor: 1.375, label: "Light exercise 1 to 3 days a week" },
+  moderate: { factor: 1.55, label: "Exercise 3 to 5 days a week" },
+  active: { factor: 1.725, label: "Hard exercise 6 to 7 days a week" },
+  very: { factor: 1.9, label: "Physical job or training twice a day" },
+} as const;
+export type ActivityLevel = keyof typeof ACTIVITY_LEVELS;
+
+export const bodyProfileInput = z.object({
+  sex: z.enum(["female", "male"]),
+  birthYear: z.number().int().min(1900).max(2100),
+  heightCm: z.number().min(100).max(250),
+  activity: z.enum(Object.keys(ACTIVITY_LEVELS) as [ActivityLevel, ...ActivityLevel[]]),
+});
+export type BodyProfile = z.infer<typeof bodyProfileInput>;
+
+/** Maintenance calories by Mifflin-St Jeor, rounded to 10. An estimate: real needs vary by a few hundred. */
+export function estimateMaintenance(p: BodyProfile, weightKg: number, year: number) {
+  const age = year - p.birthYear;
+  const resting = 10 * weightKg + 6.25 * p.heightCm - 5 * age + (p.sex === "male" ? 5 : -161);
+  return Math.round((resting * ACTIVITY_LEVELS[p.activity].factor) / 10) * 10;
+}
+
+/** Roughly this many calories under maintenance make a kilogram of body weight. */
+export const KCAL_PER_KG = 7700;
+
 export const foodSettingsInput = z.object({
   calorieGoal: goal(10000),
   proteinGoal: goal(1000),
   carbsGoal: goal(2000),
   fatGoal: goal(1000),
+  maintenanceKcal: z.number().int().min(800, "At least 800").max(6000, "At most 6,000").nullable().optional(),
+  bodyProfile: bodyProfileInput.nullable().optional(),
 });
+export const foodBalanceQuery = z.object({ end: localDateSchema });
 
 export type CustomFoodInput = z.infer<typeof customFoodInput>;
 export type FoodLogInput = z.infer<typeof foodLogInput>;

@@ -512,6 +512,10 @@ export const foodSettings = pgTable("food_settings", {
   proteinGoal: integer(),
   carbsGoal: integer(),
   fatGoal: integer(),
+  /** Calories a day that keep weight steady; the calorie balance compares what was eaten with it. */
+  maintenanceKcal: integer(),
+  /** What the maintenance estimate was worked out from, so it can be redone when weight changes. */
+  bodyProfile: jsonb().$type<{ sex: "female" | "male"; birthYear: number; heightCm: number; activity: string }>(),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())

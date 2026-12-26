@@ -8,6 +8,7 @@ import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { useShowXp } from "@/lib/preferences";
 import { type TrackerCard as T, useTrackers } from "./api";
+import { CaloriesCard } from "./calories";
 import { GROUPS } from "./display";
 import { LogDialog } from "./log-dialog";
 import { TrackerCard } from "./tracker-card";
@@ -67,6 +68,7 @@ export function TrackersView() {
         </Empty>
       ) : (
         <div className="grid gap-6">
+          <CaloriesCard ws={ws} />
           {GROUPS.map((g) => {
             const items = q.data.filter((t) => t.category === g.key);
             if (!items.length) return null;

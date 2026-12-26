@@ -1,6 +1,6 @@
 // Food, part 2: week summary, log again, saved meals, and barcode lookup through Open Food Facts.
 import { and, asc, desc, eq, gte, inArray, isNull, lte, schema } from "@gawi/db";
-import type { Meal } from "@gawi/validation";
+import { KCAL_PER_KG, type Meal } from "@gawi/validation";
 import { HTTPException } from "hono/http-exception";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
@@ -62,6 +62,71 @@ export async function week(ctx: Ctx, end: string) {
     loggedDays: days.filter((d) => d.count > 0).length,
     goal: (await getSettings(ctx)).calorieGoal,
     top,
+  };
+}
+
+/* ---------- Calorie balance ---------- */
+const TD = schema.trackerDefinitions;
+const TE = schema.trackerEntries;
+
+/** The latest weigh-in from the Weight tracker, in kg (a pound tracker is converted), for the estimate. */
+async function latestWeightKg(ctx: Ctx) {
+  const [w] = await ctx.db
+    .select({ value: TE.value, unit: TD.unit })
+    .from(TE)
+    .innerJoin(TD, eq(TD.id, TE.trackerId))
+    .where(and(eq(TD.workspaceId, ctx.workspaceId), eq(TD.presetKey, "weight"), isNull(TD.archivedAt)))
+    .orderBy(desc(TE.occurredAt))
+    .limit(1);
+  if (!w) return null;
+  return /^lbs?$/i.test(w.unit.trim()) ? Math.round(w.value * 0.45359237 * 10) / 10 : w.value;
+}
+
+/**
+ * Eaten against maintenance for the 14 days ending on `end`. A positive balance is a deficit (under maintenance).
+ * Days with nothing logged have no balance; the week total leaves out today, which is still in progress.
+ */
+export async function balance(ctx: Ctx, end: string) {
+  const last = end > ctx.today ? ctx.today : end;
+  const start = addDays(last, -13);
+  const [settings, weightKg, rows] = await Promise.all([
+    getSettings(ctx),
+    latestWeightKg(ctx),
+    ctx.db
+      .select({ localDate: L.localDate, kcal: L.kcal })
+      .from(L)
+      .where(
+        and(eq(L.workspaceId, ctx.workspaceId), gte(L.localDate, start), lte(L.localDate, last), isNull(L.deletedAt)),
+      ),
+  ]);
+  const m = settings.maintenanceKcal;
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const date = addDays(start, i);
+    const list = rows.filter((r) => r.localDate === date);
+    const kcal = Math.round(list.reduce((s, r) => s + r.kcal, 0));
+    return {
+      date,
+      kcal,
+      logged: list.length > 0,
+      balance: m !== null && list.length > 0 ? m - kcal : null,
+      partial: date === ctx.today,
+    };
+  });
+  const finished = days.slice(7).filter((d) => d.balance !== null && !d.partial);
+  const total = finished.reduce((s, d) => s + d.balance!, 0);
+  return {
+    start,
+    end: last,
+    maintenanceKcal: m,
+    bodyProfile: settings.bodyProfile,
+    weightKg,
+    days,
+    week: {
+      /** Positive: under maintenance (a deficit). */
+      balance: total,
+      days: finished.length,
+      kg: Math.round((total / KCAL_PER_KG) * 100) / 100,
+    },
   };
 }
 

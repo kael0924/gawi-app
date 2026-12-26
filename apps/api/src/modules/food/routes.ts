@@ -2,6 +2,7 @@ import {
   barcodeParam,
   customFoodInput,
   customFoodUpdate,
+  foodBalanceQuery,
   foodCopyInput,
   foodDayQuery,
   foodLogInput,
@@ -85,6 +86,9 @@ export const foodRoutes = new Hono<AppEnv>()
     if (!r) throw notFound("Entry not found");
     return c.json(r, 201);
   })
+  .get("/balance", read, v("query", foodBalanceQuery), async (c) =>
+    c.json(await extra.balance(ctxOf(c), c.req.valid("query").end)),
+  )
   .get("/week", read, v("query", foodWeekQuery), async (c) =>
     c.json(await extra.week(ctxOf(c), c.req.valid("query").end)),
   )

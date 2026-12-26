@@ -63,6 +63,49 @@ describe("food", () => {
     expect(usda.every((r) => r.sourceRef && r.sourceName && r.workspaceId === null)).toBe(true);
   });
 
+  it("calorie balance: eaten against maintenance, week total leaves out today", async () => {
+    const u = await signUpWithWorkspace(app, `bal-${uniq()}`);
+    const base = `/api/w/${u.personalId}/food`;
+    type Bal = {
+      maintenanceKcal: number | null;
+      days: { date: string; kcal: number; balance: number | null; partial: boolean }[];
+      week: { balance: number; days: number; kg: number };
+    };
+    const empty = await json<Bal>(req(app, "GET", `${base}/balance?end=${today}`, u.headers));
+    expect(empty.maintenanceKcal).toBeNull();
+    expect(empty.days).toHaveLength(14);
+
+    const custom = await json<{ id: string }>(
+      req(app, "POST", `${base}/foods`, u.headers, { name: "Test bowl", servingLabel: "1 bowl", kcal: 500 }),
+    );
+    const log = (date: string, quantity: number) =>
+      req(app, "POST", `${base}/logs`, u.headers, { date, meal: "lunch", foodId: custom.id, quantity });
+    await log(addDays(today, -1), 3); // 1,500 eaten
+    await log(addDays(today, -2), 5); // 2,500 eaten
+    await log(today, 1);
+    // Leaves the other goals as they were.
+    expect(
+      (
+        await req(app, "PUT", `${base}/settings`, u.headers, {
+          calorieGoal: null,
+          proteinGoal: null,
+          carbsGoal: null,
+          fatGoal: null,
+          maintenanceKcal: 2000,
+          bodyProfile: { sex: "female", birthYear: 1995, heightCm: 160, activity: "light" },
+        })
+      ).status,
+    ).toBe(200);
+    const b = await json<Bal>(req(app, "GET", `${base}/balance?end=${today}`, u.headers));
+    expect(b.maintenanceKcal).toBe(2000);
+    const day = (d: string) => b.days.find((x) => x.date === d)!;
+    expect(day(addDays(today, -1)).balance).toBe(500);
+    expect(day(addDays(today, -2)).balance).toBe(-500);
+    expect(day(today)).toMatchObject({ partial: true, balance: 1500 });
+    expect(b.week).toMatchObject({ balance: 0, days: 2 });
+    expect(day(addDays(today, -3)).balance).toBeNull();
+  });
+
   it("searches, logs with portions, totals on the server, and caps XP", async () => {
     const u = await signUpWithWorkspace(app, `food-${uniq()}`);
     const base = `/api/w/${u.personalId}/food`;

@@ -122,6 +122,35 @@ export function useSaveGoals(ws: string) {
 }
 
 export type FoodWeek = InferResponseType<typeof f.week.$get, 200>;
+export type FoodBalance = InferResponseType<typeof f.balance.$get, 200>;
+
+/** Eaten against maintenance for the 14 days ending on `end`. */
+export const useFoodBalance = (ws: string | undefined, end: string | undefined) =>
+  useQuery({
+    queryKey: ["food", ws, "balance", end],
+    queryFn: () => call(f.balance.$get({ param: { workspaceId: ws! }, query: { end: end! } })),
+    enabled: !!ws && !!end,
+    placeholderData: keepPreviousData,
+  });
+
+/** Saves maintenance calories (and what they were estimated from), keeping the other goals as they are. */
+export function useSaveMaintenance(ws: string) {
+  const refresh = useRefresh(ws);
+  return useMutation({
+    mutationFn: async (m: Pick<FoodSettingsInput, "maintenanceKcal" | "bodyProfile">) => {
+      const cur = await call(f.settings.$get({ param: { workspaceId: ws } }));
+      const { calorieGoal, proteinGoal, carbsGoal, fatGoal } = cur;
+      return call(
+        f.settings.$put({ param: { workspaceId: ws }, json: { calorieGoal, proteinGoal, carbsGoal, fatGoal, ...m } }),
+      );
+    },
+    onSuccess: () => {
+      refresh();
+      toast.success("Maintenance saved");
+    },
+    onError: fail,
+  });
+}
 export type SavedMeal = InferResponseType<typeof f.meals.$get, 200>[number];
 
 export const useFoodWeek = (ws: string | undefined, end: string | undefined) =>
