@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Empty } from "@/components/common/empty";
 import { MoneyOverviewBody } from "@/components/common/skeletons";
@@ -28,10 +29,20 @@ import {
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { AccountDialog } from "./account-dialog";
-import { type Account, type Overview, type Tx, useDeleteAccount, useOverview, useUpdateAccount } from "./api";
+import {
+  type Account,
+  type Overview,
+  type Tx,
+  useBills,
+  useDeleteAccount,
+  useLoans,
+  useOverview,
+  useUpdateAccount,
+} from "./api";
 import { dueText } from "./bills-view";
 import { ACCOUNT_GROUPS, Amount, Bar, logoFor, Monogram, monthName, pesos, shiftMonth } from "./display";
 import { MoneyHeader } from "./money-nav";
+import { BillDialog } from "./plan-dialogs";
 import { TxDialog } from "./tx-dialog";
 import { TxRow } from "./tx-row";
 
@@ -47,6 +58,16 @@ export function MoneyView() {
   const [editAcct, setEditAcct] = useState<Account | null>(null);
   const [txOpen, setTxOpen] = useState(false);
   const [editTx, setEditTx] = useState<Tx | null>(null);
+  // A loan account whose monthly payments are being added in Bills, so each one comes off its balance.
+  const [payTo, setPayTo] = useState<{ id: string; name: string } | null>(null);
+  const suggestPayments = (a: { id: string; name: string; kind: string }) => {
+    if (a.kind !== "loan" && a.kind !== "bnpl") return;
+    toast(`Add the monthly payments for ${a.name}?`, {
+      description: "Put them in Bills and loans. Each payment then comes off this balance.",
+      duration: 15000,
+      action: { label: "Add payments", onClick: () => setPayTo({ id: a.id, name: a.name }) },
+    });
+  };
 
   const actions = (
     <>
@@ -113,10 +134,21 @@ export function MoneyView() {
             setEditTx(t);
             setTxOpen(true);
           }}
+          onAddPayments={setPayTo}
           ws={ws}
         />
       )}
-      {ws && <AccountDialog ws={ws} shared={shared} account={editAcct} open={acctOpen} onOpenChange={setAcctOpen} />}
+      {ws && (
+        <AccountDialog
+          ws={ws}
+          shared={shared}
+          account={editAcct}
+          open={acctOpen}
+          onOpenChange={setAcctOpen}
+          onCreated={suggestPayments}
+        />
+      )}
+      {ws && <BillDialog ws={ws} payTo={payTo} open={!!payTo} onOpenChange={(o) => !o && setPayTo(null)} />}
       {ws && <TxDialog ws={ws} shared={shared} tx={editTx} open={txOpen} onOpenChange={setTxOpen} />}
     </div>
   );
@@ -131,8 +163,10 @@ function Body({
   onEditAccount,
   onAddTx,
   onOpenTx,
+  onAddPayments,
 }: {
   ws: string;
+  onAddPayments: (a: { id: string; name: string }) => void;
   data: Overview;
   ym: string;
   current: boolean;
@@ -150,35 +184,38 @@ function Body({
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="gap-3 p-5">
-          <p className="text-muted-foreground text-sm">Net worth</p>
-          <Amount value={data.netWorth} className="font-sans font-semibold text-3xl tracking-tight" />
-          {/* Pinned to the bottom so it lines up with the income line in the card beside it. */}
-          <div className="mt-auto grid grid-cols-2 gap-3 border-t pt-3 text-sm">
-            <div>
-              <p className="text-muted-foreground">Assets</p>
-              <Amount value={data.assets} className="font-medium" />
-            </div>
-            <div>
-              <p className="text-muted-foreground">You owe</p>
-              <Amount value={data.owed} className="font-medium" />
-            </div>
+        {/* What you have and what you owe sit side by side, never netted into one (possibly negative) number. */}
+        <Card className="grid gap-0 p-0 sm:grid-cols-2 sm:divide-x">
+          <div className="grid content-start gap-2 p-5">
+            <p className="text-muted-foreground text-sm">Your money</p>
+            <Amount value={data.assets} className="font-sans font-semibold text-3xl tracking-tight" />
+            <p className="text-muted-foreground text-xs">
+              In cash, e-wallets and banks.
+              {data.owedToYou > 0 && ` People owe you ${pesos(data.owedToYou)} more.`}
+            </p>
+          </div>
+          <div className="grid content-start gap-2 border-t p-5 sm:border-t-0">
+            <p className="text-muted-foreground text-sm">You owe</p>
+            <span className="font-sans font-semibold text-3xl tabular-nums tracking-tight">
+              {pesos(Math.max(0, data.owed))}
+            </span>
             {(() => {
               const parts = [
-                data.owedParts.accounts > 0 && `${pesos(data.owedParts.accounts)} on credit accounts`,
-                data.owedParts.loans > 0 && `${pesos(data.owedParts.loans)} in loans`,
+                data.owedParts.accounts > 0 && `${pesos(data.owedParts.accounts)} on cards and loan accounts`,
+                data.owedParts.loans > 0 && `${pesos(data.owedParts.loans)} in loan plans`,
                 data.owedParts.people > 0 && `${pesos(data.owedParts.people)} to people`,
               ].filter(Boolean);
-              const notes = [
-                parts.length > 1 || (parts.length === 1 && data.owedParts.accounts === 0)
-                  ? `You owe ${parts.join(", ")}.`
-                  : null,
-                data.owedToYou > 0 ? `People owe you ${pesos(data.owedToYou)}, counted in net worth.` : null,
-              ].filter(Boolean);
-              return notes.length ? (
-                <p className="col-span-2 text-muted-foreground text-xs">{notes.join(" ")}</p>
-              ) : null;
+              return (
+                <p className="text-muted-foreground text-xs">
+                  {data.owed <= 0 ? "Nothing owed. Nice." : parts.length > 1 ? `${parts.join(", ")}.` : null}
+                </p>
+              );
             })()}
+            {data.paidDown > 0 && (
+              <p className="text-ok text-xs">
+                You paid down {pesos(data.paidDown)} in {monthName(ym, { year: !current })}.
+              </p>
+            )}
           </div>
         </Card>
         <Card className="gap-3 p-5">
@@ -240,7 +277,7 @@ function Body({
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Accounts with recent activity on the left, this month's picture on the right: two even columns. */}
         <div className="grid min-w-0 gap-4">
-          <Accounts ws={ws} accounts={data.accounts} onEdit={onEditAccount} />
+          <Accounts ws={ws} accounts={data.accounts} onEdit={onEditAccount} onAddPayments={onAddPayments} />
           <Card className="gap-0 p-0">
             <div className="flex items-center justify-between gap-2 p-4 pb-1">
               <h2 className="font-medium">Recent</h2>
@@ -379,7 +416,26 @@ function WhoPaid({ data, ym }: { data: Overview; ym: string }) {
   );
 }
 
-function Accounts({ ws, accounts, onEdit }: { ws: string; accounts: Account[]; onEdit: (a: Account) => void }) {
+function Accounts({
+  ws,
+  accounts,
+  onEdit,
+  onAddPayments,
+}: {
+  ws: string;
+  accounts: Account[];
+  onEdit: (a: Account) => void;
+  onAddPayments: (a: { id: string; name: string }) => void;
+}) {
+  const bills = useBills(ws).data ?? [];
+  const loans = useLoans(ws).data ?? [];
+  /** What pays this loan account down: a bill or a loan plan linked to it. */
+  const plan = (id: string) => {
+    const b = bills.find((x) => x.payToAccountId === id);
+    if (b) return `${pesos(b.amount)} ${b.repeatText.toLowerCase()} in Bills`;
+    const l = loans.find((x) => x.payToAccountId === id);
+    return l ? `${pesos(l.payment)} a month in Loans` : null;
+  };
   const update = useUpdateAccount(ws);
   const del = useDeleteAccount(ws);
   const [confirm, setConfirm] = useState<Account | null>(null);
@@ -415,7 +471,22 @@ function Accounts({ ws, accounts, onEdit }: { ws: string; accounts: Account[]; o
                       {a.institution && a.institution.name !== a.name ? ` · ${a.institution.name}` : ""}
                     </span>
                   </button>
-                  <Amount value={a.balance} className="text-sm" />
+                  <div className="grid shrink-0 justify-items-end">
+                    <Amount value={a.balance} className="text-sm" />
+                    {(a.kind === "loan" || a.kind === "bnpl") &&
+                      a.balance < 0 &&
+                      (plan(a.id) ? (
+                        <span className="max-w-40 truncate text-muted-foreground text-xs">{plan(a.id)}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="text-primary text-xs underline-offset-4 hover:underline"
+                          onClick={() => onAddPayments({ id: a.id, name: a.name })}
+                        >
+                          Add monthly payments
+                        </button>
+                      ))}
+                  </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${a.name}`}>

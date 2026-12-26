@@ -127,6 +127,69 @@ describe("bills", () => {
   });
 });
 
+describe("paying down a loan account", () => {
+  it("a bill or loan plan linked to a loan account takes each payment off that account, not as spending", async () => {
+    const { u, m, cash, bal, totals } = await setup("paydown");
+    // MocaMoca: ₱30,000 owed in total, ₱5,000 a month.
+    const moca = await json<Acct>(
+      req(app, "POST", `${m}/accounts`, u.headers, { name: "MocaMoca", kind: "loan", openingBalance: -3_000_000 }),
+    );
+    const owedNow = async () => (await json<{ owed: number }>(req(app, "GET", `${m}/overview`, u.headers))).owed;
+    const mocaBal = async () =>
+      (await json<Acct[]>(req(app, "GET", `${m}/accounts`, u.headers))).find((a) => a.id === moca.id)!.balance;
+    expect(await owedNow()).toBe(3_000_000);
+    // A cash account can't be paid down, and you can't pay a loan from itself.
+    const bad = await req(app, "POST", `${m}/bills`, u.headers, {
+      name: "x",
+      amount: 500_000,
+      recurrence: "FREQ=MONTHLY",
+      nextDue: today,
+      payToAccountId: cash.id,
+    });
+    expect(bad.status).toBe(400);
+    const b = await json<{ id: string; payToAccountId: string }>(
+      req(app, "POST", `${m}/bills`, u.headers, {
+        name: "MocaMoca",
+        amount: 500_000,
+        recurrence: "FREQ=MONTHLY",
+        nextDue: today,
+        payToAccountId: moca.id,
+      }),
+    );
+    expect(b.payToAccountId).toBe(moca.id);
+    expect(
+      (await req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 500_000, accountId: moca.id })).status,
+    ).toBe(400);
+    const before = await bal();
+    expect(
+      (await req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 500_000, accountId: cash.id })).status,
+    ).toBe(201);
+    expect(await mocaBal()).toBe(-2_500_000);
+    expect(await bal()).toBe(before - 500_000);
+    expect(await owedNow()).toBe(2_500_000);
+    expect((await totals()).spent).toBe(0);
+
+    // A loan plan linked to the account isn't counted twice in what you owe.
+    const plan = await json<{ id: string }>(
+      req(app, "POST", `${m}/loans`, u.headers, {
+        name: "MocaMoca plan",
+        principal: 2_500_000,
+        annualRateBp: 0,
+        termMonths: 5,
+        firstDue: today,
+        payToAccountId: moca.id,
+      }),
+    );
+    expect(await owedNow()).toBe(2_500_000);
+    expect((await req(app, "POST", `${m}/loans/${plan.id}/pay`, u.headers, { accountId: cash.id })).status).toBe(201);
+    expect(await mocaBal()).toBe(-2_000_000);
+    expect(await owedNow()).toBe(2_000_000);
+    // Both payments count as paid down this month.
+    const ov = await json<{ paidDown: number }>(req(app, "GET", `${m}/overview`, u.headers));
+    expect(ov.paidDown).toBe(1_000_000);
+  });
+});
+
 describe("paying what you owe", () => {
   type Pay = { id: string; xp: number; left: number; paidOff: boolean; progress: unknown };
   const earned = async (sourceType: string, sourceId: string) =>

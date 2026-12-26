@@ -191,6 +191,8 @@ export const billInput = z.object({
   dueDates: z.array(day).max(120, "At most 120 dates").nullable().optional(),
   accountId: z.uuid().nullable().optional(),
   categoryId: z.uuid().nullable().optional(),
+  /** A loan or card account each payment comes off. */
+  payToAccountId: z.uuid().nullable().optional(),
 });
 export const billUpdate = billInput.partial().extend({ archived: z.boolean().optional() });
 export const billPay = z.object({ amount: centavos, accountId: z.uuid(), paidOn: day.optional() });
@@ -205,10 +207,12 @@ export const loanInput = z.object({
   termMonths: z.number().int().min(1, "At least 1 month").max(480, "At most 40 years"),
   firstDue: day,
   accountId: z.uuid().nullable().optional(),
+  payToAccountId: z.uuid().nullable().optional(),
 });
 export const loanUpdate = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   accountId: z.uuid().nullable().optional(),
+  payToAccountId: z.uuid().nullable().optional(),
   archived: z.boolean().optional(),
 });
 export const loanPay = z.object({ accountId: z.uuid(), paidOn: day.optional() });

@@ -327,6 +327,8 @@ export const moneyBills = pgTable(
     /** When recurrence is "CUSTOM": the picked due dates (uneven loan schedules). */
     dueDates: date({ mode: "string" }).array(),
     accountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
+    /** A loan or card account this bill pays down: paying moves the money there instead of spending it. */
+    payToAccountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
     categoryId: uuid().references(() => moneyCategories.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
   },
@@ -348,6 +350,8 @@ export const moneyLoans = pgTable(
     termMonths: integer().notNull(),
     firstDue: date({ mode: "string" }).notNull(),
     accountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
+    /** The loan account this plan pays down; its balance is then what's owed, not the computed schedule. */
+    payToAccountId: uuid().references(() => moneyAccounts.id, { onDelete: "set null" }),
     archivedAt: timestamp({ withTimezone: true }),
   },
   (t) => [index("money_loans_ws_idx").on(t.workspaceId)],

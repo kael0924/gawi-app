@@ -1,0 +1,4 @@
+ALTER TABLE "money_bills" ADD COLUMN "pay_to_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "money_loans" ADD COLUMN "pay_to_account_id" uuid;--> statement-breakpoint
+ALTER TABLE "money_bills" ADD CONSTRAINT "money_bills_pay_to_account_id_money_accounts_id_fk" FOREIGN KEY ("pay_to_account_id") REFERENCES "public"."money_accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "money_loans" ADD CONSTRAINT "money_loans_pay_to_account_id_money_accounts_id_fk" FOREIGN KEY ("pay_to_account_id") REFERENCES "public"."money_accounts"("id") ON DELETE set null ON UPDATE no action;

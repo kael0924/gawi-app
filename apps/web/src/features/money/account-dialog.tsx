@@ -139,12 +139,15 @@ export function AccountDialog({
   account,
   open,
   onOpenChange,
+  onCreated,
 }: {
   ws: string;
   shared: boolean;
   account?: Account | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Called with a newly added account, so a loan can be followed by its monthly payments. */
+  onCreated?: (a: { id: string; name: string; kind: string }) => void;
 }) {
   const create = useCreateAccount(ws);
   const update = useUpdateAccount(ws);
@@ -179,7 +182,7 @@ export function AccountDialog({
       openingBalance: negative ? -amount : amount,
     };
     if (account) await update.mutateAsync({ id: account.id, ...json });
-    else await create.mutateAsync(json);
+    else onCreated?.(await create.mutateAsync(json));
     onOpenChange(false);
   };
 

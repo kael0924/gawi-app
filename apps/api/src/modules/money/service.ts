@@ -562,7 +562,8 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   // you is yours. (plans.ts imports this file, so it's loaded lazily.)
   const plans = await import("./plans.ts");
   const [loans, debts] = await Promise.all([plans.listLoans(ctx), plans.listDebts(ctx)]);
-  const loansLeft = loans.reduce((s, l) => s + l.remaining, 0);
+  // A plan that pays down a loan account is already in that account's balance.
+  const loansLeft = loans.filter((l) => !l.payToAccountId).reduce((s, l) => s + l.remaining, 0);
   const open = debts.filter((d) => !d.settled);
   const toPeople = open.filter((d) => d.direction === "i_owe").reduce((s, d) => s + d.left, 0);
   const owedToYou = open.filter((d) => d.direction === "they_owe").reduce((s, d) => s + d.left, 0);
@@ -649,10 +650,31 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
     };
   }
 
+  // What went toward what you owe this month: loan instalments, payments into card and loan accounts, and
+  // money paid back to people. Shown beside "You owe" so the total reads as something that's shrinking.
+  const [pd] = await ctx.db
+    .select({ n: sql<string>`coalesce(sum(${X.amount}), 0)` })
+    .from(X)
+    .where(
+      and(
+        eq(X.workspaceId, ctx.workspaceId),
+        isNull(X.deletedAt),
+        gte(X.occurredOn, from),
+        sql`${X.occurredOn} < ${toExcl}::date`,
+        sql`(${X.source} = 'loan' or (${X.type} = 'transfer' and ${X.toAccountId} in (select ${A.id} from ${A} where ${A.kind} in ('credit_card', 'bnpl', 'loan'))))`,
+      ),
+    );
+  const toPeoplePaid = debts
+    .filter((d) => d.direction === "i_owe")
+    .flatMap((d) => d.payments)
+    .filter((p) => p.paidOn >= from && p.paidOn < toExcl)
+    .reduce((s, p) => s + p.amount, 0);
   return {
     month: ym,
     today: ctx.today,
     netWorth: assets + owedToYou + owed - loansLeft - toPeople,
+    /** Paid toward what you owe in this month. */
+    paidDown: Number(pd?.n ?? 0) + toPeoplePaid,
     assets,
     owed: -owed + loansLeft + toPeople,
     /** The parts of `owed`, and money owed to you, for the breakdown under the totals. */

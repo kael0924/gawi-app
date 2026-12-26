@@ -11,6 +11,7 @@ import { repeatOptions } from "@/features/tasks/dates";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import {
+  type Account,
   type Bill,
   type Debt,
   type Loan,
@@ -80,7 +81,39 @@ function Form({
 
 /* ---------- Bills ---------- */
 const CUSTOM = "CUSTOM";
-export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bill?: Bill | null }) {
+/** A loan or card account each payment comes off, so its balance goes down as you pay. */
+function PayDownField({
+  id,
+  accounts,
+  value,
+  onChange,
+}: {
+  id: string;
+  accounts: Account[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const owed = accounts.filter((a) => a.liability);
+  if (!owed.length) return null;
+  return (
+    <Field id={id} label="Pays down">
+      <AccountSelect id={id} accounts={owed} value={value} onChange={onChange} optional noneLabel="No account" />
+      <p className="text-muted-foreground text-xs">
+        {value
+          ? "Each payment comes off this account's balance, so what you owe goes down."
+          : "Link a loan or card account to take each payment off what you owe there."}
+      </p>
+    </Field>
+  );
+}
+
+export function BillDialog({
+  ws,
+  bill,
+  open,
+  onOpenChange,
+  payTo,
+}: DialogProps & { bill?: Bill | null; payTo?: { id: string; name: string } | null }) {
   const today = useToday();
   const accounts = useAccounts(ws).data ?? [];
   const cats = (useCategories(ws).data ?? []).filter((c) => c.kind === "expense");
@@ -92,11 +125,13 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
   const [dates, setDates] = useState<string[]>([]);
   const [accountId, setAccountId] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [payToId, setPayToId] = useState("");
   const [error, setError] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
   useEffect(() => {
     if (!open) return;
-    setName(bill?.name ?? "");
+    setPayToId(bill?.payToAccountId ?? payTo?.id ?? "");
+    setName(bill?.name ?? payTo?.name ?? "");
     setAmount(bill ? pesoText(bill.amount) : "");
     setDue(bill?.nextDue ?? today);
     setRule(bill?.recurrence ?? "");
@@ -124,6 +159,7 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
       dueDates: custom ? dates : null,
       accountId: accountId || null,
       categoryId: categoryId || null,
+      payToAccountId: payToId || null,
     });
     onOpenChange(false);
   };
@@ -208,7 +244,7 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
         <Field id="bill-account" label="Usually paid from">
           <AccountSelect
             id="bill-account"
-            accounts={accounts}
+            accounts={accounts.filter((a) => a.id !== payToId)}
             value={accountId}
             onChange={setAccountId}
             optional
@@ -231,6 +267,7 @@ export function BillDialog({ ws, bill, open, onOpenChange }: DialogProps & { bil
           </Select>
         </Field>
       </div>
+      <PayDownField id="bill-payto" accounts={accounts} value={payToId} onChange={setPayToId} />
       <FormError error={error} />
     </Form>
   );
@@ -283,7 +320,12 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="pay-account" label="Paid from">
-          <AccountSelect id="pay-account" accounts={accounts} value={accountId} onChange={setAccountId} />
+          <AccountSelect
+            id="pay-account"
+            accounts={accounts.filter((a) => a.id !== bill.payToAccountId)}
+            value={accountId}
+            onChange={setAccountId}
+          />
         </Field>
         <Field id="pay-date" label="Paid on">
           <DateField id="pay-date" max={today} value={on} onChange={(v) => v && setOn(v)} />
@@ -305,6 +347,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
   const [months, setMonths] = useState("");
   const [first, setFirst] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [payToId, setPayToId] = useState("");
   const [error, setError] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
   useEffect(() => {
@@ -315,6 +358,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
     setMonths("");
     setFirst(today);
     setAccountId("");
+    setPayToId("");
     setError("");
   }, [open]);
   const cents = parsePesos(principal);
@@ -334,6 +378,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
       termMonths: n,
       firstDue: first,
       accountId: accountId || null,
+      payToAccountId: payToId || null,
     });
     onOpenChange(false);
   };
@@ -404,7 +449,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
         <Field id="loan-account" label="Usually paid from">
           <AccountSelect
             id="loan-account"
-            accounts={accounts}
+            accounts={accounts.filter((a) => a.id !== payToId)}
             value={accountId}
             onChange={setAccountId}
             optional
@@ -412,6 +457,7 @@ export function LoanDialog({ ws, open, onOpenChange }: DialogProps) {
           />
         </Field>
       </div>
+      <PayDownField id="loan-payto" accounts={accounts} value={payToId} onChange={setPayToId} />
       <p className="rounded-md bg-muted px-3 py-2 text-sm" aria-live="polite">
         {preview ? (
           <>
@@ -458,7 +504,12 @@ export function PayLoanDialog({ ws, loan, open, onOpenChange }: DialogProps & { 
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="lpay-account" label="Paid from">
-          <AccountSelect id="lpay-account" accounts={accounts} value={accountId} onChange={setAccountId} />
+          <AccountSelect
+            id="lpay-account"
+            accounts={accounts.filter((a) => a.id !== loan.payToAccountId)}
+            value={accountId}
+            onChange={setAccountId}
+          />
         </Field>
         <Field id="lpay-date" label="Paid on">
           <DateField id="lpay-date" max={today} value={on} onChange={(v) => v && setOn(v)} />

@@ -7,6 +7,7 @@ import {
   type debtPayment,
   type debtUpdate,
   INSTITUTIONS,
+  isLiability,
   type loanInput,
   type loanPay,
   loanSchedule,
@@ -38,7 +39,18 @@ const bad = (message: string) => new HTTPException(400, { message });
 /** A Drizzle transaction has the same query API as the pool; the service functions take either. */
 const asDb = (tx: unknown) => tx as Ctx["db"];
 
-async function checkRefs(ctx: Ctx, refs: { accountId?: string | null; categoryId?: string | null }) {
+async function checkRefs(
+  ctx: Ctx,
+  refs: { accountId?: string | null; categoryId?: string | null; payToAccountId?: string | null },
+) {
+  if (refs.payToAccountId) {
+    const [a] = await ctx.db
+      .select({ kind: A.kind })
+      .from(A)
+      .where(and(eq(A.id, refs.payToAccountId), eq(A.workspaceId, ctx.workspaceId)));
+    if (!a || !isLiability(a.kind)) throw bad("Pick a loan or card account to pay down");
+    if (refs.accountId === refs.payToAccountId) throw bad("Pay from a different account than the one you pay down");
+  }
   if (refs.accountId) {
     const [a] = await ctx.db
       .select({ id: A.id })
@@ -84,6 +96,7 @@ export async function listBills(ctx: Ctx) {
     dueDates: b.recurrence === CUSTOM ? [...new Set(b.dueDates ?? [])].sort() : null,
     accountId: b.accountId,
     categoryId: b.categoryId,
+    payToAccountId: b.payToAccountId,
     lastPaid: lastPaid.get(b.id) ?? null,
     overdue: !!b.nextDue && b.nextDue < ctx.today,
   }));
@@ -172,16 +185,28 @@ export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPa
     const [locked] = await tx.select({ nextDue: BL.nextDue }).from(BL).where(eq(BL.id, id)).for("update");
     if (locked?.nextDue !== due)
       throw new HTTPException(409, { message: "That bill was just updated. Refresh and try again." });
+    if (b.payToAccountId === input.accountId) throw bad("Pay from a different account than the one you pay down");
+    const on = input.paidOn ?? ctx.today;
+    // Paying down a loan or card account moves the money there; it was already counted when borrowed.
     const r = await createTransaction(
       ctx,
-      {
-        type: "expense",
-        amount: input.amount,
-        accountId: input.accountId,
-        categoryId: b.categoryId,
-        occurredOn: input.paidOn ?? ctx.today,
-        payee: b.name,
-      },
+      b.payToAccountId
+        ? {
+            type: "transfer",
+            amount: input.amount,
+            accountId: input.accountId,
+            toAccountId: b.payToAccountId,
+            occurredOn: on,
+            payee: b.name,
+          }
+        : {
+            type: "expense",
+            amount: input.amount,
+            accountId: input.accountId,
+            categoryId: b.categoryId,
+            occurredOn: on,
+            payee: b.name,
+          },
       { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx) },
     );
     await tx
@@ -249,6 +274,7 @@ export async function listLoans(ctx: Ctx, id?: string) {
       termMonths: l.termMonths,
       firstDue: l.firstDue,
       accountId: l.accountId,
+      payToAccountId: l.payToAccountId,
       payment: schedule[0]?.payment ?? 0,
       paidCount: made,
       paidTotal: p.total,
@@ -349,16 +375,19 @@ export async function payLoan(ctx: Ctx, id: string, input: z.infer<typeof loanPa
     if (!loan?.next) throw bad("This loan is fully paid");
     const n = loan.next.n;
     const paidOff = n >= loan.schedule.length;
+    if (loan.payToAccountId === input.accountId) throw bad("Pay from a different account than the loan's own");
+    const base = {
+      amount: loan.next.payment,
+      accountId: input.accountId,
+      occurredOn: input.paidOn ?? ctx.today,
+      payee: loan.name,
+      note: `Payment ${loan.next.n} of ${loan.schedule.length}`,
+    };
     const res = await createTransaction(
       ctx,
-      {
-        type: "expense",
-        amount: loan.next.payment,
-        accountId: input.accountId,
-        occurredOn: input.paidOn ?? ctx.today,
-        payee: loan.name,
-        note: `Payment ${loan.next.n} of ${loan.schedule.length}`,
-      },
+      loan.payToAccountId
+        ? { ...base, type: "transfer", toAccountId: loan.payToAccountId }
+        : { ...base, type: "expense" },
       { source: "loan", sourceRef: loan.id, db: asDb(tx) },
     );
     // Keyed by instalment number: undoing and re-recording payment 3 can't earn its XP twice.
