@@ -7,8 +7,10 @@
 // which CSS uses to show the splash markup that AppShell always renders. The component below then waits for the
 // drawing and for Today's data, fades out, and clears both.
 import { useIsFetching } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMe } from "@/lib/api";
+import { useShowXp } from "@/lib/preferences";
+import { useProgress } from "@/lib/progress";
 import { MARK_SHAPE } from "./gawi-mark";
 import { QuietField } from "./quiet-field";
 
@@ -48,18 +50,21 @@ const STROKE = [
   "6,1",
   "6,0",
 ];
-const SHADES = ["#26a641", "#39d353", "#4ae168", "#39d353", "#26a641", "#0e4429", "#26a641", "#39d353"];
-const S = 7.2;
-const GAP = 1.5;
-const OX = (64 - (5 * S + 4 * GAP)) / 2;
-const OY = (64 - (7 * S + 6 * GAP)) / 2;
+// Shade per square in pen order, from the same greens as the Progress grid (--cell-2 and --cell-3).
+const SHADES = [3, 2, 3, 3, 2, 3, 3, 2, 3, 3, 2, 3, 2, 3, 3, 2, 3, 3, 2];
 const CELLS = MARK_SHAPE.flatMap((row, r) =>
   [...row].flatMap((ch, c) => (ch === "X" ? [{ r, c, order: STROKE.indexOf(`${r},${c}`) }] : [])),
 );
+// The sign-in field's grid (QuietField): a 4px dot centred in every 22px cell. The "g" is drawn on it, one dot per square.
+const PITCH = 22;
+const SQUARE = 16;
+const COLS = 5;
+const ROWS = 7;
 const STEP = 45; // ms between squares
 const DRAWN = (STROKE.length - 1) * STEP + 420;
-const MIN_SHOWN = DRAWN + 450;
+const MIN_SHOWN = DRAWN + 650;
 const MAX_SHOWN = 3200;
+const LEAVE_MS = 560;
 
 let started: { variant: Variant; since: number } | false | null = null;
 
@@ -71,10 +76,19 @@ function greeting(variant: Variant, name?: string | null) {
   return first ? `${part}, ${first}.` : `${part}.`;
 }
 
+// One line about your grid under the greeting: the streak (only with the game layer on), or the start of it.
+function subline(variant: Variant, showXp: boolean, streak?: number) {
+  if (variant === "welcome") return "Your grid starts today.";
+  if (showXp && streak && streak >= 2) return `${streak} days in a row.`;
+  return null;
+}
+
 export function Splash() {
   const me = useMe();
   const fetching = useIsFetching();
+  const root = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{ variant: Variant; since: number } | null>(null);
+  const [origin, setOrigin] = useState<{ col: number; row: number } | null>(null);
   const [minDone, setMinDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -102,6 +116,15 @@ export function Splash() {
     };
   }, []);
 
+  // Snap the "g" to the field's grid, centred, sitting a little above the middle to leave room for the words.
+  useLayoutEffect(() => {
+    if (!state || !root.current) return;
+    const { clientWidth: w, clientHeight: h } = root.current;
+    const col = Math.floor((Math.floor(w / PITCH) - COLS) / 2);
+    const row = Math.max(1, Math.round((h / 2 - (ROWS * PITCH) / 2 - 44) / PITCH));
+    setOrigin({ col, row });
+  }, [state]);
+
   // Leave once the drawing has finished and the page behind has its data.
   useEffect(() => {
     if (state && minDone && me.data && fetching === 0) setLeaving(true);
@@ -109,52 +132,70 @@ export function Splash() {
 
   useEffect(() => {
     if (!leaving) return;
-    const t = setTimeout(() => document.documentElement.removeAttribute("data-splash"), 380);
+    const t = setTimeout(() => document.documentElement.removeAttribute("data-splash"), LEAVE_MS);
     return () => clearTimeout(t);
   }, [leaving]);
 
   return (
     <div
-      className="gawi-splash fixed inset-0 z-[100] place-items-center bg-background"
+      ref={root}
+      className="gawi-splash fixed inset-0 z-[100] bg-background"
       data-leaving={leaving ? "" : undefined}
       role="status"
       aria-live="polite"
     >
-      {/* The same field of squares as the sign-in page, so signing in flows straight into this. */}
+      {/* The same field of squares as the sign-in page; the "g" grows out of its dots. */}
       <QuietField />
-      <div className="relative grid justify-items-center gap-6">
-        <span className="splash-tile grid size-24 place-items-center rounded-[22px] bg-[#18181b] shadow-[inset_0_0_0_1px_rgba(255,255,255,.1),0_24px_60px_-30px_rgba(0,0,0,.5)]">
-          <svg viewBox="0 0 64 64" width={76} height={76} aria-hidden="true">
+      {state && origin && (
+        <>
+          <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
             {CELLS.map(({ r, c, order }) => (
               <rect
                 key={`${r}-${c}`}
-                x={+(OX + c * (S + GAP)).toFixed(2)}
-                y={+(OY + r * (S + GAP)).toFixed(2)}
-                width={S}
-                height={S}
-                rx={1.6}
-                className="splash-cell"
-                fill={SHADES[order % SHADES.length]}
-                style={{ animationDelay: `${order * STEP}ms` }}
+                x={(origin.col + c) * PITCH + (PITCH - SQUARE) / 2}
+                y={(origin.row + r) * PITCH + (PITCH - SQUARE) / 2}
+                width={SQUARE}
+                height={SQUARE}
+                rx={3.5}
+                className="splash-square"
+                style={
+                  {
+                    "--shade": `var(--cell-${SHADES[order] ?? 3})`,
+                    animationDelay: leaving ? `${(STROKE.length - 1 - order) * 14}ms` : `${order * STEP}ms`,
+                  } as React.CSSProperties
+                }
               />
             ))}
           </svg>
-        </span>
-        <div className="grid justify-items-center gap-1.5">
-          <span
-            className="splash-rise font-semibold text-[28px] tracking-[-0.045em]"
-            style={{ animationDelay: `${DRAWN - 300}ms` }}
+          <div
+            // Centred on the "g" (which sits on the grid), not on the screen, so the two line up.
+            className="splash-words absolute grid w-[min(36rem,calc(100vw-3rem))] -translate-x-1/2 justify-items-center gap-2 text-center"
+            style={{ top: (origin.row + ROWS) * PITCH + 30, left: (origin.col + COLS / 2) * PITCH }}
           >
-            gawi
-          </span>
-          {state && (
-            <span className="splash-rise text-muted-foreground" style={{ animationDelay: `${DRAWN - 100}ms` }}>
+            <span
+              className="splash-rise font-semibold text-[26px] tracking-[-0.03em] sm:text-[30px]"
+              style={{ animationDelay: `${DRAWN - 260}ms` }}
+            >
               {greeting(state.variant, me.data?.user.name)}
             </span>
-          )}
-        </div>
-      </div>
+            <SplashLine variant={state.variant} />
+          </div>
+        </>
+      )}
       <span className="sr-only">Opening Gawi</span>
     </div>
+  );
+}
+
+// Its own component so the streak is only asked for while the splash is on screen (not on every page, signed out included).
+function SplashLine({ variant }: { variant: Variant }) {
+  const showXp = useShowXp();
+  const streak = useProgress().data?.streak;
+  const line = subline(variant, showXp, streak);
+  if (!line) return null;
+  return (
+    <span className="splash-rise text-[15px] text-muted-foreground" style={{ animationDelay: `${DRAWN - 80}ms` }}>
+      {line}
+    </span>
   );
 }
