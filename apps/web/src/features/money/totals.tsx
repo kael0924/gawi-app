@@ -1,5 +1,6 @@
 "use client";
 import { CURRENCIES, formatPesos } from "@gawi/validation";
+import { TrendingDown, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { type Overview, type RateRow, useRates, useSavePrefs, useSaveRate } from "./api";
-import { monthName } from "./display";
+import { ACCOUNT_GROUPS, monthName } from "./display";
 
 type Group = Overview["groups"][number];
 /** "Philippine pesos", "US dollars". */
@@ -17,9 +18,11 @@ const plural = (code: string) => {
   return n === code ? n : `${n}s`;
 };
 
+type Row = { label: string; value: number; currency: string; warn?: boolean };
+
 /**
- * Balances: your money and what you owe in two separate columns, never netted. The main currency is the big
- * number; other currencies are listed under it in the same column, so money and debts never mix.
+ * Balances: what you have and what you owe, side by side and never netted. A bar shows the two against each
+ * other, and each side is itemised underneath, so the totals explain themselves without sentences.
  */
 export function TotalsCard({
   ws,
@@ -36,116 +39,210 @@ export function TotalsCard({
 }) {
   const [main, ...rest] = data.groups;
   if (!main) return null;
-  const f = (n: number, c: string) => formatPesos(n, { currency: c });
-  // A cash or bank account below zero almost always means its starting balance was never set.
-  const below = data.accounts.filter((a) => !a.liability && !a.archived && a.balance < 0);
+  const cur = main.currency;
+  const f = (n: number, c = cur) => formatPesos(n, { currency: c });
+  const live = data.accounts.filter((a) => !a.archived);
+
+  // What you have, by kind of account. Only itemised when the parts add up to the headline (not converted).
+  const mine = live.filter((a) => !a.liability && a.currency === cur);
+  const haveRows: Row[] = ACCOUNT_GROUPS.filter((g) => g.label !== "Credit and loans")
+    .map((g) => {
+      const v = mine.filter((a) => (g.kinds as readonly string[]).includes(a.kind)).reduce((s, a) => s + a.balance, 0);
+      return { label: g.label, value: v, currency: cur, warn: v < 0 };
+    })
+    .filter((r) => r.value !== 0);
+  const itemised = haveRows.reduce((s, r) => s + r.value, 0) === main.assets;
+  if (main.owedToYou > 0) haveRows.push({ label: "Owed to you", value: main.owedToYou, currency: cur });
+  const haveOther: Row[] = rest.map((g) => ({
+    label: plural(g.currency),
+    value: g.assets,
+    currency: g.currency,
+    warn: g.assets < 0,
+  }));
+
+  const owed = Math.max(0, main.owed);
+  const oweRows: Row[] = [
+    { label: "Cards and loans", value: main.owedParts.accounts, currency: cur },
+    { label: "Loan plans", value: main.owedParts.loans, currency: cur },
+    { label: "People", value: main.owedParts.people, currency: cur },
+  ].filter((r) => r.value > 0);
+  const oweOther: Row[] = rest
+    .filter((g) => g.owed > 0)
+    .map((g) => ({ label: plural(g.currency), value: g.owed, currency: g.currency }));
+
+  // The bar compares the two sides; a side below zero counts as nothing there.
+  const have = Math.max(0, main.assets);
+  const total = have + owed;
+  const share = have > 0 ? Math.round((owed / have) * 100) : null;
+
+  const below = live.filter((a) => !a.liability && a.balance < 0);
   const paid = data.groups.filter((g) => g.paidDown > 0);
   const month = monthName(ym, { year: !current });
-  const footer = below.length > 0 || paid.length > 0 || !!data.display.missingRate;
 
   return (
     <Card className="h-full gap-0 p-0">
-      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-5 py-2.5">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 pt-4">
         <h2 className="font-medium text-sm">Balances</h2>
         <TotalsPicker ws={ws} data={data} />
       </div>
-      <div className="grid flex-1 sm:grid-cols-2 sm:divide-x">
-        <Column
-          label="Your money"
-          value={f(main.assets, main.currency)}
-          warn={main.assets < 0}
-          others={rest.map((g) => ({ currency: g.currency, value: f(g.assets, g.currency), warn: g.assets < 0 }))}
-          note={
-            <>
-              In cash, e-wallets and banks.
-              {main.owedToYou > 0 && ` People owe you ${f(main.owedToYou, main.currency)} more.`}
-            </>
-          }
-        />
-        <Column
-          label="You owe"
-          border
-          value={f(Math.max(0, main.owed), main.currency)}
-          others={rest.filter((g) => g.owed > 0).map((g) => ({ currency: g.currency, value: f(g.owed, g.currency) }))}
-          note={<OwedNote g={main} />}
-        />
+
+      <div className="grid grid-cols-2 gap-4 px-5 pt-3">
+        <Figure label="You have" dot="bg-ok" value={f(main.assets)} warn={main.assets < 0} />
+        <Figure label="You owe" dot="bg-warn" value={f(owed)} align="end" />
       </div>
-      {footer && (
-        <div className="grid gap-1.5 border-t bg-muted/30 px-5 py-3 text-xs">
-          {below.length > 0 && (
-            <p className="text-warn">
-              {below.map((a, k) => (
-                <span key={a.id}>
-                  {k > 0 && (k === below.length - 1 ? " and " : ", ")}
-                  <button
-                    type="button"
-                    className="font-medium underline underline-offset-4"
-                    onClick={() => onEditAccount?.(a)}
-                  >
-                    {a.name}
-                  </button>
-                </span>
-              ))}{" "}
-              {below.length === 1 ? "is" : "are"} below zero. Set the starting balance to what was really in it.
-            </p>
-          )}
-          {paid.map((g) => (
-            <p key={g.currency} className="text-ok">
-              You paid down {f(g.paidDown, g.currency)} of what you owe in {month}.
-            </p>
-          ))}
-          {data.display.missingRate && (
-            <p className="text-warn">No {data.display.missingRate} rate yet, so totals are in pesos for now.</p>
+
+      <div className="px-5 pt-3">
+        <div
+          className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted"
+          role="img"
+          aria-label={`You have ${f(have)} and owe ${f(owed)}`}
+        >
+          {total > 0 && (
+            <>
+              {have > 0 && <span className="h-full rounded-full bg-ok" style={{ flexGrow: have }} />}
+              {owed > 0 && <span className="h-full min-w-1 rounded-full bg-warn" style={{ flexGrow: owed }} />}
+            </>
           )}
         </div>
+        <p className="mt-2 text-muted-foreground text-xs">
+          {owed === 0
+            ? "You don't owe anything."
+            : share === null
+              ? "Add your starting balances to compare."
+              : share <= 100
+                ? `What you owe is ${share}% of what you have.`
+                : `You owe more than you have, by ${f(owed - have)}.`}
+        </p>
+      </div>
+
+      <div className="mt-4 grid flex-1 gap-x-6 gap-y-4 border-t px-5 py-4 sm:grid-cols-2">
+        <Breakdown
+          title="Money"
+          rows={itemised ? haveRows : haveRows.filter((r) => r.label === "Owed to you")}
+          other={haveOther}
+          f={f}
+        />
+        <Breakdown
+          title="Debts"
+          rows={oweRows}
+          other={oweOther}
+          f={f}
+          empty={owed === 0 && !oweOther.length ? "Nothing owed." : undefined}
+        />
+      </div>
+
+      {(below.length > 0 || paid.length > 0 || data.display.missingRate) && (
+        <ul className="grid gap-2 border-t px-5 py-3 text-xs">
+          {below.length > 0 && (
+            <li className="flex gap-2">
+              <TriangleAlert className="mt-px size-3.5 shrink-0 text-warn" aria-hidden />
+              <span>
+                {below.map((a, k) => (
+                  <span key={a.id}>
+                    {k > 0 && (k === below.length - 1 ? " and " : ", ")}
+                    <button
+                      type="button"
+                      className="font-medium underline underline-offset-4"
+                      onClick={() => onEditAccount?.(a)}
+                    >
+                      {a.name}
+                    </button>
+                  </span>
+                ))}{" "}
+                <span className="text-muted-foreground">
+                  {below.length === 1 ? "is" : "are"} below zero. Set the starting balance to what was really in it.
+                </span>
+              </span>
+            </li>
+          )}
+          {paid.map((g) => (
+            <li key={g.currency} className="flex gap-2">
+              <TrendingDown className="mt-px size-3.5 shrink-0 text-ok" aria-hidden />
+              <span className="text-muted-foreground">
+                Paid down <span className="font-medium text-foreground">{f(g.paidDown, g.currency)}</span> of debt in{" "}
+                {month}.
+              </span>
+            </li>
+          ))}
+          {data.display.missingRate && (
+            <li className="flex gap-2">
+              <TriangleAlert className="mt-px size-3.5 shrink-0 text-warn" aria-hidden />
+              <span className="text-muted-foreground">
+                No {data.display.missingRate} rate yet, so totals are in pesos for now.
+              </span>
+            </li>
+          )}
+        </ul>
       )}
     </Card>
   );
 }
 
-function Column({
+function Figure({
   label,
+  dot,
   value,
   warn,
-  others,
-  note,
-  border,
+  align,
 }: {
   label: string;
+  dot: string;
   value: string;
   warn?: boolean;
-  others: { currency: string; value: string; warn?: boolean }[];
-  note: React.ReactNode;
-  border?: boolean;
+  align?: "end";
 }) {
   return (
-    <div className={cn("flex flex-col gap-2 p-5", border && "border-t sm:border-t-0")}>
-      <p className="text-muted-foreground text-sm">{label}</p>
-      <span className={cn("font-semibold text-3xl tabular-nums tracking-tight", warn && "text-warn")}>{value}</span>
-      <p className="text-muted-foreground text-xs empty:hidden">{note}</p>
-      {others.length > 0 && (
-        <ul className="mt-auto grid gap-1.5 border-t pt-3 text-sm">
-          {others.map((o) => (
-            <li key={o.currency} className="flex items-baseline justify-between gap-3">
-              <span className="text-muted-foreground">{plural(o.currency)}</span>
-              <span className={cn("font-medium tabular-nums", o.warn && "text-warn")}>{o.value}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className={cn("grid min-w-0 gap-1", align === "end" && "justify-items-end text-right")}>
+      <p className="inline-flex items-center gap-1.5 text-muted-foreground text-sm">
+        <span className={cn("size-2 rounded-full", dot)} aria-hidden />
+        {label}
+      </p>
+      <span
+        className={cn(
+          "truncate font-semibold text-[clamp(1.25rem,2.6vw,1.875rem)] tabular-nums tracking-tight",
+          warn && "text-warn",
+        )}
+      >
+        {value}
+      </span>
     </div>
   );
 }
 
-function OwedNote({ g }: { g: Group }) {
-  const f = (n: number) => formatPesos(n, { currency: g.currency });
-  const parts = [
-    g.owedParts.accounts > 0 && `${f(g.owedParts.accounts)} on cards and loan accounts`,
-    g.owedParts.loans > 0 && `${f(g.owedParts.loans)} in loan plans`,
-    g.owedParts.people > 0 && `${f(g.owedParts.people)} to people`,
-  ].filter(Boolean);
-  if (g.owed <= 0) return <>Nothing owed. Nice.</>;
-  return parts.length > 1 ? <>{parts.join(", ")}.</> : null;
+function Breakdown({
+  title,
+  rows,
+  other,
+  f,
+  empty,
+}: {
+  title: string;
+  rows: Row[];
+  other: Row[];
+  f: (n: number, c?: string) => string;
+  empty?: string;
+}) {
+  if (!rows.length && !other.length && !empty) return <div />;
+  return (
+    <div className="grid min-w-0 content-start gap-2">
+      <p className="font-medium text-muted-foreground text-xs">{title}</p>
+      <ul className="grid gap-1.5 text-sm">
+        {rows.map((r) => (
+          <li key={r.label} className="flex items-baseline justify-between gap-3">
+            <span className="truncate">{r.label}</span>
+            <span className={cn("shrink-0 tabular-nums", r.warn && "text-warn")}>{f(r.value, r.currency)}</span>
+          </li>
+        ))}
+        {other.map((r) => (
+          <li key={r.label} className="flex items-baseline justify-between gap-3">
+            <span className="truncate text-muted-foreground">In {r.label}</span>
+            <span className={cn("shrink-0 tabular-nums", r.warn && "text-warn")}>{f(r.value, r.currency)}</span>
+          </li>
+        ))}
+        {empty && <li className="text-muted-foreground">{empty}</li>}
+      </ul>
+    </div>
+  );
 }
 
 /** Shown once you have accounts in more than one currency (or chose a currency other than pesos). */
