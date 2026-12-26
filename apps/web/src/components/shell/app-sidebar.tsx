@@ -150,7 +150,7 @@ function NavLink({ href, label, icon, active }: { href: string; label: string; i
       <SidebarMenuButton
         asChild
         isActive={active}
-        className="gi-host relative transition-[background-color,color,padding] duration-150 hover:pl-2.5 data-[active=true]:bg-transparent data-[active=true]:hover:pl-2"
+        className="gi-host relative h-9 gap-2.5 transition-[background-color,color,padding] duration-150 hover:pl-3 data-[active=true]:bg-transparent data-[active=true]:hover:pl-2 [&_svg]:size-[18px]"
       >
         <Link href={href}>
           <GawiIcon name={icon} active={active} />
@@ -168,7 +168,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
   const showXp = useShowXp();
   return (
     <Sidebar collapsible="offcanvas">
-      <SidebarHeader>
+      <SidebarHeader className="px-3 pt-3">
         <SidebarMenu>
           <SidebarMenuItem>
             <WorkspaceSwitcher />
@@ -181,7 +181,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
             const visible = items.filter((i) => (personal || !i.personalOnly) && (showXp || i.slug !== "progress"));
             if (!visible.length) return null;
             return (
-              <SidebarGroup key={group} className="py-1">
+              <SidebarGroup key={group} className="px-3 py-1">
                 <SidebarGroupLabel>{group}</SidebarGroupLabel>
                 <SidebarMenu>
                   {visible.map((item) => (
@@ -198,7 +198,7 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
             );
           })}
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="px-3 pb-3">
           <SidebarMenu>
             <NavLink href="/settings" label="Settings" icon="settings" active={isActive(pathname, "/settings")} />
             <SidebarMenuItem>
