@@ -112,4 +112,37 @@ describe("accounts in other currencies", () => {
     // ₱2,500 at ₱50 a dollar is US$50.
     expect(accts.find((a) => a.id === usd.id)!.balance).toBe(100000 - 5000);
   });
+
+  it("shows each currency's totals on its own by default, or all in one currency when chosen", async () => {
+    const u = await signUpWithWorkspace(app, `fx3-${uniq()}`);
+    const m = `/api/w/${u.personalId}/money`;
+    await req(app, "PUT", `${m}/rates`, u.headers, { code: "USD", phpPerUnit: 50 });
+    const usd = await json<Acct>(
+      req(app, "POST", `${m}/accounts`, u.headers, {
+        name: "Dollars",
+        kind: "bank",
+        currency: "USD",
+        openingBalance: 20000,
+      }),
+    );
+    await req(app, "POST", `${m}/accounts`, u.headers, { name: "Cash", kind: "cash", openingBalance: 300000 });
+    await req(app, "POST", `${m}/transactions`, u.headers, { type: "expense", amount: 1000, accountId: usd.id });
+    type G = { currency: string; assets: number; spent: number };
+    type O = { display: { totals: string; currency: string }; groups: G[] };
+    let ov = await json<O>(req(app, "GET", `${m}/overview`, u.headers));
+    expect(ov.display.totals).toBe("separate");
+    expect(ov.groups.map((g) => [g.currency, g.assets, g.spent])).toEqual([
+      ["PHP", 300000, 0],
+      ["USD", 19000, 1000],
+    ]);
+    const saved = await req(app, "PUT", `${m}/prefs`, u.headers, { totals: "convert", currency: "USD" });
+    expect(saved.status).toBe(200);
+    ov = await json<O>(req(app, "GET", `${m}/overview`, u.headers));
+    // ₱3,000 is US$60 at ₱50, plus US$190.
+    expect(ov.groups).toHaveLength(1);
+    expect(ov.groups[0]).toMatchObject({ currency: "USD", assets: 25000, spent: 1000 });
+    await req(app, "PUT", `${m}/prefs`, u.headers, { totals: "convert", currency: "PHP" });
+    ov = await json<O>(req(app, "GET", `${m}/overview`, u.headers));
+    expect(ov.groups[0]).toMatchObject({ currency: "PHP", assets: 1250000, spent: 50000 });
+  });
 });

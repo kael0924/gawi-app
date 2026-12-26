@@ -16,6 +16,7 @@ import {
   loanInput,
   loanPay,
   loanUpdate,
+  moneyPrefsInput,
   monthQuery,
   savingsContribution,
   savingsInput,
@@ -38,6 +39,9 @@ const read = requireWorkspace();
 const write = requireWorkspace({ minRole: "member" });
 
 export const moneyRoutes = new Hono<AppEnv>()
+  .put("/prefs", write, v("json", moneyPrefsInput), async (c) =>
+    c.json(await svc.savePrefs(ctxOf(c), c.req.valid("json"))),
+  )
   .get("/rates", read, async (c) => c.json(await svc.listRates(ctxOf(c))))
   .put("/rates", write, v("json", fxOverrideInput), async (c) =>
     c.json(await svc.saveRate(ctxOf(c), c.req.valid("json"))),

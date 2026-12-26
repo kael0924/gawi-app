@@ -1,5 +1,5 @@
 "use client";
-import { formatPesos, parsePesos } from "@gawi/validation";
+import { currencySymbol, formatPesos, parsePesos } from "@gawi/validation";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DateField } from "@/components/common/date-field";
@@ -61,6 +61,7 @@ export function TxDialog({
   const [amount, setAmount] = useState("");
   const [accountId, setAccountId] = useState("");
   const [toAccountId, setToAccountId] = useState("");
+  const [toAmount, setToAmount] = useState("");
   const [categoryId, setCategoryId] = useState(NONE);
   const [date, setDate] = useState("");
   const [payee, setPayee] = useState("");
@@ -73,7 +74,8 @@ export function TxDialog({
   useEffect(() => {
     if (!open) return;
     setType(tx?.type ?? defaults?.type ?? "expense");
-    setAmount(tx ? formatPesos(tx.amount).replace("₱", "") : "");
+    setAmount(tx ? formatPesos(tx.amount, { currency: tx.currency }).replace(/^[^\d]+/, "") : "");
+    setToAmount(tx?.toAmount ? formatPesos(tx.toAmount).replace(/^[^\d]+/, "") : "");
     setAccountId(
       tx?.account.id ?? defaults?.accountId ?? accounts.find((a) => !a.liability && !a.archived)?.id ?? CASH,
     );
@@ -87,6 +89,11 @@ export function TxDialog({
   }, [open, tx]);
 
   const cats = categories.filter((c) => c.kind === type);
+  // Amounts are in the account's currency; Cash made here is in pesos.
+  const curOf = (id: string) => (id === CASH ? "PHP" : (accounts.find((a) => a.id === id)?.currency ?? "PHP"));
+  const cur = curOf(accountId);
+  const toCur = curOf(toAccountId);
+  const crosses = type === "transfer" && !!toAccountId && cur !== toCur;
   const pending = create.isPending || update.isPending || addAccount.isPending;
 
   const submit = async () => {
@@ -105,11 +112,15 @@ export function TxDialog({
       }
     }
     const pick = (id: string) => (id === CASH ? cashId! : id);
+    const received = crosses && toAmount.trim() ? parsePesos(toAmount) : null;
+    if (crosses && toAmount.trim() && !received) return setError("Enter the amount that arrived like 1,250.00");
     const json = {
       type,
       amount: cents,
       accountId: pick(accountId),
       toAccountId: type === "transfer" ? pick(toAccountId) : null,
+      // Left empty, the server works it out at today's rate.
+      toAmount: crosses ? received : null,
       categoryId: type === "transfer" || categoryId === NONE ? null : categoryId,
       occurredOn: date || today,
       payee: payee.trim() || null,
@@ -236,14 +247,15 @@ export function TxDialog({
             <Label htmlFor="tx-amount">Amount</Label>
             <div className="relative">
               <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground">
-                ₱
+                {currencySymbol(cur).trim()}
               </span>
               <Input
                 id="tx-amount"
                 autoFocus
                 inputMode="decimal"
                 placeholder="0.00"
-                className="h-11 pl-7 text-lg tabular-nums"
+                style={{ paddingLeft: `${1.15 + currencySymbol(cur).trim().length * 0.6}rem` }}
+                className="h-11 text-lg tabular-nums"
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
@@ -285,6 +297,29 @@ export function TxDialog({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+          )}
+
+          {crosses && (
+            <div className="grid gap-2">
+              <Label htmlFor="tx-to-amount">Amount that arrived in {toCur}</Label>
+              <div className="relative">
+                <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
+                  {currencySymbol(toCur).trim()}
+                </span>
+                <Input
+                  id="tx-to-amount"
+                  inputMode="decimal"
+                  placeholder="Leave empty to use today's rate"
+                  style={{ paddingLeft: `${1.1 + currencySymbol(toCur).trim().length * 0.55}rem` }}
+                  className="tabular-nums"
+                  value={toAmount}
+                  onChange={(e) => {
+                    setToAmount(e.target.value);
+                    setError("");
+                  }}
+                />
               </div>
             </div>
           )}

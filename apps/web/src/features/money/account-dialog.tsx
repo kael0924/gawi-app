@@ -1,5 +1,14 @@
 "use client";
-import { ACCOUNT_KIND_LABEL, ACCOUNT_KINDS, formatPesos, isLiability, parsePesos } from "@gawi/validation";
+import {
+  ACCOUNT_KIND_LABEL,
+  ACCOUNT_KINDS,
+  type AccountInput,
+  CURRENCIES,
+  currencySymbol,
+  formatPesos,
+  isLiability,
+  parsePesos,
+} from "@gawi/validation";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -156,6 +165,7 @@ export function AccountDialog({
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
   const [balance, setBalance] = useState("");
+  const [currency, setCurrency] = useState("PHP");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -164,7 +174,8 @@ export function AccountDialog({
     setInst(account?.institution ?? null);
     setName(account?.name ?? "");
     setNameTouched(!!account);
-    setBalance(account ? formatPesos(Math.abs(account.openingBalance)).replace("₱", "").replace("\u2212", "") : "");
+    setCurrency(account?.currency ?? "PHP");
+    setBalance(account ? formatPesos(Math.abs(account.openingBalance)).replace(/^[^\d]+/, "") : "");
     setError("");
   }, [open, account]);
 
@@ -180,6 +191,7 @@ export function AccountDialog({
       institutionId: inst?.id ?? null,
       institutionOther: inst && !inst.id ? inst.name : null,
       openingBalance: negative ? -amount : amount,
+      currency: currency as AccountInput["currency"],
     };
     if (account) await update.mutateAsync({ id: account.id, ...json });
     else onCreated?.(await create.mutateAsync(json));
@@ -254,29 +266,47 @@ export function AccountDialog({
             />
           </div>
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="acct-bal">{owe ? "What you owe today" : "Balance today"}</Label>
-          <div className="relative">
-            <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
-              ₱
-            </span>
-            <Input
-              id="acct-bal"
-              inputMode="decimal"
-              className="pl-7 tabular-nums"
-              placeholder="0.00"
-              value={balance}
-              onChange={(e) => {
-                setBalance(e.target.value);
-                setError("");
-              }}
-            />
+        <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+          <div className="grid content-start gap-2">
+            <Label htmlFor="acct-cur">Currency</Label>
+            <Select value={currency} onValueChange={setCurrency}>
+              <SelectTrigger id="acct-cur" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CURRENCIES.map((c) => (
+                  <SelectItem key={c.code} value={c.code}>
+                    {c.code} · {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <p className="text-muted-foreground text-xs">
-            {owe
-              ? "Enter it as a positive number. It counts against your net worth."
-              : "Leave empty to start at ₱0.00."}
-          </p>
+          <div className="grid content-start gap-2">
+            <Label htmlFor="acct-bal">{owe ? "What you owe today" : "Balance today"}</Label>
+            <div className="relative">
+              <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
+                {currencySymbol(currency).trim()}
+              </span>
+              <Input
+                id="acct-bal"
+                inputMode="decimal"
+                style={{ paddingLeft: `${0.75 + currencySymbol(currency).trim().length * 0.55 + 0.4}rem` }}
+                className="tabular-nums"
+                placeholder="0.00"
+                value={balance}
+                onChange={(e) => {
+                  setBalance(e.target.value);
+                  setError("");
+                }}
+              />
+            </div>
+            <p className="text-muted-foreground text-xs">
+              {owe
+                ? "Enter it as a positive number. It counts against your net worth."
+                : `Leave empty to start at ${formatPesos(0, { currency })}.`}
+            </p>
+          </div>
         </div>
         {error && (
           <p role="alert" className="text-destructive text-sm">

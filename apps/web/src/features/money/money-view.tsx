@@ -41,9 +41,20 @@ import {
 } from "./api";
 import { BillIcon } from "./biller";
 import { dueText } from "./bills-view";
-import { ACCOUNT_GROUPS, Amount, Bar, logoFor, Monogram, monthName, pesos, shiftMonth } from "./display";
+import {
+  ACCOUNT_GROUPS,
+  Amount,
+  Bar,
+  logoFor,
+  Monogram,
+  monthName,
+  pesos,
+  shiftMonth,
+  totalsByCurrency,
+} from "./display";
 import { MoneyHeader } from "./money-nav";
 import { BillDialog } from "./plan-dialogs";
+import { RatesList, TotalsCard, TotalsPicker } from "./totals";
 import { TxDialog } from "./tx-dialog";
 import { TxRow } from "./tx-row";
 
@@ -176,7 +187,10 @@ function Body({
   onAddTx: () => void;
   onOpenTx: (t: Tx) => void;
 }) {
-  const { spent, income, lastMonthSpentToDate: last } = data.totals;
+  // The spending card follows the totals choice: the first group is pesos, or the one currency chosen.
+  const main = data.groups[0]!;
+  const { spent, income, lastSpent: last, currency } = main;
+  const others = data.groups.slice(1).filter((g) => g.spent > 0 || g.income > 0);
   const diff = last > 0 ? Math.round(((spent - last) / last) * 100) : null;
   const max = Math.max(spent, last, 1);
   const topCat = Math.max(...data.categories.map((c) => c.spent), 1);
@@ -184,41 +198,9 @@ function Body({
 
   return (
     <>
+      <TotalsPicker ws={ws} data={data} />
       <div className="grid gap-4 md:grid-cols-2">
-        {/* What you have and what you owe sit side by side, never netted into one (possibly negative) number. */}
-        <Card className="grid gap-0 p-0 sm:grid-cols-2 sm:divide-x">
-          <div className="grid content-start gap-2 p-5">
-            <p className="text-muted-foreground text-sm">Your money</p>
-            <Amount value={data.assets} className="font-sans font-semibold text-3xl tracking-tight" />
-            <p className="text-muted-foreground text-xs">
-              In cash, e-wallets and banks.
-              {data.owedToYou > 0 && ` People owe you ${pesos(data.owedToYou)} more.`}
-            </p>
-          </div>
-          <div className="grid content-start gap-2 border-t p-5 sm:border-t-0">
-            <p className="text-muted-foreground text-sm">You owe</p>
-            <span className="font-sans font-semibold text-3xl tabular-nums tracking-tight">
-              {pesos(Math.max(0, data.owed))}
-            </span>
-            {(() => {
-              const parts = [
-                data.owedParts.accounts > 0 && `${pesos(data.owedParts.accounts)} on cards and loan accounts`,
-                data.owedParts.loans > 0 && `${pesos(data.owedParts.loans)} in loan plans`,
-                data.owedParts.people > 0 && `${pesos(data.owedParts.people)} to people`,
-              ].filter(Boolean);
-              return (
-                <p className="text-muted-foreground text-xs">
-                  {data.owed <= 0 ? "Nothing owed. Nice." : parts.length > 1 ? `${parts.join(", ")}.` : null}
-                </p>
-              );
-            })()}
-            {data.paidDown > 0 && (
-              <p className="text-ok text-xs">
-                You paid down {pesos(data.paidDown)} in {monthName(ym, { year: !current })}.
-              </p>
-            )}
-          </div>
-        </Card>
+        <TotalsCard data={data} ym={ym} current={current} />
         <Card className="gap-3 p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-muted-foreground text-sm">Spent in {monthName(ym, { year: !current })}</p>
@@ -244,7 +226,7 @@ function Body({
               </Button>
             </div>
           </div>
-          <Amount value={spent} className="font-sans font-semibold text-3xl tracking-tight" />
+          <Amount value={spent} currency={currency} className="font-sans font-semibold text-3xl tracking-tight" />
           {diff !== null ? (
             <p className={cn("flex items-center gap-1.5 text-sm", diff <= 0 ? "text-ok" : "text-warn")}>
               {diff <= 0 ? <TrendingDown className="size-4" /> : <TrendingUp className="size-4" />}
@@ -259,17 +241,25 @@ function Body({
             <div className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2">
               <span className="text-muted-foreground">{monthName(ym)}</span>
               <Bar pct={(spent / max) * 100} />
-              <Amount value={spent} />
+              <Amount value={spent} currency={currency} />
             </div>
             <div className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2">
               <span className="text-muted-foreground">{lastName}</span>
               <Bar pct={(last / max) * 100} muted />
-              <Amount value={last} />
+              <Amount value={last} currency={currency} />
             </div>
           </div>
           <p className="text-muted-foreground text-xs">
-            Income <Amount value={income} className="text-foreground" /> · transfers and card payments are not counted.
+            Income <Amount value={income} currency={currency} className="text-foreground" /> · transfers and card
+            payments are not counted.
           </p>
+          {others.map((g) => (
+            <p key={g.currency} className="text-muted-foreground text-xs">
+              From {g.currency} accounts: spent{" "}
+              <Amount value={g.spent} currency={g.currency} className="text-foreground" />, income{" "}
+              <Amount value={g.income} currency={g.currency} className="text-foreground" />
+            </p>
+          ))}
         </Card>
       </div>
 
@@ -452,12 +442,12 @@ function Accounts({
       {ACCOUNT_GROUPS.map((g) => {
         const items = accounts.filter((a) => (g.kinds as readonly string[]).includes(a.kind));
         if (!items.length) return null;
-        const total = items.reduce((s, a) => s + a.balance, 0);
+        const total = totalsByCurrency(items);
         return (
           <section key={g.label} aria-label={g.label}>
             <div className="flex items-center justify-between border-t bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs">
               <span>{g.label}</span>
-              <Amount value={total} />
+              <span className="tabular-nums">{total}</span>
             </div>
             <ul className="divide-y">
               {items.map((a) => (
@@ -474,7 +464,10 @@ function Accounts({
                     </span>
                   </button>
                   <div className="grid shrink-0 justify-items-end">
-                    <Amount value={a.balance} className="text-sm" />
+                    <Amount value={a.balance} currency={a.currency} className="text-sm" />
+                    {a.currency !== "PHP" && a.balanceBase !== null && (
+                      <span className="text-muted-foreground text-xs tabular-nums">≈ {pesos(a.balanceBase)}</span>
+                    )}
                     {(a.kind === "loan" || a.kind === "bnpl") &&
                       a.balance < 0 &&
                       (plan(a.id) ? (
@@ -525,6 +518,7 @@ function Accounts({
         confirmLabel="Delete"
         onConfirm={() => confirm && del.mutate(confirm.id)}
       />
+      <RatesList ws={ws} />
     </Card>
   );
 }

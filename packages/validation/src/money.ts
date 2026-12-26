@@ -295,3 +295,9 @@ export const fxOverrideInput = z.object({
   /** Pesos for one unit; null removes your rate and goes back to the daily one. */
   phpPerUnit: z.number().positive().max(100_000).nullable(),
 });
+
+/** Show each currency's totals on their own, or everything converted into one currency. */
+export const moneyPrefsInput = z.object({
+  totals: z.enum(["separate", "convert"]),
+  currency: z.enum(CURRENCY_CODES).default("PHP"),
+});

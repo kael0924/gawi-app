@@ -344,3 +344,36 @@ export const useContribute = (ws: string) =>
       call(m.savings[":id"].contributions.$post({ param: { ...P(ws), id }, json })),
     (_r, v) => (v.amount > 0 ? "Added to the goal" : "Taken out of the goal"),
   );
+
+export type RateRow = InferResponseType<typeof m.rates.$get, 200>[number];
+export const useRates = (ws: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ["money", ws, "rates"],
+    queryFn: () => call(m.rates.$get({ param: { workspaceId: ws! } })),
+    enabled: !!ws && enabled,
+  });
+
+/** Your own rate for a currency, or null to go back to the daily one. */
+export function useSaveRate(ws: string) {
+  const refresh = useRefresh(ws);
+  return useMutation({
+    mutationFn: (json: { code: string; phpPerUnit: number | null }) =>
+      call(m.rates.$put({ param: { workspaceId: ws }, json: json as never })),
+    onSuccess: (_r, v) => {
+      refresh();
+      toast.success(v.phpPerUnit === null ? `Using the daily ${v.code} rate` : `${v.code} rate saved`);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+}
+
+/** Show totals per currency, or all in one currency. */
+export function useSavePrefs(ws: string) {
+  const refresh = useRefresh(ws);
+  return useMutation({
+    mutationFn: (json: { totals: "separate" | "convert"; currency: string }) =>
+      call(m.prefs.$put({ param: { workspaceId: ws }, json: json as never })),
+    onSuccess: refresh,
+    onError: (e) => toast.error(e.message),
+  });
+}

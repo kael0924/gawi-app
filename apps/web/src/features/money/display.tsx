@@ -4,8 +4,29 @@ import { cn } from "@/lib/utils";
 export const pesos = formatPesos;
 
 /** Tabular figure, right-aligned by the caller; negatives get a real minus sign. */
-export function Amount({ value, className, sign }: { value: number; className?: string; sign?: boolean }) {
-  return <span className={cn("tabular-nums", className)}>{formatPesos(value, { sign })}</span>;
+export function Amount({
+  value,
+  className,
+  sign,
+  currency,
+}: {
+  value: number;
+  className?: string;
+  sign?: boolean;
+  /** Defaults to pesos. */
+  currency?: string;
+}) {
+  return <span className={cn("tabular-nums", className)}>{formatPesos(value, { sign, currency })}</span>;
+}
+
+/** Totals in more than one currency, kept apart: "₱12,000.00 · US$350.00". */
+export function totalsByCurrency(items: { balance: number; currency: string }[]) {
+  const by = new Map<string, number>();
+  for (const a of items) by.set(a.currency, (by.get(a.currency) ?? 0) + a.balance);
+  return [...by]
+    .sort(([a], [b]) => (a === "PHP" ? -1 : b === "PHP" ? 1 : a.localeCompare(b)))
+    .map(([c, n]) => formatPesos(n, { currency: c }))
+    .join(" · ");
 }
 
 /** Two-letter monogram for an institution: labels only, never a logo (PLAN §7). */

@@ -1,4 +1,5 @@
 "use client";
+import { formatPesos } from "@gawi/validation";
 import { ArrowLeftRight } from "lucide-react";
 import { shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,7 @@ export function TxRow({
           <Amount
             value={tx.type === "expense" ? -tx.amount : tx.amount}
             sign={tx.type === "income"}
+            currency={tx.currency}
             className={cn(
               "text-sm",
               tx.type === "income" && "text-ok",
@@ -64,7 +66,11 @@ export function TxRow({
           />
           {tx.type === "transfer" && (
             <span className="block text-[11px] text-muted-foreground">
-              {tx.isCardPayment ? "Card payment" : "Transfer"}
+              {tx.toAmount && tx.toAccount
+                ? `${formatPesos(tx.toAmount, { currency: tx.toAccount.currency })} arrived`
+                : tx.isCardPayment
+                  ? "Card payment"
+                  : "Transfer"}
             </span>
           )}
         </span>

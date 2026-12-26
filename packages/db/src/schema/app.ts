@@ -344,6 +344,21 @@ export const moneyFxOverrides = pgTable(
   (t) => [primaryKey({ columns: [t.workspaceId, t.code] })],
 );
 
+/** How money totals are shown in a workspace: each currency on its own (default), or all in one currency. */
+export const moneyPrefs = pgTable("money_prefs", {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  /** "separate" or "convert". */
+  totals: text().notNull().default("separate"),
+  /** The currency everything is shown in when `totals` is "convert". */
+  currency: text().notNull().default("PHP"),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
 /** Recurring bills: a usual amount; paying one writes the real expense and moves to the next due date. */
 export const moneyBills = pgTable(
   "money_bills",

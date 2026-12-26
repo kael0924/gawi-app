@@ -9,6 +9,7 @@ import {
   type fxOverrideInput,
   INSTITUTIONS,
   isLiability,
+  type moneyPrefsInput,
   type transactionInput,
   type transactionQuery,
   type transactionUpdate,
@@ -766,6 +767,54 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
     .flatMap((d) => d.payments)
     .filter((p) => p.paidOn >= from && p.paidOn < toExcl)
     .reduce((s, p) => s + p.amount, 0);
+
+  // The headline totals, shown the way this workspace chose: each currency on its own, or all in one.
+  const prefs = await getPrefs(ctx);
+  const pesoGroup = {
+    currency: "PHP",
+    assets,
+    owed: -owed + loansLeft + toPeople,
+    owedParts: { accounts: -owed, loans: loansLeft, people: toPeople },
+    owedToYou,
+    paidDown: Number(pd?.n ?? 0) + toPeoplePaid,
+    spent: cur.spent,
+    income: cur.income,
+    lastSpent: last.spent,
+  };
+  let groups: (typeof pesoGroup)[];
+  let missingRate: string | null = null;
+  if (prefs.totals === "convert") {
+    const r = (await ratesFor(ctx, [prefs.currency])).get(prefs.currency);
+    if (!r) missingRate = prefs.currency;
+    const k = r ? 1 / r.phpPerUnit : 1;
+    const c = (n: number) => Math.round(n * k);
+    groups = [
+      {
+        currency: r ? prefs.currency : "PHP",
+        assets: c(pesoGroup.assets),
+        owed: c(pesoGroup.owed),
+        owedParts: {
+          accounts: c(pesoGroup.owedParts.accounts),
+          loans: c(pesoGroup.owedParts.loans),
+          people: c(pesoGroup.owedParts.people),
+        },
+        owedToYou: c(owedToYou),
+        paidDown: c(pesoGroup.paidDown),
+        spent: c(cur.spent),
+        income: c(cur.income),
+        lastSpent: c(last.spent),
+      },
+    ];
+  } else {
+    groups = await separateTotals(ctx, accounts, {
+      from,
+      toExcl,
+      lastFrom: lm.from,
+      lastToExcl: addDays(lmEnd, 1),
+      // Loans, debts and money owed to you are kept in pesos.
+      peso: { loans: loansLeft, people: toPeople, owedToYou, peoplePaid: toPeoplePaid },
+    });
+  }
   return {
     month: ym,
     today: ctx.today,
@@ -779,6 +828,9 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
     owedToYou,
     /** Currencies of accounts left out of the totals because there's no rate for them yet. */
     noRate,
+    /** The headline totals as chosen: one group per currency, or a single converted one. */
+    display: { totals: prefs.totals as "separate" | "convert", currency: prefs.currency, missingRate },
+    groups,
     accounts,
     totals: { ...cur, lastMonthSpentToDate: last.spent },
     categories,
@@ -803,4 +855,92 @@ export async function listRates(ctx: Ctx) {
 export async function saveRate(ctx: Ctx, input: z.infer<typeof fxOverrideInput>) {
   await setRate(ctx, input.code, input.phpPerUnit);
   return (await rateDetails(ctx, [input.code]))[0]!;
+}
+
+/* ---------- How totals are shown ---------- */
+const P = schema.moneyPrefs;
+export async function getPrefs(ctx: Ctx) {
+  const [row] = await ctx.db.select().from(P).where(eq(P.workspaceId, ctx.workspaceId));
+  return { totals: row?.totals ?? "separate", currency: row?.currency ?? "PHP" };
+}
+export async function savePrefs(ctx: Ctx, input: z.infer<typeof moneyPrefsInput>) {
+  const v = { totals: input.totals, currency: input.currency ?? "PHP" };
+  await ctx.db
+    .insert(P)
+    .values({ workspaceId: ctx.workspaceId, ...v })
+    .onConflictDoUpdate({ target: P.workspaceId, set: v });
+  return v;
+}
+
+/** Each currency's own totals, in that currency, with nothing converted. Pesos come first. */
+async function separateTotals(
+  ctx: Ctx,
+  accounts: { currency: string; liability: boolean; balance: number }[],
+  o: {
+    from: string;
+    toExcl: string;
+    lastFrom: string;
+    lastToExcl: string;
+    peso: { loans: number; people: number; owedToYou: number; peoplePaid: number };
+  },
+) {
+  const flows = (f: string, tEx: string) =>
+    ctx.db
+      .select({
+        currency: A.currency,
+        spent: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'expense'), 0)`,
+        income: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'income'), 0)`,
+      })
+      .from(X)
+      .innerJoin(A, eq(A.id, X.accountId))
+      .where(
+        and(
+          eq(X.workspaceId, ctx.workspaceId),
+          isNull(X.deletedAt),
+          isFlow,
+          gte(X.occurredOn, f),
+          sql`${X.occurredOn} < ${tEx}::date`,
+        ),
+      )
+      .groupBy(A.currency);
+  const [now, before, paid] = await Promise.all([
+    flows(o.from, o.toExcl),
+    flows(o.lastFrom, o.lastToExcl),
+    ctx.db
+      .select({ currency: A.currency, n: sql<string>`coalesce(sum(${X.amount}), 0)` })
+      .from(X)
+      .innerJoin(A, eq(A.id, X.accountId))
+      .where(
+        and(
+          eq(X.workspaceId, ctx.workspaceId),
+          isNull(X.deletedAt),
+          gte(X.occurredOn, o.from),
+          sql`${X.occurredOn} < ${o.toExcl}::date`,
+          sql`(${X.source} = 'loan' or (${X.type} = 'transfer' and ${X.toAccountId} in (select ${A.id} from ${A} where ${A.kind} in ('credit_card', 'bnpl', 'loan'))))`,
+        ),
+      )
+      .groupBy(A.currency),
+  ]);
+  const codes = [...new Set(["PHP", ...accounts.map((a) => a.currency), ...now.map((r) => r.currency)])].sort((a, b) =>
+    a === "PHP" ? -1 : b === "PHP" ? 1 : a.localeCompare(b),
+  );
+  const by = <T extends { currency: string }>(rows: T[], code: string) => rows.find((r) => r.currency === code);
+  return codes.map((code) => {
+    const mine = accounts.filter((a) => a.currency === code);
+    const onAccounts = -mine.filter((a) => a.liability).reduce((s, a) => s + a.balance, 0);
+    const php = code === "PHP";
+    const loans = php ? o.peso.loans : 0;
+    const people = php ? o.peso.people : 0;
+    return {
+      currency: code,
+      assets: mine.filter((a) => !a.liability).reduce((s, a) => s + a.balance, 0),
+      owed: onAccounts + loans + people,
+      owedParts: { accounts: onAccounts, loans, people },
+      owedToYou: php ? o.peso.owedToYou : 0,
+      paidDown: Number(by(paid, code)?.n ?? 0) + (php ? o.peso.peoplePaid : 0),
+      spent: Number(by(now, code)?.spent ?? 0),
+      income: Number(by(now, code)?.income ?? 0),
+      lastSpent: Number(by(before, code)?.spent ?? 0),
+    };
+  });
 }
