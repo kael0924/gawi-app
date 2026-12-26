@@ -20,18 +20,27 @@ describe("preferences", () => {
       theme: "system",
       showXp: true,
       celebrations: true,
+      aiAssist: false,
       hiddenModules: [],
       onboarded: false,
     });
     const r = await json<Me["preferences"]>(
       req(app, "PATCH", "/api/me/preferences", a.headers, { theme: "dark", showXp: false }),
     );
-    expect(r).toEqual({ theme: "dark", showXp: false, celebrations: true, hiddenModules: [], onboarded: false });
+    expect(r).toEqual({
+      theme: "dark",
+      showXp: false,
+      celebrations: true,
+      aiAssist: false,
+      hiddenModules: [],
+      onboarded: false,
+    });
     await req(app, "PATCH", "/api/me/preferences", a.headers, { celebrations: false });
     expect((await json<Me>(req(app, "GET", "/api/me", a.headers))).preferences).toEqual({
       theme: "dark",
       showXp: false,
       celebrations: false,
+      aiAssist: false,
       hiddenModules: [],
       onboarded: false,
     });

@@ -107,3 +107,8 @@ checks the origin: test previews through that URL. Previews share the production
 ## Cost at launch
 
 $0 a month: Vercel Hobby, Neon Free, Upstash Free, Resend Free. The domain is already paid for.
+
+## Quick log helper (Gemini)
+- The owner creates a key in Google AI Studio and adds it in Vercel as `GEMINI_API_KEY` (Production, and Preview if wanted), then redeploys. Never paste the key into chat or commit it.
+- Optional: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `AI_DAILY_PER_USER` (20), `AI_DAILY_TOTAL` (400; keep it under the project's free daily limit shown in AI Studio). `AI_DAILY_PER_USER=0` turns the helper off for everyone.
+- Without the key the Settings switch says "Not set up on this server yet" and Quick log never offers Gemini.

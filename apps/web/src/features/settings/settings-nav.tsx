@@ -1,5 +1,15 @@
 "use client";
-import { Bell, Building2, ChevronRight, Database, Gamepad2, Palette, Shield, User } from "lucide-react";
+import {
+  Bell,
+  Building2,
+  ChevronRight,
+  Database,
+  Gamepad2,
+  MessageSquareText,
+  Palette,
+  Shield,
+  User,
+} from "lucide-react";
 import Link from "next/link";
 import { useCurrentPath } from "@/components/shell/current-path";
 import { useMe } from "@/lib/api";
@@ -11,6 +21,7 @@ export const SETTINGS = [
   { slug: "appearance", label: "Appearance", icon: Palette, group: "You" },
   { slug: "game", label: "Game & celebrations", icon: Gamepad2, group: "You" },
   { slug: "notifications", label: "Notifications", icon: Bell, group: "You" },
+  { slug: "quick-log", label: "Quick log", icon: MessageSquareText, group: "You" },
   { slug: "workspaces", label: "Workspaces", icon: Building2, group: "Account" },
   { slug: "security", label: "Security", icon: Shield, group: "Account" },
   { slug: "data", label: "Data & account", icon: Database, group: "Account" },
@@ -57,6 +68,7 @@ export function SettingsList() {
     appearance: `${THEME[p.theme]} theme`,
     game: p.showXp ? `XP on · celebrations ${p.celebrations ? "on" : "off"}` : "XP off",
     notifications: "Push, reminders, quiet hours",
+    "quick-log": p.aiAssist ? "Gemini helper on" : "Gemini helper off",
     workspaces: me ? `${me.workspaces.length} workspace${me.workspaces.length === 1 ? "" : "s"}` : "",
     security: "Password, signed-in devices",
     data: "Download your data, delete account",

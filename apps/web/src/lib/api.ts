@@ -31,6 +31,8 @@ export type Preferences = {
   theme: "light" | "dark" | "system";
   showXp: boolean;
   celebrations: boolean;
+  /** Quick log helper (Gemini). Off unless the person turned it on after Google's data-use warning. */
+  aiAssist: boolean;
   /** Modules left out of the sidebar. */
   hiddenModules: string[];
   /** False only for a brand-new account that hasn't finished or skipped onboarding. */

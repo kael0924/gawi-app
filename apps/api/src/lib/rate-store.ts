@@ -58,6 +58,14 @@ class SharedStore<E extends Env> implements Store<E> {
       this.memory.decrement(key);
     }
   }
+  async get(key: string) {
+    try {
+      return await this.shared.get?.(key);
+    } catch (e) {
+      this.fallback(e);
+      return this.memory.get(key);
+    }
+  }
   async resetKey(key: string) {
     try {
       await this.shared.resetKey?.(key);
@@ -75,4 +83,21 @@ export function limitStore<E extends Env = Env>(name: string): Store<E> | undefi
   // @upstash/redis has the scriptLoad / evalsha / decr / del calls RedisStore needs.
   const shared = new RedisStore<E>({ client: c as never, prefix: `gawi:rl:${name}:` });
   return new SharedStore<E>(shared);
+}
+
+/**
+ * A count per key for one calendar day (the caller puts the date in the key). Shares the limiter's Redis when
+ * configured, so every function instance sees the same count; memory otherwise.
+ */
+export function dailyCounter(name: string) {
+  const store: Store = limitStore(name) ?? new MemoryStore();
+  // Keys carry their date, so a window a little over a day only cleans them up.
+  store.init?.({ windowMs: 26 * 60 * 60 * 1000 } as HonoConfigType<Env>);
+  return {
+    hit: async (key: string) => (await store.increment(key)).totalHits,
+    undo: async (key: string) => {
+      await store.decrement(key);
+    },
+    peek: async (key: string) => (await store.get?.(key))?.totalHits ?? 0,
+  };
 }

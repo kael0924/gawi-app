@@ -23,6 +23,8 @@ async function preferences(db: Db, userId: string) {
     showXp: p?.showXp ?? DEFAULTS.showXp,
     celebrations: p?.celebrations ?? DEFAULTS.celebrations,
     hiddenModules: (p?.hiddenModules ?? []) as HideableModule[],
+    /** Quick log helper (Gemini). Off unless this person turned it on. */
+    aiAssist: p?.aiAssist ?? false,
     /** No row yet means a brand-new account: onboarding comes first. */
     onboarded: Boolean(p?.onboardedAt),
   };
@@ -68,6 +70,7 @@ export const meRoutes = new Hono<AppEnv>()
       ...rest,
       ...(hiddenModules ? { hiddenModules: [...new Set(hiddenModules)] } : {}),
       ...(onboarded ? { onboardedAt: new Date() } : {}),
+      ...(rest.aiAssist ? { aiAssistOn: new Date() } : {}),
     };
     await c.var.db
       .insert(P)

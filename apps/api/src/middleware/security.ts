@@ -310,3 +310,14 @@ export const inviteLimit = (auth: Pick<Auth, "api">) =>
     skip: () => !enabled(),
     message: tooMany,
   });
+
+/** Quick log helper: a short burst limit per person, under Gemini's shared per-minute allowance. */
+export const aiBurstLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("ai-burst"),
+  windowMs: 60_000,
+  limit: () => 6,
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => `ai:${userKey(c)}`,
+  skip: () => !enabled(),
+  message: tooMany,
+});

@@ -11,6 +11,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: "system",
   showXp: true,
   celebrations: true,
+  aiAssist: false,
   hiddenModules: [],
   onboarded: true,
 };
@@ -29,7 +30,7 @@ export const useShowXp = () => useMe().data?.preferences.showXp ?? false;
 export function useSavePreferences() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations">>) =>
+    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations" | "aiAssist">>) =>
       call(client.api.me.preferences.$patch({ json })),
     onMutate: async (patch: Partial<Preferences>) => {
       await qc.cancelQueries({ queryKey: ["me"] });
@@ -41,7 +42,10 @@ export function useSavePreferences() {
       if (ctx?.prev) qc.setQueryData(["me"], ctx.prev);
       toast.error(e.message);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["me"] }),
+    onSettled: (_d, _e, patch) => {
+      qc.invalidateQueries({ queryKey: ["me"] });
+      if ("aiAssist" in patch) qc.invalidateQueries({ queryKey: ["ai"] });
+    },
   });
 }
 

@@ -63,7 +63,7 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [ ] Natural-language / voice Quick log (Taglish), confirm before save
 - [ ] AI calorie estimate matched to food data
 - [ ] Receipt scanning
-- [ ] Per-user AI usage limits
+- [x] Per-user AI usage limits (2026-12-27): Gemini helper is opt-in (Settings → Quick log, Google's data-use warning before it turns on); "Ask Gemini" appears in Quick log only when the in-app parser isn't sure. `POST /api/ai/quick-log` sends the line plus tracker/account/category names, never ids or saved data; answer checked with zod and mapped to the same review draft (nothing saved without the person). Caps: 20 a day per person (their own midnight, `AI_DAILY_PER_USER`), 400 a day for everyone (midnight Pacific like Google, `AI_DAILY_TOTAL`), 6 a minute per person; failed lookups aren't counted. Counts live in the Upstash limiter store. Needs `GEMINI_API_KEY` in Vercel; model `GEMINI_MODEL` (default gemini-3.5-flash-lite)
 - [x] Migration 0031 (2026-12-27): `user_preferences.ai_assist` (off by default) and `ai_assist_on` (when it was turned on, after the Google data-use warning); applied locally and to Neon. Gemini free tier: no monthly credits, per-project limits with the daily count reset at midnight Pacific, shared by every user, so Gawi needs its own per-person cap
 
 ## Deploy (docs/DEPLOY.md)

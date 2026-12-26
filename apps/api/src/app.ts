@@ -39,6 +39,7 @@ import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
 import { todayRoutes } from "./modules/today/routes.ts";
 import { trackerRoutes } from "./modules/trackers/routes.ts";
 import { adminRoutes } from "./routes/admin.ts";
+import { aiRoutes } from "./routes/ai.ts";
 import { meRoutes } from "./routes/me.ts";
 import { progressRoutes } from "./routes/progress.ts";
 import { workspaceRoutes } from "./routes/workspace.ts";
@@ -93,6 +94,7 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .route("/api/admin", adminRoutes)
     .route("/api/me/avatar", avatarRoutes)
     .route("/api/me", meRoutes)
+    .route("/api/ai", aiRoutes)
     .route("/api/files", serveRoutes)
     .route("/api/progress", progressRoutes)
     .route("/api/notifications", notificationRoutes)
