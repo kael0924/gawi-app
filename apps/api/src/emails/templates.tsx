@@ -110,10 +110,7 @@ export function DailyDigestEmail({ day, events, bills }: { day: string; events: 
   const count = events.length + bills.length;
   return (
     <GawiEmail
-      preview={`${count} thing${count === 1 ? "" : "s"} on your day: ${[...events, ...bills].map((l) => l.title).join(", ")}`.slice(
-        0,
-        140,
-      )}
+      preview={`${count} thing${count === 1 ? "" : "s"} on your day today.`}
       heading={`Your ${day}`}
       footnote="You're getting this because the morning email is on. Turn it off in Settings, Notifications."
     >

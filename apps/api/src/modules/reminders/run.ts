@@ -69,9 +69,21 @@ type Due = {
 };
 
 export async function runDue(db: Db, now: Date, send: Sender | null) {
-  const out = await runPush(db, now, send);
-  return { ...out, digests: await runDigest(db, now) };
+  // Separate, so a failure in one never stops the other.
+  const [push, digests] = await Promise.allSettled([runPush(db, now, send), runDigest(db, now)]);
+  if (push.status === "rejected") console.error(`[reminders] push run failed: ${errName(push.reason)}`);
+  if (digests.status === "rejected") console.error(`[reminders] morning email run failed: ${errName(digests.reason)}`);
+  return {
+    ...(push.status === "fulfilled" ? push.value : { recorded: 0, pushed: 0, held: 0, off: 0 }),
+    digests: digests.status === "fulfilled" ? digests.value : 0,
+  };
 }
+
+const errName = (e: unknown) => (e instanceof Error ? e.name : "Error");
+/** Most event notifications one person gets from one run, however many events their workspaces hold. */
+export const EVENT_PUSH_CAP = 20;
+/** Most lines in a morning email; the rest is "and N more". */
+export const DIGEST_LINE_CAP = 20;
 
 /** Days an event covers, from each occurrence's start through its last day, that fall in [from, to]. */
 function eventDays(e: typeof EV.$inferSelect, from: string, to: string) {
@@ -212,14 +224,20 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
 
   // Calendar events: every member of the workspace. Timed ones 30 minutes before, all-day ones at 9:00 AM on
   // the first day. The key carries the date and start time, so moving the event re-arms it.
+  const perUser = new Map<string, number>();
   for (const r of await eventRowsQuery(db, now, lo, hi)) {
     const tz = safeTimeZone(r.tz);
     const e = r.ev;
     for (const { start } of eventDays(e, lo, hi)) {
+      const n = perUser.get(r.userId) ?? 0;
+      if (n >= EVENT_PUSH_CAP) break;
       const timed = !e.allDay && !!e.startTime;
       const at = localToInstant(start, timed ? e.startTime! : DAY_TIME, tz);
       const fireAt = timed ? new Date(at.getTime() - EVENT_LEAD_MINUTES * 60_000) : at;
       if (fireAt < e.createdAt) continue;
+      // Only what could go out now or soon; the rest waits for a later run.
+      if (Math.abs(fireAt.getTime() - now.getTime()) > MAX_LATE_MS) continue;
+      perUser.set(r.userId, n + 1);
       const when = timed ? `Starts at ${time12(e.startTime!)}` : "All day today";
       due.push({
         userId: r.userId,
@@ -241,7 +259,25 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
   return deliver(db, now, send, due);
 }
 
-const clip = (t: string) => (t.length > 80 ? `${t.slice(0, 79)}…` : t);
+/**
+ * Titles in the morning email can come from other members of a shared workspace, and the email goes out from
+ * Gawi's domain: cut them short and break anything a mail client would turn into a link (a zero-width space
+ * after each dot between characters and inside "://"), so a title can't become a clickable link.
+ */
+export const clip = (t: string) => {
+  const short = t.length > 80 ? `${t.slice(0, 79)}…` : t;
+  return short
+    .replace(/:\/\//g, ":\u200b//")
+    .replace(/(\w)\.(?=\w)/g, "$1.\u200b")
+    .replace(/@/g, "@\u200b");
+};
+const capped = (lines: DigestLine[]) =>
+  lines.length > DIGEST_LINE_CAP
+    ? [
+        ...lines.slice(0, DIGEST_LINE_CAP - 1),
+        { when: "", title: `and ${lines.length - DIGEST_LINE_CAP + 1} more in Gawi` },
+      ]
+    : lines;
 const dayTitle = (day: string) =>
   new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(
     new Date(`${day}T00:00:00Z`),
@@ -323,8 +359,8 @@ export async function runDigest(db: Db, now: Date) {
       })
       .returning({ userId: S.userId });
     if (!claimed) continue; // another tick sent it
-    const lines = ev.map(({ when, title }) => ({ when, title }));
-    if ((await sendMail(await digestMail(who.email, dayTitle(who.day), lines, bl))).sent) sent++;
+    const lines = capped(ev.map(({ when, title }) => ({ when, title })));
+    if ((await sendMail(await digestMail(who.email, dayTitle(who.day), lines, capped(bl)))).sent) sent++;
   }
   return sent;
 }

@@ -2,7 +2,7 @@ import { and, eq, schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
 import { outbox } from "../src/lib/mailer.ts";
 import type { Payload, PushResult, PushTarget } from "../src/modules/reminders/push.ts";
-import { runDigest, runDue } from "../src/modules/reminders/run.ts";
+import { clip, DIGEST_LINE_CAP, runDigest, runDue } from "../src/modules/reminders/run.ts";
 import { decide, deliverAt, inQuiet, localToInstant } from "../src/modules/reminders/schedule.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
@@ -472,5 +472,25 @@ describe("calendar events and the morning email", () => {
     await req(app, "PUT", "/api/notifications/settings", u.headers, { ...s, emailDigest: false });
     await runDigest(db, at("2099-11-22", "07:05")); // the weekly review repeats, but the email is off
     expect(mine()).toHaveLength(1);
+  });
+});
+
+describe("morning email safety", () => {
+  it("breaks links in titles and caps long days", async () => {
+    const z = "\u200b";
+    expect(clip("Pay at https://evil.example/login")).toBe(`Pay at https:${z}//evil.${z}example/login`);
+    expect(clip("mail admin@bank.ph now")).toBe(`mail admin@${z}bank.${z}ph now`);
+    expect(clip("Dinner at 7.30")).toBe(`Dinner at 7.${z}30`);
+    expect(clip("x".repeat(120))).toHaveLength(80);
+
+    const u = await userWithBrowser();
+    const email = `dgcap-${uniq()}@example.com`;
+    await db.update(schema.user).set({ email, emailVerified: true }).where(eq(schema.user.id, u.userId));
+    for (let i = 0; i < DIGEST_LINE_CAP + 5; i++)
+      await req(app, "POST", `${u.w}/calendar/events`, u.headers, { title: `Event ${i}`, startDate: "2099-12-07" });
+    await runDigest(db, at("2099-12-07", "07:05"));
+    const m = outbox.find((x) => x.to === email && x.kind === "daily-digest")!;
+    expect(m.text).toContain("and 6 more in Gawi");
+    expect(m.text).not.toContain("Event 1, ");
   });
 });
