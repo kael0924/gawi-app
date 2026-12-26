@@ -1,7 +1,8 @@
 "use client";
-import { ChevronRight, ListTodo, NotebookPen, Utensils, Wallet } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { GawiIcon } from "@/components/brand/gawi-icon";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { AddFoodDialog } from "@/features/food/add-food-dialog";
 import { TxDialog } from "@/features/money/tx-dialog";
@@ -47,7 +48,9 @@ export function QuickLog() {
                 <h3 className="px-2 pb-1 text-muted-foreground text-xs">Trackers</h3>
                 {trackers.map((t) => (
                   <button key={t.id} type="button" className={row} onClick={() => setOpen({ tracker: t })}>
-                    <span className="size-2 shrink-0 rounded-full" style={{ background: colorOf(t.color) }} />
+                    <span className="flex" style={{ color: colorOf(t.color) }}>
+                      <GawiIcon name="trackers" />
+                    </span>
                     <span className="flex-1 font-medium">{t.name}</span>
                     <span className="text-muted-foreground text-xs">
                       {t.type === "yes_no"
@@ -67,24 +70,24 @@ export function QuickLog() {
               <h3 className="px-2 pb-1 text-muted-foreground text-xs">More</h3>
               {personal && (
                 <button type="button" className={row} onClick={() => setOpen("food")}>
-                  <Utensils className="size-4 text-food" />
+                  <GawiIcon name="food" className="text-food" />
                   <span className="flex-1 font-medium">Food</span>
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </button>
               )}
               <button type="button" className={row} onClick={() => setOpen("expense")}>
-                <Wallet className="size-4 text-money" />
+                <GawiIcon name="money" className="text-money" />
                 <span className="flex-1 font-medium">Expense or income</span>
                 <ChevronRight className="size-4 text-muted-foreground" />
               </button>
               <Link href="/tasks" className={row} onClick={close}>
-                <ListTodo className="size-4 text-task" />
+                <GawiIcon name="tasks" className="text-task" />
                 <span className="flex-1 font-medium">Task</span>
                 <ChevronRight className="size-4 text-muted-foreground" />
               </Link>
               {personal && (
                 <Link href="/diary" className={row} onClick={close}>
-                  <NotebookPen className="size-4 text-muted-foreground" />
+                  <GawiIcon name="diary" className="text-muted-foreground" />
                   <span className="flex-1 font-medium">Diary</span>
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </Link>

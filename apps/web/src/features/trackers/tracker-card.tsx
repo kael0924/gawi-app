@@ -86,7 +86,14 @@ export function TrackerCard({ ws, t, onLog }: { ws: string; t: T; onLog: (t: T) 
           )}
           <div className="flex gap-1 text-[10px] text-muted-foreground leading-none">
             {t.week.map((d, i) => (
-              <span key={d.date} className={cn("w-[9px] text-center", i === 6 && "font-semibold text-foreground")}>
+              <span
+                key={d.date}
+                title={new Date(`${d.date}T00:00:00Z`).toLocaleDateString("en-US", {
+                  weekday: "long",
+                  timeZone: "UTC",
+                })}
+                className={cn("w-[9px] text-center", i === 6 && "font-semibold text-foreground")}
+              >
                 {weekdayLetter(d.date)}
               </span>
             ))}

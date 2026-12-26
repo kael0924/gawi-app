@@ -104,7 +104,7 @@ export function TaskReminders({
   );
 }
 
-const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export function daysText(days: number[]) {
   if (!days.length || days.length === 7) return "every day";
@@ -172,7 +172,7 @@ export function TrackerReminders({ ws, trackerId, hasGoal }: { ws: string; track
               aria-labelledby="rem-days"
             >
               {DAYS.map((d, i) => (
-                <ToggleGroupItem key={DAY_NAMES[i]} value={String(i)} aria-label={DAY_NAMES[i]} className="w-8">
+                <ToggleGroupItem key={DAY_NAMES[i]} value={String(i)} aria-label={DAY_NAMES[i]} className="w-9">
                   {d}
                 </ToggleGroupItem>
               ))}

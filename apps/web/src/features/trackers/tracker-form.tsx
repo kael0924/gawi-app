@@ -33,7 +33,7 @@ const CUSTOM: TrackerInput = {
   category: "custom",
   presetKey: null,
 };
-const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const DAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const toGoalText = (t: Pick<TrackerInput, "type" | "goalValue">) =>
