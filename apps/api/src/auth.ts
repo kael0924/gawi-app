@@ -3,7 +3,7 @@ import { type Db, schema } from "@gawi/db";
 import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
+import { admin, emailOTP, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { inviteMail, resetMail, verifyMail, welcomeMail } from "./emails/mails.tsx";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
@@ -21,7 +21,7 @@ const PROD = process.env.NODE_ENV === "production";
 /** Header the API sets itself (see app.ts) with the client IP, so Better Auth never trusts client-sent headers. */
 export const CLIENT_IP_HEADER = "x-gawi-client-ip";
 
-/** The verification email Better Auth sends from the sign-up endpoint itself (not a later "send me a link"). */
+/** The confirmation code Better Auth sends from the sign-up endpoint itself (not a later "send me a code"). */
 const fromSignUp = (request?: Request) => !!request && new URL(request.url).pathname.endsWith("/sign-up/email");
 
 function cleanWorkspaceName(input: unknown) {
@@ -80,6 +80,9 @@ export function createAuth(db: Db) {
         "/request-password-reset": { window: 300, max: 3 },
         // These send email to an address the caller chooses.
         "/send-verification-email": { window: 300, max: 3 },
+        "/email-otp/send-verification-otp": { window: 300, max: 3 },
+        // Guessing codes: 5 tries per code, and only a few codes per window.
+        "/email-otp/verify-email": { window: 300, max: 10 },
         "/organization/invite-member": { window: 3600, max: 20 },
         "/forget-password": { window: 300, max: 3 },
         "/reset-password": { window: 300, max: 5 },
@@ -98,16 +101,12 @@ export function createAuth(db: Db) {
       freshAge: 60 * 60 * 24, // sensitive actions need a sign-in from the last day
     },
     // Needed before inviting people or joining a shared workspace (an invite goes to an address; prove you own it).
-    // Sign-up sends it inside the welcome email; Settings → Profile sends a fresh link any time.
+    // Confirmed with a 6-digit code (emailOTP below): sign-up sends it inside the welcome email, and Settings →
+    // Profile or the sign-up code screen ask for a fresh one.
     emailVerification: {
       sendOnSignUp: true,
-      // Verification starts while signed in; a link opened elsewhere must not skip sign-in (or its 2FA step).
+      // Verifying never creates a session: a code typed elsewhere must not skip sign-in (or its 2FA step).
       autoSignInAfterVerification: false,
-      expiresIn: 60 * 60,
-      sendVerificationEmail: async ({ user, url }, request) => {
-        // Not awaited: sign-up shouldn't wait on the mail provider, or fail because of it.
-        sendMailInBackground(fromSignUp(request) ? welcomeMail(user.email, url) : verifyMail(user.email, url));
-      },
     },
     emailAndPassword: {
       enabled: true,
@@ -125,9 +124,22 @@ export function createAuth(db: Db) {
       },
     },
     // Only our own server calls this (delete account, behind its own limit); not a public password oracle.
+    // emailOTP is used only to confirm an email address: its passwordless sign-in, password reset and email
+    // change would each get around the password and two-step sign-in, so they are off.
     // verify-password: server-only. The two organization reads return every member's email to any member;
     // the app's own /api/w/:id/members shows emails to owners and admins only.
-    disabledPaths: ["/verify-password", "/organization/list-members", "/organization/get-full-organization"],
+    disabledPaths: [
+      "/verify-password",
+      "/organization/list-members",
+      "/organization/get-full-organization",
+      "/sign-in/email-otp",
+      "/forget-password/email-otp",
+      "/email-otp/request-password-reset",
+      "/email-otp/reset-password",
+      "/email-otp/request-email-change",
+      "/email-otp/change-email",
+      "/email-otp/check-verification-otp",
+    ],
     hooks: {
       // "Trust this device" is not offered: enforce it here, not only by leaving it out of the UI.
       before: createAuthMiddleware(async (ctx) => {
@@ -148,6 +160,21 @@ export function createAuth(db: Db) {
       },
     },
     plugins: [
+      emailOTP({
+        otpLength: 6,
+        expiresIn: 10 * 60,
+        allowedAttempts: 5,
+        storeOTP: "hashed",
+        disableSignUp: true,
+        // Replaces the verification link with a code everywhere Better Auth would send one.
+        overrideDefaultEmailVerification: true,
+        sendVerificationOTP: async ({ email, otp, type }, ctx) => {
+          // Only email confirmation; sign-in and reset codes are switched off (disabledPaths).
+          if (type !== "email-verification") return;
+          // Not awaited: sign-up shouldn't wait on the mail provider, or fail because of it.
+          sendMailInBackground(fromSignUp(ctx?.request) ? welcomeMail(email, otp) : verifyMail(email, otp));
+        },
+      }),
       // Two-step sign-in with an authenticator app (TOTP) plus one-time backup codes. The secret is stored
       // encrypted; 10 wrong codes lock sign-in for 15 minutes (the plugin's built-in lockout).
       // Email codes and "trust this device" are left off for now.

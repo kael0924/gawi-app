@@ -1,33 +1,33 @@
 // Gawi's emails. None of them repeats text a user typed (names, workspace names): anyone can sign up or invite
 // with someone else's address, and the message goes out from Gawi's domain.
-import { Action, ART, C, GawiEmail, P, webUrl } from "./layout.tsx";
+import { Action, ART, C, Code, GawiEmail, P, webUrl } from "./layout.tsx";
 
-export function WelcomeEmail({ url }: { url: string }) {
+export function WelcomeEmail({ code }: { code: string }) {
   return (
     <GawiEmail
-      preview="Day one starts now. Confirm your email and fill your first square."
+      preview={`Day one starts now. Your code is ${code}.`}
       art={ART.hi}
       heading="Day one starts now."
       footnote="You signed up for Gawi with this address."
     >
-      <P>So glad you're here. Your space is ready. Confirm it's you, then let's fill your first square.</P>
-      <Action href={url}>Confirm my email</Action>
-      <P muted>Works for 1 hour. Didn't sign up? Ignore this.</P>
+      <P>So glad you're here. Type this code in Gawi to confirm it's you:</P>
+      <Code code={code} />
+      <P muted>Works for 10 minutes. Didn't sign up? Ignore this.</P>
     </GawiEmail>
   );
 }
 
-export function VerifyEmail({ url }: { url: string }) {
+export function VerifyEmail({ code }: { code: string }) {
   return (
     <GawiEmail
-      preview="One tap and your email is confirmed."
+      preview={`Your Gawi code is ${code}.`}
       art={ART.mail}
       heading="Is this you?"
       footnote="Someone asked to confirm this address on Gawi."
     >
-      <P>One tap and you're confirmed. Then resets and invites always find you.</P>
-      <Action href={url}>Yes, it's me</Action>
-      <P muted>Works for 1 hour. Not you? Ignore this.</P>
+      <P>Type this code in Gawi and you're confirmed. Then resets and invites always find you.</P>
+      <Code code={code} />
+      <P muted>Works for 10 minutes. Not you? Ignore this.</P>
     </GawiEmail>
   );
 }

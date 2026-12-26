@@ -18,6 +18,7 @@ async function compose(
   subject: string,
   el: ReactElement,
   link?: string,
+  code?: string,
 ): Promise<Mail> {
   const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
   // The square pictures are empty table cells: drop the blank lines they leave in the plain-text version.
@@ -25,13 +26,13 @@ async function compose(
     .replace(/^[\s\u00a0]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return { kind, to, subject, html, text: tidy, link };
+  return { kind, to, subject, html, text: tidy, link, code };
 }
 
-export const welcomeMail = (to: string, url: string) =>
-  compose("welcome", to, "Welcome to Gawi", <WelcomeEmail url={url} />, url);
-export const verifyMail = (to: string, url: string) =>
-  compose("verify-email", to, "Confirm your email for Gawi", <VerifyEmail url={url} />, url);
+export const welcomeMail = (to: string, code: string) =>
+  compose("welcome", to, `Welcome to Gawi · your code is ${code}`, <WelcomeEmail code={code} />, undefined, code);
+export const verifyMail = (to: string, code: string) =>
+  compose("verify-email", to, `${code} is your Gawi code`, <VerifyEmail code={code} />, undefined, code);
 export const resetMail = (to: string, url: string) =>
   compose("reset-password", to, "Reset your Gawi password", <ResetPasswordEmail url={url} />, url);
 export const inviteMail = (to: string, url: string) =>

@@ -2,8 +2,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { CodeInput } from "@/components/common/code-input";
 import { StatusPanel } from "@/components/common/status-art";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,29 +15,68 @@ import { useQuery } from "@/lib/query";
 import { useHydrated } from "@/lib/use-hydrated";
 import { ROLE_HINT, ROLE_LABEL, roleOf, unwrap, useAcceptInvitation } from "@/lib/workspaces";
 
-export function VerifyEmailButton({ email, callbackURL }: { email: string; callbackURL: string }) {
+/**
+ * Confirm the signed-in user's email with a 6-digit code: send it, type it, done. The code field auto-submits
+ * on the sixth digit. (Kept as VerifyEmailButton: Settings, workspace invites and the invite page all use it.)
+ */
+export function VerifyEmailButton({ email }: { email: string; callbackURL?: string }) {
+  const qc = useQueryClient();
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!wait) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  async function send() {
+    setBusy(true);
+    try {
+      await unwrap(authClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" }));
+      setSent(true);
+      setWait(30);
+      toast.success(`Code sent to ${email}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function check(v: string) {
+    setCode(v);
+    setInvalid(false);
+    if (v.length < 6) return;
+    setBusy(true);
+    try {
+      await unwrap(authClient.emailOtp.verifyEmail({ email, otp: v }));
+      toast.success("Email confirmed");
+      await qc.invalidateQueries({ queryKey: ["me"] });
+    } catch (e) {
+      setInvalid(true);
+      setCode("");
+      toast.error((e as Error).message || "That code didn't match");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!sent)
+    return (
+      <Button size="sm" disabled={busy} onClick={send}>
+        Send me a code
+      </Button>
+    );
   return (
-    <Button
-      variant={sent ? "outline" : "default"}
-      size="sm"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await unwrap(authClient.sendVerificationEmail({ email, callbackURL }));
-          setSent(true);
-          toast.success(`Verification link sent to ${email}`);
-        } catch (e) {
-          toast.error((e as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      {sent ? "Send again" : "Send verification link"}
-    </Button>
+    <div className="grid gap-3">
+      <p className="text-muted-foreground text-sm">Type the 6-digit code we sent to {email}.</p>
+      <CodeInput value={code} onChange={check} size="md" disabled={busy} invalid={invalid} autoFocus />
+      <Button variant="link" size="sm" className="h-auto justify-start p-0" disabled={busy || wait > 0} onClick={send}>
+        {wait > 0 ? `Send a new code in ${wait}s` : "Send a new code"}
+      </Button>
+    </div>
   );
 }
 

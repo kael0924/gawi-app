@@ -198,6 +198,42 @@ export function P({ children, muted }: { children: ReactNode; muted?: boolean })
   );
 }
 
+/** A one-time code, one big digit per square, so it reads at a glance and is easy to type. */
+export function Code({ code }: { code: string }) {
+  return (
+    <Section style={{ margin: "6px 0 18px" }}>
+      <table role="presentation" cellPadding={0} cellSpacing={6} style={{ borderCollapse: "separate", marginLeft: -6 }}>
+        <tbody>
+          <tr>
+            {[...code].map((d, i) => (
+              <td
+                // biome-ignore lint/suspicious/noArrayIndexKey: digits of a fixed code
+                key={i}
+                width={46}
+                height={56}
+                align="center"
+                style={{
+                  width: 46,
+                  height: 56,
+                  borderRadius: 10,
+                  backgroundColor: "#f0fdf4",
+                  border: `1px solid ${C.g2}`,
+                  fontSize: 28,
+                  fontWeight: 600,
+                  color: C.ink,
+                  fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+                }}
+              >
+                {d}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </Section>
+  );
+}
+
 /** The one action. The raw link follows underneath for clients that block buttons. */
 export function Action({ href, children }: { href: string; children: ReactNode }) {
   return (

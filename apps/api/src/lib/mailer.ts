@@ -19,6 +19,8 @@ export type Mail = {
   text: string;
   html?: string;
   link?: string;
+  /** A one-time code shown in the email (email confirmation). Dev log and tests read it. */
+  code?: string;
 };
 
 export const outbox: Mail[] = [];
@@ -60,7 +62,9 @@ export async function sendMail(mail: Mail): Promise<{ sent: boolean }> {
   outbox.push(mail);
   if (outbox.length > 50) outbox.shift();
   if (!TEST) {
-    console.info(`[mail:dev] to ${mail.to} | ${mail.subject}${mail.link ? `\n[mail:dev] link: ${mail.link}` : ""}`);
+    console.info(
+      `[mail:dev] to ${mail.to} | ${mail.subject}${mail.link ? `\n[mail:dev] link: ${mail.link}` : ""}${mail.code ? `\n[mail:dev] code: ${mail.code}` : ""}`,
+    );
     await mkdir(dirname(DEV_FILE), { recursive: true });
     await appendFile(DEV_FILE, `${JSON.stringify({ ...mail, html: undefined, at: new Date().toISOString() })}\n`);
   }

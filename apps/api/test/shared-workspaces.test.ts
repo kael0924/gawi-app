@@ -1,5 +1,5 @@
 import { eq, schema } from "@gawi/db";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { outbox } from "../src/lib/mailer.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
@@ -11,6 +11,13 @@ const json = async <T>(r: Promise<Response> | Response) => (await (await r).json
 const auth = (u: U, path: string, body: unknown) => req(app, "POST", `/api/auth${path}`, u.headers, body);
 const authGet = (u: U, path: string) => req(app, "GET", `/api/auth${path}`, u.headers);
 const lastMailTo = (email: string) => [...outbox].reverse().find((m) => m.to === email);
+/** Codes are emailed in the background: wait for the newest one of `kind` to arrive. */
+const codeFor = (email: string, kind: string) =>
+  vi.waitFor(() => {
+    const m = [...outbox].reverse().find((x) => x.to === email && x.kind === kind);
+    if (!m?.code) throw new Error("no code yet");
+    return m.code;
+  });
 
 // Only verified accounts can send invites; mark the owner as verified the way the email link would.
 const markVerified = (u: U) => db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, u.userId));
@@ -26,10 +33,8 @@ async function create(owner: U, name = "Home") {
   return json<{ id: string; name: string; logo: string | null; kind: string }>(r);
 }
 async function verify(u: U, email: string) {
-  expect((await auth(u, "/send-verification-email", { email, callbackURL: "/settings/profile" })).status).toBe(200);
-  const link = new URL(lastMailTo(email)!.link!);
-  const r = await app.request(link.pathname + link.search, { headers: u.headers });
-  expect([200, 302]).toContain(r.status);
+  const otp = await codeFor(email, "welcome");
+  expect((await auth(u, "/email-otp/verify-email", { email, otp })).status).toBe(200);
 }
 async function inviteAndJoin(owner: U, ws: string, role: string) {
   const email = `sw-${uniq()}@example.com`;
@@ -43,33 +48,50 @@ async function inviteAndJoin(owner: U, ws: string, role: string) {
 }
 
 describe("welcome email", () => {
-  it("sign-up sends one welcome email with a verify link and no name from the form", async () => {
+  it("sign-up sends one welcome email with a 6-digit code and no name from the form", async () => {
     const email = `sw-${uniq()}@example.com`;
     const u = await signUpWithWorkspace(app, email);
+    const code = await codeFor(email, "welcome");
+    expect(code).toMatch(/^\d{6}$/);
     const mails = outbox.filter((m) => m.to === email);
     expect(mails).toHaveLength(1);
-    expect(mails[0]).toMatchObject({ kind: "welcome", subject: "Welcome to Gawi" });
-    expect(mails[0]!.link).toContain("/api/auth/verify-email?token=");
-    expect(mails[0]!.text).toContain(mails[0]!.link!);
+    expect(mails[0]!.subject).toContain("Welcome to Gawi");
+    expect(mails[0]!.link).toBeUndefined();
+    expect(mails[0]!.text.replace(/\s/g, "")).toContain(code);
     expect(mails[0]!.text).not.toContain("Test User");
-    // Asking again later sends the plain verification email, not a second welcome.
-    expect((await auth(u, "/send-verification-email", { email, callbackURL: "/today" })).status).toBe(200);
-    expect(lastMailTo(email)?.kind).toBe("verify-email");
-    // The welcome link verifies the address.
-    const link = new URL(mails[0]!.link!);
-    expect([200, 302]).toContain((await app.request(link.pathname + link.search, { headers: u.headers })).status);
+    // A wrong code doesn't confirm anything.
+    expect(
+      (await auth(u, "/email-otp/verify-email", { email, otp: code === "000000" ? "111111" : "000000" })).status,
+    ).toBe(400);
+    // Asking again sends the plain confirmation email with a new code, not a second welcome.
+    expect((await auth(u, "/email-otp/send-verification-otp", { email, type: "email-verification" })).status).toBe(200);
+    const fresh = await codeFor(email, "verify-email");
+    expect((await auth(u, "/email-otp/verify-email", { email, otp: fresh })).status).toBe(200);
     const [row] = await db.select().from(schema.user).where(eq(schema.user.email, email));
     expect(row?.emailVerified).toBe(true);
+  });
+
+  it("only confirmation codes: passwordless sign-in and reset-by-code are off", async () => {
+    const email = `sw-${uniq()}@example.com`;
+    await signUpWithWorkspace(app, email);
+    for (const path of ["/sign-in/email-otp", "/forget-password/email-otp", "/email-otp/reset-password"])
+      expect(
+        (await req(app, "POST", `/api/auth${path}`, {}, { email, otp: "123456", password: "x".repeat(12) })).status,
+      ).toBe(404);
+    const before = outbox.length;
+    await req(app, "POST", "/api/auth/email-otp/send-verification-otp", {}, { email, type: "sign-in" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(outbox.slice(before).filter((m) => m.to === email && m.kind !== "welcome")).toHaveLength(0);
   });
 });
 
 describe("shared workspaces", () => {
-  it("opening a verification link signs nobody in", async () => {
+  it("confirming with a code signs nobody in", async () => {
     const email = `sw-${uniq()}@example.com`;
-    const u = await signUpWithWorkspace(app, email);
-    expect((await auth(u, "/send-verification-email", { email, callbackURL: "/today" })).status).toBe(200);
-    const link = new URL(lastMailTo(email)!.link!);
-    const r = await app.request(link.pathname + link.search); // no session: another device
+    await signUpWithWorkspace(app, email);
+    const otp = await codeFor(email, "welcome");
+    const r = await req(app, "POST", "/api/auth/email-otp/verify-email", {}, { email, otp }); // no session: another device
+    expect(r.status).toBe(200);
     expect(r.headers.getSetCookie().some((c) => /session_token=[^;]+/.test(c) && !/session_token=;/.test(c))).toBe(
       false,
     );
