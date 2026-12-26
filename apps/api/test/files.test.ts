@@ -294,4 +294,19 @@ describe("cleanup", () => {
     expect([200, 204]).toContain(gone.status);
     expect(storedCount()).toBe(before);
   });
+
+  it("someone leaving for good: their files in a shared workspace stay, handed to the owner", async () => {
+    const owner = await person();
+    const member = await person();
+    const ws = await shared(owner, [[member, "member"]]);
+    const n = await note(owner, ws);
+    const f = await json<FileView>(upload(member, attachPath(ws, n.id), PNG));
+    const before = storedCount();
+    const gone = await req(app, "POST", "/api/me/delete", member.headers, { password: "correct-horse-1" });
+    expect([200, 204]).toContain(gone.status);
+    const [row] = await db.select().from(schema.files).where(eq(schema.files.id, f.id));
+    expect(row?.createdBy).toBe(owner.userId);
+    expect(storedCount()).toBe(before);
+    expect((await req(app, "GET", f.url, owner.headers)).status).toBe(200);
+  });
 });

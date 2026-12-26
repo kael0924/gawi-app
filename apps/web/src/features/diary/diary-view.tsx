@@ -244,8 +244,10 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
         }}
       />
 
-      {(save.data?.entry?.id ?? entry?.id) ? (
-        <Attachments ws={ws} target="diary" id={(save.data?.entry?.id ?? entry?.id)!} canEdit />
+      {/* The day's own entry (saving writes it into this day's cache), never the last save: Entry isn't
+          remounted when you move to another day. */}
+      {entry ? (
+        <Attachments ws={ws} target="diary" id={entry.id} canEdit />
       ) : (
         <p className="text-muted-foreground text-xs">
           Write a line or pick a mood, then you can add photos to this day.
