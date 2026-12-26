@@ -12,6 +12,8 @@ import {
   schema,
 } from "@gawi/db";
 import { HTTPException } from "hono/http-exception";
+import { removeFiles } from "../../lib/files.ts";
+import { avatarPathnames, pathnamesIn } from "../files/service.ts";
 
 type ContentTable = PgTable & { workspaceId: AnyPgColumn; createdBy?: AnyPgColumn };
 
@@ -88,6 +90,8 @@ export async function exportData(db: Db, userId: string) {
  * a shared workspace that has other members: hand it over or delete it first.
  */
 export async function deleteAccount(db: Db, userId: string) {
+  // Stored files of what's deleted below, removed from storage only once the database change has committed.
+  let filesGone: string[] = [];
   await db.transaction(async (tx) => {
     const ws = await memberships(tx, userId);
     const m = schema.member;
@@ -107,6 +111,7 @@ export async function deleteAccount(db: Db, userId: string) {
     }
     // Reminders are yours alone, even in shared workspaces.
     await tx.delete(schema.reminders).where(eq(schema.reminders.createdBy, userId));
+    filesGone = [...(await pathnamesIn(tx, gone)), ...(await avatarPathnames(tx, userId))];
     if (gone.length) await tx.delete(schema.organization).where(inArray(schema.organization.id, gone));
     // Hand what you made in shared workspaces to each one's owner. Goes by authorship, not membership: you may
     // have left (or been removed from) a workspace that still holds rows you created.
@@ -136,4 +141,5 @@ export async function deleteAccount(db: Db, userId: string) {
     // Sessions, push subscriptions, memberships, XP and settings go with the user row (ON DELETE CASCADE).
     await tx.delete(schema.user).where(eq(schema.user.id, userId));
   });
+  await removeFiles(filesGone);
 }

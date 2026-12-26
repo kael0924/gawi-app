@@ -34,12 +34,24 @@ export function sameOrigin(allowed: string[]) {
 }
 
 /** Notes can be up to ~300 KB of JSON; nothing else comes close. */
-export const limitBody = bodyLimit({
+const smallBody = bodyLimit({
   maxSize: 512 * 1024,
   onError: () => {
     throw new HTTPException(413, { message: "That request is too large" });
   },
 });
+/** Uploads: one file of up to 4 MB plus the form around it, inside Vercel's 4.5 MB request cap. */
+const uploadBody = bodyLimit({
+  maxSize: 4 * 1024 * 1024 + 64 * 1024,
+  onError: () => {
+    throw new HTTPException(413, { message: "That file is over 4 MB" });
+  },
+});
+const UPLOAD_PATH = /^\/api\/(me\/avatar|w\/[^/]+\/files(\/image)?)\/?$/;
+/** Every API request is small except the few upload endpoints. */
+export const limitBody = createMiddleware((c, next) =>
+  c.req.method === "POST" && UPLOAD_PATH.test(c.req.path) ? uploadBody(c, next) : smallBody(c, next),
+);
 
 /**
  * Client address for rate limits. Next's rewrite only fills X-Forwarded-For when the client didn't send one,
@@ -198,6 +210,17 @@ export const writeLimit = rateLimiter<AppEnv>({
   keyGenerator: (c) => `w:${userKey(c)}`,
   skip: (c) => !enabled() || !UNSAFE.has(c.req.method),
   message: tooMany,
+});
+
+/** Uploads per person: 30 every 10 minutes (each can be 4 MB). */
+export const uploadLimit = rateLimiter<AppEnv>({
+  store: limitStore<AppEnv>("upload"),
+  windowMs: 10 * 60_000,
+  limit: () => (process.env.RATE_LIMIT_TEST === "1" ? 3 : 30),
+  standardHeaders: "draft-7",
+  keyGenerator: (c) => `up:${userKey(c)}`,
+  skip: () => !enabled(),
+  message: { error: "That's a lot of uploads. Wait a few minutes and try again." },
 });
 
 /** Barcode lookups call Open Food Facts, a free community service: keep each user's share small. */

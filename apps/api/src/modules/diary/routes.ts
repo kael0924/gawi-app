@@ -10,6 +10,7 @@ import { ctxOf, notFound } from "../../lib/ctx.ts";
 import { v } from "../../lib/validate.ts";
 import { requireWorkspace } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../types.ts";
+import { dropAttachments } from "../files/service.ts";
 import * as svc from "./service.ts";
 
 // Diary is personal-only: shared workspaces get 403 (PLAN §5).
@@ -32,6 +33,8 @@ export const diaryRoutes = new Hono<AppEnv>()
     c.json(await svc.saveDay(ctxOf(c), c.req.valid("param").date, c.req.valid("json"))),
   )
   .delete("/:date", own, v("param", diaryDateParam), async (c) => {
-    if (!(await svc.deleteDay(ctxOf(c), c.req.valid("param").date))) throw notFound("No entry for that day");
+    const gone = await svc.deleteDay(ctxOf(c), c.req.valid("param").date);
+    if (!gone) throw notFound("No entry for that day");
+    await dropAttachments(c.var.db, c.var.workspace.id, "diary", [gone]);
     return c.body(null, 204);
   });

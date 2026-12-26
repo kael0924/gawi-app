@@ -12,3 +12,4 @@ export * from "./review.ts";
 export * from "./settings.ts";
 export * from "./tasks.ts";
 export * from "./trackers.ts";
+export * from "./files.ts";

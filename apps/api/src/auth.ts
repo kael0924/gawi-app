@@ -7,8 +7,10 @@ import { admin, emailOTP, haveIBeenPwned, organization, twoFactor } from "better
 import { inviteMail, resetMail, verifyMail, welcomeMail } from "./emails/mails.tsx";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
+import { removeFiles } from "./lib/files.ts";
 import { inviteLink, sendMail, sendMailInBackground } from "./lib/mailer.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
+import { pathnamesIn } from "./modules/files/service.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
 type OrgLike = Record<string, unknown> | null | undefined;
@@ -51,6 +53,7 @@ function cleanProfile(input: Record<string, unknown>, creating: boolean) {
 }
 
 export function createAuth(db: Db) {
+  const filesOf = new Map<string, string[]>();
   // Fail closed: production must have a real secret and an https URL (so cookies get Secure + __Secure-).
   if (PROD && (!process.env.BETTER_AUTH_SECRET || !process.env.BETTER_AUTH_URL?.startsWith("https://")))
     throw new Error("BETTER_AUTH_SECRET and an https BETTER_AUTH_URL are required in production");
@@ -230,8 +233,15 @@ export function createAuth(db: Db) {
             keepPersonalPrivate(organization, "You can't leave your personal workspace."),
           beforeUpdateMemberRole: async ({ organization }) =>
             keepPersonalPrivate(organization, "Roles can't change in a personal workspace."),
-          beforeDeleteOrganization: async ({ organization }) =>
-            keepPersonalPrivate(organization, "Your personal workspace can't be deleted."),
+          beforeDeleteOrganization: async ({ organization }) => {
+            keepPersonalPrivate(organization, "Your personal workspace can't be deleted.");
+            // Its files' rows go by cascade; note the stored files now and remove them once the delete is done.
+            filesOf.set(organization.id, await pathnamesIn(db, [organization.id]));
+          },
+          afterDeleteOrganization: async ({ organization }) => {
+            await removeFiles(filesOf.get(organization.id) ?? []);
+            filesOf.delete(organization.id);
+          },
         },
         schema: {
           organization: {

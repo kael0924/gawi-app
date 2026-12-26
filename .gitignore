@@ -14,3 +14,6 @@ playwright-report/
 next-env.d.ts
 # Dev-only outbox: the email stub writes here in development (e2e tests read invite/verify links)
 .dev/
+
+# Vercel CLI link (local only)
+.vercel

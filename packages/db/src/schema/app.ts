@@ -732,3 +732,39 @@ export const userPreferences = pgTable("user_preferences", {
     .$onUpdate(() => new Date())
     .notNull(),
 });
+
+/* ---------- Files (photos and PDFs on notes, diary and tasks; avatars; workspace images) ---------- */
+/**
+ * One row per stored file. The bytes live in private Blob storage (local disk in development) under `pathname`,
+ * which is random and never holds the original name. Files are only ever served through /api/files/:id after an
+ * access check, so a pathname on its own is useless.
+ */
+export const files = pgTable(
+  "files",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /** Null for a personal avatar (it follows the person, not a workspace). */
+    workspaceId: uuid().references(() => organization.id, { onDelete: "cascade" }),
+    createdBy: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    /** attachment | avatar | workspace_image */
+    purpose: text().notNull(),
+    /** For attachments: note | diary | task, and that row's id. */
+    targetType: text(),
+    targetId: uuid(),
+    pathname: text().notNull(),
+    /** Checked from the file's first bytes on upload: image/jpeg, image/png, image/webp or application/pdf. */
+    contentType: text().notNull(),
+    size: integer().notNull(),
+    /** Display name, cleaned (no path, no control characters). */
+    name: text().notNull(),
+    width: integer(),
+    height: integer(),
+  },
+  (t) => [
+    index("files_target_idx").on(t.workspaceId, t.targetType, t.targetId),
+    index("files_created_by_idx").on(t.createdBy),
+  ],
+);

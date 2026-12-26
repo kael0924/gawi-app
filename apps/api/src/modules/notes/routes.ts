@@ -4,6 +4,7 @@ import { ctxOf, notFound } from "../../lib/ctx.ts";
 import { v } from "../../lib/validate.ts";
 import { requireWorkspace } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../types.ts";
+import { dropAttachments } from "../files/service.ts";
 import * as svc from "./service.ts";
 
 // Notes live in personal and shared workspaces; viewers read, members and up write.
@@ -37,7 +38,9 @@ export const noteRoutes = new Hono<AppEnv>()
     return c.json(note);
   })
   .delete("/:id", write, v("param", idParam), async (c) => {
-    if (!(await svc.deleteNote(ctxOf(c), c.req.valid("param").id))) throw notFound("Note not found");
+    const { id } = c.req.valid("param");
+    if (!(await svc.deleteNote(ctxOf(c), id))) throw notFound("Note not found");
+    await dropAttachments(c.var.db, c.var.workspace.id, "note", [id]);
     return c.body(null, 204);
   });
 

@@ -132,7 +132,7 @@ export async function deleteDay(ctx: Ctx, date: string) {
       .where(and(eq(D.workspaceId, ctx.workspaceId), eq(D.localDate, date)))
       .returning({ id: D.id });
     if (rows.length && date === ctx.today) await revokeXp(tx, ctx.userId, XP_SOURCE, date);
-    return rows.length > 0;
+    return rows[0]?.id ?? null;
   });
 }
 

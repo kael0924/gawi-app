@@ -4,6 +4,7 @@ import { ctxOf, notFound } from "../../lib/ctx.ts";
 import { v } from "../../lib/validate.ts";
 import { requireWorkspace } from "../../middleware/auth.ts";
 import type { AppEnv } from "../../types.ts";
+import { dropAttachments } from "../files/service.ts";
 import * as svc from "./service.ts";
 
 // Tasks work in personal and shared workspaces; viewers can read, members and up can write.
@@ -35,6 +36,8 @@ export const taskRoutes = new Hono<AppEnv>()
     return c.json(await svc.updateTask(ctx, task, c.req.valid("json")));
   })
   .delete("/:id", write, v("param", idParam), async (c) => {
-    if (!(await svc.deleteTask(ctxOf(c), c.req.valid("param").id))) throw notFound("Task not found");
+    const { id } = c.req.valid("param");
+    if (!(await svc.deleteTask(ctxOf(c), id))) throw notFound("Task not found");
+    await dropAttachments(c.var.db, c.var.workspace.id, "task", [id]);
     return c.body(null, 204);
   });

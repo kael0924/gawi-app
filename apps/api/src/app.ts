@@ -25,6 +25,7 @@ import {
 } from "./middleware/security.ts";
 import { calendarRoutes } from "./modules/calendar/routes.ts";
 import { diaryRoutes } from "./modules/diary/routes.ts";
+import { avatarRoutes, fileRoutes, serveRoutes } from "./modules/files/routes.ts";
 import { foodRoutes } from "./modules/food/routes.ts";
 import { goalRoutes } from "./modules/goals/routes.ts";
 import { moneyRoutes } from "./modules/money/routes.ts";
@@ -87,7 +88,9 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .use("/api/*", sessionMiddleware)
     .use("/api/*", readLimit)
     .use("/api/*", writeLimit)
+    .route("/api/me/avatar", avatarRoutes)
     .route("/api/me", meRoutes)
+    .route("/api/files", serveRoutes)
     .route("/api/progress", progressRoutes)
     .route("/api/notifications", notificationRoutes)
     .route("/api/w/:workspaceId", workspaceRoutes)
@@ -103,7 +106,8 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .route("/api/w/:workspaceId/calendar", calendarRoutes)
     .route("/api/w/:workspaceId/today", todayRoutes)
     .route("/api/w/:workspaceId/review", reviewRoutes)
-    .route("/api/w/:workspaceId/reminders", reminderRoutes);
+    .route("/api/w/:workspaceId/reminders", reminderRoutes)
+    .route("/api/w/:workspaceId/files", fileRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
