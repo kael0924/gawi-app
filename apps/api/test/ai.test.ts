@@ -81,7 +81,12 @@ describe("quick log helper with the person's own Gemini key", () => {
     const text = await put.text();
     expect(put.status).toBe(200);
     expect(text).not.toContain(KEY);
-    expect(JSON.parse(text)).toMatchObject({ connected: true, status: "ok", last4: KEY.slice(-4) });
+    expect(JSON.parse(text)).toMatchObject({
+      connected: true,
+      status: "ok",
+      last4: KEY.slice(-4),
+      masked: `${KEY.slice(0, 4)}••••••••${KEY.slice(-4)}`,
+    });
 
     const [row] = await db.select().from(schema.userAiKeys).where(eq(schema.userAiKeys.userId, u.userId));
     expect(row!.secret).not.toContain(KEY);

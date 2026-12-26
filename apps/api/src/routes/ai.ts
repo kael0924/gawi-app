@@ -23,11 +23,18 @@ async function keyRow(c: Vars) {
   return row ?? null;
 }
 
+/** "AIza••••••••a1B2": enough for the person to recognise their key, never enough to use it. */
+function masked(row: typeof K.$inferSelect): string {
+  const key = open(row.secret, row.userId);
+  return `${key ? key.slice(0, 4) : ""}${"•".repeat(8)}${row.last4}`;
+}
+
 const view = (row: typeof K.$inferSelect | null) => ({
   available: boxReady(),
   connected: Boolean(row),
   status: (row?.status ?? null) as "ok" | "invalid" | null,
   last4: row?.last4 ?? null,
+  masked: row ? masked(row) : null,
   verifiedAt: row?.verifiedAt ?? null,
 });
 

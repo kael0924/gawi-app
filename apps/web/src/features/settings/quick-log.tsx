@@ -73,11 +73,14 @@ export function QuickLogView() {
             </ol>
           ) : s.status === "invalid" ? (
             <p className="text-destructive">
-              Google no longer accepts your key ending in {s.last4}. Create a new one in AI Studio and replace it.
+              Google no longer accepts your key <span className="font-mono">{s.masked}</span>. Create a new one in AI
+              Studio and replace it.
             </p>
           ) : (
             <>
-              <p className="font-medium">Connected: key ending in {s.last4}</p>
+              <p className="font-medium">
+                Connected: <span className="font-mono tracking-tight">{s.masked}</span>
+              </p>
               <p className="text-muted-foreground">
                 Checked with Google {s.verifiedAt ? shortDate(String(s.verifiedAt).slice(0, 10)) : ""}. Quick log shows
                 “Ask Gemini” when it isn't sure what you meant.
@@ -136,7 +139,7 @@ export function QuickLogView() {
               type="password"
               autoComplete="off"
               spellCheck={false}
-              placeholder="Paste the key from AI Studio"
+              placeholder={s?.masked ?? "AIza••••••••••••••••"}
               value={key}
               onChange={(e) => setKey(e.target.value)}
               aria-invalid={connect.isError || undefined}
@@ -145,7 +148,9 @@ export function QuickLogView() {
               <p className="text-destructive text-sm">{connect.error.message}</p>
             ) : (
               <p className="text-muted-foreground text-xs">
-                Gawi checks it with Google, then keeps it encrypted. You can disconnect it here at any time.
+                {s?.masked
+                  ? `Your current key is ${s.masked}. Paste a new one to replace it.`
+                  : "Gemini keys start with AIza. Gawi checks it with Google, then keeps it encrypted."}
               </p>
             )}
           </div>
