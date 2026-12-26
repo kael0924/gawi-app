@@ -1,19 +1,34 @@
 "use client";
 import { formatPesos, parsePesos } from "@gawi/validation";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMembers } from "@/features/tasks/api";
 import { useToday } from "@/lib/use-today";
-import { type Tx, useAccounts, useCategories, useCreateTx, useDeleteTx, useUpdateTx } from "./api";
+import { AccountDialog } from "./account-dialog";
+import { type Tx, useAccounts, useCategories, useCreateAccount, useCreateTx, useDeleteTx, useUpdateTx } from "./api";
+import { ACCOUNT_GROUPS, logoFor, Monogram } from "./display";
 
 type Kind = "expense" | "income" | "transfer";
 const NONE = "__none";
+/** Cash is always offered; picking it before you have a Cash account makes one (starting at ₱0) when you save. */
+const CASH = "__cash";
+const NEW = "__new";
 
 export function TxDialog({
   ws,
@@ -39,6 +54,8 @@ export function TxDialog({
   const create = useCreateTx(ws);
   const update = useUpdateTx(ws);
   const del = useDeleteTx(ws);
+  const addAccount = useCreateAccount(ws);
+  const hasCash = accounts.some((a) => a.kind === "cash" && !a.archived);
 
   const [type, setType] = useState<Kind>("expense");
   const [amount, setAmount] = useState("");
@@ -50,6 +67,7 @@ export function TxDialog({
   const [note, setNote] = useState("");
   const [paidBy, setPaidBy] = useState("");
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState<"from" | "to" | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the dialog opens
   useEffect(() => {
@@ -57,7 +75,7 @@ export function TxDialog({
     setType(tx?.type ?? defaults?.type ?? "expense");
     setAmount(tx ? formatPesos(tx.amount).replace("₱", "") : "");
     setAccountId(
-      tx?.account.id ?? defaults?.accountId ?? accounts.find((a) => !a.liability)?.id ?? accounts[0]?.id ?? "",
+      tx?.account.id ?? defaults?.accountId ?? accounts.find((a) => !a.liability && !a.archived)?.id ?? CASH,
     );
     setToAccountId(tx?.toAccount?.id ?? "");
     setCategoryId(tx?.category?.id ?? NONE);
@@ -69,7 +87,7 @@ export function TxDialog({
   }, [open, tx]);
 
   const cats = categories.filter((c) => c.kind === type);
-  const pending = create.isPending || update.isPending;
+  const pending = create.isPending || update.isPending || addAccount.isPending;
 
   const submit = async () => {
     const cents = parsePesos(amount);
@@ -78,11 +96,20 @@ export function TxDialog({
     if (type === "transfer" && (!toAccountId || toAccountId === accountId))
       return setError("Pick two different accounts");
     if (date > today && !tx) return setError("That date hasn't happened yet");
+    let cashId: string | undefined;
+    if (accountId === CASH || (type === "transfer" && toAccountId === CASH)) {
+      try {
+        cashId = (await addAccount.mutateAsync({ name: "Cash", kind: "cash", openingBalance: 0 })).id;
+      } catch {
+        return;
+      }
+    }
+    const pick = (id: string) => (id === CASH ? cashId! : id);
     const json = {
       type,
       amount: cents,
-      accountId,
-      toAccountId: type === "transfer" ? toAccountId : null,
+      accountId: pick(accountId),
+      toAccountId: type === "transfer" ? pick(toAccountId) : null,
       categoryId: type === "transfer" || categoryId === NONE ? null : categoryId,
       occurredOn: date || today,
       payee: payee.trim() || null,
@@ -94,203 +121,243 @@ export function TxDialog({
     onOpenChange(false);
   };
 
+  // Grouped like the Accounts list, with logos, plus Cash and "Add an account" so the list is never a dead end.
   const accountSelect = (id: string, value: string, set: (v: string) => void, exclude?: string) => (
     <Select
       value={value}
       onValueChange={(v) => {
-        set(v);
         setError("");
+        if (v === NEW) return setAdding(id === "tx-to" ? "to" : "from");
+        set(v);
       }}
     >
       <SelectTrigger id={id} className="w-full">
         <SelectValue placeholder="Pick an account" />
       </SelectTrigger>
       <SelectContent>
-        {accounts
-          .filter((a) => a.id !== exclude)
-          .map((a) => (
-            <SelectItem key={a.id} value={a.id}>
-              {a.name}
-              {a.liability ? " (you owe)" : ""}
-            </SelectItem>
-          ))}
+        {ACCOUNT_GROUPS.map((g) => {
+          const list = accounts.filter(
+            (a) =>
+              (g.kinds as readonly string[]).includes(a.kind) && a.id !== exclude && (!a.archived || a.id === value),
+          );
+          const cash = g.kinds[0] === "cash" && !hasCash && exclude !== CASH;
+          if (!list.length && !cash) return null;
+          return (
+            <SelectGroup key={g.label}>
+              <SelectLabel>{g.label}</SelectLabel>
+              {cash && (
+                <SelectItem value={CASH}>
+                  <Monogram text="₱" className="size-5 text-[9px]" />
+                  Cash
+                </SelectItem>
+              )}
+              {list.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  <Monogram
+                    text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
+                    logo={logoFor(a.institution?.id, a.name)}
+                    className="size-5 text-[8.5px]"
+                  />
+                  {a.name}
+                  {a.liability ? " (you owe)" : ""}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          );
+        })}
+        <SelectSeparator />
+        <SelectItem value={NEW}>
+          <Plus className="size-4" />
+          Add an account
+        </SelectItem>
       </SelectContent>
     </Select>
   );
 
   return (
-    <ResponsiveDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      guard
-      title={tx ? "Edit transaction" : "Add transaction"}
-      description={type === "transfer" ? "Moving money between your accounts is never counted as spending." : undefined}
-      footer={
-        <>
-          {tx && (
-            <Button
-              variant="ghost"
-              className="text-destructive hover:text-destructive sm:mr-auto"
-              onClick={() => {
-                del.mutate(tx.id);
-                onOpenChange(false);
-              }}
-            >
-              Delete
+    <>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        guard
+        title={tx ? "Edit transaction" : "Add transaction"}
+        description={
+          type === "transfer" ? "Moving money between your accounts is never counted as spending." : undefined
+        }
+        footer={
+          <>
+            {tx && (
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive sm:mr-auto"
+                onClick={() => {
+                  del.mutate(tx.id);
+                  onOpenChange(false);
+                }}
+              >
+                Delete
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
             </Button>
-          )}
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={pending || accounts.length === 0}>
-            {tx ? "Save" : "Add"}
-          </Button>
-        </>
-      }
-    >
-      <form
-        className="grid gap-4 pb-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
+            <Button onClick={submit} disabled={pending}>
+              {tx ? "Save" : "Add"}
+            </Button>
+          </>
+        }
       >
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          value={type}
-          onValueChange={(v) => {
-            if (!v) return;
-            setType(v as Kind);
-            setCategoryId(NONE);
-            setError("");
+        <form
+          className="grid gap-4 pb-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
           }}
-          className="grid w-full grid-cols-3"
-          aria-label="Transaction type"
         >
-          <ToggleGroupItem value="expense">Expense</ToggleGroupItem>
-          <ToggleGroupItem value="income">Income</ToggleGroupItem>
-          <ToggleGroupItem value="transfer">Transfer</ToggleGroupItem>
-        </ToggleGroup>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            value={type}
+            onValueChange={(v) => {
+              if (!v) return;
+              setType(v as Kind);
+              setCategoryId(NONE);
+              setError("");
+            }}
+            className="grid w-full grid-cols-3"
+            aria-label="Transaction type"
+          >
+            <ToggleGroupItem value="expense">Expense</ToggleGroupItem>
+            <ToggleGroupItem value="income">Income</ToggleGroupItem>
+            <ToggleGroupItem value="transfer">Transfer</ToggleGroupItem>
+          </ToggleGroup>
 
-        <div className="grid gap-2">
-          <Label htmlFor="tx-amount">Amount</Label>
-          <div className="relative">
-            <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground">
-              ₱
-            </span>
-            <Input
-              id="tx-amount"
-              autoFocus
-              inputMode="decimal"
-              placeholder="0.00"
-              className="h-11 pl-7 text-lg tabular-nums"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-                setError("");
-              }}
-            />
-          </div>
-        </div>
-
-        {accounts.length === 0 ? (
-          <p className="rounded-md border border-dashed p-3 text-muted-foreground text-sm">
-            Add an account first, such as Cash or GCash.
-          </p>
-        ) : type === "transfer" ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="tx-from">From</Label>
-              {accountSelect("tx-from", accountId, setAccountId)}
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="tx-to">To</Label>
-              {accountSelect("tx-to", toAccountId, setToAccountId, accountId)}
+          <div className="grid gap-2">
+            <Label htmlFor="tx-amount">Amount</Label>
+            <div className="relative">
+              <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground">
+                ₱
+              </span>
+              <Input
+                id="tx-amount"
+                autoFocus
+                inputMode="decimal"
+                placeholder="0.00"
+                className="h-11 pl-7 text-lg tabular-nums"
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setError("");
+                }}
+              />
             </div>
           </div>
-        ) : (
+
+          {type === "transfer" ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="tx-from">From</Label>
+                {accountSelect("tx-from", accountId, setAccountId)}
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="tx-to">To</Label>
+                {accountSelect("tx-to", toAccountId, setToAccountId, accountId)}
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="tx-account">{type === "income" ? "Into" : "Paid from"}</Label>
+                {accountSelect("tx-account", accountId, setAccountId)}
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="tx-cat">Category</Label>
+                <Select value={categoryId} onValueChange={setCategoryId}>
+                  <SelectTrigger id="tx-cat" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Uncategorised</SelectItem>
+                    {cats.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label htmlFor="tx-account">{type === "income" ? "Into" : "Paid from"}</Label>
-              {accountSelect("tx-account", accountId, setAccountId)}
+              <Label htmlFor="tx-date">Date</Label>
+              <DateField id="tx-date" max={tx ? undefined : today} value={date} onChange={(v) => v && setDate(v)} />
             </div>
+            {type !== "transfer" && (
+              <div className="grid gap-2">
+                <Label htmlFor="tx-payee">{type === "income" ? "From" : "Where"}</Label>
+                <Input
+                  id="tx-payee"
+                  maxLength={80}
+                  placeholder={type === "income" ? "Employer or client" : "Store, person or service"}
+                  value={payee}
+                  onChange={(e) => setPayee(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+
+          {shared && type === "expense" && members.length > 1 && (
             <div className="grid gap-2">
-              <Label htmlFor="tx-cat">Category</Label>
-              <Select value={categoryId} onValueChange={setCategoryId}>
-                <SelectTrigger id="tx-cat" className="w-full">
+              <Label htmlFor="tx-paidby">Paid by</Label>
+              <Select value={paidBy || NONE} onValueChange={(v) => setPaidBy(v === NONE ? "" : v)}>
+                <SelectTrigger id="tx-paidby" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Uncategorised</SelectItem>
-                  {cats.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
+                  <SelectItem value={NONE}>Me</SelectItem>
+                  {members.map((mb) => (
+                    <SelectItem key={mb.id} value={mb.id}>
+                      {mb.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="tx-date">Date</Label>
-            <DateField id="tx-date" max={tx ? undefined : today} value={date} onChange={(v) => v && setDate(v)} />
-          </div>
-          {type !== "transfer" && (
-            <div className="grid gap-2">
-              <Label htmlFor="tx-payee">{type === "income" ? "From" : "Where"}</Label>
-              <Input
-                id="tx-payee"
-                maxLength={80}
-                placeholder={type === "income" ? "Employer or client" : "Store, person or service"}
-                value={payee}
-                onChange={(e) => setPayee(e.target.value)}
-              />
+              <p className="text-muted-foreground text-xs">Shared spending is split evenly in the overview.</p>
             </div>
           )}
-        </div>
 
-        {shared && type === "expense" && members.length > 1 && (
           <div className="grid gap-2">
-            <Label htmlFor="tx-paidby">Paid by</Label>
-            <Select value={paidBy || NONE} onValueChange={(v) => setPaidBy(v === NONE ? "" : v)}>
-              <SelectTrigger id="tx-paidby" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE}>Me</SelectItem>
-                {members.map((mb) => (
-                  <SelectItem key={mb.id} value={mb.id}>
-                    {mb.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-muted-foreground text-xs">Shared spending is split evenly in the overview.</p>
+            <Label htmlFor="tx-note">Note</Label>
+            <Input
+              id="tx-note"
+              maxLength={500}
+              placeholder="Optional"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </div>
-        )}
 
-        <div className="grid gap-2">
-          <Label htmlFor="tx-note">Note</Label>
-          <Input
-            id="tx-note"
-            maxLength={500}
-            placeholder="Optional"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </div>
-
-        {error && (
-          <p role="alert" className="text-destructive text-sm">
-            {error}
-          </p>
-        )}
-        <button type="submit" hidden />
-      </form>
-    </ResponsiveDialog>
+          {error && (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          )}
+          <button type="submit" hidden />
+        </form>
+      </ResponsiveDialog>
+      <AccountDialog
+        ws={ws}
+        shared={shared}
+        open={!!adding}
+        onOpenChange={(o) => !o && setAdding(null)}
+        onCreated={(a) => {
+          if (adding === "to") setToAccountId(a.id);
+          else setAccountId(a.id);
+          setAdding(null);
+        }}
+      />
+    </>
   );
 }
