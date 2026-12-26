@@ -46,9 +46,9 @@ export function useCreateEvent(ws: string) {
 export function useUpdateEvent(ws: string) {
   const refresh = useRefresh(ws);
   return useMutation({
-    mutationFn: ({ id, ...json }: EventUpdate & { id: string }) =>
-      call(c.events[":id"].$patch({ param: { workspaceId: ws, id }, json })),
-    onSuccess: () => toast.success("Event saved"),
+    mutationFn: ({ id, on, ...json }: EventUpdate & { id: string; on?: string }) =>
+      call(c.events[":id"].$patch({ param: { workspaceId: ws, id }, query: on ? { on } : {}, json })),
+    onSuccess: (_r, v) => toast.success(v.on ? "Saved for that day" : "Event saved"),
     onError: (e) => toast.error(e.message),
     onSettled: refresh,
   });

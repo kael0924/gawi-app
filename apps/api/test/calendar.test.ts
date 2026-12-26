@@ -174,6 +174,20 @@ describe("calendar", () => {
     expect((await req(app, "DELETE", `${base}/events/${gym.id}?on=2027-01-19`, u.headers)).status).toBe(204);
     const after = await json<Feed>(req(app, "GET", `${base}?from=2027-01-01&to=2027-01-31`, u.headers));
     expect(after.items.filter((i) => i.title === "Badminton").map((i) => i.date)).not.toContain("2027-01-19");
+    // Change one Tuesday only: it moves to Wednesday at 20:00 and the rest of the series stays.
+    const once = await json<Ev & { title: string; startDate: string; recurrence: string | null }>(
+      req(app, "PATCH", `${base}/events/${gym.id}?on=2027-01-26`, u.headers, {
+        startDate: "2027-01-27",
+        startTime: "20:00",
+      }),
+    );
+    expect(once).toMatchObject({ title: "Badminton", startDate: "2027-01-27", startTime: "20:00", recurrence: null });
+    const changed = await json<Feed>(req(app, "GET", `${base}?from=2027-01-01&to=2027-01-31`, u.headers));
+    expect(changed.items.filter((i) => i.title === "Badminton").map((i) => i.date)).toEqual([
+      "2027-01-05",
+      "2027-01-12",
+      "2027-01-27",
+    ]);
     // Changing the repeat clears the skipped days.
     const moved = await json<Ev>(
       req(app, "PATCH", `${base}/events/${gym.id}`, u.headers, { recurrence: "FREQ=WEEKLY;BYDAY=TH" }),

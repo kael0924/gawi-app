@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
+    "@dnd-kit/helpers": "^0.5.4",
+    "@dnd-kit/react": "^0.5.4",
     "@gawi/api": "workspace:*",
     "@gawi/validation": "workspace:*",
     "@tanstack/react-query": "^5.108.9",

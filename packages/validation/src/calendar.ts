@@ -67,7 +67,8 @@ function checkShape(e: Shape, ctx: z.RefinementCtx) {
 
 export const eventInput = eventBase.superRefine(checkShape);
 export type EventInput = z.infer<typeof eventInput>;
-export const eventUpdate = eventBase.partial().superRefine(checkShape);
+// No default here: a patch that leaves out allDay must keep the event's own value, not reset it to all day.
+export const eventUpdate = eventBase.extend({ allDay: z.boolean().optional() }).partial().superRefine(checkShape);
 export type EventUpdate = z.infer<typeof eventUpdate>;
 
 export const calendarQuery = z

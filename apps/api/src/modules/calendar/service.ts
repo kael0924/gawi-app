@@ -285,9 +285,14 @@ export async function createEvent(ctx: Ctx, input: EventInput) {
   return eventView(row!);
 }
 
-export async function updateEvent(ctx: Ctx, id: string, patch: EventUpdate) {
+/**
+ * Saves changes to an event. With `on` and a repeating event, changes only that day: the day is skipped in the
+ * series and saved as its own one-off event (the series keeps its pattern and its other days).
+ */
+export async function updateEvent(ctx: Ctx, id: string, patch: EventUpdate, on?: string) {
   const cur = await eventRow(ctx, id);
   if (!cur) return null;
+  if (on && cur.recurrence) return detachDay(ctx, cur, patch, on);
   // Re-check the merged event, so a patch can't leave it with an end before its start.
   const merged = normalise({
     title: cur.title,
@@ -315,6 +320,56 @@ export async function updateEvent(ctx: Ctx, id: string, patch: EventUpdate) {
     .where(and(eq(E.id, id), eq(E.workspaceId, ctx.workspaceId)))
     .returning();
   return eventView(row!);
+}
+
+async function detachDay(ctx: Ctx, cur: typeof E.$inferSelect, patch: EventUpdate, on: string) {
+  if (cur.skipDates.length >= 500)
+    throw new HTTPException(400, { message: "Too many changed days; edit the event instead" });
+  const span = cur.endDate ? dayDiff(cur.startDate, cur.endDate) : 0;
+  const startDate = patch.startDate ?? on;
+  const one = normalise({
+    title: cur.title,
+    notes: cur.notes,
+    location: cur.location,
+    allDay: cur.allDay,
+    startTime: cur.startTime,
+    endTime: cur.endTime,
+    tag: cur.tag,
+    ...patch,
+    startDate,
+    endDate: patch.endDate !== undefined ? patch.endDate : span ? addDays(startDate, span) : null,
+    recurrence: null,
+  });
+  if (!one.allDay && !one.startTime) throw new HTTPException(400, { message: "Pick a start time" });
+  if (one.startTime && one.endTime && one.endTime <= one.startTime)
+    throw new HTTPException(400, { message: "End after it starts" });
+  if (one.endDate && (one.endDate < one.startDate || dayDiff(one.startDate, one.endDate) >= 31))
+    throw new HTTPException(400, { message: "Check the end date" });
+  return ctx.db.transaction(async (tx) => {
+    if (!cur.skipDates.includes(on))
+      await tx
+        .update(E)
+        .set({ skipDates: [...cur.skipDates, on].sort() })
+        .where(eq(E.id, cur.id));
+    const [row] = await tx
+      .insert(E)
+      .values({
+        workspaceId: ctx.workspaceId,
+        createdBy: ctx.userId,
+        title: one.title,
+        notes: one.notes ?? null,
+        location: one.location ?? null,
+        startDate: one.startDate,
+        endDate: one.endDate ?? null,
+        allDay: one.allDay,
+        startTime: one.startTime ?? null,
+        endTime: one.endTime ?? null,
+        recurrence: null,
+        tag: one.tag ?? null,
+      })
+      .returning();
+    return eventView(row!);
+  });
 }
 
 /** Without `on`, deletes the event; with `on`, skips that one day of a repeating event. */

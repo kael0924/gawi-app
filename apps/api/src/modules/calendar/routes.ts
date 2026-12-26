@@ -22,8 +22,8 @@ export const calendarRoutes = new Hono<AppEnv>()
     if (!e) throw notFound("Event not found");
     return c.json(e);
   })
-  .patch("/events/:id", write, v("param", idParam), v("json", eventUpdate), async (c) => {
-    const e = await svc.updateEvent(ctxOf(c), c.req.valid("param").id, c.req.valid("json"));
+  .patch("/events/:id", write, v("param", idParam), v("query", eventDeleteQuery), v("json", eventUpdate), async (c) => {
+    const e = await svc.updateEvent(ctxOf(c), c.req.valid("param").id, c.req.valid("json"), c.req.valid("query").on);
     if (!e) throw notFound("Event not found");
     return c.json(e);
   })

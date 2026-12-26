@@ -1,5 +1,8 @@
 "use client";
-import { ArrowRight, ChevronLeft, MoreHorizontal, Plus } from "lucide-react";
+import { move as moveItems } from "@dnd-kit/helpers";
+import { DragDropProvider } from "@dnd-kit/react";
+import { useSortable } from "@dnd-kit/react/sortable";
+import { ArrowRight, ChevronLeft, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -272,11 +275,15 @@ function Steps({
   const tick = useUpdateStep(ws);
   const del = useDeleteStep(ws);
   const reorder = useReorderSteps(ws);
+  const ids = goal.steps.map((s) => s.id);
+  const save = (next: string[]) => {
+    if (next.join() !== ids.join()) reorder.mutate({ id: goal.id, ids: next });
+  };
   const move = (i: number, by: number) => {
-    const ids = goal.steps.map((s) => s.id);
-    const [x] = ids.splice(i, 1);
-    ids.splice(i + by, 0, x!);
-    reorder.mutate({ id: goal.id, ids });
+    const next = [...ids];
+    const [x] = next.splice(i, 1);
+    next.splice(i + by, 0, x!);
+    save(next);
   };
   const firstOpen = goal.steps.findIndex((s) => !s.done);
   return (
@@ -294,68 +301,117 @@ function Steps({
           </Button>
         )}
       </div>
-      <ul>
-        {goal.steps.map((s, i) => {
-          const linkedLive = !!resolved(s.link);
-          return (
-            <li key={s.id} className="flex min-w-0 items-start gap-3 border-t px-5 py-3">
-              <Checkbox
-                className="mt-0.5"
-                checked={s.done}
-                disabled={!canWrite || linkedLive || tick.isPending}
-                aria-label={linkedLive ? `${s.title}, ticks itself` : `${s.done ? "Untick" : "Tick"} ${s.title}`}
-                onCheckedChange={(v) => tick.mutate({ id: goal.id, stepId: s.id, done: v === true, title: s.title })}
-              />
-              <div className="grid min-w-0 flex-1 gap-1">
-                <span className={cn("text-sm", s.done && "text-muted-foreground line-through")}>{s.title}</span>
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
-                  <span>
-                    {s.done && s.doneOn
-                      ? `Done ${shortDate(s.doneOn)}${s.auto ? ", by itself" : s.doneBy && !goal.mine ? ` by ${s.doneBy.name}` : ""}`
-                      : s.dueDate
-                        ? `Due ${shortDate(s.dueDate)}`
-                        : i === firstOpen
-                          ? "Next step"
-                          : "Open"}
+      <DragDropProvider onDragEnd={(e) => !e.canceled && save(moveItems(ids, e))}>
+        <ul>
+          {goal.steps.map((s, i) => {
+            const linkedLive = !!resolved(s.link);
+            return (
+              <SortableStep key={s.id} id={s.id} index={i} title={s.title} canDrag={canWrite && goal.steps.length > 1}>
+                <Checkbox
+                  className="mt-0.5"
+                  checked={s.done}
+                  disabled={!canWrite || linkedLive || tick.isPending}
+                  aria-label={linkedLive ? `${s.title}, ticks itself` : `${s.done ? "Untick" : "Tick"} ${s.title}`}
+                  onCheckedChange={(v) => tick.mutate({ id: goal.id, stepId: s.id, done: v === true, title: s.title })}
+                />
+                <div className="grid min-w-0 flex-1 gap-1">
+                  <span className={cn("text-sm", s.done && "text-muted-foreground line-through")}>{s.title}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground text-xs">
+                    <span>
+                      {s.done && s.doneOn
+                        ? `Done ${shortDate(s.doneOn)}${s.auto ? ", by itself" : s.doneBy && !goal.mine ? ` by ${s.doneBy.name}` : ""}`
+                        : s.dueDate
+                          ? `Due ${shortDate(s.dueDate)}`
+                          : i === firstOpen
+                            ? "Next step"
+                            : "Open"}
+                    </span>
+                    <LinkChip step={s} />
                   </span>
-                  <LinkChip step={s} />
-                </span>
-                {s.link && !s.done && (
-                  <span className="text-muted-foreground text-xs">{linkSentence(s, goal.startDate)}</span>
+                  {s.link && !s.done && (
+                    <span className="text-muted-foreground text-xs">{linkSentence(s, goal.startDate)}</span>
+                  )}
+                </div>
+                <XpPill earned={s.xp} />
+                {canWrite && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="-my-1 size-7"
+                        aria-label={`Actions for ${s.title}`}
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => onEdit(s)}>Edit step</DropdownMenuItem>
+                      <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
+                        Move up
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled={i === goal.steps.length - 1} onSelect={() => move(i, 1)}>
+                        Move down
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        disabled={goal.steps.length === 1 || !goal.mine}
+                        onSelect={() => del.mutate({ id: goal.id, stepId: s.id })}
+                      >
+                        Remove step
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
-              </div>
-              <XpPill earned={s.xp} />
-              {canWrite && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="-my-1 size-7" aria-label={`Actions for ${s.title}`}>
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => onEdit(s)}>Edit step</DropdownMenuItem>
-                    <DropdownMenuItem disabled={i === 0} onSelect={() => move(i, -1)}>
-                      Move up
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={i === goal.steps.length - 1} onSelect={() => move(i, 1)}>
-                      Move down
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      disabled={goal.steps.length === 1 || !goal.mine}
-                      onSelect={() => del.mutate({ id: goal.id, stepId: s.id })}
-                    >
-                      Remove step
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+              </SortableStep>
+            );
+          })}
+        </ul>
+      </DragDropProvider>
     </Card>
+  );
+}
+
+/**
+ * One step row. Drag the grip (or focus it and use the arrow keys) to reorder; Move up/down stays in the menu
+ * for anyone who prefers it.
+ */
+function SortableStep({
+  id,
+  index,
+  title,
+  canDrag,
+  children,
+}: {
+  id: string;
+  index: number;
+  title: string;
+  canDrag: boolean;
+  children: React.ReactNode;
+}) {
+  const { ref, handleRef, isDragSource } = useSortable({ id, index, disabled: !canDrag });
+  return (
+    <li
+      ref={ref}
+      className={cn(
+        "flex min-w-0 items-start gap-3 border-t bg-card py-3 pr-5",
+        canDrag ? "pl-2" : "pl-5",
+        isDragSource && "relative z-10 rounded-md shadow-md ring-1 ring-border",
+      )}
+    >
+      {canDrag && (
+        <button
+          ref={handleRef}
+          type="button"
+          aria-label={`Drag to reorder ${title}`}
+          className="-my-0.5 flex h-6 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/60 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" />
+        </button>
+      )}
+      {children}
+    </li>
   );
 }
 

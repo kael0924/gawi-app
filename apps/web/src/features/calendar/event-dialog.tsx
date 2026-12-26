@@ -1,4 +1,5 @@
 "use client";
+import type { EventInput, EventUpdate } from "@gawi/validation";
 import { useState } from "react";
 import { DateField, TimeField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -17,7 +18,7 @@ import {
   repeatPreview,
   TWICE_MONTHLY,
 } from "@/features/tasks/dates";
-import { longDate } from "@/lib/format";
+import { addDaysLocal, longDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type CalendarEvent, useCreateEvent, useDeleteEvent, useEvent, useUpdateEvent } from "./api";
 import { TagPicker } from "./parts";
@@ -76,8 +77,11 @@ function EventForm({
   const [f, setF] = useState({
     title: event?.title ?? "",
     allDay: event?.allDay ?? true,
-    startDate: event?.startDate ?? date ?? "",
-    endDate: event?.endDate ?? "",
+    // A repeating event opens on the day that was tapped; saving works out what that means for the series.
+    startDate: (event?.recurrence && on) || event?.startDate || date || "",
+    endDate: event?.endDate
+      ? addDaysLocal(event.endDate, event.recurrence && on ? dayGap(event.startDate, on) : 0)
+      : "",
     startTime: event?.startTime ?? "09:00",
     endTime: event?.endTime ?? "10:00",
     recurrence: event?.recurrence ?? "none",
@@ -87,6 +91,8 @@ function EventForm({
   });
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  /** A save waiting for "only this day" or "every day" (repeating events only). */
+  const [pending, setPending] = useState<Draft | null>(null);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const repeats = repeatOptions(f.startDate || null);
   const knownRepeat = repeats.some((r) => r.value === f.recurrence);
@@ -111,11 +117,32 @@ function EventForm({
       notes: f.notes.trim() || null,
       tag: f.tag.trim() || null,
     };
+    if (event?.recurrence && on && json.recurrence === event.recurrence) return setPending(json);
+    await save(json);
+  };
+
+  /** `only`: change just the tapped day. Otherwise the whole series, moved by as many days as the date moved. */
+  const save = async (json: Draft, only?: boolean) => {
     try {
-      if (event) await update.mutateAsync({ id: event.id, ...json });
-      else await create.mutateAsync(json);
+      if (event && only) await update.mutateAsync({ id: event.id, on, ...json, recurrence: null });
+      else if (event) {
+        const shift = event.recurrence && on ? dayGap(on, json.startDate) : 0;
+        await update.mutateAsync({
+          id: event.id,
+          ...json,
+          ...(shift || (event.recurrence && on)
+            ? {
+                startDate: addDaysLocal(event.startDate, shift),
+                endDate: json.endDate
+                  ? addDaysLocal(json.endDate, dayGap(json.startDate, event.startDate) + shift)
+                  : null,
+              }
+            : {}),
+        });
+      } else await create.mutateAsync(json as EventInput);
       onDone();
     } catch (err) {
+      setPending(null);
       setError((err as Error).message);
     }
   };
@@ -125,6 +152,26 @@ function EventForm({
     await del.mutateAsync({ id: event.id, on: only });
     onDone();
   };
+
+  if (pending && event && on)
+    return (
+      <div className="grid gap-4 pb-4">
+        <p className="text-sm">
+          “{event.title}” repeats. Save these changes for {longDate(on)} only, or for every day it repeats?
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={() => setPending(null)} disabled={busy}>
+            Back
+          </Button>
+          <Button variant="outline" onClick={() => save(pending, true)} disabled={busy}>
+            Only this day
+          </Button>
+          <Button onClick={() => save(pending)} disabled={busy}>
+            Every day
+          </Button>
+        </div>
+      </div>
+    );
 
   if (confirming && event)
     return (
@@ -288,4 +335,11 @@ function EventForm({
       )}
     </form>
   );
+}
+
+type Draft = EventUpdate & { title: string; startDate: string };
+
+/** Whole days from a to b. */
+function dayGap(a: string, b: string) {
+  return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 }

@@ -1,4 +1,5 @@
 "use client";
+import { DragDropProvider, useDraggable, useDroppable } from "@dnd-kit/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -13,10 +14,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useUpdateTask } from "@/features/tasks/api";
 import { time12 } from "@/features/tasks/dates";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { longDate } from "@/lib/format";
+import { addDaysLocal, longDate } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
-import { type CalendarItem, useCalendar } from "./api";
+import { type CalendarItem, useCalendar, useUpdateEvent } from "./api";
 import { type CalView, dayHeading, days, minutes, rangeOf, step, titleOf, VIEWS, WEEKDAYS } from "./dates";
 import { EventDialog, type EventTarget } from "./event-dialog";
 import { byDay, ItemDialog, ItemRow, KIND_LABEL, Marker, tagVar, timeText } from "./parts";
@@ -63,6 +64,17 @@ export function CalendarView() {
     setDayOpen(null);
     if (i.kind === "event") setEventTarget({ mode: "edit", id: i.id, on: i.date });
     else setItem(i);
+  };
+  const updateEvent = useUpdateEvent(ws ?? "");
+  /** Dragged to another day: a one-off event moves; a repeating one moves only that day. */
+  const moveEvent = (i: CalendarItem, fromDay: string, toDay: string) => {
+    const gap = Math.round((Date.parse(toDay) - Date.parse(fromDay)) / 86_400_000);
+    const start = addDaysLocal(i.date, gap);
+    updateEvent.mutate(
+      i.repeatText
+        ? { id: i.id, on: i.date, startDate: start }
+        : { id: i.id, startDate: start, endDate: i.endDate ? addDaysLocal(i.endDate, gap) : null },
+    );
   };
   const markDone = async (i: CalendarItem) => {
     await updateTask.mutateAsync({ id: i.id, status: i.done ? "todo" : "done" });
@@ -195,6 +207,7 @@ export function CalendarView() {
           onMore={setDayOpen}
           onOpen={open}
           onAdd={canWrite ? newEvent : undefined}
+          onMove={canWrite && !mobile ? moveEvent : undefined}
         />
       ) : view === "week" ? (
         <WeekView
@@ -257,6 +270,7 @@ function MonthView({
   onMore,
   onOpen,
   onAdd,
+  onMove,
 }: {
   date: string;
   today: string;
@@ -267,6 +281,8 @@ function MonthView({
   onMore: (d: string) => void;
   onOpen: (i: CalendarItem) => void;
   onAdd?: (d: string) => void;
+  /** Dropped on another day (events only, desktop month view). */
+  onMove?: (i: CalendarItem, from: string, to: string) => void;
 }) {
   const { from } = rangeOf("month", date);
   const grid = days(from, 42);
@@ -287,100 +303,143 @@ function MonthView({
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7">
-          {grid.slice(0, rows * 7).map((d, idx) => {
-            const list = map.get(d) ?? [];
-            const out = d.slice(0, 7) !== month;
-            const isToday = d === today;
-            const num = (
-              <span
-                className={cn(
-                  "grid size-6 place-items-center rounded-full text-xs tabular-nums",
-                  isToday && "bg-foreground font-semibold text-background",
-                  out && !isToday && "text-muted-foreground",
-                )}
-              >
-                {Number(d.slice(8))}
-              </span>
-            );
-            const border = cn(idx % 7 !== 6 && "border-r", idx < (rows - 1) * 7 && "border-b");
-            if (mobile)
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  aria-label={`${longDate(d)}, ${list.length} item${list.length === 1 ? "" : "s"}`}
-                  aria-pressed={sel === d}
-                  onClick={() => onSelect(d)}
+        <DragDropProvider
+          onDragEnd={(e) => {
+            const from = e.operation.source?.data as { item: CalendarItem; day: string } | undefined;
+            const to = e.operation.target?.id;
+            if (!e.canceled && from && typeof to === "string" && to !== from.day) onMove?.(from.item, from.day, to);
+          }}
+        >
+          <div className="grid grid-cols-7">
+            {grid.slice(0, rows * 7).map((d, idx) => {
+              const list = map.get(d) ?? [];
+              const out = d.slice(0, 7) !== month;
+              const isToday = d === today;
+              const num = (
+                <span
                   className={cn(
-                    "grid h-14 justify-items-center content-start gap-1 pt-1",
-                    border,
-                    sel === d && "bg-muted",
+                    "grid size-6 place-items-center rounded-full text-xs tabular-nums",
+                    isToday && "bg-foreground font-semibold text-background",
+                    out && !isToday && "text-muted-foreground",
                   )}
                 >
-                  {num}
-                  <span className="flex gap-0.5 text-muted-foreground">
-                    {[...new Set(list.map((i) => (i.kind === "loan" ? "bill" : i.kind)))].map((k) => (
-                      <Marker key={k} kind={k} className="size-2" />
-                    ))}
-                  </span>
-                </button>
+                  {Number(d.slice(8))}
+                </span>
               );
-            const shown = list.slice(0, list.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : MAX_IN_CELL);
-            return (
-              <div
-                key={d}
-                className={cn("group grid min-h-28 content-start gap-0.5 p-1", border, out && "bg-muted/30")}
-              >
-                <div className="flex items-center justify-between">
-                  {num}
-                  {onAdd && (
+              const border = cn(idx % 7 !== 6 && "border-r", idx < (rows - 1) * 7 && "border-b");
+              if (mobile)
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-label={`${longDate(d)}, ${list.length} item${list.length === 1 ? "" : "s"}`}
+                    aria-pressed={sel === d}
+                    onClick={() => onSelect(d)}
+                    className={cn(
+                      "grid h-14 justify-items-center content-start gap-1 pt-1",
+                      border,
+                      sel === d && "bg-muted",
+                    )}
+                  >
+                    {num}
+                    <span className="flex gap-0.5 text-muted-foreground">
+                      {[...new Set(list.map((i) => (i.kind === "loan" ? "bill" : i.kind)))].map((k) => (
+                        <Marker key={k} kind={k} className="size-2" />
+                      ))}
+                    </span>
+                  </button>
+                );
+              const shown = list.slice(0, list.length > MAX_IN_CELL ? MAX_IN_CELL - 1 : MAX_IN_CELL);
+              return (
+                <DayCell
+                  key={d}
+                  day={d}
+                  className={cn("group grid min-h-28 content-start gap-0.5 p-1", border, out && "bg-muted/30")}
+                >
+                  <div className="flex items-center justify-between">
+                    {num}
+                    {onAdd && (
+                      <button
+                        type="button"
+                        aria-label={`Add event on ${longDate(d)}`}
+                        onClick={() => onAdd(d)}
+                        className="grid size-6 place-items-center rounded text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {shown.map((i) => (
+                    <MonthChip
+                      key={i.key}
+                      item={i}
+                      day={d}
+                      canDrag={!!onMove && i.kind === "event"}
+                      onOpen={() => onOpen(i)}
+                    />
+                  ))}
+                  {list.length > shown.length && (
                     <button
                       type="button"
-                      aria-label={`Add event on ${longDate(d)}`}
-                      onClick={() => onAdd(d)}
-                      className="grid size-6 place-items-center rounded text-muted-foreground opacity-0 hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                      onClick={() => onMore(d)}
+                      className="min-h-6 rounded px-1 text-left text-muted-foreground text-xs hover:bg-muted"
                     >
-                      <Plus className="size-3.5" />
+                      +{list.length - shown.length} more
                     </button>
                   )}
-                </div>
-                {shown.map((i) => (
-                  <button
-                    key={i.key}
-                    type="button"
-                    onClick={() => onOpen(i)}
-                    title={`${i.title} · ${timeText(i)}`}
-                    className={cn(
-                      "flex min-h-6 min-w-0 items-center gap-1.5 rounded px-1 text-left text-xs hover:bg-muted",
-                      i.projected && "text-muted-foreground",
-                    )}
-                  >
-                    <Marker kind={i.kind} tag={i.tag} className="size-2 text-muted-foreground" />
-                    {!i.allDay && i.startTime && (
-                      <span className="shrink-0 text-muted-foreground tabular-nums">
-                        {time12(i.startTime)?.replace(":00", "")}
-                      </span>
-                    )}
-                    <span className={cn("truncate", i.done && "text-muted-foreground line-through")}>{i.title}</span>
-                  </button>
-                ))}
-                {list.length > shown.length && (
-                  <button
-                    type="button"
-                    onClick={() => onMore(d)}
-                    className="min-h-6 rounded px-1 text-left text-muted-foreground text-xs hover:bg-muted"
-                  >
-                    +{list.length - shown.length} more
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                </DayCell>
+              );
+            })}
+          </div>
+        </DragDropProvider>
       </Card>
       {mobile && <DayList day={sel} today={today} items={map.get(sel) ?? []} onOpen={onOpen} onAdd={onAdd} />}
     </div>
+  );
+}
+
+/** A day in the month grid that events can be dropped on. */
+function DayCell({ day, className, children }: { day: string; className: string; children: React.ReactNode }) {
+  const { ref, isDropTarget } = useDroppable({ id: day });
+  return (
+    <div ref={ref} className={cn(className, isDropTarget && "bg-muted ring-2 ring-ring/40 ring-inset")}>
+      {children}
+    </div>
+  );
+}
+
+/** One item in a month cell. Events can be dragged to another day; a click still opens them. */
+function MonthChip({
+  item: i,
+  day,
+  canDrag,
+  onOpen,
+}: {
+  item: CalendarItem;
+  day: string;
+  canDrag: boolean;
+  onOpen: () => void;
+}) {
+  const { ref, isDragSource } = useDraggable({ id: `${i.key}@${day}`, data: { item: i, day }, disabled: !canDrag });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={onOpen}
+      title={`${i.title} · ${timeText(i)}${canDrag ? " · drag to move" : ""}`}
+      className={cn(
+        "flex min-h-6 min-w-0 items-center gap-1.5 rounded px-1 text-left text-xs hover:bg-muted",
+        i.projected && "text-muted-foreground",
+        canDrag && "cursor-grab active:cursor-grabbing",
+        isDragSource && "z-10 bg-background shadow-md ring-1 ring-border",
+      )}
+    >
+      <Marker kind={i.kind} tag={i.tag} className="size-2 text-muted-foreground" />
+      {!i.allDay && i.startTime && (
+        <span className="shrink-0 text-muted-foreground tabular-nums">{time12(i.startTime)?.replace(":00", "")}</span>
+      )}
+      <span className={cn("truncate", i.done && "text-muted-foreground line-through")}>{i.title}</span>
+    </button>
   );
 }
 

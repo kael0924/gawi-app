@@ -1,7 +1,8 @@
 "use client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Share2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { ReviewBody } from "@/components/common/skeletons";
 import { StatusPanel } from "@/components/common/status-art";
 import { openQuickLog } from "@/components/shell/quick-log";
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { type ReadyReview, useReview } from "./api";
 import { fmtChange, fmtMetric, type Kind, monthEnd, monthLabel, rangeText } from "./format";
 import { HBar, VerdictChip } from "./parts";
+import { ShareReviewDialog } from "./share-dialog";
 
 const prevMonth = (ym: string) => {
   const [y, m] = ym.split("-").map(Number) as [number, number];
@@ -46,6 +48,8 @@ export function ReviewView() {
   const q = useReview(today ? workspace?.id : undefined, from, to);
   const go = (qs: string) => router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
   const curMonth = (today ?? "").slice(0, 7);
+  const [sharing, setSharing] = useState(false);
+  const title = isMonth ? `${monthLabel(month!, false)} ${month!.slice(0, 4)}` : `${year} in Gawi`;
 
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -98,7 +102,22 @@ export function ReviewView() {
         <Button variant="outline" size="sm" asChild>
           <Link href="/review/compare">Compare periods</Link>
         </Button>
+        {q.data?.ready && workspace && (
+          <Button variant="outline" size="sm" onClick={() => setSharing(true)}>
+            <Share2 /> Share
+          </Button>
+        )}
       </div>
+      {workspace && (
+        <ShareReviewDialog
+          open={sharing}
+          onOpenChange={setSharing}
+          ws={workspace.id}
+          from={from}
+          to={to}
+          name={title}
+        />
+      )}
     </div>
   );
 
