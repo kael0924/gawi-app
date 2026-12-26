@@ -1,6 +1,6 @@
 # Deploying Gawi to Vercel
 
-Status: code prep done and tested; domain and email DNS done. Database, Redis, env vars and the first deploy are next.
+Status: **live at https://gawi.forgeplayground.com** since 2026-12-26 (production branch `main`).
 Every cloud step needs an explicit go-ahead before it runs (PLAN.md: no provisioning without approval).
 
 Target from PLAN.md: Vercel (web + API) and Neon Postgres in Singapore, Upstash Redis for rate limits,
@@ -70,8 +70,19 @@ password-reset run through the browser (email, link, new password works, old one
    through with a "Protection Bypass for Automation" token (Settings → Deployment Protection); revoke it there if unused.
 5. ~~Smoke test the preview~~ passed 15 of 15 on 2026-12-26:
    `SMOKE_URL=https://gawi-git-feat-phase-1b-kaels-projects-cf5ee787.vercel.app SMOKE_BYPASS=<token> node e2e/smoke.mjs` from `apps/web`.
-6. **Production**: merge `feat/phase-1b` into `main` (or promote the preview); `gawi.forgeplayground.com` serves it.
-   Run the smoke test against the domain, and check that a reset email arrives at a real inbox.
+6. ~~Production~~ live 2026-12-26: `main` fast-forwarded to `feat/phase-1b` (`628838c`). HTTPS by Let's Encrypt.
+   Smoke test on the domain 15 of 15 (reset email accepted by Resend). The `reminders` schedule is active; a manual
+   run returned 200. Still to confirm by a person: a reset email arriving in a real inbox.
+
+## Operating notes
+
+- Releases: merge into `main` and push; Vercel builds and serves it. Every other branch gets a protected preview.
+- Smoke test: `SMOKE_URL=https://gawi.forgeplayground.com node e2e/smoke.mjs` from `apps/web` (previews also need
+  `SMOKE_BYPASS`). It signs up `delivered+smoke-…@resend.dev` (Resend's test inbox) and deletes the account.
+  Password-reset requests are limited to 3 per 5 minutes per IP, so back-to-back runs fail that one check with 429.
+- Schedules need Vercel CLI 65+ (`npx vercel@latest schedules list | inspect reminders | executions list reminders`).
+- Migrations: run from this machine against Neon's unpooled URL before merging a schema change.
+- Previews share the production database until a Neon branch per preview is set up.
 
 ## Production env vars
 

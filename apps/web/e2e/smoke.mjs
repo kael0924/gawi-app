@@ -16,7 +16,8 @@ if (!BASE) {
   process.exit(2);
 }
 const insecure = process.env.SMOKE_INSECURE === "1";
-const email = `smoke-${Date.now()}@example.com`;
+// Resend's test inbox: accepted and "delivered" without emailing anyone (example.com is rejected by Resend).
+const email = `delivered+smoke-${Date.now()}@resend.dev`;
 const password = `smoke-${crypto.randomUUID()}`;
 const results = [];
 // Playwright errors carry a call log that can list request headers: keep only the first part, and blank out the

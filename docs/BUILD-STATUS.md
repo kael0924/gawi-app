@@ -61,7 +61,8 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [x] Neon database (Singapore, Free) via the Vercel integration; migrations applied
 - [x] Upstash Redis (Singapore, Free) via the Vercel integration
 - [x] Env vars, GitHub connected, preview deployed and smoke-tested (15 of 15)
-- [ ] Production: merge to main, smoke test on gawi.forgeplayground.com, real reset email
+- [x] Production live at https://gawi.forgeplayground.com (2026-12-26): smoke test 15 of 15, reminders schedule active
+- [ ] A person confirms a reset email arrives in a real inbox
 
 ## Stubbed until cloud setup is approved
 Email works once `RESEND_API_KEY` and `MAIL_FROM` are set (production). Still stubbed: Google Calendar push, Blob storage for photos/audio.
