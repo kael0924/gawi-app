@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, schema } from "@gawi/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { todayIn } from "../src/lib/dates.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -200,6 +201,53 @@ describe("avatars", () => {
 });
 
 describe("cleanup", () => {
+  it("reopening a repeating task removes the next copy's files with it", async () => {
+    const u = await person();
+    const base = `/api/w/${u.personalId}/tasks`;
+    const today = todayIn("Asia/Manila");
+    const t = await json<{ id: string }>(
+      req(app, "POST", base, u.headers, { title: "Water plants", dueDate: today, recurrence: "FREQ=WEEKLY" }),
+    );
+    const done = await json<{ next: { id: string } }>(
+      req(app, "PATCH", `${base}/${t.id}`, u.headers, { status: "done" }),
+    );
+    const f = await json<FileView>(upload(u, attachPath(u.personalId, done.next.id, "task"), PNG));
+    await req(app, "PATCH", `${base}/${t.id}`, u.headers, { status: "todo" });
+    expect((await req(app, "GET", f.url, u.headers)).status).toBe(404);
+    const rows = await db.select().from(schema.files).where(eq(schema.files.id, f.id));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("clearing a diary day's words keeps the day while it still holds photos", async () => {
+    const u = await person();
+    const today = todayIn("Asia/Manila");
+    const day = `/api/w/${u.personalId}/diary/${today}`;
+    const saved = await json<{ entry: { id: string } }>(req(app, "PUT", day, u.headers, { mood: 4 }));
+    const f = await json<FileView>(upload(u, attachPath(u.personalId, saved.entry.id, "diary"), PNG));
+    const cleared = await json<{ entry: { id: string } | null }>(req(app, "PUT", day, u.headers, { mood: null }));
+    expect(cleared.entry?.id).toBe(saved.entry.id);
+    expect((await req(app, "GET", f.url, u.headers)).status).toBe(200);
+    // Deleting the day deletes the photo.
+    expect((await req(app, "DELETE", day, u.headers)).status).toBe(204);
+    expect((await req(app, "GET", f.url, u.headers)).status).toBe(404);
+  });
+
+  it("an app admin removing someone removes their personal files and avatar", async () => {
+    const admin = await person();
+    await db.update(schema.user).set({ role: "admin" }).where(eq(schema.user.id, admin.userId));
+    const u = await person();
+    const n = await note(u);
+    const before = storedCount();
+    await upload(u, attachPath(u.personalId, n.id), PNG);
+    await upload(u, "/api/me/avatar", PNG);
+    expect(storedCount()).toBe(before + 2);
+    const r = await req(app, "POST", "/api/auth/admin/remove-user", admin.headers, { userId: u.userId });
+    expect(r.status).toBe(200);
+    expect(storedCount()).toBe(before);
+    const left = await db.select().from(schema.organization).where(eq(schema.organization.id, u.personalId));
+    expect(left).toHaveLength(0);
+  });
+
   it("deleting a workspace or an account deletes its stored files", async () => {
     const owner = await person();
     const ws = await shared(owner, []);

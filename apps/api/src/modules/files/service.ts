@@ -130,6 +130,25 @@ export async function dropAttachments(db: Db, workspaceId: string, type: AttachT
   await removeFiles(rows.map((r) => r.pathname));
 }
 
+/**
+ * Files whose task no longer exists in this workspace (reopening a repeating task removes its next copy, for
+ * example). Run after task changes so no path can leave stored files behind.
+ */
+export async function sweepTaskFiles(db: Db, workspaceId: string) {
+  const T = schema.tasks;
+  const rows = await db
+    .delete(F)
+    .where(
+      and(
+        eq(F.workspaceId, workspaceId),
+        eq(F.targetType, "task"),
+        sql`not exists (select 1 from ${T} where ${T.id} = ${F.targetId})`,
+      ),
+    )
+    .returning({ pathname: F.pathname });
+  await removeFiles(rows.map((r) => r.pathname));
+}
+
 /** Storage pathnames for every file in these workspaces (before they're deleted; the rows go by cascade). */
 export async function pathnamesIn(db: Pick<Db, "select">, workspaceIds: string[]) {
   if (!workspaceIds.length) return [];

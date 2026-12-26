@@ -1,5 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
-import { type Db, schema } from "@gawi/db";
+import { and, type Db, eq, inArray, schema } from "@gawi/db";
 import { NAME_MAX } from "@gawi/validation";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -10,7 +10,7 @@ import { safeTimeZone } from "./lib/dates.ts";
 import { removeFiles } from "./lib/files.ts";
 import { inviteLink, sendMail, sendMailInBackground } from "./lib/mailer.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
-import { pathnamesIn } from "./modules/files/service.ts";
+import { avatarPathnames, pathnamesIn } from "./modules/files/service.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
 type OrgLike = Record<string, unknown> | null | undefined;
@@ -161,6 +161,24 @@ export function createAuth(db: Db) {
         },
         update: {
           before: async (user) => ({ data: { ...user, ...cleanProfile(user, false) } as typeof user }),
+        },
+        // An app admin removing someone (the person's own deletion goes through deleteAccount instead): their
+        // personal workspace and its files go with them, and so does their avatar.
+        delete: {
+          before: async (user) => {
+            const personal = await db
+              .select({ id: schema.organization.id })
+              .from(schema.member)
+              .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
+              .where(and(eq(schema.member.userId, user.id), eq(schema.organization.kind, "personal")));
+            const ids = personal.map((p) => p.id);
+            filesOf.set(`user:${user.id}`, [...(await pathnamesIn(db, ids)), ...(await avatarPathnames(db, user.id))]);
+            if (ids.length) await db.delete(schema.organization).where(inArray(schema.organization.id, ids));
+          },
+          after: async (user) => {
+            await removeFiles(filesOf.get(`user:${user.id}`) ?? []);
+            filesOf.delete(`user:${user.id}`);
+          },
         },
       },
     },

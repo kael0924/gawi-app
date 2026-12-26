@@ -102,7 +102,15 @@ export async function saveDay(ctx: Ctx, date: string, input: DiaryEntryInput) {
       tags: input.tags !== undefined ? [...new Set(input.tags)] : (existing?.tags ?? []),
     };
     let xp = 0;
-    if (isEmpty(mood, bodyText)) {
+    // A day that still holds photos stays, even with no words or mood: clearing the text shouldn't lose them.
+    const [photo] = existing
+      ? await tx
+          .select({ id: schema.files.id })
+          .from(schema.files)
+          .where(and(eq(schema.files.targetType, "diary"), eq(schema.files.targetId, existing.id)))
+          .limit(1)
+      : [];
+    if (isEmpty(mood, bodyText) && !photo) {
       if (existing) await tx.delete(D).where(eq(D.id, existing.id));
       if (date === ctx.today) xp -= await revokeXp(tx, ctx.userId, XP_SOURCE, date);
       return { entry: null, xp, progress: xp ? await getProgress(db, ctx.userId, ctx.today) : null };
