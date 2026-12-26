@@ -53,7 +53,7 @@ export function TotalsCard({
             extra={
               below(g.currency).length > 0 && (
                 <p className="text-warn text-xs">
-                  Below zero because{" "}
+                  {g.assets < 0 && "Below zero because "}
                   {below(g.currency).map((a, k, all) => (
                     <span key={a.id}>
                       {k > 0 && (k === all.length - 1 ? " and " : ", ")}
