@@ -366,7 +366,7 @@ export function TrackerDetailView() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="danger"
               onClick={() => delTracker.mutate(t.id, { onSuccess: () => router.push("/trackers") })}
             >
               Delete

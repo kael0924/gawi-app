@@ -26,7 +26,10 @@ export function queueSplash(variant: Variant = "back") {
 }
 
 // Only app pages show it; anywhere else the flag is dropped so it can't fire later by surprise.
-export const SPLASH_SCRIPT = `try{var k="${KEY}",p=location.pathname;if(sessionStorage.getItem(k)){if(/^\\/(sign-in|sign-up|two-factor|forgot-password|reset-password|welcome)/.test(p))sessionStorage.removeItem(k);else document.documentElement.setAttribute("data-splash","")}}catch(e){}`;
+// Also on every fresh launch of the installed app (home-screen shortcut): a new launch starts a new session, so
+// "gawi:launched" is empty and the splash plays once. Reloads and switching back to the app don't replay it, and
+// browser tabs keep the sign-in-only behaviour.
+export const SPLASH_SCRIPT = `try{var k="${KEY}",l="gawi:launched",p=location.pathname,s=sessionStorage,app=!/^\\/(sign-in|sign-up|two-factor|forgot-password|reset-password|welcome)/.test(p),pwa=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;if(!app)s.removeItem(k);else{if(!s.getItem(k)&&pwa&&!s.getItem(l))s.setItem(k,"back");s.setItem(l,"1");if(s.getItem(k))document.documentElement.setAttribute("data-splash","")}}catch(e){}`;
 
 // The pen's path through the "g": the bowl anticlockwise from the top right, the stem down, then the tail.
 const STROKE = [

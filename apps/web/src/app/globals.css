@@ -18,6 +18,8 @@
   --color-danger-bg: var(--danger-bg);
   /* Red text on a pale red fill: darker than --destructive so it passes 4.5:1. */
   --color-destructive-text: var(--destructive-text);
+  /* Solid red for confirm buttons ("Delete", "Discard"): the same strong red in both themes, white text 4.8:1. */
+  --color-danger-solid: #dc2626;
   --color-xp: var(--xp);
   --color-streak: var(--streak);
   --color-water: var(--d-water);

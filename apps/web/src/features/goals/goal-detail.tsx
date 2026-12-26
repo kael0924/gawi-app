@@ -244,7 +244,7 @@ function Detail({ ws, today, goal, canWrite }: { ws: string; today: string; goal
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="danger"
               onClick={() => del.mutate(goal.id, { onSuccess: () => router.push("/goals") })}
             >
               Delete goal
