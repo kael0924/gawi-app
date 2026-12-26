@@ -17,6 +17,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 /** Dialog on desktop, bottom sheet on phone (UX review §A). */
 export function ResponsiveDialog({
@@ -43,7 +44,13 @@ export function ResponsiveDialog({
             <DrawerTitle>{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </DrawerHeader>
-          <div className="max-h-[65vh] overflow-y-auto overscroll-contain px-4" data-vaul-no-drag>
+          <div
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4",
+              !footer && "pb-[max(1rem,env(safe-area-inset-bottom))]",
+            )}
+            data-vaul-no-drag
+          >
             {children}
           </div>
           {footer && <DrawerFooter>{footer}</DrawerFooter>}

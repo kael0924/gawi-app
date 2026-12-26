@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AppSidebar user={me.data?.user} />
           <SidebarInset>
             <AppHeader />
-            <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">
+            <main className="flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8">
               <PageEnter>{children}</PageEnter>
             </main>
             <TabBar />

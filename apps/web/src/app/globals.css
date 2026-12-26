@@ -93,7 +93,10 @@
   --chart-3: #059669;
   --chart-4: #2563eb;
   --chart-5: #ca8a04;
-  --radius: 0.5rem;
+  /* Corner rule: soft where you touch and read, crisp where the habit grid lives.
+     Controls 10px (lg), chips 8px (md), cards 14px (xl), dialogs 18px (2xl), phone sheets 22px (3xl).
+     Habit-grid cells and brand pixels keep their own fixed 2-3px corners. */
+  --radius: 0.625rem;
   --sidebar: #fafafa;
   --sidebar-foreground: #09090b;
   --sidebar-primary: #18181b;
@@ -412,5 +415,60 @@ html[data-splash] .gawi-splash {
   .gawi-splash[data-leaving] .splash-square,
   .gawi-splash .splash-rise {
     animation: none;
+  }
+}
+
+/* ---------- Phone app feel ----------
+   Phones get a slightly larger type scale and 40px controls; desktop is untouched.
+   Done with tokens and data-slot hooks so every screen picks it up without per-page edits. */
+@media (max-width: 767px) {
+  :root {
+    --text-xs: 0.8125rem; /* 13px */
+    --text-xs--line-height: 1.125rem;
+    --text-sm: 0.9375rem; /* 15px */
+    --text-sm--line-height: 1.375rem;
+  }
+}
+@media (max-width: 767px) and (pointer: coarse) {
+  [data-slot="button"][data-size="default"],
+  [data-slot="button"][data-size="sm"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="toggle-group-item"],
+  [data-slot="toggle"] {
+    min-height: 2.5rem;
+  }
+  [data-slot="button"][data-size="icon"],
+  [data-slot="button"][data-size="icon-sm"],
+  [data-slot="button"][data-size="icon-xs"] {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+  [data-slot="dropdown-menu-item"],
+  [data-slot="select-item"],
+  [data-slot="command-item"] {
+    min-height: 2.75rem;
+  }
+}
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+/* Installed app: no rubber-band reveal of a white page behind the app, no text selection on chrome. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+  nav,
+  header {
+    -webkit-user-select: none;
+    user-select: none;
   }
 }
