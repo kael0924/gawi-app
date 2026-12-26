@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useAiStatus } from "@/lib/ai";
+import { resetTime, useAiStatus } from "@/lib/ai";
 import { usePreferences, useSavePreferences } from "@/lib/preferences";
 import { Row, Section, SettingsHeader } from "./parts";
 
@@ -32,7 +32,7 @@ export function QuickLogView() {
               : !available
                 ? "Not set up on this server yet."
                 : p.aiAssist
-                  ? `On. ${status.left} of ${status.limit} lookups left today; they come back at midnight.`
+                  ? `On. ${status.left} of ${status.limit} lookups left today. The count resets at ${resetTime(status.resetsAt)}.`
                   : "Off. Quick log shows an “Ask Gemini” button only after you turn this on."
           }
           control={

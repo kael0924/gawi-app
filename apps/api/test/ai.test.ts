@@ -1,5 +1,6 @@
 import { draftFromAi } from "@gawi/validation";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { nextReset } from "../src/routes/ai.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -79,6 +80,9 @@ describe("quick log helper (Gemini, opt-in)", () => {
     expect((await req(app, "POST", "/api/ai/quick-log", u.headers, body)).status).toBe(200);
     const over = await req(app, "POST", "/api/ai/quick-log", u.headers, body);
     expect(over.status).toBe(429);
+    // Moving to another timezone doesn't start a new day for the cap.
+    await req(app, "PATCH", "/api/me", u.headers, { timezone: "Pacific/Kiritimati" });
+    expect((await req(app, "POST", "/api/ai/quick-log", u.headers, body)).status).toBe(429);
     expect(sent).toHaveLength(2);
 
     // Turning it off stops it at once.
@@ -136,5 +140,12 @@ describe("quick log helper (Gemini, opt-in)", () => {
       daysAgo: 0,
     });
     expect(draftFromAi({ kind: "tracker", tracker: "Sleep", value: 480 }, ctx)).toEqual({ kind: "unknown" });
+  });
+
+  it("resets at the next midnight Pacific, in and out of daylight saving", () => {
+    expect(nextReset(new Date("2027-01-15T12:00:00Z")).toISOString()).toBe("2027-01-16T08:00:00.000Z");
+    expect(nextReset(new Date("2027-07-15T12:00:00Z")).toISOString()).toBe("2027-07-16T07:00:00.000Z");
+    // 23:30 Pacific on Jan 15 is 07:30 UTC on Jan 16: the reset is that night's midnight, not a day later.
+    expect(nextReset(new Date("2027-01-16T07:30:00Z")).toISOString()).toBe("2027-01-16T08:00:00.000Z");
   });
 });

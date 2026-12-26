@@ -9,7 +9,7 @@ import { useAccounts, useCategories } from "@/features/money/api";
 import { useCreateTask } from "@/features/tasks/api";
 import type { TrackerCard } from "@/features/trackers/api";
 import { fmt } from "@/features/trackers/display";
-import { useAiStatus, useAskAi } from "@/lib/ai";
+import { resetTime, useAiStatus, useAskAi } from "@/lib/ai";
 import { usePreferences } from "@/lib/preferences";
 
 // Minimal typing for the browser speech API (Chrome and Safari prefix it).
@@ -229,7 +229,7 @@ export function QuickLogInput({
               ? ask.error.message
               : (ai?.left ?? 0) > 0
                 ? `Sends this line to Google. ${ai?.left} left today.`
-                : "No Gemini lookups left today. They come back at midnight."}
+                : `No Gemini lookups left today. More at ${resetTime(ai?.resetsAt)}.`}
           </p>
         )}
         {ready && !aiOn && ai?.available && draft.kind === "unknown" && text.trim().length > 12 && (

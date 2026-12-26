@@ -15,3 +15,9 @@ export function useAskAi() {
     onSettled: () => qc.invalidateQueries({ queryKey: ["ai"] }),
   });
 }
+
+/** "4 PM": when the daily count resets, in this device's time (Gemini's day ends at midnight Pacific). */
+export const resetTime = (iso: string | undefined) =>
+  iso
+    ? new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(":00", "")
+    : "midnight";
