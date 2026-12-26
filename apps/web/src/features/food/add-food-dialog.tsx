@@ -76,12 +76,17 @@ export function AddFoodDialog({
   meal,
   open,
   onOpenChange,
+  initialQuery,
+  servings,
 }: {
   ws: string;
   date: string;
   meal: Meal | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** From Quick log: what to search for and how many were eaten. */
+  initialQuery?: string;
+  servings?: number;
 }) {
   const [step, setStep] = useState<Step>({ kind: "search" });
   const [q, setQ] = useState("");
@@ -89,10 +94,10 @@ export function AddFoodDialog({
   useEffect(() => {
     if (open) {
       setStep({ kind: "search" });
-      setQ("");
+      setQ(initialQuery ?? "");
       setChosenMeal(meal ?? mealNow());
     }
-  }, [open, meal]);
+  }, [open, meal, initialQuery]);
   const close = () => onOpenChange(false);
 
   if (step.kind === "portion")
@@ -107,6 +112,7 @@ export function AddFoodDialog({
         onOpenChange={onOpenChange}
         onBack={() => setStep({ kind: "search" })}
         onDone={close}
+        servings={servings}
       />
     );
   if (step.kind === "barcode")
@@ -332,6 +338,7 @@ function PortionStep({
   onOpenChange,
   onBack,
   onDone,
+  servings,
 }: {
   ws: string;
   date: string;
@@ -342,9 +349,13 @@ function PortionStep({
   onOpenChange: (o: boolean) => void;
   onBack: () => void;
   onDone: () => void;
+  servings?: number;
 }) {
   const [unit, setUnit] = useState(defaultUnit(food));
-  const [qty, setQty] = useState(defaultQty(defaultUnit(food)));
+  // "2 pandesal" from Quick log means two of the usual portion, never 2 grams.
+  const [qty, setQty] = useState(
+    servings && servings !== 1 && defaultUnit(food) !== GRAMS ? String(servings) : defaultQty(defaultUnit(food)),
+  );
   const add = useAddLog(ws);
   const amount = Number(qty);
   const valid = Number.isFinite(amount) && amount > 0 && amount <= 5000;

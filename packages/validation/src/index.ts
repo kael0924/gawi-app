@@ -7,6 +7,7 @@ export * from "./loan.ts";
 export * from "./money.ts";
 export * from "./notes.ts";
 export * from "./quick-add.ts";
+export * from "./quick-log.ts";
 export * from "./reminders.ts";
 export * from "./review.ts";
 export * from "./settings.ts";

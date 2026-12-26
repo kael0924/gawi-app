@@ -1,22 +1,33 @@
 "use client";
+import type { QuickLogDraft } from "@gawi/validation";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GawiIcon } from "@/components/brand/gawi-icon";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { AddFoodDialog } from "@/features/food/add-food-dialog";
+import { useAccounts } from "@/features/money/api";
 import { TxDialog } from "@/features/money/tx-dialog";
 import { type TrackerCard, useTrackers } from "@/features/trackers/api";
 import { colorOf, fmt } from "@/features/trackers/display";
 import { LogDialog } from "@/features/trackers/log-dialog";
+import { addDaysLocal } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
+import { QuickLogInput } from "./quick-log-input";
 import { useWorkspace } from "./workspace-context";
 
 const EVENT = "gawi:quick-log";
 /** Opens Quick log from anywhere (header button, tab bar, Today). */
 export const openQuickLog = () => window.dispatchEvent(new Event(EVENT));
 
-type Open = "menu" | "food" | "expense" | { tracker: TrackerCard } | null;
+type Draft = Exclude<QuickLogDraft, { kind: "task" | "unknown" }>;
+type Open =
+  | "menu"
+  | "food"
+  | "expense"
+  | { tracker: TrackerCard; prefill?: { value: number | null; date?: string } }
+  | { draft: Extract<Draft, { kind: "money" | "food" }> }
+  | null;
 
 /** One place to log anything: a tracker, food, an expense; tasks and diary are a tap away. */
 export function QuickLog() {
@@ -26,7 +37,8 @@ export function QuickLog() {
   const canWrite = workspace?.role !== "viewer";
   const today = useToday();
   const [open, setOpen] = useState<Open>(null);
-  const trackers = useTrackers(ws, personal && open === "menu").data ?? [];
+  const trackersQ = useTrackers(ws, personal && open === "menu");
+  const trackers = trackersQ.data ?? [];
   useEffect(() => {
     const on = () => setOpen("menu");
     window.addEventListener(EVENT, on);
@@ -34,6 +46,15 @@ export function QuickLog() {
   }, []);
   if (!ws) return null;
   const close = () => setOpen(null);
+  const dayOf = (daysAgo: number) => (today && daysAgo ? addDaysLocal(today, -daysAgo) : undefined);
+  const openDraft = (d: Draft) => {
+    if (d.kind === "tracker") {
+      const t = trackers.find((x) => x.id === d.trackerId);
+      if (t) setOpen({ tracker: t, prefill: { value: d.value, date: dayOf(d.daysAgo) } });
+    } else setOpen({ draft: d });
+  };
+  const tracker = open && typeof open === "object" && "tracker" in open ? open : null;
+  const draft = open && typeof open === "object" && "draft" in open ? open.draft : null;
   const row = "flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted";
 
   return (
@@ -43,6 +64,16 @@ export function QuickLog() {
           <p className="pb-4 text-muted-foreground text-sm">You can view this workspace but not add to it.</p>
         ) : (
           <div className="grid gap-4 pb-4">
+            {today && (
+              <QuickLogInput
+                ws={ws}
+                personal={personal}
+                today={today}
+                trackers={trackers}
+                trackersReady={trackersQ.isSuccess}
+                onDraft={openDraft}
+              />
+            )}
             {personal && trackers.length > 0 && (
               <section aria-label="Trackers" className="grid">
                 <h3 className="px-2 pb-1 text-muted-foreground text-xs">Trackers</h3>
@@ -107,16 +138,66 @@ export function QuickLog() {
       </ResponsiveDialog>
       <LogDialog
         ws={ws}
-        tracker={open && typeof open === "object" ? open.tracker : null}
-        last={open && typeof open === "object" ? open.tracker.latest?.value : null}
-        open={!!open && typeof open === "object"}
+        tracker={tracker?.tracker ?? null}
+        last={tracker?.tracker.latest?.value ?? null}
+        prefill={tracker?.prefill ?? null}
+        open={!!tracker}
         onOpenChange={(o) => !o && close()}
       />
       {personal && today && (
         <AddFoodDialog ws={ws} date={today} meal={null} open={open === "food"} onOpenChange={(o) => !o && close()} />
       )}
+      {personal && today && draft?.kind === "food" && (
+        <AddFoodDialog
+          ws={ws}
+          date={dayOf(draft.daysAgo) ?? today}
+          meal={draft.meal}
+          initialQuery={draft.query}
+          servings={draft.servings}
+          open
+          onOpenChange={(o) => !o && close()}
+        />
+      )}
+      {draft?.kind === "money" && (
+        <MoneyDraft ws={ws} shared={!personal} draft={draft} date={dayOf(draft.daysAgo)} onClose={close} />
+      )}
       {/* Mounted only when chosen, so its accounts and categories aren't fetched on every page. */}
       {open === "expense" && <TxDialog ws={ws} shared={!personal} open onOpenChange={(o) => !o && close()} />}
     </>
+  );
+}
+
+/** The transaction form filled in from a typed line. A peso amount never lands on a non-peso account. */
+function MoneyDraft({
+  ws,
+  shared,
+  draft,
+  date,
+  onClose,
+}: {
+  ws: string;
+  shared: boolean;
+  draft: Extract<Draft, { kind: "money" }>;
+  date?: string;
+  onClose: () => void;
+}) {
+  const accounts = useAccounts(ws).data ?? [];
+  const acct = accounts.find((a) => a.id === draft.accountId);
+  const accountId = acct && !(draft.pesos && acct.currency !== "PHP") ? acct.id : undefined;
+  return (
+    <TxDialog
+      ws={ws}
+      shared={shared}
+      defaults={{
+        type: draft.type,
+        accountId,
+        amount: draft.amount,
+        payee: draft.payee,
+        categoryId: draft.categoryId,
+        date,
+      }}
+      open
+      onOpenChange={(o) => !o && onClose()}
+    />
   );
 }

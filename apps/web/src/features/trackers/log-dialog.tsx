@@ -34,6 +34,7 @@ export function LogDialog({
   open,
   onOpenChange,
   editing,
+  prefill,
 }: {
   ws: string;
   tracker: Tracker | null;
@@ -41,6 +42,8 @@ export function LogDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
   editing?: EditingEntry | null;
+  /** From Quick log: a value in the tracker's unit (null leaves it empty) and a day other than today. */
+  prefill?: { value: number | null; date?: string } | null;
 }) {
   const showXp = useShowXp();
   const add = useAddEntry(ws);
@@ -65,13 +68,14 @@ export function LogDialog({
       setDate(editing.localDate);
       return;
     }
-    setValue("");
-    setHours("");
-    setMins("");
-    setRating(last ? String(Math.round(last)) : "");
+    const v = prefill?.value ?? null;
+    setValue(v != null ? String(v) : "");
+    setHours(v != null ? String(Math.floor(v / 60) || "") : "");
+    setMins(v != null ? String(Math.round(v % 60) || "") : "");
+    setRating(v != null ? String(Math.round(v)) : last ? String(Math.round(last)) : "");
     setNote("");
-    setDate("");
-  }, [open, last, editing]);
+    setDate(prefill?.date ?? "");
+  }, [open, last, editing, prefill]);
 
   if (!tracker) return null;
   const t = tracker;

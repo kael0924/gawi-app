@@ -41,7 +41,15 @@ export function TxDialog({
   ws: string;
   shared: boolean;
   tx?: Tx | null;
-  defaults?: { accountId?: string; type?: Kind };
+  /** Prefill for a new transaction (Quick log drafts). amount is in the account's smallest unit. */
+  defaults?: {
+    accountId?: string;
+    type?: Kind;
+    amount?: number;
+    payee?: string;
+    categoryId?: string | null;
+    date?: string;
+  };
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
@@ -74,15 +82,22 @@ export function TxDialog({
   useEffect(() => {
     if (!open) return;
     setType(tx?.type ?? defaults?.type ?? "expense");
-    setAmount(tx ? formatPesos(tx.amount, { currency: tx.currency }).replace(/^[^\d]+/, "") : "");
+    const startAcct = defaults?.accountId ? accounts.find((a) => a.id === defaults.accountId) : undefined;
+    setAmount(
+      tx
+        ? formatPesos(tx.amount, { currency: tx.currency }).replace(/^[^\d]+/, "")
+        : defaults?.amount
+          ? formatPesos(defaults.amount, { currency: startAcct?.currency ?? "PHP" }).replace(/^[^\d]+/, "")
+          : "",
+    );
     setToAmount(tx?.toAmount ? formatPesos(tx.toAmount).replace(/^[^\d]+/, "") : "");
     setAccountId(
       tx?.account.id ?? defaults?.accountId ?? accounts.find((a) => !a.liability && !a.archived)?.id ?? CASH,
     );
     setToAccountId(tx?.toAccount?.id ?? "");
-    setCategoryId(tx?.category?.id ?? NONE);
-    setDate(tx?.occurredOn ?? today);
-    setPayee(tx?.payee ?? "");
+    setCategoryId(tx?.category?.id ?? defaults?.categoryId ?? NONE);
+    setDate(tx?.occurredOn ?? defaults?.date ?? today);
+    setPayee(tx?.payee ?? defaults?.payee ?? "");
     setNote(tx?.note ?? "");
     setPaidBy(tx?.paidBy?.id ?? "");
     setError("");
