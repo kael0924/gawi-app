@@ -45,10 +45,46 @@ export function repeatOptions(due: string | null) {
     { value: "FREQ=DAILY", label: "Every day" },
     { value: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", label: "Every weekday" },
     { value: `FREQ=WEEKLY;BYDAY=${RR_DAY[wd]}`, label: `Weekly on ${DAY[wd]}` },
-    { value: `FREQ=WEEKLY;INTERVAL=2;BYDAY=${RR_DAY[wd]}`, label: `Every 2 weeks on ${DAY[wd]}` },
+    // Counted from the picked date, not from a fixed calendar week: Jan 8, Jan 22, Feb 5…
+    {
+      value: `FREQ=WEEKLY;INTERVAL=2;BYDAY=${RR_DAY[wd]}`,
+      label: due ? `Every 2 weeks from ${shortDate(due)}` : `Every 2 weeks on ${DAY[wd]}`,
+    },
     { value: `FREQ=MONTHLY;BYMONTHDAY=${md}`, label: `Monthly on the ${ordinal(md)}` },
     { value: "FREQ=YEARLY", label: "Every year" },
   ];
 }
+/**
+ * The same kind of repeat for a new date, so moving the date doesn't leave the rule on the old weekday or day of
+ * the month. A rule that isn't one of the presets is kept as it is.
+ */
+export function rebaseRepeat(rule: string, from: string | null, to: string | null) {
+  if (rule === "none" || !to || from === to) return rule;
+  const i = repeatOptions(from).findIndex((r) => r.value === rule);
+  return i < 0 ? rule : repeatOptions(to)[i]!.value;
+}
+
+/** The first few dates of a preset repeat, for a "Next: …" hint under the picker. */
+export function repeatPreview(rule: string, start: string | null, n = 3) {
+  if (rule === "none" || !start) return [];
+  const step: Record<string, (d: Date, k: number) => void> = {
+    "FREQ=DAILY": (d, k) => d.setUTCDate(d.getUTCDate() + k),
+    "FREQ=YEARLY": (d, k) => d.setUTCFullYear(d.getUTCFullYear() + k),
+  };
+  const kind = rule.startsWith("FREQ=WEEKLY;INTERVAL=2")
+    ? (d: Date, k: number) => d.setUTCDate(d.getUTCDate() + 14 * k)
+    : rule.startsWith("FREQ=WEEKLY;BYDAY=") && !rule.includes(",")
+      ? (d: Date, k: number) => d.setUTCDate(d.getUTCDate() + 7 * k)
+      : rule.startsWith("FREQ=MONTHLY")
+        ? (d: Date, k: number) => d.setUTCMonth(d.getUTCMonth() + k)
+        : step[rule];
+  if (!kind) return [];
+  return Array.from({ length: n }, (_, k) => {
+    const d = new Date(`${start}T00:00:00Z`);
+    kind(d, k);
+    return shortDate(d.toISOString().slice(0, 10));
+  });
+}
+
 const ordinal = (n: number) =>
   `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;

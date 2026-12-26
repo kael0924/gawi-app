@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { repeatOptions } from "@/features/tasks/dates";
+import { rebaseRepeat, repeatOptions, repeatPreview } from "@/features/tasks/dates";
 import { longDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type CalendarEvent, useCreateEvent, useDeleteEvent, useEvent, useUpdateEvent } from "./api";
@@ -162,7 +162,13 @@ function EventForm({
         <div className={cn("grid gap-3", f.allDay ? "grid-cols-2" : "sm:grid-cols-2")}>
           <div className="grid gap-1.5">
             <Label htmlFor="ev-start">{f.allDay ? "Starts" : "Date"}</Label>
-            <DateField id="ev-start" value={f.startDate} onChange={(v) => v && set({ startDate: v })} />
+            <DateField
+              id="ev-start"
+              value={f.startDate}
+              onChange={(v) =>
+                v && set({ startDate: v, recurrence: rebaseRepeat(f.recurrence, f.startDate || null, v) })
+              }
+            />
           </div>
           {f.allDay ? (
             <div className="grid gap-1.5">
@@ -202,6 +208,11 @@ function EventForm({
               ))}
             </SelectContent>
           </Select>
+          {repeatPreview(f.recurrence, f.startDate || null).length > 0 && (
+            <p className="text-muted-foreground text-xs">
+              Next: {repeatPreview(f.recurrence, f.startDate || null).join(", ")}, and so on
+            </p>
+          )}
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ev-loc">Location</Label>

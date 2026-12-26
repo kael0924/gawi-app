@@ -15,7 +15,7 @@ import { TaskReminders } from "@/features/reminders/reminders";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToday } from "@/lib/use-today";
 import { type Member, type Task, useDeleteTask, useUpdateTask } from "./api";
-import { PRIORITY, repeatOptions } from "./dates";
+import { PRIORITY, rebaseRepeat, repeatOptions } from "./dates";
 
 export function TaskSheet({
   ws,
@@ -131,7 +131,17 @@ function Editor({
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="ts-due">Due date</Label>
-          <DateField id="ts-due" value={t.dueDate} onChange={(v) => save({ dueDate: v || null })} clearable />
+          <DateField
+            id="ts-due"
+            value={t.dueDate}
+            onChange={(v) =>
+              save({
+                dueDate: v || null,
+                ...(t.recurrence ? { recurrence: rebaseRepeat(t.recurrence, t.dueDate, v || null) } : {}),
+              })
+            }
+            clearable
+          />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ts-time">Time</Label>
