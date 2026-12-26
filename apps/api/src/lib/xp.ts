@@ -10,6 +10,10 @@ export const XP = {
   dailyGoal: 20,
   streakWeek: 25,
   goalStep: 20,
+  /** A loan instalment or a payment on money you owe someone. */
+  payment: 15,
+  /** A loan or a debt you owed, paid in full. */
+  paidOff: 100,
   goalDone: { small: 100, medium: 300, big: 750 },
 } as const;
 

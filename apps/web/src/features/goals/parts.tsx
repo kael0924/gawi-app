@@ -3,6 +3,7 @@ import {
   GOAL_BONUS,
   GOAL_SIZE_LABEL,
   GOAL_STEP_XP,
+  type GoalLinkType,
   type GoalSize,
   type GoalStepInput,
 } from "@gawi/validation";
@@ -37,7 +38,9 @@ export const resolved = (l: GoalStep["link"]): ResolvedLink | null => (l && "nam
 export function linkSentence(step: GoalStep, startDate: string) {
   const l = resolved(step.link);
   if (!step.link) return null;
-  if (!l) return "Its tracker or savings goal was removed. Tick it by hand.";
+  if (!l) return "What it followed was removed. Tick it by hand.";
+  if (l.mode === "payoff")
+    return `Ticks itself when ${l.name} is paid off · ${l.current ? `${valueText(l.current, l.unit)} left` : "Paid off"}`;
   const target = valueText(step.link.target, l.unit);
   const now = l.current === null ? "Nothing logged yet" : `Now ${valueText(l.current, l.unit)}`;
   if (l.mode === "total") return `Ticks itself at ${target} logged since ${shortDate(startDate)} · ${now}`;
@@ -161,9 +164,12 @@ export function draftFromStep(s: GoalStep): StepDraft {
 export function draftToInput(d: StepDraft): GoalStepInput | string {
   if (!d.title.trim()) return "Name every step";
   if (!d.linked) return { title: d.title.trim(), dueDate: d.dueDate || null, link: null };
-  const [type, id] = d.link.split(":") as ["tracker" | "savings", string];
+  const [type, id] = d.link.split(":") as [GoalLinkType, string];
   const target = Number(d.target.replace(/,/g, ""));
   if (!id) return `Pick what “${d.title.trim()}” follows`;
+  // A loan or debt step ticks when nothing is left: there's no number to set.
+  if (type === "loan" || type === "debt")
+    return { title: d.title.trim(), dueDate: d.dueDate || null, link: { type, id, target: 0 } };
   if (!d.target.trim() || !Number.isFinite(target)) return `Set the number “${d.title.trim()}” ticks at`;
   return { title: d.title.trim(), dueDate: d.dueDate || null, link: { type, id, target } };
 }
@@ -186,22 +192,23 @@ export function LinkFields({
   idPrefix: string;
 }) {
   const t = opts?.trackers.find((x) => `tracker:${x.id}` === draft.link);
-  const none = opts && !opts.trackers.length && !opts.savings.length;
+  const payoff = draft.link.startsWith("loan:") || draft.link.startsWith("debt:");
+  const none = opts && !opts.trackers.length && !opts.savings.length && !opts.loans.length && !opts.debts.length;
   if (none)
     return (
       <p className="text-muted-foreground text-sm">
-        Nothing to link yet. Add a tracker or a savings goal first, or keep this step manual.
+        Nothing to link yet. Add a tracker, savings goal, loan or debt first, or keep this step manual.
       </p>
     );
   return (
-    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+    <div className={cn("grid gap-2", !payoff && "sm:grid-cols-[minmax(0,1fr)_10rem]")}>
       <div className="grid gap-1">
         <Label htmlFor={`${idPrefix}-src`} className="text-muted-foreground text-xs">
           Follows
         </Label>
         <Select value={draft.link} onValueChange={(v) => onChange({ ...draft, link: v })}>
           <SelectTrigger id={`${idPrefix}-src`} className="w-full">
-            <SelectValue placeholder="Pick a tracker or savings goal" />
+            <SelectValue placeholder="Pick what this step follows" />
           </SelectTrigger>
           <SelectContent>
             {!!opts?.trackers.length && (
@@ -224,28 +231,52 @@ export function LinkFields({
                 ))}
               </SelectGroup>
             )}
+            {!!opts?.loans.length && (
+              <SelectGroup>
+                <SelectLabel>Loans</SelectLabel>
+                {opts.loans.map((x) => (
+                  <SelectItem key={x.id} value={`loan:${x.id}`}>
+                    {x.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+            {!!opts?.debts.length && (
+              <SelectGroup>
+                <SelectLabel>Debts</SelectLabel>
+                {opts.debts.map((x) => (
+                  <SelectItem key={x.id} value={`debt:${x.id}`}>
+                    {x.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor={`${idPrefix}-target`} className="text-muted-foreground text-xs">
-          {t?.mode === "total" ? "Total to reach" : t?.direction === "decrease" ? "Ticks at or under" : "Ticks at"}
-        </Label>
-        <div className="relative">
-          <Input
-            id={`${idPrefix}-target`}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            value={draft.target}
-            onChange={(e) => onChange({ ...draft, target: e.target.value })}
-            className={unitFor(draft.link, opts) ? "pr-12" : undefined}
-          />
-          <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-3 text-muted-foreground text-xs">
-            {unitFor(draft.link, opts)}
-          </span>
+      {payoff ? (
+        <p className="text-muted-foreground text-xs">Ticks itself when it's paid off.</p>
+      ) : (
+        <div className="grid gap-1">
+          <Label htmlFor={`${idPrefix}-target`} className="text-muted-foreground text-xs">
+            {t?.mode === "total" ? "Total to reach" : t?.direction === "decrease" ? "Ticks at or under" : "Ticks at"}
+          </Label>
+          <div className="relative">
+            <Input
+              id={`${idPrefix}-target`}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              value={draft.target}
+              onChange={(e) => onChange({ ...draft, target: e.target.value })}
+              className={unitFor(draft.link, opts) ? "pr-12" : undefined}
+            />
+            <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 right-3 text-muted-foreground text-xs">
+              {unitFor(draft.link, opts)}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
       {t?.mode === "total" && (
         <p className="text-muted-foreground text-xs sm:col-span-2">
           {t.name} adds up each day, so this counts everything logged from the goal's start.

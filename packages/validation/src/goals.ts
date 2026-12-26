@@ -20,7 +20,7 @@ export const GOAL_MAX_PER_YEAR = 25;
 export const GOAL_STATUSES = ["active", "done", "paused", "dropped"] as const;
 export type GoalStatus = (typeof GOAL_STATUSES)[number];
 
-export const GOAL_LINK_TYPES = ["tracker", "savings"] as const;
+export const GOAL_LINK_TYPES = ["tracker", "savings", "loan", "debt"] as const;
 export type GoalLinkType = (typeof GOAL_LINK_TYPES)[number];
 
 /** The size the app suggests from the step count and the time span (PLAN: the user still chooses). */

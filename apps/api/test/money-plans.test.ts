@@ -1,4 +1,4 @@
-import { schema } from "@gawi/db";
+import { eq, schema, sql } from "@gawi/db";
 import { addMonthsClamped, loanSchedule, monthlyPayment } from "@gawi/validation";
 import { describe, expect, it } from "vitest";
 import { addDays, todayIn } from "../src/lib/dates.ts";
@@ -124,6 +124,104 @@ describe("bills", () => {
     expect((await get()).nextDue).toBe("2027-02-24");
     const last = await json<B>(req(app, "POST", `${m}/bills/${b.id}/skip`, u.headers));
     expect(last).toMatchObject({ nextDue: null, repeatText: "Custom dates, none left" });
+  });
+});
+
+describe("paying what you owe", () => {
+  type Pay = { id: string; xp: number; left: number; paidOff: boolean; progress: unknown };
+  const earned = async (sourceType: string, sourceId: string) =>
+    (
+      await db
+        .select({ a: schema.xpEvents.amount, t: schema.xpEvents.sourceType })
+        .from(schema.xpEvents)
+        .where(eq(schema.xpEvents.sourceId, sourceId))
+    )
+      .filter((r) => r.t === sourceType)
+      .reduce((s, r) => s + r.a, 0);
+  type GoalRes = { goal: { id: string; status: string; steps: { done: boolean; auto: boolean }[] } };
+
+  it("earns XP per payment, a paid-off bonus after a week, and ticks a linked goal step", async () => {
+    const { u, m, cash } = await setup("payxp");
+    const mk = async (direction: "i_owe" | "they_owe", total: number) =>
+      json<{ id: string }>(
+        req(app, "POST", `${m}/debts`, u.headers, { person: "Mommy", direction, total, startedOn: today }),
+      );
+    const pay = (id: string, amount: number) =>
+      json<Pay>(req(app, "POST", `${m}/debts/${id}/payments`, u.headers, { amount, accountId: cash.id }));
+
+    // A new debt: payments earn XP, paying it off the same week earns no bonus.
+    const quick = await mk("i_owe", 1000);
+    expect(await earned("debt_payment", (await pay(quick.id, 400)).id)).toBe(15);
+    const last = await pay(quick.id, 600);
+    expect(last).toMatchObject({ paidOff: true, left: 0 });
+    expect(await earned("debt_payment", last.id)).toBe(15);
+    expect(await earned("debt_paid_off", quick.id)).toBe(0);
+
+    // In Gawi for over a week and linked to a goal step: paying it off earns the bonus and ticks the step.
+    const old = await mk("i_owe", 2_100_000);
+    await db
+      .update(schema.moneyDebts)
+      .set({ createdAt: sql`now() - interval '8 days'` })
+      .where(eq(schema.moneyDebts.id, old.id));
+    const goal = await json<GoalRes>(
+      req(app, "POST", `/api/w/${u.personalId}/goals`, u.headers, {
+        title: "Debt free this year",
+        size: "small",
+        dueDate: `${today.slice(0, 4)}-12-31`,
+        steps: [{ title: "Pay Mommy back", link: { type: "debt", id: old.id, target: 999 } }],
+      }),
+    );
+    const off = await pay(old.id, 2_100_000);
+    // 15 payment + 100 paid off + 20 goal step; the money log XP stops at its own daily cap.
+    expect(off.paidOff).toBe(true);
+    expect(await earned("debt_paid_off", old.id)).toBe(100);
+    expect(off.xp).toBeGreaterThanOrEqual(15 + 100 + 20);
+    const after = await json<GoalRes["goal"]>(
+      req(app, "GET", `/api/w/${u.personalId}/goals/${goal.goal.id}`, u.headers),
+    );
+    expect(after.steps[0]).toMatchObject({ done: true, auto: true });
+
+    // Three payments a day earn XP; the fourth still records.
+    const more = await mk("i_owe", 5000);
+    expect(await earned("debt_payment", (await pay(more.id, 100)).id)).toBe(0);
+
+    // Money coming back to you records fine but isn't paying what you owe.
+    const lent = await mk("they_owe", 5000);
+    const back = await pay(lent.id, 5000);
+    expect(back).toMatchObject({ paidOff: true, xp: 0 });
+  });
+
+  it("loans: XP per instalment, once each, and undoing a debt payment takes today's XP back", async () => {
+    const { u, m, cash } = await setup("loanxp");
+    const loan = await json<{ id: string }>(
+      req(app, "POST", `${m}/loans`, u.headers, {
+        name: "Moca Moca",
+        principal: 300000,
+        annualRateBp: 0,
+        termMonths: 2,
+        firstDue: today,
+      }),
+    );
+    const payLoan = () => json<Pay>(req(app, "POST", `${m}/loans/${loan.id}/pay`, u.headers, { accountId: cash.id }));
+    await payLoan();
+    expect(await earned("loan_payment", `${loan.id}:1`)).toBe(15);
+    const done = await payLoan();
+    expect(done.paidOff).toBe(true);
+    expect(await earned("loan_payment", `${loan.id}:2`)).toBe(15);
+    expect(await earned("loan_paid_off", loan.id)).toBe(0); // new loan: no paid-off bonus yet
+    expect((await req(app, "POST", `${m}/loans/${loan.id}/pay`, u.headers, { accountId: cash.id })).status).toBe(400);
+
+    const d = await json<{ id: string }>(
+      req(app, "POST", `${m}/debts`, u.headers, { person: "Ate", direction: "i_owe", total: 1000, startedOn: today }),
+    );
+    const p = await json<{ id: string; xp: number }>(
+      req(app, "POST", `${m}/debts/${d.id}/payments`, u.headers, { amount: 500 }),
+    );
+    expect(p.xp).toBe(15);
+    const xpRow = () => db.select().from(schema.xpEvents).where(eq(schema.xpEvents.sourceId, p.id));
+    expect(await xpRow()).toHaveLength(1);
+    await req(app, "DELETE", `${m}/debts/${d.id}/payments/${p.id}`, u.headers);
+    expect(await xpRow()).toHaveLength(0);
   });
 });
 

@@ -2,6 +2,7 @@
 import type { AccountInput, BillInput, DebtInput, LoanInput, SavingsInput, TransactionInput } from "@gawi/validation";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { celebrate } from "@/lib/celebrate";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useXpFeedback } from "@/lib/progress";
 import { useQuery } from "@/lib/query";
@@ -294,7 +295,11 @@ export const usePayLoan = (ws: string) =>
     ws,
     ({ id, ...json }: { id: string; accountId: string; paidOn?: string }) =>
       call(m.loans[":id"].pay.$post({ param: { ...P(ws), id }, json })),
-    "Payment recorded",
+    (r) => {
+      if (!r.paidOff) return "Payment recorded";
+      celebrate();
+      return `${r.name} is paid off. Well done.`;
+    },
   );
 
 export const useCreateDebt = (ws: string) =>
@@ -306,7 +311,12 @@ export const useDebtPayment = (ws: string) =>
     ws,
     ({ id, ...json }: { id: string; amount: number; accountId?: string | null; paidOn?: string }) =>
       call(m.debts[":id"].payments.$post({ param: { ...P(ws), id }, json })),
-    (r) => (r.left === 0 ? "Settled" : "Payment recorded"),
+    (r) => {
+      if (!r.paidOff) return "Payment recorded";
+      if (r.direction === "they_owe") return `${r.person} paid you back in full`;
+      celebrate();
+      return `You've paid ${r.person} back in full. Well done.`;
+    },
   );
 export const useDeleteDebtPayment = (ws: string) =>
   usePlanMutation(

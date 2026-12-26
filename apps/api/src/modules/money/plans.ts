@@ -20,7 +20,7 @@ import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
 import { isValidRule } from "../../lib/recurrence.ts";
-import { getProgress } from "../../lib/xp.ts";
+import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
 import { syncGoals } from "../goals/service.ts";
 import { billNext, billRepeatText, CUSTOM } from "./bill-schedule.ts";
 import { assertCanChange, createTransaction, listAccounts } from "./service.ts";
@@ -293,18 +293,59 @@ export async function deleteLoan(ctx: Ctx, id: string) {
   return rows.length > 0;
 }
 
+/* ---------- XP for paying what you owe ---------- */
+
+/** Payments that earn XP per day; more still count, they just don't add XP (same idea as logging). */
+const PAYMENT_XP_PER_DAY = 3;
+/** The paid-off bonus needs the loan or debt to have been in Gawi this long, so add-then-settle can't farm it. */
+const PAID_OFF_WAIT_DAYS = 7;
+const XE = schema.xpEvents;
+
+async function payXp(
+  ctx: Ctx,
+  db: Ctx["db"],
+  o: { kind: "loan" | "debt"; paymentKey: string; id: string; paidOff: boolean; createdAt: Date },
+) {
+  const award = (sourceType: string, sourceId: string, amount: number) =>
+    awardXp(db, { userId: ctx.userId, amount, sourceType, sourceId, localDate: ctx.today });
+  let xp = 0;
+  const [c] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(XE)
+    .where(
+      and(
+        eq(XE.userId, ctx.userId),
+        eq(XE.localDate, ctx.today),
+        inArray(XE.sourceType, ["loan_payment", "debt_payment"]),
+      ),
+    );
+  if ((c?.n ?? 0) < PAYMENT_XP_PER_DAY && (await award(`${o.kind}_payment`, o.paymentKey, XP.payment)))
+    xp += XP.payment;
+  const settledAfterWait = Date.now() - o.createdAt.getTime() >= PAID_OFF_WAIT_DAYS * 86_400_000;
+  if (o.paidOff && settledAfterWait && (await award(`${o.kind}_paid_off`, o.id, XP.paidOff))) xp += XP.paidOff;
+  return xp;
+}
+
+/** A payment may finish a goal step linked to this loan or debt; adds that XP and the HUD numbers. */
+async function withGoals<T extends { xp: number }>(ctx: Ctx, r: T) {
+  const xp = r.xp + (await syncGoals(ctx));
+  return { ...r, xp, progress: xp ? await getProgress(ctx.db, ctx.userId, ctx.today) : null };
+}
+
 /** Record the next instalment as one expense for the full amount (PLAN §7). */
 export async function payLoan(ctx: Ctx, id: string, input: z.infer<typeof loanPay>) {
-  return ctx.db.transaction(async (tx) => {
+  const r = await ctx.db.transaction(async (tx) => {
     const [locked] = await tx
-      .select({ id: LN.id })
+      .select({ id: LN.id, createdAt: LN.createdAt })
       .from(LN)
       .where(and(eq(LN.id, id), eq(LN.workspaceId, ctx.workspaceId)))
       .for("update");
     if (!locked) return null;
     const [loan] = await listLoans({ ...ctx, db: asDb(tx) }, id);
     if (!loan?.next) throw bad("This loan is fully paid");
-    return createTransaction(
+    const n = loan.next.n;
+    const paidOff = n >= loan.schedule.length;
+    const res = await createTransaction(
       ctx,
       {
         type: "expense",
@@ -316,7 +357,17 @@ export async function payLoan(ctx: Ctx, id: string, input: z.infer<typeof loanPa
       },
       { source: "loan", sourceRef: loan.id, db: asDb(tx) },
     );
+    // Keyed by instalment number: undoing and re-recording payment 3 can't earn its XP twice.
+    const bonus = await payXp(ctx, asDb(tx), {
+      kind: "loan",
+      paymentKey: `${loan.id}:${n}`,
+      id: loan.id,
+      paidOff,
+      createdAt: locked.createdAt,
+    });
+    return { transaction: res.transaction, xp: res.xp + bonus, paidOff, name: loan.name };
   });
+  return r ? withGoals(ctx, r) : null;
 }
 
 /* ---------- Debts ---------- */
@@ -451,7 +502,7 @@ export async function addDebtPayment(ctx: Ctx, id: string, input: z.infer<typeof
   await checkRefs(ctx, input);
   const on = input.paidOn ?? ctx.today;
   if (on > ctx.today) throw bad("That date hasn't happened yet");
-  return ctx.db.transaction(async (tx) => {
+  const r = await ctx.db.transaction(async (tx) => {
     const [d] = await tx
       .select()
       .from(DB)
@@ -480,12 +531,26 @@ export async function addDebtPayment(ctx: Ctx, id: string, input: z.infer<typeof
       });
       await tx.update(DP).set({ transactionId: txId }).where(eq(DP.id, row!.id));
     }
+    const paidOff = input.amount === left;
     await tx
       .update(DB)
-      .set({ settledAt: input.amount === left ? new Date() : null })
+      .set({ settledAt: paidOff ? new Date() : null })
       .where(eq(DB.id, id));
-    return { id: row!.id, left: left - input.amount };
+    // XP is for paying back what you owe; money coming back to you is its own reward.
+    const xp =
+      d.direction === "i_owe"
+        ? await payXp(ctx, asDb(tx), { kind: "debt", paymentKey: row!.id, id, paidOff, createdAt: d.createdAt })
+        : 0;
+    return {
+      id: row!.id,
+      left: left - input.amount,
+      paidOff,
+      direction: d.direction as "they_owe" | "i_owe",
+      person: d.person,
+      xp,
+    };
   });
+  return r ? withGoals(ctx, r) : null;
 }
 
 export async function deleteDebtPayment(ctx: Ctx, debtId: string, paymentId: string) {
@@ -503,6 +568,9 @@ export async function deleteDebtPayment(ctx: Ctx, debtId: string, paymentId: str
     if (!p) return false;
     if (p.t) await tx.delete(X).where(and(eq(X.id, p.t), eq(X.workspaceId, ctx.workspaceId)));
     await tx.update(DB).set({ settledAt: null }).where(eq(DB.id, debtId));
+    // Same as other deletes: XP from today goes back, XP from earlier days stays earned.
+    await revokeTodayXp(tx, "debt_payment", [paymentId], ctx.today);
+    await revokeTodayXp(tx, "debt_paid_off", [debtId], ctx.today);
     return true;
   });
 }

@@ -11,6 +11,7 @@ import {
   GOAL_MAX_STEPS,
   GOAL_STEP_XP,
   type GoalInput,
+  type GoalLinkType,
   type GoalSize,
   type GoalStepInput,
 } from "@gawi/validation";
@@ -18,7 +19,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays, localDateOf } from "../../lib/dates.ts";
 import { awardXp, getProgress, revokeXp } from "../../lib/xp.ts";
-import { listSavings } from "../money/plans.ts";
+import { listDebts, listLoans, listSavings } from "../money/plans.ts";
 import { assertCanChange } from "../money/service.ts";
 import { dayValue } from "../trackers/logic.ts";
 
@@ -32,17 +33,22 @@ const X = schema.xpEvents;
 type Goal = typeof G.$inferSelect;
 type Step = typeof S.$inferSelect;
 type Link = {
-  kind: "tracker" | "savings";
+  kind: "tracker" | "savings" | "loan" | "debt";
   name: string;
   /** Tracker unit; "PHP" for savings (values in centavos). */
   unit: string;
   /** "sum" trackers count the total since the goal started; others compare the latest value. */
-  mode: "latest" | "total" | "saved";
+  /** payoff: `current` is what's left, and the step ticks when it reaches zero. */
+  mode: "latest" | "total" | "saved" | "payoff";
   direction: "increase" | "decrease";
   current: number | null;
 };
 
 const bad = (message: string) => new HTTPException(400, { message });
+
+/** How a debt reads in a goal: "Mommy (you owe)" / "Ate (owes you)". */
+const debtName = (d: { person: string; direction: "they_owe" | "i_owe" }) =>
+  `${d.person} (${d.direction === "i_owe" ? "you owe" : "owes you"})`;
 
 /* ---------- links ---------- */
 
@@ -63,6 +69,7 @@ export async function linkOptions(ctx: Ctx) {
       .orderBy(asc(TD.sortOrder), asc(TD.createdAt)),
     listSavings(ctx),
   ]);
+  const [loans, debts] = await Promise.all([listLoans(ctx), listDebts(ctx)]);
   return {
     trackers: trackers.map((t) => ({
       id: t.id,
@@ -73,6 +80,8 @@ export async function linkOptions(ctx: Ctx) {
       direction: t.aggregation === "sum" ? "increase" : t.direction,
     })),
     savings: savings.map((s) => ({ id: s.id, name: s.name, saved: s.saved, target: s.target })),
+    loans: loans.filter((l) => l.next).map((l) => ({ id: l.id, name: l.name, left: l.remaining })),
+    debts: debts.filter((d) => !d.settled).map((d) => ({ id: d.id, name: debtName(d), left: d.left })),
   };
 }
 
@@ -87,6 +96,12 @@ async function checkLink(ctx: Ctx, link: GoalStepInput["link"]) {
     if (!t) throw bad("That tracker isn't in this workspace");
     if (t.type === "rating" && (link.target < 1 || link.target > 10)) throw bad("A skill target is from 1 to 10");
     return { linkType: "tracker", linkId: link.id, targetValue: link.target };
+  }
+  if (link.type === "loan" || link.type === "debt") {
+    const list = link.type === "loan" ? await listLoans(ctx, link.id) : await listDebts(ctx);
+    if (!list.some((x) => x.id === link.id)) throw bad(`That ${link.type} isn't in this workspace`);
+    // It ticks when nothing is left, so the target is always zero.
+    return { linkType: link.type, linkId: link.id, targetValue: 0 };
   }
   const [s] = await ctx.db
     .select({ id: schema.moneySavingsGoals.id })
@@ -109,6 +124,10 @@ async function linkValues(ctx: Ctx, goals: Pick<Goal, "id" | "startDate">[], ste
   const start = new Map(goals.map((g) => [g.id, g.startDate]));
   const trackerIds = [...new Set(steps.filter((s) => s.linkType === "tracker").map((s) => s.linkId!))];
   const hasSavings = steps.some((s) => s.linkType === "savings");
+  const [loans, debts] = await Promise.all([
+    steps.some((s) => s.linkType === "loan") ? listLoans(ctx) : Promise.resolve([]),
+    steps.some((s) => s.linkType === "debt") ? listDebts(ctx) : Promise.resolve([]),
+  ]);
   const [defs, savings] = await Promise.all([
     trackerIds.length
       ? ctx.db
@@ -132,6 +151,19 @@ async function linkValues(ctx: Ctx, goals: Pick<Goal, "id" | "startDate">[], ste
           mode: "saved",
           direction: "increase",
           current: sg.saved,
+        });
+      continue;
+    }
+    if (s.linkType === "loan" || s.linkType === "debt") {
+      const x = s.linkType === "loan" ? loans.find((l) => l.id === s.linkId) : debts.find((d) => d.id === s.linkId);
+      if (x)
+        out.set(s.id, {
+          kind: s.linkType,
+          name: "remaining" in x ? x.name : debtName(x),
+          unit: "PHP",
+          mode: "payoff",
+          direction: "decrease",
+          current: "remaining" in x ? x.remaining : x.left,
         });
       continue;
     }
@@ -372,14 +404,14 @@ async function view(ctx: Ctx, goals: Goal[]) {
           link: s.linkType
             ? l
               ? {
-                  type: s.linkType as "tracker" | "savings",
+                  type: s.linkType as GoalLinkType,
                   id: s.linkId!,
                   target: s.targetValue!,
                   ...l,
                   met: met(l, s.targetValue),
                 }
               : {
-                  type: s.linkType as "tracker" | "savings",
+                  type: s.linkType as GoalLinkType,
                   id: s.linkId!,
                   target: s.targetValue!,
                   missing: true as const,
