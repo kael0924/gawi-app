@@ -39,6 +39,8 @@ const LOGOS = new Set(
 /** Marks on a transparent background: padded on a white tile so they read in dark mode too. */
 const PADDED = new Set(["shopeepay", "unionbank", "seabank", "gloan", "ggives"]);
 const SVG = new Set(["unionbank", "gloan", "ggives"]);
+/** Lenders shown with their parent app's mark: SPayLater and SLoan live inside Shopee. */
+const SHARED: Record<string, string> = { spaylater: "shopeepay", sloan: "shopeepay" };
 
 /**
  * An institution picked for it, or one whose name starts the account's or bill's name: "GCash", "GLoan 2" and
@@ -66,7 +68,8 @@ export function Monogram({
   logo?: string | null;
   className?: string;
 }) {
-  if (logo && LOGOS.has(logo))
+  const file = logo ? (SHARED[logo] ?? logo) : null;
+  if (file && LOGOS.has(file))
     return (
       <span
         aria-hidden
@@ -74,9 +77,9 @@ export function Monogram({
       >
         {/* biome-ignore lint/performance/noImgElement: tiny static icons, no optimisation needed */}
         <img
-          src={`/institutions/${logo}.${SVG.has(logo) ? "svg" : "png"}`}
+          src={`/institutions/${file}.${SVG.has(file) ? "svg" : "png"}`}
           alt=""
-          className={cn("size-full", PADDED.has(logo) ? "object-contain p-[12%]" : "object-cover")}
+          className={cn("size-full", PADDED.has(file) ? "object-contain p-[12%]" : "object-cover")}
         />
       </span>
     );
