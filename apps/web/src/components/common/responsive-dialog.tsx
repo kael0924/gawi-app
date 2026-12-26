@@ -43,20 +43,24 @@ export function ResponsiveDialog({
             <DrawerTitle>{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </DrawerHeader>
-          <div className="max-h-[65vh] overflow-y-auto px-4">{children}</div>
+          <div className="max-h-[65vh] overflow-y-auto overscroll-contain px-4" data-vaul-no-drag>
+            {children}
+          </div>
           {footer && <DrawerFooter>{footer}</DrawerFooter>}
         </DrawerContent>
       </Drawer>
     );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      {/* Never taller than the screen: the title and buttons stay put and the middle scrolls (long goal step lists). */}
+      <DialogContent className="flex max-h-[calc(100svh-2rem)] flex-col sm:max-w-lg">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        {children}
-        {footer && <DialogFooter>{footer}</DialogFooter>}
+        {/* Padding and matching negative margin keep focus rings from being clipped by the scroll area. */}
+        <div className="-mx-4 -my-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-1">{children}</div>
+        {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   );

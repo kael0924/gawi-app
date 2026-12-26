@@ -1,7 +1,7 @@
 "use client";
 import { GOAL_MAX_STEPS, GOAL_MIN_STEPS, GOAL_SIZE_LABEL, type GoalSize, suggestSize } from "@gawi/validation";
 import { Plus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -92,6 +92,7 @@ export function GoalDialog({
     );
   };
 
+  const focusKey = useRef<string | null>(null);
   const setStep = (i: number, d: StepDraft) => setSteps((s) => s.map((x, j) => (j === i ? d : x)));
 
   return (
@@ -162,6 +163,14 @@ export function GoalDialog({
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
                     aria-label={`Step ${i + 1}`}
+                    ref={(el) => {
+                      // The step just added gets the cursor and scrolls into view.
+                      if (el && focusKey.current === s.key) {
+                        focusKey.current = null;
+                        el.focus();
+                        el.scrollIntoView({ block: "nearest" });
+                      }
+                    }}
                     placeholder={i === 0 ? "Reach the halfway point" : "Next step"}
                     value={s.title}
                     maxLength={120}
@@ -191,11 +200,20 @@ export function GoalDialog({
                 variant="ghost"
                 size="sm"
                 disabled={steps.length >= GOAL_MAX_STEPS}
-                onClick={() => setSteps((x) => [...x, newDraft()])}
+                onClick={() => {
+                  const d = newDraft();
+                  focusKey.current = d.key;
+                  setSteps((x) => [...x, d]);
+                }}
               >
                 <Plus /> Add step
               </Button>
             </div>
+            {steps.length >= GOAL_MAX_STEPS && (
+              <p className="text-muted-foreground text-xs" role="status">
+                {GOAL_MAX_STEPS} steps is the most a goal can have. Split a bigger goal into two.
+              </p>
+            )}
             <p className="text-muted-foreground text-xs">
               {showXp ? "Each step gives +20 XP. " : ""}A linked step ticks itself when its number is reached.
             </p>
