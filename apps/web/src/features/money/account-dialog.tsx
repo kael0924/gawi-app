@@ -303,7 +303,7 @@ export function AccountDialog({
             </div>
             <p className="text-muted-foreground text-xs">
               {owe
-                ? "Enter it as a positive number. It counts against your net worth."
+                ? "Enter it as a positive number. It is added to what you owe, never subtracted from your money."
                 : `Leave empty to start at ${formatPesos(0, { currency })}.`}
             </p>
           </div>

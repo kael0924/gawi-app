@@ -1,5 +1,5 @@
 "use client";
-import { ACCOUNT_KIND_LABEL } from "@gawi/validation";
+import { ACCOUNT_KIND_LABEL, formatPesos } from "@gawi/validation";
 import {
   ArrowLeftRight,
   ChevronLeft,
@@ -442,12 +442,14 @@ function Accounts({
       {ACCOUNT_GROUPS.map((g) => {
         const items = accounts.filter((a) => (g.kinds as readonly string[]).includes(a.kind));
         if (!items.length) return null;
-        const total = totalsByCurrency(items);
+        // Credit and loans show what you owe as a plain amount, never as a minus.
+        const owes = items.every((a) => a.liability);
+        const total = totalsByCurrency(owes ? items.map((a) => ({ ...a, balance: -a.balance })) : items);
         return (
           <section key={g.label} aria-label={g.label}>
             <div className="flex items-center justify-between border-t bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs">
               <span>{g.label}</span>
-              <span className="tabular-nums">{total}</span>
+              <span className="tabular-nums">{owes ? `You owe ${total}` : total}</span>
             </div>
             <ul className="divide-y">
               {items.map((a) => (
@@ -464,9 +466,29 @@ function Accounts({
                     </span>
                   </button>
                   <div className="grid shrink-0 justify-items-end">
-                    <Amount value={a.balance} currency={a.currency} className="text-sm" />
+                    {a.liability ? (
+                      a.balance > 0 ? (
+                        <span className="text-sm tabular-nums">
+                          {formatPesos(a.balance, { currency: a.currency })}
+                          <span className="text-muted-foreground text-xs"> paid ahead</span>
+                        </span>
+                      ) : (
+                        <Amount value={-a.balance} currency={a.currency} className="text-sm" />
+                      )
+                    ) : (
+                      <Amount
+                        value={a.balance}
+                        currency={a.currency}
+                        className={cn("text-sm", a.balance < 0 && "text-warn")}
+                      />
+                    )}
+                    {!a.liability && a.balance < 0 && (
+                      <span className="text-warn text-xs">Below zero: check its starting balance</span>
+                    )}
                     {a.currency !== "PHP" && a.balanceBase !== null && (
-                      <span className="text-muted-foreground text-xs tabular-nums">≈ {pesos(a.balanceBase)}</span>
+                      <span className="text-muted-foreground text-xs tabular-nums">
+                        ≈ {pesos(a.liability ? Math.abs(a.balanceBase) : a.balanceBase)}
+                      </span>
                     )}
                     {(a.kind === "loan" || a.kind === "bnpl") &&
                       a.balance < 0 &&
