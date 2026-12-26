@@ -80,7 +80,7 @@ export async function runDue(db: Db, now: Date, send: Sender | null) {
 }
 
 const errName = (e: unknown) => (e instanceof Error ? e.name : "Error");
-/** Most event notifications one person gets from one run, however many events their workspaces hold. */
+/** Most event notifications one person gets from one workspace in one run, so a busy shared workspace can't crowd out the others. */
 export const EVENT_PUSH_CAP = 20;
 /** Most lines in a morning email; the rest is "and N more". */
 export const DIGEST_LINE_CAP = 20;
@@ -95,14 +95,21 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 
 /** Events anyone could need now: one-off ones near the window, and every repeating one (expanded later). */
 function eventRowsQuery(db: Db, now: Date, lo: string, hi: string) {
-  return db
-    .select({ ev: EV, userId: M.userId, tz: U.timezone })
-    .from(EV)
-    .innerJoin(M, eq(M.organizationId, EV.workspaceId))
-    .innerJoin(U, and(eq(U.id, M.userId), notBanned(now)))
-    .where(
-      and(lte(EV.startDate, hi), or(isNotNull(EV.recurrence), gte(sql`coalesce(${EV.endDate}, ${EV.startDate})`, lo))),
-    );
+  return (
+    db
+      .select({ ev: EV, userId: M.userId, tz: U.timezone })
+      .from(EV)
+      .innerJoin(M, eq(M.organizationId, EV.workspaceId))
+      .innerJoin(U, and(eq(U.id, M.userId), notBanned(now)))
+      .where(
+        and(
+          lte(EV.startDate, hi),
+          or(isNotNull(EV.recurrence), gte(sql`coalesce(${EV.endDate}, ${EV.startDate})`, lo)),
+        ),
+      )
+      // Stable order, so the same events win the budget every run.
+      .orderBy(EV.startDate, EV.startTime, EV.id)
+  );
 }
 
 async function runPush(db: Db, now: Date, send: Sender | null) {
@@ -229,7 +236,8 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
     const tz = safeTimeZone(r.tz);
     const e = r.ev;
     for (const { start } of eventDays(e, lo, hi)) {
-      const n = perUser.get(r.userId) ?? 0;
+      const budgetKey = `${r.userId} ${e.workspaceId}`;
+      const n = perUser.get(budgetKey) ?? 0;
       if (n >= EVENT_PUSH_CAP) break;
       const timed = !e.allDay && !!e.startTime;
       const at = localToInstant(start, timed ? e.startTime! : DAY_TIME, tz);
@@ -237,7 +245,7 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
       if (fireAt < e.createdAt) continue;
       // Only what could go out now or soon; the rest waits for a later run.
       if (Math.abs(fireAt.getTime() - now.getTime()) > MAX_LATE_MS) continue;
-      perUser.set(r.userId, n + 1);
+      perUser.set(budgetKey, n + 1);
       const when = timed ? `Starts at ${time12(e.startTime!)}` : "All day today";
       due.push({
         userId: r.userId,
@@ -262,22 +270,31 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
 /**
  * Titles in the morning email can come from other members of a shared workspace, and the email goes out from
  * Gawi's domain: cut them short and break anything a mail client would turn into a link (a zero-width space
- * after each dot between characters and inside "://"), so a title can't become a clickable link.
+ * after every dot that isn't followed by a space, in any script, after "@" and inside "://"), so a title can't become
+ * a clickable link.
  */
 export const clip = (t: string) => {
   const short = t.length > 80 ? `${t.slice(0, 79)}…` : t;
   return short
     .replace(/:\/\//g, ":\u200b//")
-    .replace(/(\w)\.(?=\w)/g, "$1.\u200b")
-    .replace(/@/g, "@\u200b");
+    .replace(/[.\u3002\uff0e\uff61](?=\S)/gu, "$&\u200b")
+    .replace(/[@\uff20]/gu, "$&\u200b");
 };
-const capped = (lines: DigestLine[]) =>
-  lines.length > DIGEST_LINE_CAP
-    ? [
-        ...lines.slice(0, DIGEST_LINE_CAP - 1),
-        { when: "", title: `and ${lines.length - DIGEST_LINE_CAP + 1} more in Gawi` },
-      ]
-    : lines;
+type Line = DigestLine & { sort: string; mine: boolean };
+/**
+ * At most DIGEST_LINE_CAP lines. When there are more, the recipient's own items are kept first, so a busy shared
+ * workspace can't push out their own plans; what's kept is shown in time order.
+ */
+const capped = (lines: Line[]): DigestLine[] => {
+  const byTime = (a: Line, b: Line) => a.sort.localeCompare(b.sort) || a.title.localeCompare(b.title);
+  const plain = (l: Line) => ({ when: l.when, title: l.title });
+  if (lines.length <= DIGEST_LINE_CAP) return [...lines].sort(byTime).map(plain);
+  const keep = [...lines]
+    .sort((a, b) => Number(b.mine) - Number(a.mine) || byTime(a, b))
+    .slice(0, DIGEST_LINE_CAP - 1)
+    .sort(byTime);
+  return [...keep.map(plain), { when: "", title: `and ${lines.length - keep.length} more in Gawi` }];
+};
 const dayTitle = (day: string) =>
   new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(
     new Date(`${day}T00:00:00Z`),
@@ -313,7 +330,7 @@ export async function runDigest(db: Db, now: Date) {
   if (!due.size) return 0;
   const ids = [...due.keys()];
 
-  const events = new Map<string, (DigestLine & { sort: string })[]>();
+  const events = new Map<string, Line[]>();
   for (const r of await eventRowsQuery(db, now, lo, hi)) {
     const who = due.get(r.userId);
     if (!who) continue;
@@ -325,28 +342,33 @@ export async function runDigest(db: Db, now: Date) {
       when: timed ? time12(e.startTime!) : "All day",
       title: clip(e.title),
       sort: timed ? e.startTime! : "",
+      mine: e.createdBy === r.userId,
     });
     events.set(r.userId, list);
   }
-  const bills = new Map<string, DigestLine[]>();
+  const bills = new Map<string, Line[]>();
   const billRows = await db
     .select({ bill: BL, userId: M.userId })
     .from(BL)
     .innerJoin(M, eq(M.organizationId, BL.workspaceId))
-    .where(and(isNull(BL.archivedAt), inArray(M.userId, ids), between(BL.nextDue, lo, hi)));
+    .where(and(isNull(BL.archivedAt), inArray(M.userId, ids), between(BL.nextDue, lo, hi)))
+    .orderBy(BL.nextDue, BL.id);
   for (const r of billRows) {
     const who = due.get(r.userId);
     if (!who || r.bill.nextDue !== who.day) continue;
     const list = bills.get(r.userId) ?? [];
-    list.push({ when: formatPesos(r.bill.amount), title: clip(r.bill.name) });
+    list.push({
+      when: formatPesos(r.bill.amount),
+      title: clip(r.bill.name),
+      sort: r.bill.name,
+      mine: r.bill.createdBy === r.userId,
+    });
     bills.set(r.userId, list);
   }
 
   let sent = 0;
   for (const [userId, who] of due) {
-    const ev = (events.get(userId) ?? []).sort(
-      (a, b) => a.sort.localeCompare(b.sort) || a.title.localeCompare(b.title),
-    );
+    const ev = events.get(userId) ?? [];
     const bl = bills.get(userId) ?? [];
     if (!ev.length && !bl.length) continue; // nothing on: no email, and nothing to claim
     const [claimed] = await db
@@ -359,8 +381,7 @@ export async function runDigest(db: Db, now: Date) {
       })
       .returning({ userId: S.userId });
     if (!claimed) continue; // another tick sent it
-    const lines = capped(ev.map(({ when, title }) => ({ when, title })));
-    if ((await sendMail(await digestMail(who.email, dayTitle(who.day), lines, capped(bl)))).sent) sent++;
+    if ((await sendMail(await digestMail(who.email, dayTitle(who.day), capped(ev), capped(bl)))).sent) sent++;
   }
   return sent;
 }

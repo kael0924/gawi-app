@@ -482,6 +482,10 @@ describe("morning email safety", () => {
     expect(clip("mail admin@bank.ph now")).toBe(`mail admin@${z}bank.${z}ph now`);
     expect(clip("Dinner at 7.30")).toBe(`Dinner at 7.${z}30`);
     expect(clip("x".repeat(120))).toHaveLength(80);
+    expect(clip("see bit.ly/x and evil.c_m and ex\u3002com")).toBe(
+      `see bit.${z}ly/x and evil.${z}c_m and ex\u3002${z}com`,
+    );
+    expect(clip("Ends here. Then more")).toBe("Ends here. Then more");
 
     const u = await userWithBrowser();
     const email = `dgcap-${uniq()}@example.com`;
