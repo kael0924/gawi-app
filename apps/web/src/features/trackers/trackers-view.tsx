@@ -68,16 +68,18 @@ export function TrackersView() {
         </Empty>
       ) : (
         <div className="grid gap-6">
-          <CaloriesCard ws={ws} />
           {GROUPS.map((g) => {
             const items = q.data.filter((t) => t.category === g.key);
-            if (!items.length) return null;
+            // Calories sits with health, as a card like the others.
+            const calories = g.key === "health";
+            if (!items.length && !calories) return null;
             return (
               <section key={g.key} aria-labelledby={`grp-${g.key}`}>
                 <h2 id={`grp-${g.key}`} className="mb-2.5 font-medium text-muted-foreground text-sm">
                   {g.label}
                 </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
+                  {calories && <CaloriesCard ws={ws} />}
                   {items.map((t) => (
                     <TrackerCard key={t.id} ws={ws} t={t} onLog={setLogging} />
                   ))}

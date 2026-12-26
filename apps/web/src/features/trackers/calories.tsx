@@ -18,10 +18,12 @@ import { Card } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { AddFoodDialog } from "@/features/food/add-food-dialog";
 import { type FoodBalance, useFoodBalance, useSaveMaintenance } from "@/features/food/api";
-import { longDate, shortDate } from "@/lib/format";
+import { longDate, shortDate, weekdayLetter } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 
@@ -389,39 +391,107 @@ function MaintenanceForm({
   );
 }
 
-/** The Calories entry on the Trackers page: today's numbers at a glance, or a nudge to set it up. */
+/**
+ * The Calories card on the Trackers page, built like the other tracker cards: today's number, the week as bars,
+ * progress toward maintenance, and a way to log food without leaving the page.
+ */
 export function CaloriesCard({ ws }: { ws: string }) {
   const today = useToday();
   const q = useFoodBalance(ws, today || undefined);
+  const [adding, setAdding] = useState(false);
   const b = q.data;
   const m = b?.maintenanceKcal ?? null;
-  const eaten = b?.days.find((d) => d.date === today)?.kcal ?? 0;
+  const now = b?.days.find((d) => d.date === today);
+  const eaten = now?.kcal ?? 0;
+  const week = (b?.days ?? []).slice(-7);
+  const max = Math.max(1, m ?? 0, ...week.map((d) => d.kcal ?? 0));
+  const p = m ? Math.min(100, Math.round((eaten / m) * 100)) : null;
+  const left = m !== null ? m - eaten : null;
+  const w = b?.week;
+
   return (
-    <Link
-      href="/trackers/calories"
-      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Card className="flex-row flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 transition-colors group-hover:bg-muted/40">
+    <Card className="flex min-w-0 flex-col gap-3 p-4" style={{ "--c": "var(--color-food)" } as React.CSSProperties}>
+      <Link
+        href="/trackers/calories"
+        className="inline-flex min-w-0 items-center gap-2 self-start font-medium text-sm underline-offset-4 hover:underline"
+      >
+        <span className="size-2 shrink-0 rounded-full bg-[var(--c)]" />
+        Calories
+      </Link>
+
+      <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-2 font-medium text-sm">
-            <span className="size-2 rounded-full bg-food" /> Calories
-          </span>
-          <p className="text-muted-foreground text-xs">
-            {m === null
-              ? "Set your maintenance calories to see your deficit from what you log in Food."
-              : `${kcal(eaten)} of ${kcal(m)} kcal eaten today · ${balanceWords(m - eaten)} so far`}
-          </p>
+          <div className="whitespace-nowrap font-semibold text-[26px] leading-tight tracking-tight tabular-nums">
+            {b ? kcal(eaten) : "–"}
+            <small className="ml-1 font-normal text-muted-foreground text-sm tracking-normal">kcal</small>
+          </div>
+          <div className="mt-1 text-muted-foreground text-xs">
+            {m !== null ? `Eaten of ${kcal(m)} kcal` : "Eaten today"}
+          </div>
         </div>
-        {b && m !== null && b.week.days > 0 ? (
-          <span className={cn("text-sm tabular-nums", b.week.balance >= 0 ? "text-ok" : "text-warn")}>
-            {kcal(b.week.balance)} kcal {b.week.balance >= 0 ? "deficit" : "surplus"} this week
-          </span>
-        ) : (
-          <span className="text-muted-foreground text-sm group-hover:text-foreground">
-            {m === null ? "Set up" : "Open"}
-          </span>
-        )}
-      </Card>
-    </Link>
+        <div className="grid shrink-0 gap-1" aria-hidden>
+          <div className="flex h-[34px] items-end gap-1">
+            {week.map((d) => (
+              <i
+                key={d.date}
+                className={cn(
+                  "block w-[9px] rounded-[2px]",
+                  !d.logged ? "bg-muted" : m !== null && d.kcal > m ? "bg-warn" : "bg-[var(--c)]",
+                  d.partial && d.logged && "opacity-50",
+                )}
+                style={{ height: `${d.logged ? Math.max(12, Math.round((d.kcal / max) * 100)) : 8}%` }}
+              />
+            ))}
+          </div>
+          <div className="flex gap-1 text-[10px] text-muted-foreground leading-none">
+            {week.map((d, i) => (
+              <span
+                key={d.date}
+                className={cn("w-[9px] text-center", i === week.length - 1 && "font-semibold text-foreground")}
+              >
+                {weekdayLetter(d.date)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {p !== null ? (
+        <Progress
+          value={p}
+          className={cn("h-1.5", left !== null && left < 0 ? "[&>div]:bg-warn" : "[&>div]:bg-[var(--c)]")}
+          aria-label={`${p}% of maintenance eaten`}
+        />
+      ) : (
+        <div className="h-1.5" aria-hidden />
+      )}
+
+      <div className="mt-auto grid gap-2">
+        <span className="min-h-4 text-muted-foreground text-xs">
+          {m === null ? (
+            "Set your maintenance calories to see what's left each day."
+          ) : left !== null && left < 0 ? (
+            <span className="text-warn">{kcal(left)} kcal over maintenance</span>
+          ) : (
+            `${kcal(left ?? 0)} kcal left`
+          )}
+          {m !== null && w && w.days > 0 && (
+            <span className={w.balance >= 0 ? "text-ok" : "text-warn"}>
+              {" "}
+              · {kcal(w.balance)} {w.balance >= 0 ? "deficit" : "surplus"} this week
+            </span>
+          )}
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)} disabled={!today}>
+            Log food
+          </Button>
+          <Button size="sm" variant="ghost" asChild>
+            <Link href="/trackers/calories">{m === null ? "Set maintenance" : "Details"}</Link>
+          </Button>
+        </div>
+      </div>
+      {today && <AddFoodDialog ws={ws} date={today} meal={null} open={adding} onOpenChange={setAdding} />}
+    </Card>
   );
 }
