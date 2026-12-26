@@ -11,7 +11,7 @@ export function Amount({ value, className, sign }: { value: number; className?: 
 /** Two-letter monogram for an institution: labels only, never a logo (PLAN §7). */
 /** Logos we ship in /public/institutions (official app icons or marks, shown as published). */
 const LOGOS = new Set(
-  "atome aub bdo billease bpi chinabank cimb coinsph eastwest gcash gotyme grabpay gsis homecredit landbank maya mayabank metrobank mocamoca pagibig pnb psbank rcbc seabank securitybank shopeepay sss tonik unionbank uniondigital".split(
+  "atome aub bdo billease bpi chinabank cimb coinsph eastwest gcash gotyme grabpay gsis homecredit kredivo landbank maya mayabank megapeso metrobank mocamoca pagibig pnb psbank rcbc seabank securitybank shopeepay sss tala tonik unionbank uniondigital".split(
     " ",
   ),
 );
