@@ -79,7 +79,7 @@ describe("delete account", () => {
     await vi.waitFor(() => expect(outbox.some((m) => m.to === aEmail && m.kind === "account-deleted")).toBe(true));
     const bye = outbox.find((m) => m.to === aEmail && m.kind === "account-deleted")!;
     expect(bye.subject).toBe("Your Gawi account is deleted");
-    expect(bye.text).toContain("Thank you for using Gawi");
+    expect(bye.text.toLowerCase()).toContain("thank you for the days");
     expect(bye.html).toContain("<html");
 
     expect(await db.select().from(schema.user).where(eq(schema.user.id, a.userId))).toHaveLength(0);

@@ -8,7 +8,6 @@ import {
   Container,
   Head,
   Heading,
-  Hr,
   Html,
   Img,
   Link,
@@ -36,50 +35,93 @@ const FONT = "Geist, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-s
 
 export const webUrl = () => process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
+const SHADES = [C.g3, C.g2, C.g4, C.g3, C.g1, C.g4, C.g2, C.g3];
+
 /**
  * A week of habit squares, Gawi's motif: filled up to `filled` days, the rest empty. Table cells with a
  * background colour, the only way a coloured block renders in every client.
  */
 export function WeekStrip({ filled = 7, size = 10 }: { filled?: number; size?: number }) {
-  const shades = [C.g2, C.g3, C.g1, C.g4, C.g3, C.g2, C.g4];
+  return <Squares rows={["XXXXXXX".slice(0, filled).padEnd(7, ".")]} size={size} gap={3} empty={C.empty} />;
+}
+
+/**
+ * A small picture drawn in habit squares, like the app's status art. X is lit (greens), o is dim, . is empty.
+ * Tables, because email clients drop SVG.
+ */
+export function Squares({
+  rows,
+  size = 12,
+  gap = 4,
+  empty = "#27272a",
+  dim = "#52525b",
+}: {
+  rows: string[];
+  size?: number;
+  gap?: number;
+  empty?: string;
+  dim?: string;
+}) {
+  let lit = 0;
   return (
-    <table role="presentation" cellPadding={0} cellSpacing={0} style={{ borderCollapse: "separate", borderSpacing: 3 }}>
+    <table
+      role="presentation"
+      cellPadding={0}
+      cellSpacing={gap}
+      style={{ borderCollapse: "separate", margin: "0 auto" }}
+    >
       <tbody>
-        <tr>
-          {shades.map((c, i) => (
-            <td
-              // biome-ignore lint/suspicious/noArrayIndexKey: a fixed row of seven days
-              key={i}
-              width={size}
-              height={size}
-              style={{
-                width: size,
-                height: size,
-                borderRadius: 2,
-                backgroundColor: i < filled ? c : C.empty,
-                fontSize: 0,
-                lineHeight: 0,
-              }}
-            >
-              &nbsp;
-            </td>
-          ))}
-        </tr>
+        {rows.map((row, y) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed picture
+          <tr key={y}>
+            {[...row].map((ch, x) => (
+              <td
+                // biome-ignore lint/suspicious/noArrayIndexKey: a fixed picture
+                key={x}
+                width={size}
+                height={size}
+                style={{
+                  width: size,
+                  height: size,
+                  borderRadius: Math.round(size / 4),
+                  backgroundColor: ch === "X" ? SHADES[lit++ % SHADES.length] : ch === "o" ? dim : empty,
+                  fontSize: 0,
+                  lineHeight: 0,
+                }}
+              >
+                &nbsp;
+              </td>
+            ))}
+          </tr>
+        ))}
       </tbody>
     </table>
   );
 }
 
+/** Pictures for the top of each email, 11 by 7 squares. */
+export const ART = {
+  hi: ["..X.....X..", "..X........", "..X.....X..", "..XXX...X..", "..X..X..X..", "..X..X..X..", "..X..X..X.."],
+  mail: ["XXXXXXXXXXX", "XX.......XX", "X.X.....X.X", "X..X...X..X", "X...XXX...X", "X.........X", "XXXXXXXXXXX"],
+  key: ["...........", ".XXX.......", "X...X......", "X...XXXXXXX", "X...X..X.X.", ".XXX...X.X.", "..........."],
+  two: ["..XX...oo..", "..XX...oo..", "...........", ".XXXX.oooo.", ".XXXX.oooo.", ".XXXX.oooo.", "..........."],
+  heart: ["..oo...oo..", ".oooo.oooo.", ".ooooooooo.", ".ooooooooo.", "..ooooooo..", "...ooXoo...", "....ooo...."],
+  sun: ["...........", ".....X.....", "..X.....X..", "....XXX....", "...XXXXX...", "XXXXXXXXXXX", "..........."],
+} satisfies Record<string, string[]>;
+
 export function GawiEmail({
   preview,
+  art,
   heading,
   children,
   footnote,
 }: {
   preview: string;
+  /** The picture at the top, from ART. */
+  art: string[];
   heading: string;
   children: ReactNode;
-  /** Why this email was sent, in one line. */
+  /** Why this email was sent, in one short line. */
   footnote: string;
 }) {
   return (
@@ -90,57 +132,50 @@ export function GawiEmail({
       </Head>
       <Body style={{ backgroundColor: C.page, margin: 0, padding: "32px 12px", fontFamily: FONT }}>
         <Preview>{preview}</Preview>
-        <Container style={{ maxWidth: 520, margin: "0 auto" }}>
-          <Section style={{ padding: "0 4px 16px" }}>
+        <Container style={{ maxWidth: 480, margin: "0 auto" }}>
+          <Section
+            style={{ backgroundColor: C.card, border: `1px solid ${C.border}`, borderRadius: 16, overflow: "hidden" }}
+          >
+            <Section style={{ backgroundColor: C.ink, padding: "36px 24px 32px", textAlign: "center" }}>
+              <Squares rows={art} />
+            </Section>
+            <Section style={{ padding: "28px 32px 30px" }}>
+              <Heading
+                as="h1"
+                style={{
+                  margin: "0 0 10px",
+                  fontSize: 28,
+                  lineHeight: "34px",
+                  fontWeight: 600,
+                  letterSpacing: -0.7,
+                  color: C.ink,
+                }}
+              >
+                {heading}
+              </Heading>
+              {children}
+            </Section>
+          </Section>
+          <Section style={{ padding: "18px 8px 0" }}>
             <Row>
-              <Column style={{ width: 36, verticalAlign: "middle" }}>
+              <Column style={{ width: 28, verticalAlign: "middle" }}>
                 <Img
                   src={`${webUrl()}/email/gawi-mark.png`}
-                  width={28}
-                  height={28}
+                  width={20}
+                  height={20}
                   alt="Gawi"
-                  style={{ borderRadius: 7, display: "block" }}
+                  style={{ borderRadius: 5, display: "block" }}
                 />
               </Column>
               <Column style={{ verticalAlign: "middle" }}>
-                <Text style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: -0.3, color: C.ink }}>
-                  gawi
+                <Text style={{ margin: 0, fontSize: 12, lineHeight: "18px", color: C.muted }}>
+                  {footnote}{" "}
+                  <Link href={webUrl()} style={{ color: C.muted, textDecoration: "underline" }}>
+                    {webUrl().replace(/^https?:\/\//, "")}
+                  </Link>
                 </Text>
               </Column>
             </Row>
-          </Section>
-          <Section
-            style={{
-              backgroundColor: C.card,
-              border: `1px solid ${C.border}`,
-              borderRadius: 12,
-              padding: "28px 28px 24px",
-            }}
-          >
-            <Heading
-              as="h1"
-              style={{
-                margin: "0 0 12px",
-                fontSize: 22,
-                lineHeight: "28px",
-                fontWeight: 600,
-                letterSpacing: -0.4,
-                color: C.ink,
-              }}
-            >
-              {heading}
-            </Heading>
-            {children}
-          </Section>
-          <Section style={{ padding: "18px 4px 0" }}>
-            <WeekStrip filled={7} size={8} />
-            <Text style={{ margin: "10px 0 0", fontSize: 12, lineHeight: "18px", color: C.muted }}>{footnote}</Text>
-            <Text style={{ margin: "4px 0 0", fontSize: 12, lineHeight: "18px", color: C.muted }}>
-              Gawi, one small habit at a time ·{" "}
-              <Link href={webUrl()} style={{ color: C.muted, textDecoration: "underline" }}>
-                {webUrl().replace(/^https?:\/\//, "")}
-              </Link>
-            </Text>
           </Section>
         </Container>
       </Body>
@@ -150,7 +185,14 @@ export function GawiEmail({
 
 export function P({ children, muted }: { children: ReactNode; muted?: boolean }) {
   return (
-    <Text style={{ margin: "0 0 14px", fontSize: 15, lineHeight: "24px", color: muted ? C.muted : C.text }}>
+    <Text
+      style={{
+        margin: "0 0 16px",
+        fontSize: muted ? 13 : 16,
+        lineHeight: muted ? "20px" : "25px",
+        color: muted ? C.muted : C.text,
+      }}
+    >
       {children}
     </Text>
   );
@@ -159,15 +201,15 @@ export function P({ children, muted }: { children: ReactNode; muted?: boolean })
 /** The one action. The raw link follows underneath for clients that block buttons. */
 export function Action({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Section style={{ margin: "6px 0 18px" }}>
+    <Section style={{ margin: "8px 0 20px" }}>
       <Button
         href={href}
         style={{
           backgroundColor: C.ink,
           color: "#fafafa",
-          borderRadius: 8,
-          padding: "11px 18px",
-          fontSize: 14,
+          borderRadius: 10,
+          padding: "14px 22px",
+          fontSize: 15,
           fontWeight: 500,
           textDecoration: "none",
           boxSizing: "border-box",
@@ -177,7 +219,7 @@ export function Action({ href, children }: { href: string; children: ReactNode }
         {children}
       </Button>
       <Text style={{ margin: "12px 0 0", fontSize: 12, lineHeight: "18px", color: C.muted, wordBreak: "break-all" }}>
-        Or paste this into your browser:{" "}
+        Button not working?{" "}
         <Link href={href} style={{ color: C.muted }}>
           {href}
         </Link>
@@ -185,5 +227,3 @@ export function Action({ href, children }: { href: string; children: ReactNode }
     </Section>
   );
 }
-
-export const Divider = () => <Hr style={{ border: "none", borderTop: `1px solid ${C.border}`, margin: "18px 0" }} />;

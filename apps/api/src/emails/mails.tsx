@@ -20,7 +20,12 @@ async function compose(
   link?: string,
 ): Promise<Mail> {
   const [html, text] = await Promise.all([render(el), render(el, { plainText: true })]);
-  return { kind, to, subject, html, text, link };
+  // The square pictures are empty table cells: drop the blank lines they leave in the plain-text version.
+  const tidy = text
+    .replace(/^[\s\u00a0]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { kind, to, subject, html, text: tidy, link };
 }
 
 export const welcomeMail = (to: string, url: string) =>
