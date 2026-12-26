@@ -135,12 +135,14 @@ export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
   const value = data.display.totals === "separate" ? "separate" : data.display.currency;
   const codes = [...new Set([...used, data.display.currency])];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-      <span className="text-sm">Show totals</span>
+    <div className="flex flex-col items-start gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <span className="shrink-0 text-sm">Show totals</span>
       <ToggleGroup
         type="single"
         variant="outline"
         size="sm"
+        // With several currencies the buttons wrap onto a second line instead of running off a phone screen.
+        className="flex-wrap justify-start"
         value={value}
         onValueChange={(v) =>
           v &&
