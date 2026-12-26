@@ -18,122 +18,121 @@ const plural = (code: string) => {
 };
 
 /**
- * Your money and what you owe, side by side and never netted. With accounts in more than one currency, each
- * currency gets its own pair unless the workspace chose to see everything in one currency.
+ * Balances: your money and what you owe in two separate columns, never netted. The main currency is the big
+ * number; other currencies are listed under it in the same column, so money and debts never mix.
  */
 export function TotalsCard({
+  ws,
   data,
   ym,
   current,
   onEditAccount,
 }: {
+  ws: string;
   data: Overview;
   ym: string;
   current: boolean;
   onEditAccount?: (a: Overview["accounts"][number]) => void;
 }) {
-  const many = data.groups.length > 1;
+  const [main, ...rest] = data.groups;
+  if (!main) return null;
+  const f = (n: number, c: string) => formatPesos(n, { currency: c });
   // A cash or bank account below zero almost always means its starting balance was never set.
-  const below = (cur: string) =>
-    data.accounts.filter(
-      (a) => !a.liability && !a.archived && a.balance < 0 && (data.groups.length === 1 || a.currency === cur),
-    );
+  const below = data.accounts.filter((a) => !a.liability && !a.archived && a.balance < 0);
+  const paid = data.groups.filter((g) => g.paidDown > 0);
+  const month = monthName(ym, { year: !current });
+  const footer = below.length > 0 || paid.length > 0 || !!data.display.missingRate;
+
   return (
-    <Card className="gap-0 p-0">
-      {data.groups.map((g, i) => (
-        <div
-          key={g.currency}
-          className={cn("grid", (i === 0 || g.owed > 0) && "sm:grid-cols-2 sm:divide-x", i > 0 && "border-t")}
-        >
-          <Side
-            label={many ? `Your money in ${plural(g.currency)}` : "Your money"}
-            big={i === 0}
-            value={formatPesos(g.assets, { currency: g.currency })}
-            tone={g.assets < 0 ? "warn" : undefined}
-            extra={
-              below(g.currency).length > 0 && (
-                <p className="text-warn text-xs">
-                  {g.assets < 0 && "Below zero because "}
-                  {below(g.currency).map((a, k, all) => (
-                    <span key={a.id}>
-                      {k > 0 && (k === all.length - 1 ? " and " : ", ")}
-                      <button
-                        type="button"
-                        className="font-medium underline underline-offset-4"
-                        onClick={() => onEditAccount?.(a)}
-                      >
-                        {a.name}
-                      </button>
-                    </span>
-                  ))}{" "}
-                  {below(g.currency).length === 1 ? "shows" : "show"} less than zero. Set the starting balance to what
-                  was really in it.
-                </p>
-              )
-            }
-            note={
-              <>
-                {i === 0 && "In cash, e-wallets and banks."}
-                {g.owedToYou > 0 && ` People owe you ${formatPesos(g.owedToYou, { currency: g.currency })} more.`}
-              </>
-            }
-          />
-          {/* Another currency with nothing owed doesn't need an empty "You owe" box. */}
-          {(i === 0 || g.owed > 0) && (
-            <Side
-              label={many ? `You owe in ${plural(g.currency)}` : "You owe"}
-              big={i === 0}
-              border
-              value={formatPesos(Math.max(0, g.owed), { currency: g.currency })}
-              note={<OwedNote g={g} />}
-              extra={
-                g.paidDown > 0 && (
-                  <p className="text-ok text-xs">
-                    You paid down {formatPesos(g.paidDown, { currency: g.currency })} in{" "}
-                    {monthName(ym, { year: !current })}.
-                  </p>
-                )
-              }
-            />
+    <Card className="h-full gap-0 p-0">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-5 py-2.5">
+        <h2 className="font-medium text-sm">Balances</h2>
+        <TotalsPicker ws={ws} data={data} />
+      </div>
+      <div className="grid flex-1 sm:grid-cols-2 sm:divide-x">
+        <Column
+          label="Your money"
+          value={f(main.assets, main.currency)}
+          warn={main.assets < 0}
+          others={rest.map((g) => ({ currency: g.currency, value: f(g.assets, g.currency), warn: g.assets < 0 }))}
+          note={
+            <>
+              In cash, e-wallets and banks.
+              {main.owedToYou > 0 && ` People owe you ${f(main.owedToYou, main.currency)} more.`}
+            </>
+          }
+        />
+        <Column
+          label="You owe"
+          border
+          value={f(Math.max(0, main.owed), main.currency)}
+          others={rest.filter((g) => g.owed > 0).map((g) => ({ currency: g.currency, value: f(g.owed, g.currency) }))}
+          note={<OwedNote g={main} />}
+        />
+      </div>
+      {footer && (
+        <div className="grid gap-1.5 border-t bg-muted/30 px-5 py-3 text-xs">
+          {below.length > 0 && (
+            <p className="text-warn">
+              {below.map((a, k) => (
+                <span key={a.id}>
+                  {k > 0 && (k === below.length - 1 ? " and " : ", ")}
+                  <button
+                    type="button"
+                    className="font-medium underline underline-offset-4"
+                    onClick={() => onEditAccount?.(a)}
+                  >
+                    {a.name}
+                  </button>
+                </span>
+              ))}{" "}
+              {below.length === 1 ? "is" : "are"} below zero. Set the starting balance to what was really in it.
+            </p>
+          )}
+          {paid.map((g) => (
+            <p key={g.currency} className="text-ok">
+              You paid down {f(g.paidDown, g.currency)} of what you owe in {month}.
+            </p>
+          ))}
+          {data.display.missingRate && (
+            <p className="text-warn">No {data.display.missingRate} rate yet, so totals are in pesos for now.</p>
           )}
         </div>
-      ))}
-      {data.noRate.length > 0 && data.display.totals === "convert" && (
-        <p className="border-t px-5 py-3 text-warn text-xs">
-          Not counted yet: {data.noRate.join(", ")} accounts. Add a rate for them under Exchange rates.
-        </p>
       )}
     </Card>
   );
 }
 
-function Side({
+function Column({
   label,
   value,
+  warn,
+  others,
   note,
-  extra,
-  big,
   border,
-  tone,
 }: {
   label: string;
   value: string;
+  warn?: boolean;
+  others: { currency: string; value: string; warn?: boolean }[];
   note: React.ReactNode;
-  extra?: React.ReactNode;
-  big: boolean;
   border?: boolean;
-  tone?: "warn";
 }) {
   return (
-    <div className={cn("grid content-start gap-2 p-5", border && "border-t sm:border-t-0")}>
+    <div className={cn("flex flex-col gap-2 p-5", border && "border-t sm:border-t-0")}>
       <p className="text-muted-foreground text-sm">{label}</p>
-      <span
-        className={cn("font-semibold tabular-nums tracking-tight", big ? "text-3xl" : "text-2xl", tone && "text-warn")}
-      >
-        {value}
-      </span>
+      <span className={cn("font-semibold text-3xl tabular-nums tracking-tight", warn && "text-warn")}>{value}</span>
       <p className="text-muted-foreground text-xs empty:hidden">{note}</p>
-      {extra}
+      {others.length > 0 && (
+        <ul className="mt-auto grid gap-1.5 border-t pt-3 text-sm">
+          {others.map((o) => (
+            <li key={o.currency} className="flex items-baseline justify-between gap-3">
+              <span className="text-muted-foreground">{plural(o.currency)}</span>
+              <span className={cn("font-medium tabular-nums", o.warn && "text-warn")}>{o.value}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -157,15 +156,15 @@ export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
   const value = data.display.totals === "separate" ? "separate" : data.display.currency;
   const codes = [...new Set([...used, data.display.currency])];
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Show totals</span>
+    <div className="flex items-center gap-2 text-sm">
+      <span className="text-muted-foreground text-xs">Show</span>
       <Select
         value={value}
         onValueChange={(v) =>
           save.mutate(v === "separate" ? { totals: "separate", currency: "PHP" } : { totals: "convert", currency: v })
         }
       >
-        <SelectTrigger size="sm" className="w-auto min-w-48" aria-label="Show totals">
+        <SelectTrigger size="sm" className="h-8 w-auto" aria-label="Show totals">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -177,11 +176,6 @@ export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
           ))}
         </SelectContent>
       </Select>
-      {data.display.missingRate && (
-        <span className="text-warn text-xs">
-          No {data.display.missingRate} rate yet, so totals are in pesos for now.
-        </span>
-      )}
     </div>
   );
 }
