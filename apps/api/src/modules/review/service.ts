@@ -50,8 +50,8 @@ async function loadPeriod(ctx: Ctx, personal: boolean, from: string, to: string)
     ctx.db
       .select({
         month: sql<string>`to_char(${MX.occurredOn}, 'YYYY-MM')`,
-        income: sql<string>`coalesce(sum(${MX.amount}) filter (where ${MX.type} = 'income'), 0)`,
-        spent: sql<string>`coalesce(sum(${MX.amount}) filter (where ${MX.type} = 'expense'), 0)`,
+        income: sql<string>`coalesce(sum(coalesce(${MX.baseAmount}, ${MX.amount})) filter (where ${MX.type} = 'income'), 0)`,
+        spent: sql<string>`coalesce(sum(coalesce(${MX.baseAmount}, ${MX.amount})) filter (where ${MX.type} = 'expense'), 0)`,
       })
       .from(MX)
       .where(
@@ -66,7 +66,10 @@ async function loadPeriod(ctx: Ctx, personal: boolean, from: string, to: string)
       .groupBy(sql`1`)
       .orderBy(sql`1`),
     ctx.db
-      .select({ name: sql<string>`coalesce(${MC.name}, 'Uncategorised')`, spent: sql<string>`sum(${MX.amount})` })
+      .select({
+        name: sql<string>`coalesce(${MC.name}, 'Uncategorised')`,
+        spent: sql<string>`sum(coalesce(${MX.baseAmount}, ${MX.amount}))`,
+      })
       .from(MX)
       .leftJoin(MC, eq(MC.id, MX.categoryId))
       .where(

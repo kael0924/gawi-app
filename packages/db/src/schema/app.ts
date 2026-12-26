@@ -275,8 +275,13 @@ export const moneyTransactions = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     ...tenantColumns,
     type: text().notNull(), // expense | income | transfer
-    /** Always positive; the type says which way it moves. */
+    /** Always positive, in the account's currency; the type says which way it moves. */
     amount: centavos().notNull(),
+    /** The same amount in pesos at the rate on the day it was recorded, so totals add up across currencies. */
+    /** Null on rows written before currencies (or outside the app): read as `amount`, which is in pesos. */
+    baseAmount: centavos(),
+    /** Transfers between currencies: what arrived in the other account, in its currency. */
+    toAmount: centavos(),
     accountId: uuid()
       .notNull()
       .references(() => moneyAccounts.id, { onDelete: "cascade" }),
@@ -311,6 +316,32 @@ export const moneyBudgets = pgTable(
     alertAt80: boolean().notNull().default(true),
   },
   (t) => [uniqueIndex("money_budgets_ws_cat_uq").on(t.workspaceId, t.categoryId)],
+);
+
+/** Exchange rates from the daily reference feed: pesos for one unit of each currency. Shared by everyone. */
+export const fxRates = pgTable("fx_rates", {
+  code: text().primaryKey(),
+  phpPerUnit: doublePrecision().notNull(),
+  /** The day the rates were published. */
+  rateDate: date({ mode: "string" }).notNull(),
+  fetchedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+});
+
+/** A rate the user set themselves, used instead of the feed (and the only rate for currencies it lacks). */
+export const moneyFxOverrides = pgTable(
+  "money_fx_overrides",
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    code: text().notNull(),
+    phpPerUnit: doublePrecision().notNull(),
+    updatedAt: timestamp({ withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.code] })],
 );
 
 /** Recurring bills: a usual amount; paying one writes the real expense and moves to the next due date. */

@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, schema, sql, sum } from "@gawi/db";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, schema, sql } from "@gawi/db";
 import {
   type accountInput,
   type accountUpdate,
@@ -6,6 +6,7 @@ import {
   type budgetUpdate,
   type categoryInput,
   DEFAULT_CATEGORIES,
+  type fxOverrideInput,
   INSTITUTIONS,
   isLiability,
   type transactionInput,
@@ -16,6 +17,7 @@ import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
 import { addDays } from "../../lib/dates.ts";
+import { type Rate, rateDetails, ratesFor, setRate, toBase } from "../../lib/fx.ts";
 import { isMember, listMembers } from "../../lib/workspaces.ts";
 import { awardXp, getProgress, revokeTodayXp, XP } from "../../lib/xp.ts";
 import { billNext } from "./bill-schedule.ts";
@@ -25,6 +27,8 @@ const C = schema.moneyCategories;
 const X = schema.moneyTransactions;
 const B = schema.moneyBudgets;
 type Db = Ctx["db"];
+/** A transaction's amount in pesos (rows from before currencies are already in pesos). Every total adds this. */
+export const baseAmt = sql`coalesce(${X.baseAmount}, ${X.amount})`;
 const bad = (message: string) => new HTTPException(400, { message });
 /** Money lent, borrowed or repaid between people moves balances but is never income or spending. */
 /** Real income and spending: money through a debt between people moves balances but is neither. */
@@ -86,7 +90,8 @@ async function balances(db: Db, workspaceId: string) {
     .where(and(eq(X.workspaceId, workspaceId), isNull(X.deletedAt)))
     .groupBy(X.accountId);
   const into = await db
-    .select({ id: X.toAccountId, total: sum(X.amount) })
+    // A transfer between currencies credits what arrived, in the other account's currency.
+    .select({ id: X.toAccountId, total: sql<string>`sum(coalesce(${X.toAmount}, ${X.amount}))` })
     .from(X)
     .where(and(eq(X.workspaceId, workspaceId), isNull(X.deletedAt), eq(X.type, "transfer")))
     .groupBy(X.toAccountId);
@@ -104,8 +109,15 @@ export async function listAccounts(ctx: Ctx, opts: { includeArchived?: boolean }
     .from(A)
     .where(and(eq(A.workspaceId, ctx.workspaceId), opts.includeArchived ? undefined : isNull(A.archivedAt)))
     .orderBy(asc(A.sortOrder), asc(A.createdAt));
-  const moved = await balances(ctx.db, ctx.workspaceId);
+  const [moved, rates] = await Promise.all([
+    balances(ctx.db, ctx.workspaceId),
+    ratesFor(
+      ctx,
+      rows.map((a) => a.currency),
+    ),
+  ]);
   return rows.map((a) => {
+    const balance = a.openingBalance + (moved.get(a.id) ?? 0);
     const inst = institution(a.institutionId);
     return {
       id: a.id,
@@ -119,7 +131,10 @@ export async function listAccounts(ctx: Ctx, opts: { includeArchived?: boolean }
           : null,
       currency: a.currency,
       openingBalance: a.openingBalance,
-      balance: a.openingBalance + (moved.get(a.id) ?? 0),
+      balance,
+      /** In pesos at today's rate; null until there's a rate for its currency. */
+      balanceBase: toBase(balance, a.currency, rates),
+      rate: rates.get(a.currency) ?? null,
       archived: !!a.archivedAt,
     };
   });
@@ -146,6 +161,7 @@ export async function createAccount(ctx: Ctx, input: z.infer<typeof accountInput
       institutionOther: input.institutionId ? null : (input.institutionOther ?? null),
       // Liabilities are stored as a negative balance (what you owe).
       openingBalance: isLiability(input.kind) ? -Math.abs(input.openingBalance) : input.openingBalance,
+      currency: input.currency ?? "PHP",
     })
     .returning({ id: A.id });
   return (await listAccounts(ctx)).find((a) => a.id === row!.id)!;
@@ -156,6 +172,11 @@ export async function updateAccount(ctx: Ctx, id: string, patch: z.infer<typeof 
   if (!cur) return null;
   if (patch.institutionId && !institution(patch.institutionId)) throw bad("Unknown institution");
   const { archived, ...rest } = patch;
+  if (rest.currency && rest.currency !== cur.currency && (await usedBy(ctx, id)))
+    throw new HTTPException(409, {
+      message:
+        "This account already has transactions, so its currency stays. Add a new account for the other currency.",
+    });
   const kind = rest.kind ?? cur.kind;
   const set: Partial<typeof A.$inferInsert> = { ...rest };
   if (rest.openingBalance !== undefined)
@@ -165,15 +186,61 @@ export async function updateAccount(ctx: Ctx, id: string, patch: z.infer<typeof 
   return (await listAccounts(ctx, { includeArchived: true })).find((a) => a.id === id)!;
 }
 
-/** Deleting an account removes its transactions; only allowed when it has none, otherwise archive it. */
-export async function deleteAccount(ctx: Ctx, id: string) {
-  const cur = await account(ctx.db, ctx, id);
-  if (!cur) return false;
+async function usedBy(ctx: Ctx, id: string) {
   const [used] = await ctx.db
     .select({ n: count() })
     .from(X)
     .where(and(eq(X.workspaceId, ctx.workspaceId), or(eq(X.accountId, id), eq(X.toAccountId, id))));
-  if ((used?.n ?? 0) > 0)
+  return (used?.n ?? 0) > 0;
+}
+
+/**
+ * The currency fields for a transaction: its amount in pesos, and for a transfer between currencies what
+ * arrived in the other account. `pesos` means `amount` was given in pesos (bills, loans and debts are kept in
+ * pesos) and is turned into the account's currency first.
+ */
+async function money(
+  db: Db,
+  ctx: Ctx,
+  t: { type: string; amount: number; accountId: string; toAccountId?: string | null; toAmount?: number | null },
+  pesos = false,
+) {
+  const ids = [t.accountId, ...(t.type === "transfer" && t.toAccountId ? [t.toAccountId] : [])];
+  const accts = await db
+    .select({ id: A.id, currency: A.currency })
+    .from(A)
+    .where(and(eq(A.workspaceId, ctx.workspaceId), inArray(A.id, ids)));
+  const cur = new Map(accts.map((a) => [a.id, a.currency]));
+  const from = cur.get(t.accountId) ?? "PHP";
+  const to = t.type === "transfer" && t.toAccountId ? (cur.get(t.toAccountId) ?? "PHP") : from;
+  const rates = await ratesFor({ db, workspaceId: ctx.workspaceId }, [from, to]);
+  const need = (code: string) =>
+    bad(`There's no exchange rate for ${code} yet. Add one in Money, under Accounts, then try again.`);
+  const rate = (code: string): Rate => {
+    const r = rates.get(code);
+    if (!r) throw need(code);
+    return r;
+  };
+  let amount = t.amount;
+  if (pesos && from !== "PHP") amount = Math.max(1, Math.round(t.amount / rate(from).phpPerUnit));
+  const baseAmount = pesos ? t.amount : from === "PHP" ? amount : Math.round(amount * rate(from).phpPerUnit);
+  let toAmount: number | null = null;
+  if (to !== from) {
+    toAmount = t.toAmount ?? null;
+    if (!toAmount) {
+      if (!rates.get(from) || !rates.get(to))
+        throw bad(`Enter how much arrived in ${to}: there's no exchange rate to work it out.`);
+      toAmount = Math.max(1, Math.round((amount * rate(from).phpPerUnit) / rate(to).phpPerUnit));
+    }
+  }
+  return { amount, baseAmount, toAmount };
+}
+
+/** Deleting an account removes its transactions; only allowed when it has none, otherwise archive it. */
+export async function deleteAccount(ctx: Ctx, id: string) {
+  const cur = await account(ctx.db, ctx, id);
+  if (!cur) return false;
+  if (await usedBy(ctx, id))
     throw new HTTPException(409, { message: "This account has transactions. Archive it instead." });
   await ctx.db.delete(A).where(eq(A.id, id));
   return true;
@@ -231,6 +298,8 @@ const txCols = {
   id: X.id,
   type: X.type,
   amount: X.amount,
+  baseAmount: X.baseAmount,
+  toAmount: X.toAmount,
   accountId: X.accountId,
   toAccountId: X.toAccountId,
   categoryId: X.categoryId,
@@ -244,7 +313,10 @@ const txCols = {
 
 async function decorate(ctx: Ctx, rows: (typeof X.$inferSelect | Pick<typeof X.$inferSelect, keyof typeof txCols>)[]) {
   const [accts, cats, members] = await Promise.all([
-    ctx.db.select({ id: A.id, name: A.name, kind: A.kind }).from(A).where(eq(A.workspaceId, ctx.workspaceId)),
+    ctx.db
+      .select({ id: A.id, name: A.name, kind: A.kind, currency: A.currency })
+      .from(A)
+      .where(eq(A.workspaceId, ctx.workspaceId)),
     ctx.db.select({ id: C.id, name: C.name }).from(C).where(eq(C.workspaceId, ctx.workspaceId)),
     listMembers(ctx.db, ctx.workspaceId),
   ]);
@@ -259,8 +331,19 @@ async function decorate(ctx: Ctx, rows: (typeof X.$inferSelect | Pick<typeof X.$
     payee: r.payee,
     note: r.note,
     source: r.source,
+    /** In the account's currency; `baseAmount` is the same in pesos. */
+    currency: an.get(r.accountId)?.currency ?? "PHP",
+    baseAmount: r.baseAmount ?? r.amount,
+    /** What arrived in the other account, in its currency, when a transfer crosses currencies. */
+    toAmount: r.toAmount ?? null,
     account: { id: r.accountId, name: an.get(r.accountId)?.name ?? "Deleted account" },
-    toAccount: r.toAccountId ? { id: r.toAccountId, name: an.get(r.toAccountId)?.name ?? "Deleted account" } : null,
+    toAccount: r.toAccountId
+      ? {
+          id: r.toAccountId,
+          name: an.get(r.toAccountId)?.name ?? "Deleted account",
+          currency: an.get(r.toAccountId)?.currency ?? "PHP",
+        }
+      : null,
     category: r.categoryId ? { id: r.categoryId, name: cn.get(r.categoryId) ?? "Other" } : null,
     paidBy: r.paidBy ? { id: r.paidBy, name: mn.get(r.paidBy) ?? "Former member" } : null,
     /** Paying a card or loan is a transfer into a liability: still never spending. */
@@ -279,10 +362,11 @@ export function assertCanChange(ctx: Ctx, createdBy: string | null) {
 export async function createTransaction(
   ctx: Ctx,
   input: TxIn,
-  opts: { source?: string; sourceRef?: string; db?: Db } = {},
+  opts: { source?: string; sourceRef?: string; db?: Db; pesos?: boolean } = {},
 ) {
   const db = opts.db ?? ctx.db;
   await checkTx({ ...ctx, db }, input);
+  const fx = await money(db, ctx, input, opts.pesos);
   const occurredOn = input.occurredOn ?? ctx.today;
   if (occurredOn > addDays(ctx.today, 366)) throw bad("That date is too far ahead");
   const [row] = await db
@@ -291,7 +375,9 @@ export async function createTransaction(
       workspaceId: ctx.workspaceId,
       createdBy: ctx.userId,
       type: input.type,
-      amount: input.amount,
+      amount: fx.amount,
+      baseAmount: fx.baseAmount,
+      toAmount: fx.toAmount,
       accountId: input.accountId,
       toAccountId: input.type === "transfer" ? input.toAccountId! : null,
       categoryId: input.type === "transfer" ? null : (input.categoryId ?? null),
@@ -333,11 +419,20 @@ export async function updateTransaction(ctx: Ctx, id: string, patch: z.infer<typ
     ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)),
   } as typeof cur;
   await checkTx(ctx, next);
+  // Re-priced only when what moved changed, so editing a note doesn't re-value an old transaction.
+  const moved = ["type", "amount", "accountId", "toAccountId", "toAmount"].some(
+    (k) => (patch as Record<string, unknown>)[k] !== undefined,
+  );
+  const fx = moved
+    ? await money(ctx.db, ctx, { ...next, toAmount: patch.toAmount !== undefined ? patch.toAmount : null })
+    : { amount: next.amount, baseAmount: cur.baseAmount, toAmount: cur.toAmount };
   await ctx.db
     .update(X)
     .set({
       type: next.type,
-      amount: next.amount,
+      amount: fx.amount,
+      baseAmount: fx.baseAmount,
+      toAmount: next.type === "transfer" ? fx.toAmount : null,
       accountId: next.accountId,
       toAccountId: next.type === "transfer" ? next.toAccountId : null,
       categoryId: next.type === "transfer" ? null : next.categoryId,
@@ -433,8 +528,8 @@ export async function listTransactions(ctx: Ctx, q: z.infer<typeof transactionQu
   }
   const [totals] = await ctx.db
     .select({
-      spent: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'expense'), 0)`,
-      income: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'income'), 0)`,
+      spent: sql<string>`coalesce(sum(${baseAmt}) filter (where ${X.type} = 'expense'), 0)`,
+      income: sql<string>`coalesce(sum(${baseAmt}) filter (where ${X.type} = 'income'), 0)`,
       transfers: sql<string>`count(*) filter (where ${X.type} = 'transfer')`,
       n: count(),
     })
@@ -478,7 +573,7 @@ const prevMonth = (ym: string) => {
 
 async function spentByCategory(ctx: Ctx, from: string, toExcl: string) {
   return ctx.db
-    .select({ categoryId: X.categoryId, spent: sql<string>`sum(${X.amount})` })
+    .select({ categoryId: X.categoryId, spent: sql<string>`sum(${baseAmt})` })
     .from(X)
     .where(
       and(
@@ -556,8 +651,10 @@ export async function deleteBudget(ctx: Ctx, id: string) {
 export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   await ensureCategories(ctx);
   const accounts = await listAccounts(ctx);
-  const assets = accounts.filter((a) => !a.liability).reduce((s, a) => s + a.balance, 0);
-  const owed = accounts.filter((a) => a.liability).reduce((s, a) => s + a.balance, 0);
+  // Totals are in pesos at today's rate; an account without a rate yet is left out and named instead.
+  const assets = accounts.filter((a) => !a.liability).reduce((s, a) => s + (a.balanceBase ?? 0), 0);
+  const owed = accounts.filter((a) => a.liability).reduce((s, a) => s + (a.balanceBase ?? 0), 0);
+  const noRate = [...new Set(accounts.filter((a) => a.balanceBase === null).map((a) => a.currency))];
   // What you owe isn't only cards: unpaid loans and money borrowed from people count too, and money people owe
   // you is yours. (plans.ts imports this file, so it's loaded lazily.)
   const plans = await import("./plans.ts");
@@ -577,8 +674,8 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   const sums = async (f: string, tEx: string) => {
     const [r] = await ctx.db
       .select({
-        spent: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'expense'), 0)`,
-        income: sql<string>`coalesce(sum(${X.amount}) filter (where ${X.type} = 'income'), 0)`,
+        spent: sql<string>`coalesce(sum(${baseAmt}) filter (where ${X.type} = 'expense'), 0)`,
+        income: sql<string>`coalesce(sum(${baseAmt}) filter (where ${X.type} = 'income'), 0)`,
       })
       .from(X)
       .where(
@@ -624,7 +721,7 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   if (ws?.kind === "shared") {
     const members = await listMembers(ctx.db, ctx.workspaceId);
     const paid = await ctx.db
-      .select({ who: X.paidBy, total: sql<string>`sum(${X.amount})` })
+      .select({ who: X.paidBy, total: sql<string>`sum(${baseAmt})` })
       .from(X)
       .where(
         and(
@@ -653,7 +750,7 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
   // What went toward what you owe this month: loan instalments, payments into card and loan accounts, and
   // money paid back to people. Shown beside "You owe" so the total reads as something that's shrinking.
   const [pd] = await ctx.db
-    .select({ n: sql<string>`coalesce(sum(${X.amount}), 0)` })
+    .select({ n: sql<string>`coalesce(sum(${baseAmt}), 0)` })
     .from(X)
     .where(
       and(
@@ -680,6 +777,8 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
     /** The parts of `owed`, and money owed to you, for the breakdown under the totals. */
     owedParts: { accounts: -owed, loans: loansLeft, people: toPeople },
     owedToYou,
+    /** Currencies of accounts left out of the totals because there's no rate for them yet. */
+    noRate,
     accounts,
     totals: { ...cur, lastMonthSpentToDate: last.spent },
     categories,
@@ -687,4 +786,21 @@ export async function overview(ctx: Ctx, ym = ctx.today.slice(0, 7)) {
     recent: await decorate(ctx, recentRows),
     shared,
   };
+}
+
+/* ---------- Exchange rates ---------- */
+/** Rates for every currency your accounts use (other than pesos). */
+export async function listRates(ctx: Ctx) {
+  const used = await ctx.db
+    .selectDistinct({ code: A.currency })
+    .from(A)
+    .where(and(eq(A.workspaceId, ctx.workspaceId), isNull(A.archivedAt)));
+  return rateDetails(
+    ctx,
+    used.map((u) => u.code),
+  );
+}
+export async function saveRate(ctx: Ctx, input: z.infer<typeof fxOverrideInput>) {
+  await setRate(ctx, input.code, input.phpPerUnit);
+  return (await rateDetails(ctx, [input.code]))[0]!;
 }

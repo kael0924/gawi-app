@@ -76,7 +76,12 @@ export async function listBills(ctx: Ctx) {
     .orderBy(sql`${BL.nextDue} asc nulls last`, asc(BL.name));
   if (!rows.length) return [];
   const last = await ctx.db
-    .select({ ref: X.sourceRef, amount: X.amount, on: X.occurredOn, account: A.name })
+    .select({
+      ref: X.sourceRef,
+      amount: sql<number>`coalesce(${X.baseAmount}, ${X.amount})::float8`,
+      on: X.occurredOn,
+      account: A.name,
+    })
     .from(X)
     .innerJoin(A, eq(A.id, X.accountId))
     .where(and(eq(X.workspaceId, ctx.workspaceId), eq(X.source, "bill"), isNull(X.deletedAt)))
@@ -207,7 +212,7 @@ export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPa
             occurredOn: on,
             payee: b.name,
           },
-      { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx) },
+      { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx), pesos: true },
     );
     await tx
       .update(BL)
@@ -245,7 +250,11 @@ export async function listLoans(ctx: Ctx, id?: string) {
     .orderBy(asc(LN.createdAt));
   if (!rows.length) return [];
   const paidRows = await ctx.db
-    .select({ ref: X.sourceRef, n: sql<number>`count(*)::int`, total: sum(X.amount) })
+    .select({
+      ref: X.sourceRef,
+      n: sql<number>`count(*)::int`,
+      total: sql<string>`sum(coalesce(${X.baseAmount}, ${X.amount}))`,
+    })
     .from(X)
     .where(
       and(
@@ -388,7 +397,7 @@ export async function payLoan(ctx: Ctx, id: string, input: z.infer<typeof loanPa
       loan.payToAccountId
         ? { ...base, type: "transfer", toAccountId: loan.payToAccountId }
         : { ...base, type: "expense" },
-      { source: "loan", sourceRef: loan.id, db: asDb(tx) },
+      { source: "loan", sourceRef: loan.id, db: asDb(tx), pesos: true },
     );
     // Keyed by instalment number: undoing and re-recording payment 3 can't earn its XP twice.
     const bonus = await payXp(ctx, asDb(tx), {
@@ -453,7 +462,7 @@ async function debtTx(
   const r = await createTransaction(
     ctx,
     { type: o.type, amount: o.amount, accountId: o.accountId, occurredOn: o.on, payee: o.person, note: o.note },
-    { source: "debt", sourceRef: o.ref, db },
+    { source: "debt", sourceRef: o.ref, db, pesos: true },
   );
   return r.transaction.id;
 }
@@ -634,7 +643,7 @@ export async function listSavings(ctx: Ctx) {
   const am = new Map(accounts.map((a) => [a.id, a]));
   return goals.map((g) => {
     const acct = g.accountId ? am.get(g.accountId) : undefined;
-    const saved = Math.max(0, acct ? acct.balance : (cm.get(g.id) ?? 0));
+    const saved = Math.max(0, acct ? (acct.balanceBase ?? 0) : (cm.get(g.id) ?? 0));
     const left = Math.max(0, g.target - saved);
     // Count this month if the target month is still ahead; at least one month to go.
     const months = g.targetDate

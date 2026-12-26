@@ -9,6 +9,34 @@ const day = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
   .refine((d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "Not a real date");
 
+/**
+ * Currencies an account can hold. All use two decimals, so amounts stay in hundredths like centavos.
+ * `feed` says the daily reference feed (ECB, via Frankfurter) has a rate; the others need one typed in.
+ */
+export const CURRENCIES = [
+  { code: "PHP", name: "Philippine peso", symbol: "₱", feed: true },
+  { code: "USD", name: "US dollar", symbol: "US$", feed: true },
+  { code: "SGD", name: "Singapore dollar", symbol: "S$", feed: true },
+  { code: "EUR", name: "Euro", symbol: "€", feed: true },
+  { code: "GBP", name: "British pound", symbol: "£", feed: true },
+  { code: "AUD", name: "Australian dollar", symbol: "A$", feed: true },
+  { code: "CAD", name: "Canadian dollar", symbol: "C$", feed: true },
+  { code: "NZD", name: "New Zealand dollar", symbol: "NZ$", feed: true },
+  { code: "HKD", name: "Hong Kong dollar", symbol: "HK$", feed: true },
+  { code: "CNY", name: "Chinese yuan", symbol: "CN¥", feed: true },
+  { code: "MYR", name: "Malaysian ringgit", symbol: "RM", feed: true },
+  { code: "THB", name: "Thai baht", symbol: "฿", feed: true },
+  { code: "CHF", name: "Swiss franc", symbol: "CHF ", feed: true },
+  { code: "AED", name: "UAE dirham", symbol: "AED ", feed: false },
+  { code: "SAR", name: "Saudi riyal", symbol: "SAR ", feed: false },
+  { code: "QAR", name: "Qatari riyal", symbol: "QAR ", feed: false },
+] as const;
+export type CurrencyCode = (typeof CURRENCIES)[number]["code"];
+export const CURRENCY_CODES = CURRENCIES.map((c) => c.code) as [CurrencyCode, ...CurrencyCode[]];
+/** Totals are shown in pesos. */
+export const BASE_CURRENCY = "PHP";
+export const currencySymbol = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? `${code} `;
+
 export const ACCOUNT_KINDS = ["cash", "ewallet", "bank", "savings", "credit_card", "bnpl", "loan", "other"] as const;
 export const LIABILITY_KINDS = ["credit_card", "bnpl", "loan"] as const;
 export const ACCOUNT_KIND_LABEL: Record<(typeof ACCOUNT_KINDS)[number], string> = {
@@ -98,6 +126,7 @@ export const accountInput = z.object({
   institutionId: z.string().max(40).nullable().optional(),
   institutionOther: z.string().trim().max(60).nullable().optional(),
   openingBalance: signedCentavos.default(0),
+  currency: z.enum(CURRENCY_CODES).default("PHP"),
 });
 export const accountUpdate = accountInput.partial().extend({ archived: z.boolean().optional() });
 
@@ -113,6 +142,8 @@ export const transactionInput = z
     amount: centavos,
     accountId: z.uuid(),
     toAccountId: z.uuid().nullable().optional(),
+    /** Transfers between currencies: the amount that arrived, in the other account's currency. */
+    toAmount: centavos.nullable().optional(),
     categoryId: z.uuid().nullable().optional(),
     occurredOn: day.optional(),
     payee: z.string().trim().max(80).nullable().optional(),
@@ -128,6 +159,7 @@ export const transactionUpdate = z.object({
   amount: centavos.optional(),
   accountId: z.uuid().optional(),
   toAccountId: z.uuid().nullable().optional(),
+  toAmount: centavos.nullable().optional(),
   categoryId: z.uuid().nullable().optional(),
   occurredOn: day.optional(),
   payee: z.string().trim().max(80).nullable().optional(),
@@ -173,7 +205,7 @@ export function parsePesos(text: string): number | null {
 /** 123450 → "₱1,234.50" (negative values get a real minus sign). */
 export function formatPesos(c: number, opts: { sign?: boolean; currency?: string } = {}) {
   const abs = Math.abs(c);
-  const s = `${opts.currency && opts.currency !== "PHP" ? `${opts.currency} ` : "₱"}${Math.floor(abs / 100).toLocaleString("en-US")}.${String(abs % 100).padStart(2, "0")}`;
+  const s = `${currencySymbol(opts.currency ?? "PHP")}${Math.floor(abs / 100).toLocaleString("en-US")}.${String(abs % 100).padStart(2, "0")}`;
   if (c < 0) return `\u2212${s}`;
   return opts.sign && c > 0 ? `+${s}` : s;
 }
@@ -257,3 +289,9 @@ export type BillInput = z.input<typeof billInput>;
 export type LoanInput = z.input<typeof loanInput>;
 export type DebtInput = z.input<typeof debtInput>;
 export type SavingsInput = z.input<typeof savingsInput>;
+
+export const fxOverrideInput = z.object({
+  code: z.enum(CURRENCY_CODES).refine((c) => c !== "PHP", "Pesos need no rate"),
+  /** Pesos for one unit; null removes your rate and goes back to the daily one. */
+  phpPerUnit: z.number().positive().max(100_000).nullable(),
+});
