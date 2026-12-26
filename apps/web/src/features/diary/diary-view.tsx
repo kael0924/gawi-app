@@ -4,10 +4,21 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, type JSONContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { ChevronLeft, ChevronRight, History, Search, Shuffle, X } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  LoaderCircle,
+  Search,
+  Shuffle,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PersonalOnly } from "@/components/common/personal-only";
 import { DiarySkeleton, Lines } from "@/components/common/skeletons";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
@@ -114,6 +125,11 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
     entry ? entry.prompt : DIARY_PROMPTS[Number(day.slice(8)) % DIARY_PROMPTS.length]!,
   );
   const [dirty, setDirty] = useState(false);
+  // When the last save landed (or the entry's own time on arrival), for "Saved 10:42 PM".
+  const [savedAt, setSavedAt] = useState<Date | null>(entry ? new Date(entry.updatedAt) : null);
+  // One toast the first time writing saves on this visit, so you know it happens without a button; later saves
+  // only update the status. Saving by tapping the status always confirms.
+  const announced = useRef(false);
 
   const pending = useRef<{ content?: JSONContent }>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,9 +143,44 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
     if (!patch.content) return;
     save.mutate(
       { content: patch.content as never, prompt: promptRef.current },
-      { onSettled: () => setDirty(!!pending.current.content) },
+      {
+        onSuccess: () => {
+          setSavedAt(new Date());
+          if (!announced.current) {
+            announced.current = true;
+            toast.success("Diary saved", { description: "It saves as you write." });
+          }
+        },
+        onSettled: () => setDirty(!!pending.current.content),
+      },
     );
   }, [save]);
+  // Tapping the status: save what's waiting right away, and always confirm.
+  const saveNow = () => {
+    announced.current = true;
+    const waiting = !!pending.current.content;
+    if (!waiting && !save.isError) {
+      if (savedAt) toast.success("Diary saved", { description: `Last saved ${clock(savedAt)}.` });
+      return;
+    }
+    if (save.isError && !waiting) {
+      pending.current = { content: editor?.getJSON() };
+    }
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const patch = pending.current;
+    pending.current = {};
+    save.mutate(
+      { content: patch.content as never, prompt: promptRef.current },
+      {
+        onSuccess: () => {
+          setSavedAt(new Date());
+          toast.success("Diary saved");
+        },
+        onSettled: () => setDirty(!!pending.current.content),
+      },
+    );
+  };
   const flushRef = useRef(flush);
   flushRef.current = flush;
   useEffect(() => () => flushRef.current(), []);
@@ -160,12 +211,14 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
     },
   });
 
-  const status = save.isPending || dirty ? "Saving…" : save.data || entry ? "Saved" : "";
+  const state: "saving" | "error" | "saved" | "empty" =
+    save.isPending || dirty ? "saving" : save.isError ? "error" : savedAt ? "saved" : "empty";
   const facts = data.facts;
   const hasFacts = facts.trackers.length > 0 || facts.tasksDone > 0;
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5 md:px-8">
+      <SaveStatus state={state} savedAt={savedAt} onSave={saveNow} />
       <div className="grid gap-2">
         <span className="font-medium text-muted-foreground text-xs" id="mood-label">
           How was the day?
@@ -274,7 +327,6 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t pt-3 text-muted-foreground text-xs">
-        <span aria-live="polite">{status}</span>
         <span>
           {isToday
             ? showXp
@@ -285,6 +337,52 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
               : "Past days can be edited"}
         </span>
       </div>
+    </div>
+  );
+}
+
+function clock(d: Date) {
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+// The entry's save state, top of the page so it's always in view. Tap it to save right now.
+function SaveStatus({
+  state,
+  savedAt,
+  onSave,
+}: {
+  state: "saving" | "error" | "saved" | "empty";
+  savedAt: Date | null;
+  onSave: () => void;
+}) {
+  if (state === "empty") {
+    return <p className="-mb-2 text-muted-foreground text-xs">Saves as you write</p>;
+  }
+  return (
+    <div className="-mb-2 flex">
+      <button
+        type="button"
+        onClick={onSave}
+        aria-live="polite"
+        title={state === "error" ? "Try saving again" : "Save now"}
+        className={cn(
+          "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 font-medium text-xs transition-colors active:scale-[0.98]",
+          state === "error"
+            ? "border-warn/40 bg-warn-bg text-warn hover:bg-warn-bg/70"
+            : "border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+        )}
+      >
+        {state === "saving" && (
+          <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+        )}
+        {state === "saved" && <Check className="size-3.5 text-ok" aria-hidden />}
+        {state === "error" && <TriangleAlert className="size-3.5" aria-hidden />}
+        {state === "saving"
+          ? "Saving…"
+          : state === "error"
+            ? "Not saved. Tap to try again"
+            : `Saved ${clock(savedAt!)}`}
+      </button>
     </div>
   );
 }
