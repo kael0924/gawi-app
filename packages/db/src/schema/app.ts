@@ -790,6 +790,13 @@ export const userPreferences = pgTable("user_preferences", {
   hiddenModules: text().array().notNull().default([]),
   /** When onboarding was finished or skipped. Null: show onboarding on the next visit. */
   onboardedAt: timestamp({ withTimezone: true }),
+  /**
+   * Quick log may send hard entries and receipt photos to Gemini (Google's free tier, which may use and review
+   * them). Off by default; only the person can turn it on, after reading that warning.
+   */
+  aiAssist: boolean().notNull().default(false),
+  /** When aiAssist was last turned on, as a record that the warning was shown and accepted. */
+  aiAssistOn: timestamp({ withTimezone: true }),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())

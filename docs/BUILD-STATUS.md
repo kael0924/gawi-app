@@ -64,6 +64,7 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 - [ ] AI calorie estimate matched to food data
 - [ ] Receipt scanning
 - [ ] Per-user AI usage limits
+- [x] Migration 0031 (2026-12-27): `user_preferences.ai_assist` (off by default) and `ai_assist_on` (when it was turned on, after the Google data-use warning); applied locally and to Neon. Gemini free tier: no monthly credits, per-project limits with the daily count reset at midnight Pacific, shared by every user, so Gawi needs its own per-person cap
 
 ## Deploy (docs/DEPLOY.md)
 - [x] Code prep (2026-12-26): API mounted in Next for one Vercel project, Resend mailer, password reset (email + /forgot-password + /reset-password), 10-character minimum shown in the forms, Upstash rate-limit store with memory fallback, 15-minute reminders schedule with 35-minute grace, smoke test (`apps/web/e2e/smoke.mjs`)

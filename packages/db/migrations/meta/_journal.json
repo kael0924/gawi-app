@@ -218,6 +218,13 @@
       "when": 1798317475383,
       "tag": "0030_shakeys_foods",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798326762738,
+      "tag": "0031_ai_assist",
+      "breakpoints": true
     }
   ]
 }
