@@ -24,6 +24,7 @@ import {
   usePayLoan,
   useSaveBill,
 } from "./api";
+import { BillIcon } from "./biller";
 import { AccountSelect, Field, FormError, NONE, PesoInput, pesoText } from "./fields";
 
 type DialogProps = { ws: string; open: boolean; onOpenChange: (o: boolean) => void };
@@ -174,16 +175,20 @@ export function BillDialog({
       onSubmit={submit}
     >
       <Field id="bill-name" label="Name">
-        <Input
-          id="bill-name"
-          maxLength={60}
-          placeholder="Meralco, PLDT, rent"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setError("");
-          }}
-        />
+        {/* The logo or icon follows what you type, so you can see the bill was recognised. */}
+        <div className="flex items-center gap-2">
+          <BillIcon name={name} className="size-9" />
+          <Input
+            id="bill-name"
+            maxLength={60}
+            placeholder="Meralco, PLDT, rent"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError("");
+            }}
+          />
+        </div>
       </Field>
       <div className={cn("grid gap-4", !custom && "sm:grid-cols-2")}>
         <Field id="bill-amount" label="Usual amount">

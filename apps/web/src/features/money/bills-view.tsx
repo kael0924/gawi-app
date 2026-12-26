@@ -30,6 +30,7 @@ import {
   useLoans,
   useSkipBill,
 } from "./api";
+import { BillIcon } from "./biller";
 import { Amount, Bar, logoFor, Monogram, pesos } from "./display";
 import { MoneyHeader } from "./money-nav";
 import { BillDialog, DebtDialog, DebtPaymentDialog, LoanDialog, PayBillDialog, PayLoanDialog } from "./plan-dialogs";
@@ -164,7 +165,7 @@ export function BillsView() {
             <ul className="divide-y border-t">
               {bills.data.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                  <Monogram text={b.name.slice(0, 2).toUpperCase()} />
+                  <BillIcon name={b.name} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-sm">{b.name}</p>
                     <p className={cn("text-xs", b.overdue ? "text-destructive" : "text-muted-foreground")}>

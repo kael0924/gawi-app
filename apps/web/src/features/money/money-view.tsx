@@ -39,6 +39,7 @@ import {
   useOverview,
   useUpdateAccount,
 } from "./api";
+import { BillIcon } from "./biller";
 import { dueText } from "./bills-view";
 import { ACCOUNT_GROUPS, Amount, Bar, logoFor, Monogram, monthName, pesos, shiftMonth } from "./display";
 import { MoneyHeader } from "./money-nav";
@@ -358,6 +359,7 @@ function Body({
               <ul className="divide-y pb-1">
                 {data.upcoming.slice(0, 5).map((u) => (
                   <li key={`${u.kind}-${u.id}`} className="flex items-center gap-3 px-4 py-2.5">
+                    <BillIcon name={u.name} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-sm">{u.name}</span>
                       <span
