@@ -63,8 +63,8 @@ password-reset run through the browser (email, link, new password works, old one
 
 1. ~~Neon~~ done. Later schema changes: run the migrations from this machine against the unpooled URL, never in the build.
 2. ~~Upstash Redis~~ done.
-3. **Env vars** in the Vercel project (table below). Secrets are generated on this machine or pasted by you into
-   Vercel directly; none go in the repo or the chat.
+3. ~~Env vars~~ set 2026-12-26 (Production and Preview; secrets generated on this machine and sent straight to
+   Vercel as Sensitive, with separate auth and cron secrets for Preview). Still to add by hand: `RESEND_API_KEY`.
 4. **Connect GitHub** (`kael0924/gawi-app`) and deploy a **preview** from `feat/phase-1b`.
 5. **Smoke test**: `SMOKE_URL=<preview url> CRON_SECRET=<secret> node apps/web/e2e/smoke.mjs` from `apps/web`.
 6. **Production**: merge `feat/phase-1b` into `main` (or promote the preview); `gawi.forgeplayground.com` serves it.
@@ -87,8 +87,8 @@ password-reset run through the browser (email, link, new password works, old one
 | `MAIL_FROM` | `Gawi <no-reply@gawi.forgeplayground.com>` |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Set by the Upstash integration (already on the project) |
 
-Preview deployments get their own `BETTER_AUTH_URL` problem: auth checks the origin, so a preview URL only works if
-`BETTER_AUTH_URL` for the Preview environment is set to that preview's URL (or a fixed branch alias).
+Preview's `BETTER_AUTH_URL` is the branch alias `https://gawi-git-feat-phase-1b-kaels-projects-cf5ee787.vercel.app`, since auth
+checks the origin: test previews through that URL. Previews share the production database for now.
 
 ## Cost at launch
 
