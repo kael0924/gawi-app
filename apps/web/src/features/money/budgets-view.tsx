@@ -107,7 +107,7 @@ export function BudgetsView() {
               const over = b.spent > b.limit;
               const near = !over && pct >= 80;
               return (
-                <li key={b.id} className="grid gap-2 px-4 py-3.5">
+                <li key={b.id} className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3.5">
                   <div className="flex items-center gap-3">
                     <span className="min-w-0 flex-1 truncate font-medium text-sm">{b.category}</span>
                     <span className="text-muted-foreground text-sm">

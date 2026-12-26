@@ -240,7 +240,7 @@ export function BillsView() {
             ) : (
               <ul className="divide-y border-t">
                 {loans.data.map((l) => (
-                  <li key={l.id} className="grid gap-2 px-4 py-3">
+                  <li key={l.id} className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <Monogram text={l.institution?.short ?? l.name.slice(0, 2).toUpperCase()} />
                       <Link href={`/money/loans/${l.id}`} className="min-w-0 flex-1 hover:underline">
@@ -317,7 +317,7 @@ export function BillsView() {
             ) : (
               <ul className="divide-y border-t">
                 {debts.data.map((d) => (
-                  <li key={d.id} className="grid gap-2 px-4 py-3">
+                  <li key={d.id} className="grid grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3">
                     <div className="flex items-center gap-3">
                       <Monogram text={d.person.slice(0, 2).toUpperCase()} />
                       <div className="min-w-0 flex-1">
@@ -328,7 +328,7 @@ export function BillsView() {
                           {[d.note, `since ${shortDate(d.startedOn)}`].filter(Boolean).join(" · ")}
                         </p>
                       </div>
-                      <div className="text-right">
+                      <div className="shrink-0 text-right">
                         {d.settled ? (
                           <span className="flex items-center gap-1 text-ok text-xs">
                             <Check className="size-3.5" /> Settled
