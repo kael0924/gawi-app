@@ -23,6 +23,7 @@ import { fmt } from "@/features/trackers/display";
 import { addDaysLocal } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
+import { UrlQuery } from "@/lib/use-url-query";
 import { cn } from "@/lib/utils";
 import { type DiaryDay, useDiaryDay, useDiaryMonth, useDiarySearch, useOnThisDay, useSaveDay } from "./api";
 import { dayLabel, MOOD_COLOR, MOODS, monthCells, monthLabel, moodName, shiftMonth, shortDay } from "./display";
@@ -384,6 +385,7 @@ function SearchPanel({ ws, today }: { ws: string; today: string }) {
   const r = useDiarySearch(ws, q.trim());
   return (
     <Card className="grid gap-2 p-4">
+      <UrlQuery onQuery={setQ} />
       <div className="relative">
         <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
         <Input

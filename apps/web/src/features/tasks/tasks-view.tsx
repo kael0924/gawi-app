@@ -40,6 +40,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { longDate } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
+import { UrlQuery } from "@/lib/use-url-query";
 import { cn } from "@/lib/utils";
 import {
   type Task,
@@ -72,6 +73,11 @@ export function TasksView() {
   const [sel, setSel] = useState<Sel>({ view: "today" });
   const [layout, setLayout] = useState<"list" | "board">("list");
   const [q, setQ] = useState("");
+  // From "See all" in search: look through every task, not just today's.
+  const fromSearch = (text: string) => {
+    setSel({ view: "all" });
+    setQ(text);
+  };
   const [openId, setOpenId] = useState<string | null>(null);
   const showXp = useShowXp();
   const params = useSearchParams();
@@ -142,6 +148,7 @@ export function TasksView() {
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6 md:grid-cols-[200px_minmax(0,1fr)]">
+      <UrlQuery onQuery={fromSearch} />
       <aside className="hidden md:block">{nav}</aside>
       <div className="grid min-w-0 content-start gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

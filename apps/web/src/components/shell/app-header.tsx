@@ -3,6 +3,8 @@ import { Flame, Plus } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { openSearch } from "@/features/search/search";
+import { SearchTrigger } from "@/features/search/search-palette";
 import { useShowXp } from "@/lib/preferences";
 import { useProgress } from "@/lib/progress";
 import { useCurrentPath } from "./current-path";
@@ -31,6 +33,7 @@ export function AppHeader() {
         <span className="truncate font-medium">{label}</span>
       </nav>
       <span className="flex-1" />
+      <SearchTrigger onOpen={openSearch} />
       {showXp && (
         <Link
           href="/progress"

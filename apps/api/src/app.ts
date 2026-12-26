@@ -34,6 +34,7 @@ import { type Sender, webPushSender } from "./modules/reminders/push.ts";
 import { notificationRoutes, reminderRoutes } from "./modules/reminders/routes.ts";
 import { runDue } from "./modules/reminders/run.ts";
 import { reviewRoutes } from "./modules/review/routes.ts";
+import { searchRoutes } from "./modules/search/routes.ts";
 import { taskListRoutes, taskRoutes } from "./modules/tasks/routes.ts";
 import { todayRoutes } from "./modules/today/routes.ts";
 import { trackerRoutes } from "./modules/trackers/routes.ts";
@@ -109,7 +110,8 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .route("/api/w/:workspaceId/today", todayRoutes)
     .route("/api/w/:workspaceId/review", reviewRoutes)
     .route("/api/w/:workspaceId/reminders", reminderRoutes)
-    .route("/api/w/:workspaceId/files", fileRoutes);
+    .route("/api/w/:workspaceId/files", fileRoutes)
+    .route("/api/w/:workspaceId/search", searchRoutes);
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);

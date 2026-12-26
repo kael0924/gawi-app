@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { Splash } from "@/components/brand/splash";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { GlobalSearch } from "@/features/search/search";
 import { ApiError, useMe } from "@/lib/api";
 import { PreferencesSync } from "@/lib/preferences";
 import { signOutAndLeave } from "@/lib/sign-out";
@@ -72,6 +73,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </main>
             <TabBar />
             <QuickLog />
+            <GlobalSearch />
             <PreferencesSync />
           </SidebarInset>
         </SidebarProvider>
