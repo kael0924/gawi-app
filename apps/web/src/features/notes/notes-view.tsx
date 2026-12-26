@@ -162,6 +162,7 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
         ) : list.length === 0 ? (
           <div className="p-2">
             <Empty
+              bare
               icon={filtering ? Search : FileText}
               title={filtering ? "No notes match" : shared ? "No shared notes yet" : "No notes yet"}
               action={
@@ -217,10 +218,12 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
       )
     ) : (
       <div className="hidden place-items-center p-6 text-center md:grid">
-        <div className="grid gap-1">
-          <p className="font-medium">Pick a note</p>
-          <p className="text-muted-foreground text-sm">Or start a new one. Changes save as you type.</p>
-        </div>
+        {list.length > 0 && (
+          <div className="grid gap-1">
+            <p className="font-medium">Pick a note</p>
+            <p className="text-muted-foreground text-sm">Or start a new one. Changes save as you type.</p>
+          </div>
+        )}
       </div>
     );
 
@@ -234,7 +237,7 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
           selectedId && "max-md:fixed max-md:inset-0 max-md:z-30 max-md:bg-background",
         )}
       >
-        <div className={cn("min-h-0 min-w-0", selectedId && "max-md:hidden")}>{listPane}</div>
+        <div className={cn("grid min-h-0 min-w-0", selectedId && "max-md:hidden")}>{listPane}</div>
         <div className={cn("grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)]", !selectedId && "max-md:hidden")}>
           {editorPane}
         </div>
