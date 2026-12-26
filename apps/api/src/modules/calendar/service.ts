@@ -260,11 +260,15 @@ function normalise<T extends Partial<EventInput>>(e: T): T {
   return out;
 }
 
-export async function createEvent(ctx: Ctx, input: EventInput) {
-  const v = normalise(input);
-  const [n] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(E).where(eq(E.workspaceId, ctx.workspaceId));
+async function checkEventCap(db: Pick<Ctx["db"], "select">, workspaceId: string) {
+  const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(E).where(eq(E.workspaceId, workspaceId));
   if ((n?.n ?? 0) >= MAX_EVENTS_PER_WORKSPACE)
     throw new HTTPException(409, { message: `A workspace can hold up to ${MAX_EVENTS_PER_WORKSPACE} events` });
+}
+
+export async function createEvent(ctx: Ctx, input: EventInput) {
+  const v = normalise(input);
+  await checkEventCap(ctx.db, ctx.workspaceId);
   const [row] = await ctx.db
     .insert(E)
     .values({
@@ -325,6 +329,9 @@ export async function updateEvent(ctx: Ctx, id: string, patch: EventUpdate, on?:
 async function detachDay(ctx: Ctx, cur: typeof E.$inferSelect, patch: EventUpdate, on: string) {
   if (cur.skipDates.length >= 500)
     throw new HTTPException(400, { message: "Too many changed days; edit the event instead" });
+  // Only a real, not-yet-changed day of the series can be split off, so repeats can't pile up copies.
+  if (cur.skipDates.includes(on) || !occurrencesBetween(cur.recurrence!, cur.startDate, on, on, 1).includes(on))
+    throw new HTTPException(400, { message: "That day isn't part of this repeat" });
   const span = cur.endDate ? dayDiff(cur.startDate, cur.endDate) : 0;
   const startDate = patch.startDate ?? on;
   const one = normalise({
@@ -346,11 +353,15 @@ async function detachDay(ctx: Ctx, cur: typeof E.$inferSelect, patch: EventUpdat
   if (one.endDate && (one.endDate < one.startDate || dayDiff(one.startDate, one.endDate) >= 31))
     throw new HTTPException(400, { message: "Check the end date" });
   return ctx.db.transaction(async (tx) => {
-    if (!cur.skipDates.includes(on))
-      await tx
-        .update(E)
-        .set({ skipDates: [...cur.skipDates, on].sort() })
-        .where(eq(E.id, cur.id));
+    // Lock the series so two saves for the same day can't both pass the check above.
+    const [locked] = await tx.select({ skipDates: E.skipDates }).from(E).where(eq(E.id, cur.id)).for("update");
+    if (!locked || locked.skipDates.includes(on))
+      throw new HTTPException(409, { message: "That day was already changed; refresh and try again" });
+    await checkEventCap(tx, ctx.workspaceId);
+    await tx
+      .update(E)
+      .set({ skipDates: [...locked.skipDates, on].sort() })
+      .where(eq(E.id, cur.id));
     const [row] = await tx
       .insert(E)
       .values({

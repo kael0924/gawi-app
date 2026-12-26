@@ -188,6 +188,11 @@ describe("calendar", () => {
       "2027-01-12",
       "2027-01-27",
     ]);
+    // The same day can't be split off twice, and a day that isn't a Tuesday isn't part of the repeat.
+    for (const day of ["2027-01-26", "2027-01-28"])
+      expect(
+        (await req(app, "PATCH", `${base}/events/${gym.id}?on=${day}`, u.headers, { startTime: "21:00" })).status,
+      ).toBe(400);
     // Changing the repeat clears the skipped days.
     const moved = await json<Ev>(
       req(app, "PATCH", `${base}/events/${gym.id}`, u.headers, { recurrence: "FREQ=WEEKLY;BYDAY=TH" }),
