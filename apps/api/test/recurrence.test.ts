@@ -37,6 +37,13 @@ describe("recurrence allow-list", () => {
       expect(isValidRule(bad), bad).toBe(false);
     expect(nextOccurrence("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", "2026-01-01")).toBeNull();
   });
+  it("allows a few days of the month but not junk", () => {
+    expect(isValidRule("FREQ=MONTHLY;BYMONTHDAY=15,-1")).toBe(true);
+    expect(isValidRule("FREQ=MONTHLY;BYMONTHDAY=15,15")).toBe(false);
+    expect(isValidRule("FREQ=MONTHLY;BYMONTHDAY=1,2,3,4,5")).toBe(false);
+    expect(isValidRule("FREQ=WEEKLY;BYMONTHDAY=15,-1")).toBe(false);
+    expect(nextOccurrence("FREQ=MONTHLY;BYMONTHDAY=15,-1", "2027-02-15")).toBe("2027-02-28");
+  });
   it("accepts every rule the app creates", () => {
     for (const ok of [
       "FREQ=DAILY",

@@ -85,6 +85,36 @@ describe("recurrence expansion", () => {
 });
 
 describe("calendar", () => {
+  it("tags an event and repeats twice a month on the 15th and the last day", async () => {
+    const u = await signUpWithWorkspace(app, `c-tag-${uniq()}`);
+    const base = `/api/w/${u.personalId}/calendar`;
+    const pay = await json<{ id: string; tag: string; repeatText: string }>(
+      req(app, "POST", `${base}/events`, u.headers, {
+        title: "Payday",
+        startDate: "2027-01-15",
+        recurrence: "FREQ=MONTHLY;BYMONTHDAY=15,-1",
+        tag: " Salary ",
+      }),
+    );
+    expect(pay).toMatchObject({ tag: "Salary", repeatText: "Twice a month: the 15th and last day" });
+    type F = { items: { id: string; date: string; tag: string | null }[] };
+    const feed = await json<F>(req(app, "GET", `${base}?from=2027-01-01&to=2027-03-31`, u.headers));
+    expect(feed.items.filter((i) => i.id === pay.id).map((i) => i.date)).toEqual([
+      "2027-01-15",
+      "2027-01-31",
+      "2027-02-15",
+      "2027-02-28",
+      "2027-03-15",
+      "2027-03-31",
+    ]);
+    expect(feed.items.find((i) => i.id === pay.id)?.tag).toBe("Salary");
+    // Clearing the tag.
+    const cleared = await json<{ tag: string | null }>(
+      req(app, "PATCH", `${base}/events/${pay.id}`, u.headers, { tag: "" }),
+    );
+    expect(cleared.tag).toBeNull();
+  });
+
   it("creates, expands, skips and deletes events", async () => {
     const u = await signUpWithWorkspace(app, `c1-${uniq()}`);
     const base = `/api/w/${u.personalId}/calendar`;

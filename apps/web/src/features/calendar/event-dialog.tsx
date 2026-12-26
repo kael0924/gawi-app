@@ -9,10 +9,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { rebaseRepeat, repeatOptions, repeatPreview } from "@/features/tasks/dates";
+import {
+  isTwiceMonthlyDay,
+  nextTwiceMonthly,
+  rebaseRepeat,
+  repeatOptions,
+  repeatPreview,
+  TWICE_MONTHLY,
+} from "@/features/tasks/dates";
 import { longDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { type CalendarEvent, useCreateEvent, useDeleteEvent, useEvent, useUpdateEvent } from "./api";
+import { TagPicker } from "./parts";
 
 export type EventTarget = { mode: "new"; date: string } | { mode: "edit"; id: string; on: string } | null;
 
@@ -75,6 +83,7 @@ function EventForm({
     recurrence: event?.recurrence ?? "none",
     location: event?.location ?? "",
     notes: event?.notes ?? "",
+    tag: event?.tag ?? "",
   });
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -100,6 +109,7 @@ function EventForm({
       recurrence: f.recurrence === "none" ? null : f.recurrence,
       location: f.location.trim() || null,
       notes: f.notes.trim() || null,
+      tag: f.tag.trim() || null,
     };
     try {
       if (event) await update.mutateAsync({ id: event.id, ...json });
@@ -154,6 +164,7 @@ function EventForm({
             autoFocus
           />
         </div>
+        <TagPicker value={f.tag} onChange={(tag) => set({ tag })} />
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor="ev-allday">All day</Label>
           <Switch id="ev-allday" checked={f.allDay} onCheckedChange={(v) => set({ allDay: v })} />
@@ -166,7 +177,11 @@ function EventForm({
               id="ev-start"
               value={f.startDate}
               onChange={(v) =>
-                v && set({ startDate: v, recurrence: rebaseRepeat(f.recurrence, f.startDate || null, v) })
+                v &&
+                set({
+                  startDate: f.recurrence === TWICE_MONTHLY ? nextTwiceMonthly(v) : v,
+                  recurrence: rebaseRepeat(f.recurrence, f.startDate || null, v),
+                })
               }
             />
           </div>
@@ -195,7 +210,17 @@ function EventForm({
         </div>
         <div className="grid gap-1.5">
           <Label>Repeat</Label>
-          <Select value={f.recurrence} onValueChange={(v) => set({ recurrence: v })}>
+          <Select
+            value={f.recurrence}
+            onValueChange={(v) =>
+              // Twice a month starts on the next 15th or last day, so the first one isn't a stray date.
+              set(
+                v === TWICE_MONTHLY && f.startDate && !isTwiceMonthlyDay(f.startDate)
+                  ? { recurrence: v, startDate: nextTwiceMonthly(f.startDate), endDate: "" }
+                  : { recurrence: v },
+              )
+            }
+          >
             <SelectTrigger className="w-full" aria-label="Repeat">
               <SelectValue />
             </SelectTrigger>

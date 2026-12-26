@@ -1,8 +1,11 @@
 "use client";
+import { EVENT_TAGS, tagColor } from "@gawi/validation";
 import Link from "next/link";
+import { useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { pesos } from "@/features/money/display";
 import { time12 } from "@/features/tasks/dates";
 import { addDaysLocal, longDate, shortDate } from "@/lib/format";
@@ -15,10 +18,18 @@ export const KIND_LABEL = { event: "Event", task: "Task due", bill: "Bill due", 
  * Each kind has its own shape so it reads without colour: circle = event, outlined square = task,
  * diamond = bill or loan payment.
  */
-export function Marker({ kind, className }: { kind: CalendarItem["kind"]; className?: string }) {
+export function Marker({
+  kind,
+  tag,
+  className,
+}: {
+  kind: CalendarItem["kind"];
+  tag?: string | null;
+  className?: string;
+}) {
   return (
     <svg viewBox="0 0 10 10" aria-hidden className={cn("size-2.5 shrink-0", className)}>
-      {kind === "event" && <circle cx="5" cy="5" r="4.2" fill="var(--d-water)" />}
+      {kind === "event" && <circle cx="5" cy="5" r="4.2" fill={tag ? tagVar(tag) : "var(--d-water)"} />}
       {kind === "task" && (
         <rect x="1.2" y="1.2" width="7.6" height="7.6" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
       )}
@@ -77,13 +88,16 @@ export function ItemRow({
         item.projected && "text-muted-foreground",
       )}
     >
-      <Marker kind={item.kind} className="mt-1.5 text-muted-foreground" />
+      <Marker kind={item.kind} tag={item.tag} className="mt-1.5 text-muted-foreground" />
       {showTime && (
         <span className="w-24 shrink-0 pt-0.5 text-muted-foreground text-xs tabular-nums">{timeText(item)}</span>
       )}
       <span className="grid min-w-0 flex-1">
-        <span className={cn("truncate font-medium text-sm", item.done && "text-muted-foreground line-through")}>
-          {item.title}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={cn("truncate font-medium text-sm", item.done && "text-muted-foreground line-through")}>
+            {item.title}
+          </span>
+          {item.tag && <TagChip tag={item.tag} className="shrink-0" />}
         </span>
         {meta && <span className="truncate text-muted-foreground text-xs">{meta}</span>}
       </span>
@@ -148,5 +162,79 @@ export function ItemDialog({
         </div>
       )}
     </ResponsiveDialog>
+  );
+}
+
+/** The CSS colour of an event tag. */
+export const tagVar = (tag: string) => `var(--d-${tagColor(tag)})`;
+
+/** A small coloured label for an event's tag; colour plus the word, never colour alone. */
+export function TagChip({ tag, className }: { tag: string; className?: string }) {
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] leading-4", className)}
+      style={{ borderColor: `color-mix(in oklab, ${tagVar(tag)} 45%, transparent)` }}
+    >
+      <span className="size-1.5 rounded-full" style={{ background: tagVar(tag) }} />
+      {tag}
+    </span>
+  );
+}
+
+/** Pick one of the suggested tags, type your own, or none. Tapping the chosen tag again clears it. */
+export function TagPicker({ value, onChange }: { value: string; onChange: (tag: string) => void }) {
+  const custom = !!value && !EVENT_TAGS.some((t) => t.name.toLowerCase() === value.toLowerCase());
+  const [typing, setTyping] = useState(custom);
+  return (
+    <fieldset className="grid min-w-0 gap-1.5">
+      <legend className="mb-1.5 font-medium text-sm leading-none">Tag</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {EVENT_TAGS.map((t) => {
+          const on = value.toLowerCase() === t.name.toLowerCase();
+          return (
+            <button
+              key={t.name}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                setTyping(false);
+                onChange(on ? "" : t.name);
+              }}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-muted active:scale-[0.97]",
+                on && "border-foreground/40 bg-muted font-medium",
+              )}
+            >
+              <span className="size-2 rounded-full" style={{ background: tagVar(t.name) }} />
+              {t.name}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-pressed={typing}
+          onClick={() => {
+            setTyping(!typing);
+            if (typing && custom) onChange("");
+          }}
+          className={cn(
+            "rounded-full border border-dashed px-2.5 py-1 text-muted-foreground text-xs hover:bg-muted",
+            typing && "border-solid bg-muted text-foreground",
+          )}
+        >
+          {custom ? value : "Other"}
+        </button>
+      </div>
+      {typing && (
+        <Input
+          aria-label="Your own tag"
+          placeholder="Anniversary, School, Travel"
+          value={custom ? value : ""}
+          onChange={(e) => onChange(e.target.value)}
+          maxLength={24}
+          autoFocus
+        />
+      )}
+    </fieldset>
   );
 }

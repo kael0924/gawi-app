@@ -33,11 +33,16 @@ export function isValidRule(rule: string): boolean {
       const days = v.split(",");
       if (freq !== "WEEKLY" || days.length > 7 || !days.every((d) => WEEKDAY.test(d))) return false;
     } else if (k === "BYMONTHDAY") {
-      const n = Number(v);
-      if (!/^-?\d{1,2}$/.test(v) || !(n === -1 || (n >= 1 && n <= 31)) || (freq !== "MONTHLY" && freq !== "YEARLY"))
+      // One day or a few, e.g. "15,-1" for the 15th and the last day (twice-a-month pay).
+      const days = v.split(",");
+      if (days.length > 4 || new Set(days).size !== days.length || (freq !== "MONTHLY" && freq !== "YEARLY"))
         return false;
-      // Day 29-31 in a specific short month could never happen.
-      if (seen.has("BYMONTH") && n > 28) return false;
+      for (const d of days) {
+        const n = Number(d);
+        if (!/^-?\d{1,2}$/.test(d) || !(n === -1 || (n >= 1 && n <= 31))) return false;
+        // Day 29-31 in a specific short month could never happen.
+        if (seen.has("BYMONTH") && n > 28) return false;
+      }
     } else if (k === "BYMONTH") {
       if (!/^\d{1,2}$/.test(v) || Number(v) < 1 || Number(v) > 12 || freq !== "YEARLY") return false;
     } else return false;
@@ -175,8 +180,16 @@ export function describeRule(rule: string): string {
     );
     const base =
       n === 1 ? { year: "Yearly", month: "Monthly", week: "Weekly", day: "Daily" }[unit]! : `Every ${n} ${unit}s`;
+    const md = Array.isArray(o.bymonthday) ? o.bymonthday : [];
+    if (unit === "month" && md.length > 1) {
+      const name = (d: number) => (d === -1 ? "last day" : ordinal(d));
+      return `${n === 1 ? "Twice a month" : base}: the ${md.map(name).join(" and ")}`;
+    }
     return by.length ? `${base} on ${by.join(", ")}` : base;
   } catch {
     return "Repeats";
   }
 }
+
+const ordinal = (n: number) =>
+  `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;

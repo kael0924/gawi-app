@@ -183,6 +183,13 @@
       "when": 1798300965776,
       "tag": "0025_pay_down_account",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798301450340,
+      "tag": "0026_event_tag",
+      "breakpoints": true
     }
   ]
 }

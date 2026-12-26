@@ -33,6 +33,21 @@ export const PRIORITY = [
   { value: 3, label: "Low" },
 ] as const;
 
+/** Twice a month on the 15th and the last day, the usual Philippine payday (also fits bills on those days). */
+export const TWICE_MONTHLY = "FREQ=MONTHLY;BYMONTHDAY=15,-1";
+const lastOfMonth = (y: number, m0: number) => new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
+/** The first 15th or last day of a month on or after `d`. */
+export function nextTwiceMonthly(d: string) {
+  const x = new Date(`${d}T00:00:00Z`);
+  const y = x.getUTCFullYear();
+  const m0 = x.getUTCMonth();
+  const day = x.getUTCDate();
+  const last = lastOfMonth(y, m0);
+  const pick = day <= 15 ? 15 : last;
+  return new Date(Date.UTC(y, m0, pick)).toISOString().slice(0, 10);
+}
+export const isTwiceMonthlyDay = (d: string) => nextTwiceMonthly(d) === d;
+
 const RR_DAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 /** Repeat choices, phrased against the task's due date. */
@@ -51,6 +66,7 @@ export function repeatOptions(due: string | null) {
       label: due ? `Every 2 weeks from ${shortDate(due)}` : `Every 2 weeks on ${DAY[wd]}`,
     },
     { value: `FREQ=MONTHLY;BYMONTHDAY=${md}`, label: `Monthly on the ${ordinal(md)}` },
+    { value: TWICE_MONTHLY, label: "Twice a month: the 15th and last day" },
     { value: "FREQ=YEARLY", label: "Every year" },
   ];
 }
@@ -67,6 +83,15 @@ export function rebaseRepeat(rule: string, from: string | null, to: string | nul
 /** The first few dates of a preset repeat, for a "Next: …" hint under the picker. */
 export function repeatPreview(rule: string, start: string | null, n = 3) {
   if (rule === "none" || !start) return [];
+  if (rule === TWICE_MONTHLY) {
+    const out: string[] = [];
+    let d = nextTwiceMonthly(start);
+    while (out.length < n) {
+      out.push(shortDate(d));
+      d = nextTwiceMonthly(addDays(d, 1));
+    }
+    return out;
+  }
   const step: Record<string, (d: Date, k: number) => void> = {
     "FREQ=DAILY": (d, k) => d.setUTCDate(d.getUTCDate() + k),
     "FREQ=YEARLY": (d, k) => d.setUTCFullYear(d.getUTCFullYear() + k),

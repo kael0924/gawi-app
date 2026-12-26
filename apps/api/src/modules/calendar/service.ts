@@ -44,6 +44,8 @@ export type CalendarItem = {
   /** Bills and loans, in centavos. */
   amount: number | null;
   overdue: boolean;
+  /** Events: their label, e.g. "Salary". */
+  tag: string | null;
 };
 
 const base = (x: Partial<CalendarItem> & Pick<CalendarItem, "kind" | "id" | "title" | "date">): CalendarItem => ({
@@ -59,6 +61,7 @@ const base = (x: Partial<CalendarItem> & Pick<CalendarItem, "kind" | "id" | "tit
   projected: false,
   amount: null,
   overdue: false,
+  tag: null,
   ...x,
 });
 
@@ -78,6 +81,7 @@ function eventView(e: EventRow) {
     recurrence: e.recurrence,
     repeatText: e.recurrence ? describeRule(e.recurrence) : null,
     skipDates: e.skipDates,
+    tag: e.tag,
     createdBy: e.createdBy,
   };
 }
@@ -102,6 +106,7 @@ function expandEvent(e: EventRow, from: string, to: string): CalendarItem[] {
         location: e.location,
         notes: e.notes,
         repeatText: e.recurrence ? describeRule(e.recurrence) : null,
+        tag: e.tag,
       }),
     );
 }
@@ -244,6 +249,7 @@ export async function getEvent(ctx: Ctx, id: string) {
 function normalise<T extends Partial<EventInput>>(e: T): T {
   const out = { ...e };
   if (out.recurrence === "") out.recurrence = null;
+  if (out.tag !== undefined) out.tag = out.tag?.trim() || null;
   if (out.recurrence && !isValidRule(out.recurrence))
     throw new HTTPException(400, { message: "That repeat rule isn't supported" });
   if (out.allDay === true) {
@@ -273,6 +279,7 @@ export async function createEvent(ctx: Ctx, input: EventInput) {
       startTime: v.startTime ?? null,
       endTime: v.endTime ?? null,
       recurrence: v.recurrence ?? null,
+      tag: v.tag ?? null,
     })
     .returning();
   return eventView(row!);
@@ -292,6 +299,7 @@ export async function updateEvent(ctx: Ctx, id: string, patch: EventUpdate) {
     startTime: cur.startTime,
     endTime: cur.endTime,
     recurrence: cur.recurrence,
+    tag: cur.tag,
     ...patch,
   });
   if (!merged.allDay && !merged.startTime) throw new HTTPException(400, { message: "Pick a start time" });

@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { type CalendarItem, useCalendar } from "./api";
 import { type CalView, dayHeading, days, minutes, rangeOf, step, titleOf, VIEWS, WEEKDAYS } from "./dates";
 import { EventDialog, type EventTarget } from "./event-dialog";
-import { byDay, ItemDialog, ItemRow, KIND_LABEL, Marker, timeText } from "./parts";
+import { byDay, ItemDialog, ItemRow, KIND_LABEL, Marker, tagVar, timeText } from "./parts";
 
 const isDate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -53,7 +53,11 @@ export function CalendarView() {
 
   const range = date ? rangeOf(view, date) : { from: "", to: "" };
   const q = useCalendar(ws && date ? ws : undefined, range.from, range.to);
-  const items = q.data?.items ?? [];
+  const all = q.data?.items ?? [];
+  // Filter by event tag: only events with that tag (tasks and bills have no tags).
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const tags = [...new Set(all.map((i) => i.tag).filter((t): t is string => !!t))].sort();
+  const items = tagFilter ? all.filter((i) => i.tag === tagFilter) : all;
 
   const open = (i: CalendarItem) => {
     setDayOpen(null);
@@ -134,6 +138,37 @@ export function CalendarView() {
         <Legend />
       </div>
 
+      {(tags.length > 0 || tagFilter) && (
+        <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <legend className="sr-only">Show by tag</legend>
+          <button
+            type="button"
+            aria-pressed={!tagFilter}
+            onClick={() => setTagFilter(null)}
+            className={cn(
+              "rounded-full border px-2.5 py-1 text-xs hover:bg-muted",
+              !tagFilter && "border-foreground/40 bg-muted font-medium",
+            )}
+          >
+            Everything
+          </button>
+          {[...new Set([...tags, ...(tagFilter ? [tagFilter] : [])])].map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tagFilter === t}
+              onClick={() => setTagFilter(tagFilter === t ? null : t)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-muted",
+                tagFilter === t && "border-foreground/40 bg-muted font-medium",
+              )}
+            >
+              <span className="size-2 rounded-full" style={{ background: tagVar(t) }} />
+              {t}
+            </button>
+          ))}
+        </fieldset>
+      )}
       {q.data?.truncated && (
         <p role="status" className="text-muted-foreground text-sm">
           There's too much to show at once here, so some items are left out. Try a shorter view, like Week.
@@ -321,7 +356,7 @@ function MonthView({
                       i.projected && "text-muted-foreground",
                     )}
                   >
-                    <Marker kind={i.kind} className="size-2 text-muted-foreground" />
+                    <Marker kind={i.kind} tag={i.tag} className="size-2 text-muted-foreground" />
                     {!i.allDay && i.startTime && (
                       <span className="shrink-0 text-muted-foreground tabular-nums">
                         {time12(i.startTime)?.replace(":00", "")}
@@ -561,7 +596,7 @@ function WeekView({
                       x.projected && "text-muted-foreground",
                     )}
                   >
-                    <Marker kind={x.kind} className="size-2 text-muted-foreground" />
+                    <Marker kind={x.kind} tag={x.tag} className="size-2 text-muted-foreground" />
                     <span className={cn("truncate", x.done && "line-through")}>{x.title}</span>
                   </button>
                 ))}
@@ -604,7 +639,7 @@ function WeekView({
                     }}
                   >
                     <span className="flex items-center gap-1">
-                      <Marker kind={p.item.kind} className="size-2 text-muted-foreground" />
+                      <Marker kind={p.item.kind} tag={p.item.tag} className="size-2 text-muted-foreground" />
                       <span className={cn("truncate font-medium", p.item.done && "line-through")}>{p.item.title}</span>
                     </span>
                     {p.height > 30 && <span className="block truncate text-muted-foreground">{timeText(p.item)}</span>}

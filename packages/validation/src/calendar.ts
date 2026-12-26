@@ -9,6 +9,27 @@ export const CALENDAR_MAX_RANGE_DAYS = 93;
 export const EVENT_MAX_DAYS = 31;
 export const EVENT_KINDS = ["event", "task", "bill", "loan"] as const;
 
+/** Suggested tags, each with its colour token. Any other tag gets a colour picked from its name. */
+export const EVENT_TAGS = [
+  { name: "Salary", color: "money" },
+  { name: "Bills", color: "food" },
+  { name: "Birthday", color: "rose" },
+  { name: "Work", color: "sleep" },
+  { name: "Personal", color: "water" },
+  { name: "Health", color: "habit" },
+  { name: "Holiday", color: "task" },
+] as const;
+export const TAG_COLORS = ["money", "food", "rose", "sleep", "water", "habit", "task"] as const;
+export type TagColor = (typeof TAG_COLORS)[number];
+/** The colour of a tag: a suggested tag's own, otherwise a stable pick from its name. */
+export function tagColor(tag: string): TagColor {
+  const known = EVENT_TAGS.find((t) => t.name.toLowerCase() === tag.trim().toLowerCase());
+  if (known) return known.color;
+  let h = 0;
+  for (const ch of tag.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return TAG_COLORS[h % TAG_COLORS.length]!;
+}
+
 const eventBase = z.object({
   title: z.string().trim().min(1, "Give it a title").max(200),
   notes: z.string().max(5000).nullable().optional(),
@@ -20,6 +41,7 @@ const eventBase = z.object({
   startTime: time.nullable().optional(),
   endTime: time.nullable().optional(),
   recurrence: z.string().max(120).nullable().optional(),
+  tag: z.string().trim().max(24, "At most 24 characters").nullable().optional(),
 });
 
 type Shape = {

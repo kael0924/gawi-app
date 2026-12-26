@@ -627,6 +627,8 @@ export const calendarEvents = pgTable(
     recurrence: text(),
     /** Occurrences removed from a repeating event ("delete this day only"). */
     skipDates: jsonb().$type<string[]>().notNull().default([]),
+    /** One label such as "Salary" or "Birthday"; it colours the event and filters the calendar. */
+    tag: text(),
   },
   (t) => [index("calendar_events_ws_start_idx").on(t.workspaceId, t.startDate)],
 );
