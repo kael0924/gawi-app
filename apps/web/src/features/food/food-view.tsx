@@ -181,7 +181,10 @@ export function FoodCredits() {
       >
         Open Food Facts
       </a>{" "}
-      (ODbL). Numbers are averages; real portions vary.
+      (ODbL). Numbers are averages; real portions vary.{" "}
+      <Link className="underline underline-offset-2" href="/food/credits">
+        Photo credits
+      </Link>
     </p>
   );
 }

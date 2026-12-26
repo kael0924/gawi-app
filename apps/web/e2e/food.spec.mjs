@@ -54,6 +54,8 @@ test("food", async () => {
     // The source is named once above the list, in words; USDA rows carry no repeated badge.
     ok("source label in words", await vis(p.getByText(/from USDA FoodData Central unless marked/)).isVisible());
     ok("no repeated badge", !(await row.innerText()).includes("USDA FoodData Central"));
+    // Built-in foods show their sample photo, served from our own /foods folder.
+    ok("rice has a photo", ((await row.locator("img").getAttribute("src")) ?? "").startsWith("/foods/"));
     await p.screenshot({ path: `${SS}/fd-search.png` });
     await row.click();
     await vis(p.getByText("1 cup = 158 g, as measured by USDA")).waitFor();

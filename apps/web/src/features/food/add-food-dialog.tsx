@@ -29,6 +29,7 @@ import {
   useLogSavedMeal,
   useSavedMeals,
 } from "./api";
+import { FoodThumb, foodPhoto } from "./food-thumb";
 
 const GRAMS = "grams";
 const SERVING = "serving";
@@ -293,15 +294,19 @@ function SearchStep({
                 </p>
               )
             )}
-            {foods.map((f) => (
+            {foods.map((f, i) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => onPick(f)}
-                className="flex min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                className="flex min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
               >
+                <FoodThumb food={f} eager={i < 12} />
                 <span className="grid min-w-0 flex-1">
-                  <span className="truncate font-medium text-sm">{f.name}</span>
+                  <span className="truncate font-medium text-sm">
+                    {f.name}
+                    {f.brand ? <span className="font-normal text-muted-foreground"> · {f.brand}</span> : null}
+                  </span>
                   <span className="truncate text-muted-foreground text-xs">{kcalPreview(f)}</span>
                 </span>
                 {f.source !== "usda" && <SourceBadge source={f.source} />}
@@ -389,6 +394,18 @@ function PortionStep({
           if (valid) save();
         }}
       >
+        {foodPhoto(food) && (
+          // A bigger look before logging, so people can tell it's the right food.
+          <div className="flex items-center gap-3">
+            <FoodThumb food={food} eager className="size-24 rounded-2xl" />
+            <p className="text-muted-foreground text-xs">
+              {food.brand ? <span className="block font-medium text-foreground text-sm">{food.brand}</span> : null}
+              {food.source === "off"
+                ? "Photo from Open Food Facts (CC BY-SA)."
+                : "Sample photo. Your portion may look different."}
+            </p>
+          </div>
+        )}
         {food.source === "off" && (
           <p className="text-muted-foreground text-xs">
             Data from{" "}
@@ -425,7 +442,8 @@ function PortionStep({
           </ToggleGroup>
           {portion && (
             <p className="text-muted-foreground text-xs">
-              {portion.label} = {qtyText(portion.grams)} g, as measured by USDA
+              {portion.label} = {qtyText(portion.grams)} g
+              {food.source === "usda" ? ", as measured by USDA" : food.source === "off" ? ", from the label" : ""}
             </p>
           )}
         </div>
