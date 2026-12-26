@@ -7,6 +7,7 @@ import { Empty } from "@/components/common/empty";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -108,36 +109,29 @@ export function TransactionsView() {
               <SelectItem value="transfer">Transfers</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={filters.account ?? ALL} onValueChange={(v) => set("account", v === ALL ? undefined : v)}>
-            <SelectTrigger aria-label="Account" className="w-full sm:w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All accounts</SelectItem>
-              {accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
+          <Combobox
+            aria-label="Account"
+            className="w-full sm:w-40"
+            value={filters.account ?? ALL}
+            onChange={(v) => set("account", v === ALL ? undefined : v)}
+            searchPlaceholder="Search accounts"
+            groups={[
+              { options: [{ value: ALL, label: "All accounts" }] },
+              { options: accounts.map((a) => ({ value: a.id, label: a.name })) },
+            ]}
+          />
+          <Combobox
+            aria-label="Category"
+            className="w-full sm:w-40"
             value={filters.category ?? ALL}
-            onValueChange={(v) => set("category", v === ALL ? undefined : v)}
+            onChange={(v) => set("category", v === ALL ? undefined : v)}
             disabled={filters.type === "transfer"}
-          >
-            <SelectTrigger aria-label="Category" className="w-full sm:w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All categories</SelectItem>
-              {cats.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            searchPlaceholder="Search categories"
+            groups={[
+              { options: [{ value: ALL, label: "All categories" }] },
+              { options: cats.map((c) => ({ value: c.id, label: c.name })) },
+            ]}
+          />
           <div className="col-span-2 flex items-center gap-2">
             <DateField
               aria-label="From"

@@ -1,10 +1,11 @@
 "use client";
 import { formatPesos } from "@gawi/validation";
 import type { ReactNode } from "react";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Account } from "./api";
+import { ACCOUNT_GROUPS, logoFor, Monogram } from "./display";
 
 export const NONE = "__none";
 /** 123450 → "1,234.50" for prefilling a peso field. */
@@ -75,22 +76,34 @@ export function AccountSelect({
   noneLabel?: string;
 }) {
   return (
-    <Select value={value || (optional ? NONE : "")} onValueChange={(v) => onChange(v === NONE ? "" : v)}>
-      <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder="Pick an account" />
-      </SelectTrigger>
-      <SelectContent>
-        {optional && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
-        {accounts
-          .filter((a) => !a.archived)
-          .map((a) => (
-            <SelectItem key={a.id} value={a.id}>
-              {a.name}
-              {a.liability ? " (you owe)" : ""}
-            </SelectItem>
-          ))}
-      </SelectContent>
-    </Select>
+    <Combobox
+      id={id}
+      value={value || (optional ? NONE : "")}
+      onChange={(v) => onChange(v === NONE ? "" : v)}
+      placeholder="Pick an account"
+      searchPlaceholder="Search accounts"
+      groups={[
+        ...(optional ? [{ options: [{ value: NONE, label: noneLabel }] }] : []),
+        ...ACCOUNT_GROUPS.map((g) => ({
+          label: g.label,
+          options: accounts
+            .filter((a) => (g.kinds as readonly string[]).includes(a.kind) && (!a.archived || a.id === value))
+            .map((a) => ({
+              value: a.id,
+              label: a.name,
+              hint: a.liability ? "you owe" : undefined,
+              keywords: [a.institution?.name ?? ""],
+              icon: (
+                <Monogram
+                  text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
+                  logo={logoFor(a.institution?.id, a.name)}
+                  className="size-5 text-[8.5px]"
+                />
+              ),
+            })),
+        })),
+      ]}
+    />
   );
 }
 

@@ -8,6 +8,7 @@ import { ProgressRows } from "@/components/common/skeletons";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/combobox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +17,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { type Budget, useBudgets, useCategories, useDeleteBudget, useSaveBudget } from "./api";
@@ -215,24 +215,17 @@ function BudgetDialog({
         {!budget && (
           <div className="grid gap-2">
             <Label htmlFor="bud-cat">Category</Label>
-            <Select
+            <Combobox
+              id="bud-cat"
               value={categoryId}
-              onValueChange={(v) => {
+              onChange={(v) => {
                 setCategoryId(v);
                 setError("");
               }}
-            >
-              <SelectTrigger id="bud-cat" className="w-full">
-                <SelectValue placeholder="Pick a category" />
-              </SelectTrigger>
-              <SelectContent>
-                {cats.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              placeholder="Pick a category"
+              searchPlaceholder="Search categories"
+              groups={[{ options: cats.map((c) => ({ value: c.id, label: c.name })) }]}
+            />
           </div>
         )}
         <div className="grid gap-2">

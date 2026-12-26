@@ -7,6 +7,7 @@ import { Empty } from "@/components/common/empty";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UrlQuery } from "@/lib/use-url-query";
 import { cn } from "@/lib/utils";
@@ -119,19 +119,17 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
           />
         </div>
         <div className="flex gap-2">
-          <Select value={tag} onValueChange={setTag}>
-            <SelectTrigger size="sm" className="min-w-0 flex-1" aria-label="Filter by tag">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All tags</SelectItem>
-              {(tags.data ?? []).map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name} <span className="text-muted-foreground">{t.notes}</span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            aria-label="Filter by tag"
+            className="h-7 min-w-0 flex-1"
+            value={tag}
+            onChange={setTag}
+            searchPlaceholder="Search tags"
+            groups={[
+              { options: [{ value: "all", label: "All tags" }] },
+              { options: (tags.data ?? []).map((t) => ({ value: t.id, label: t.name, hint: String(t.notes) })) },
+            ]}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" aria-label="Sort notes">

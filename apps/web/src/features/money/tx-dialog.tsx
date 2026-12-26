@@ -5,18 +5,10 @@ import { useEffect, useState } from "react";
 import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMembers } from "@/features/tasks/api";
 import { useToday } from "@/lib/use-today";
@@ -28,7 +20,6 @@ type Kind = "expense" | "income" | "transfer";
 const NONE = "__none";
 /** Cash is always offered; picking it before you have a Cash account makes one (starting at ₱0) when you save. */
 const CASH = "__cash";
-const NEW = "__new";
 
 export function TxDialog({
   ws,
@@ -149,55 +140,48 @@ export function TxDialog({
 
   // Grouped like the Accounts list, with logos, plus Cash and "Add an account" so the list is never a dead end.
   const accountSelect = (id: string, value: string, set: (v: string) => void, exclude?: string) => (
-    <Select
+    <Combobox
+      id={id}
       value={value}
-      onValueChange={(v) => {
+      onChange={(v) => {
         setError("");
-        if (v === NEW) return setAdding(id === "tx-to" ? "to" : "from");
         set(v);
       }}
-    >
-      <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder="Pick an account" />
-      </SelectTrigger>
-      <SelectContent>
-        {ACCOUNT_GROUPS.map((g) => {
-          const list = accounts.filter(
-            (a) =>
-              (g.kinds as readonly string[]).includes(a.kind) && a.id !== exclude && (!a.archived || a.id === value),
-          );
-          const cash = g.kinds[0] === "cash" && !hasCash && exclude !== CASH;
-          if (!list.length && !cash) return null;
-          return (
-            <SelectGroup key={g.label}>
-              <SelectLabel>{g.label}</SelectLabel>
-              {cash && (
-                <SelectItem value={CASH}>
-                  <Monogram text="₱" className="size-5 text-[9px]" />
-                  Cash
-                </SelectItem>
-              )}
-              {list.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  <Monogram
-                    text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
-                    logo={logoFor(a.institution?.id, a.name)}
-                    className="size-5 text-[8.5px]"
-                  />
-                  {a.name}
-                  {a.liability ? " (you owe)" : ""}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          );
-        })}
-        <SelectSeparator />
-        <SelectItem value={NEW}>
-          <Plus className="size-4" />
-          Add an account
-        </SelectItem>
-      </SelectContent>
-    </Select>
+      placeholder="Pick an account"
+      searchPlaceholder="Search accounts"
+      groups={ACCOUNT_GROUPS.map((g) => {
+        const list = accounts.filter(
+          (a) => (g.kinds as readonly string[]).includes(a.kind) && a.id !== exclude && (!a.archived || a.id === value),
+        );
+        const cash = g.kinds[0] === "cash" && !hasCash && exclude !== CASH;
+        return {
+          label: g.label,
+          options: [
+            ...(cash
+              ? [{ value: CASH, label: "Cash", icon: <Monogram text="₱" className="size-5 text-[9px]" /> }]
+              : []),
+            ...list.map((a) => ({
+              value: a.id,
+              label: a.name,
+              hint: a.liability ? "you owe" : undefined,
+              keywords: [a.institution?.name ?? "", g.label],
+              icon: (
+                <Monogram
+                  text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
+                  logo={logoFor(a.institution?.id, a.name)}
+                  className="size-5 text-[8.5px]"
+                />
+              ),
+            })),
+          ],
+        };
+      })}
+      action={{
+        label: "Add an account",
+        icon: <Plus className="size-4" />,
+        onSelect: () => setAdding(id === "tx-to" ? "to" : "from"),
+      }}
+    />
   );
 
   return (
@@ -299,19 +283,16 @@ export function TxDialog({
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="tx-cat">Category</Label>
-                <Select value={categoryId} onValueChange={setCategoryId}>
-                  <SelectTrigger id="tx-cat" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NONE}>Uncategorised</SelectItem>
-                    {cats.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Combobox
+                  id="tx-cat"
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  searchPlaceholder="Search categories"
+                  groups={[
+                    { options: [{ value: NONE, label: "Uncategorised" }] },
+                    { options: cats.map((c) => ({ value: c.id, label: c.name })) },
+                  ]}
+                />
               </div>
             </div>
           )}

@@ -13,6 +13,7 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -269,18 +270,17 @@ export function AccountDialog({
         <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
           <div className="grid content-start gap-2">
             <Label htmlFor="acct-cur">Currency</Label>
-            <Select value={currency} onValueChange={setCurrency}>
-              <SelectTrigger id="acct-cur" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CURRENCIES.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>
-                    {c.code} · {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Combobox
+              id="acct-cur"
+              value={currency}
+              onChange={setCurrency}
+              searchPlaceholder="Search currencies"
+              groups={[
+                {
+                  options: CURRENCIES.map((c) => ({ value: c.code, label: c.code, hint: c.name, keywords: [c.name] })),
+                },
+              ]}
+            />
           </div>
           <div className="grid content-start gap-2">
             <Label htmlFor="acct-bal">{owe ? "What you owe today" : "Balance today"}</Label>

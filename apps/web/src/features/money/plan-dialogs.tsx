@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { DateField, MultiDateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -320,19 +321,16 @@ export function BillDialog({
           />
         </Field>
         <Field id="bill-cat" label="Category">
-          <Select value={categoryId || NONE} onValueChange={(v) => setCategoryId(v === NONE ? "" : v)}>
-            <SelectTrigger id="bill-cat" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>Uncategorised</SelectItem>
-              {cats.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            id="bill-cat"
+            value={categoryId || NONE}
+            onChange={(v) => setCategoryId(v === NONE ? "" : v)}
+            searchPlaceholder="Search categories"
+            groups={[
+              { options: [{ value: NONE, label: "Uncategorised" }] },
+              { options: cats.map((c) => ({ value: c.id, label: c.name })) },
+            ]}
+          />
         </Field>
       </div>
       <PayDownField id="bill-payto" accounts={accounts} value={payToId} onChange={setPayToId} />

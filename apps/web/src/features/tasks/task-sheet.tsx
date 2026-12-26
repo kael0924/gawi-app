@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { DateField, TimeField } from "@/components/common/date-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -170,19 +171,16 @@ function Editor({
         </div>
         <div className="grid gap-1.5">
           <Label>List</Label>
-          <Select value={t.listId ?? "inbox"} onValueChange={(v) => save({ listId: v === "inbox" ? null : v })}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="inbox">Inbox</SelectItem>
-              {lists.map((l) => (
-                <SelectItem key={l.id} value={l.id}>
-                  {l.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Combobox
+            aria-label="List"
+            value={t.listId ?? "inbox"}
+            onChange={(v) => save({ listId: v === "inbox" ? null : v })}
+            searchPlaceholder="Search lists"
+            groups={[
+              { options: [{ value: "inbox", label: "Inbox" }] },
+              { options: lists.map((l) => ({ value: l.id, label: l.name })) },
+            ]}
+          />
         </div>
         <div className="col-span-2 grid gap-1.5">
           <Label>Repeat</Label>

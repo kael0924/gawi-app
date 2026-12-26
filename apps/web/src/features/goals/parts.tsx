@@ -9,17 +9,9 @@ import {
 } from "@gawi/validation";
 import { Link2 } from "lucide-react";
 import Link from "next/link";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { num, shortDate } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
@@ -206,53 +198,25 @@ export function LinkFields({
         <Label htmlFor={`${idPrefix}-src`} className="text-muted-foreground text-xs">
           Follows
         </Label>
-        <Select value={draft.link} onValueChange={(v) => onChange({ ...draft, link: v })}>
-          <SelectTrigger id={`${idPrefix}-src`} className="w-full">
-            <SelectValue placeholder="Pick what this step follows" />
-          </SelectTrigger>
-          <SelectContent>
-            {!!opts?.trackers.length && (
-              <SelectGroup>
-                <SelectLabel>Trackers and skills</SelectLabel>
-                {opts.trackers.map((x) => (
-                  <SelectItem key={x.id} value={`tracker:${x.id}`}>
-                    {x.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-            {!!opts?.savings.length && (
-              <SelectGroup>
-                <SelectLabel>Savings goals</SelectLabel>
-                {opts.savings.map((x) => (
-                  <SelectItem key={x.id} value={`savings:${x.id}`}>
-                    {x.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-            {!!opts?.loans.length && (
-              <SelectGroup>
-                <SelectLabel>Loans</SelectLabel>
-                {opts.loans.map((x) => (
-                  <SelectItem key={x.id} value={`loan:${x.id}`}>
-                    {x.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-            {!!opts?.debts.length && (
-              <SelectGroup>
-                <SelectLabel>Debts</SelectLabel>
-                {opts.debts.map((x) => (
-                  <SelectItem key={x.id} value={`debt:${x.id}`}>
-                    {x.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-          </SelectContent>
-        </Select>
+        <Combobox
+          id={`${idPrefix}-src`}
+          value={draft.link}
+          onChange={(v) => onChange({ ...draft, link: v })}
+          placeholder="Pick what this step follows"
+          searchPlaceholder="Search"
+          groups={[
+            {
+              label: "Trackers and skills",
+              options: (opts?.trackers ?? []).map((x) => ({ value: `tracker:${x.id}`, label: x.name })),
+            },
+            {
+              label: "Savings goals",
+              options: (opts?.savings ?? []).map((x) => ({ value: `savings:${x.id}`, label: x.name })),
+            },
+            { label: "Loans", options: (opts?.loans ?? []).map((x) => ({ value: `loan:${x.id}`, label: x.name })) },
+            { label: "Debts", options: (opts?.debts ?? []).map((x) => ({ value: `debt:${x.id}`, label: x.name })) },
+          ]}
+        />
       </div>
       {payoff ? (
         <p className="text-muted-foreground text-xs">Ticks itself when it's paid off.</p>
