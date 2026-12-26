@@ -1,9 +1,4 @@
 "use client";
-// Onboarding after the first sign-in, one question at a time (design canvas "Onboarding", approved 2026-12-26).
-// The right half is a small copy of the person's own Gawi that assembles as they answer: their name on the
-// workspace, sidebar items sliding in, the lock turning on, the XP chip, their first habit with its first square.
-// Picking a look applies it to the whole screen right away. Everything is saved at the end in one go; "Skip for
-// now" saves nothing but marks onboarding done.
 import type { HideableModule } from "@gawi/validation";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
@@ -12,6 +7,12 @@ import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { GawiIcon, type GawiIconName } from "@/components/brand/gawi-icon";
 import { GawiLockup } from "@/components/brand/gawi-mark";
+// Onboarding after the first sign-in, one question at a time (design canvas "Onboarding", approved 2026-12-26).
+// The right half is a small copy of the person's own Gawi that assembles as they answer: their name on the
+// workspace, sidebar items sliding in, the lock turning on, the XP chip, their first habit with its first square.
+// Picking a look applies it to the whole screen right away. Everything is saved at the end in one go; "Skip for
+// now" saves nothing but marks onboarding done.
+import { queueSplash } from "@/components/brand/splash";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/lib/api";
@@ -420,6 +421,7 @@ export function OnboardingFlow() {
     }
     if (failed) toast.error("Some answers didn't save. You can change them in Settings.");
     await qc.invalidateQueries();
+    queueSplash("welcome");
     window.location.replace(finished && a.twoFa === "now" ? "/settings/security#two-factor" : "/today");
   }
 

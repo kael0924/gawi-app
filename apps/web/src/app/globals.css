@@ -343,3 +343,76 @@
     transform: none;
   }
 }
+
+/* Splash after sign-in and onboarding (components/brand/splash.tsx). Hidden unless html[data-splash] is set. */
+.gawi-splash {
+  display: none;
+}
+html[data-splash] .gawi-splash {
+  display: grid;
+}
+.gawi-splash[data-leaving] {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.gawi-splash .splash-cell {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: splash-cell 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.gawi-splash .splash-tile {
+  animation: splash-tile 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.gawi-splash .splash-rise {
+  animation: splash-rise 0.5s ease-out both;
+}
+@keyframes splash-cell {
+  from {
+    opacity: 0.12;
+    transform: scale(0.5);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes splash-tile {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    transform: scale(1);
+  }
+  90% {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes splash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gawi-splash .splash-cell,
+  .gawi-splash .splash-tile,
+  .gawi-splash .splash-rise {
+    animation: none;
+  }
+}

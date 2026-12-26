@@ -1,5 +1,5 @@
 // Gawi mark: a lowercase "g" drawn in the squares of the habit activity grid (chosen 2026-12-25, docs/design/gawi-proposal/brand.html).
-const SHAPE = [".XXXX", "X...X", "X...X", "X...X", ".XXXX", "....X", "XXXX."];
+export const MARK_SHAPE = [".XXXX", "X...X", "X...X", "X...X", ".XXXX", "....X", "XXXX."];
 const SHADES = [3, 4, 2, 4, 3, 4, 1, 3, 4, 2, 4, 3, 2, 4, 3, 4, 2, 3, 4, 3];
 const GREENS = ["", "#0e4429", "#26a641", "#39d353", "#4ae168"];
 
@@ -8,7 +8,7 @@ const GAP = 1.5;
 const OX = (64 - (5 * S + 4 * GAP)) / 2;
 const OY = (64 - (7 * S + 6 * GAP)) / 2;
 
-export const MARK_CELLS = SHAPE.flatMap((row, r) =>
+export const MARK_CELLS = MARK_SHAPE.flatMap((row, r) =>
   [...row].flatMap((c, col) =>
     c === "X" ? [{ x: +(OX + col * (S + GAP)).toFixed(2), y: +(OY + r * (S + GAP)).toFixed(2) }] : [],
   ),

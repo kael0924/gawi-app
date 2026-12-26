@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { SPLASH_SCRIPT } from "@/components/brand/splash";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -18,6 +19,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        {/* Runs before first paint so the post-sign-in splash covers the app from the first frame. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: fixed string from our own module, no user input */}
+        <script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} />
+      </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>
       </body>

@@ -1,7 +1,4 @@
 "use client";
-// Sign-in, in the same joined card as sign-up. Email and password sit together (password managers fill both at
-// once). The key on the right fills as you type, ripples while the details are checked, shakes when they don't
-// match, and turns into the "g" as you're let in.
 import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,6 +13,10 @@ import {
   AuthShell,
 } from "@/components/auth/auth-shell";
 import { PixelArt, squaresIn } from "@/components/auth/pixel-art";
+// Sign-in, in the same joined card as sign-up. Email and password sit together (password managers fill both at
+// once). The key on the right fills as you type, ripples while the details are checked, shakes when they don't
+// match, and turns into the "g" as you're let in.
+import { queueSplash } from "@/components/brand/splash";
 import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,7 @@ export function SignInForm() {
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect)
       return router.push(next ? `/two-factor?next=${encodeURIComponent(next)}` : "/two-factor");
     setDone(true);
+    queueSplash();
     // A full load into the app: no state from the signed-out pages carries over, and a client-side refresh here
     // would re-request the auth pages' segments at the new URL (404s in production).
     setTimeout(() => window.location.replace(safeNext(next)), reduce ? 0 : 550);

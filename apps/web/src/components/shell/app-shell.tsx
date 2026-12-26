@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef } from "react";
+import { Splash } from "@/components/brand/splash";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ApiError, useMe } from "@/lib/api";
@@ -60,6 +61,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   return (
     <CurrentPathProvider>
+      <Splash />
       <WorkspaceProvider workspaces={me.data?.workspaces ?? []}>
         <SidebarProvider>
           <AppSidebar user={me.data?.user} />

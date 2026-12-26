@@ -1,12 +1,13 @@
 "use client";
-// Second step of sign-in, in the same joined card: a code from the authenticator app (the phone fills digit by
-// digit) or one of the backup codes (the shield).
 import { useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { AUTH_BUTTON, AUTH_INPUT, AuthAssure, AuthError, AuthHeading, AuthShell } from "@/components/auth/auth-shell";
 import { PixelArt, squaresIn } from "@/components/auth/pixel-art";
+// Second step of sign-in, in the same joined card: a code from the authenticator app (the phone fills digit by
+// digit) or one of the backup codes (the shield).
+import { queueSplash } from "@/components/brand/splash";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
@@ -49,6 +50,7 @@ export function TwoFactorForm() {
       return setError(error.message ?? "That code didn't work. Try again.");
     }
     setDone(true);
+    queueSplash();
     // A full load into the app: no state from the signed-out pages carries over, and a client-side refresh here
     // would re-request the auth pages' segments at the new URL (404s in production).
     setTimeout(() => window.location.replace(safeNext(next)), reduce ? 0 : 550);
