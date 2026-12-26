@@ -420,6 +420,7 @@ function StepDialog({
           <Label htmlFor="step-title">Step</Label>
           <Input
             id="step-title"
+            placeholder="Run 5 km without stopping"
             value={d.title}
             maxLength={120}
             onChange={(e) => setD({ ...d, title: e.target.value })}

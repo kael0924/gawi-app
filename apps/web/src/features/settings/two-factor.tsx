@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Copy, Download } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { PasswordInput } from "@/components/common/password-input";
 import { QrCode } from "@/components/common/qr-code";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -151,9 +152,8 @@ function TurnOn({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
         {step.kind === "password" && (
           <div className="grid gap-1.5">
             <Label htmlFor="tf-pw">Password</Label>
-            <Input
+            <PasswordInput
               id="tf-pw"
-              type="password"
               autoComplete="current-password"
               value={value}
               onChange={(e) => setValue(e.target.value)}
@@ -186,6 +186,7 @@ function TurnOn({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
               <Label htmlFor="tf-code">6-digit code</Label>
               <Input
                 id="tf-code"
+                placeholder="123456"
                 autoComplete="one-time-code"
                 inputMode="numeric"
                 maxLength={7}
@@ -279,9 +280,8 @@ function PasswordAction({
         >
           <div className="grid gap-1.5">
             <Label htmlFor="pa-pw">Password</Label>
-            <Input
+            <PasswordInput
               id="pa-pw"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

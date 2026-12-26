@@ -136,12 +136,26 @@ export function LogDialog({
         {(t.type === "number" || t.type === "yes_no") && (
           <div className="grid gap-1.5">
             <Label htmlFor="log-v">Amount{t.unit ? ` (${t.unit})` : ""}</Label>
-            <Input id="log-v" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+            <Input
+              id="log-v"
+              placeholder="0"
+              inputMode="decimal"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              autoFocus
+            />
           </div>
         )}
         <div className="grid gap-1.5">
           <Label htmlFor="log-n">{t.type === "rating" ? "What changed?" : "Note (optional)"}</Label>
-          <Textarea id="log-n" rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+          <Textarea
+            id="log-n"
+            placeholder={t.type === "rating" ? "Slept late, skipped breakfast" : "Anything worth remembering"}
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={500}
+          />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="log-d">Date</Label>

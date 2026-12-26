@@ -42,6 +42,27 @@ async function inviteAndJoin(owner: U, ws: string, role: string) {
   return { u, email };
 }
 
+describe("welcome email", () => {
+  it("sign-up sends one welcome email with a verify link and no name from the form", async () => {
+    const email = `sw-${uniq()}@example.com`;
+    const u = await signUpWithWorkspace(app, email);
+    const mails = outbox.filter((m) => m.to === email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({ kind: "welcome", subject: "Welcome to Gawi" });
+    expect(mails[0]!.link).toContain("/api/auth/verify-email?token=");
+    expect(mails[0]!.text).toContain(mails[0]!.link!);
+    expect(mails[0]!.text).not.toContain("Test User");
+    // Asking again later sends the plain verification email, not a second welcome.
+    expect((await auth(u, "/send-verification-email", { email, callbackURL: "/today" })).status).toBe(200);
+    expect(lastMailTo(email)?.kind).toBe("verify-email");
+    // The welcome link verifies the address.
+    const link = new URL(mails[0]!.link!);
+    expect([200, 302]).toContain((await app.request(link.pathname + link.search, { headers: u.headers })).status);
+    const [row] = await db.select().from(schema.user).where(eq(schema.user.email, email));
+    expect(row?.emailVerified).toBe(true);
+  });
+});
+
 describe("shared workspaces", () => {
   it("opening a verification link signs nobody in", async () => {
     const email = `sw-${uniq()}@example.com`;

@@ -236,6 +236,7 @@ export function LinkFields({
             id={`${idPrefix}-target`}
             inputMode="decimal"
             autoComplete="off"
+            placeholder="0"
             value={draft.target}
             onChange={(e) => onChange({ ...draft, target: e.target.value })}
             className={unitFor(draft.link, opts) ? "pr-12" : undefined}

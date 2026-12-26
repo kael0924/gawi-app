@@ -6,7 +6,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, haveIBeenPwned, organization, twoFactor } from "better-auth/plugins";
 import { ac, adminAccess, adminRoles, roles } from "./lib/access.ts";
 import { safeTimeZone } from "./lib/dates.ts";
-import { inviteLink, logMailError, sendMail } from "./lib/mailer.ts";
+import { inviteLink, sendMail, sendMailInBackground } from "./lib/mailer.ts";
 import { createPersonalWorkspace } from "./lib/workspaces.ts";
 
 /** Personal workspaces hold health, food and diary data: nobody else may ever join, and they can't be deleted. */
@@ -19,6 +19,44 @@ const keepPersonalPrivate = (org: OrgLike, message: string) => {
 const PROD = process.env.NODE_ENV === "production";
 /** Header the API sets itself (see app.ts) with the client IP, so Better Auth never trusts client-sent headers. */
 export const CLIENT_IP_HEADER = "x-gawi-client-ip";
+
+/** The verification email Better Auth sends from the sign-up endpoint itself (not a later "send me a link"). */
+const fromSignUp = (request?: Request) => !!request && new URL(request.url).pathname.endsWith("/sign-up/email");
+
+// Neither email repeats the name typed at sign-up: anyone can sign up with someone else's address, and the
+// message goes out from Gawi's domain.
+function welcomeMail(to: string, url: string) {
+  return {
+    kind: "welcome" as const,
+    to,
+    subject: "Welcome to Gawi",
+    text: [
+      "Welcome to Gawi, and thank you for joining.",
+      "",
+      "Your Personal workspace is ready: habits, tasks, money, food, goals, notes and your diary, all in one place.",
+      "",
+      "One quick step: confirm this is your email, so you can reset your password and join shared workspaces.",
+      url,
+      "The link works for one hour. You can send a new one from Settings, Profile.",
+      "",
+      "A good place to start: open Today and add one habit you want to keep.",
+      "",
+      "Gawi",
+      "",
+      "If you didn't create a Gawi account, ignore this email and the address stays unconfirmed.",
+    ].join("\n"),
+    link: url,
+  };
+}
+function verifyMail(to: string, url: string) {
+  return {
+    kind: "verify-email" as const,
+    to,
+    subject: "Verify your email for Gawi",
+    text: `Open this link to verify your email: ${url}\nIt works for one hour.`,
+    link: url,
+  };
+}
 
 function cleanWorkspaceName(input: unknown) {
   const name = String(input ?? "").trim();
@@ -93,21 +131,16 @@ export function createAuth(db: Db) {
       updateAge: 60 * 60 * 24, // refreshed at most once a day
       freshAge: 60 * 60 * 24, // sensitive actions need a sign-in from the last day
     },
-    // Needed before joining a shared workspace (an invite goes to an address; prove you own it). Sent from
-    // Settings → Profile. Email is stubbed for now (lib/mailer.ts).
+    // Needed before inviting people or joining a shared workspace (an invite goes to an address; prove you own it).
+    // Sign-up sends it inside the welcome email; Settings → Profile sends a fresh link any time.
     emailVerification: {
-      sendOnSignUp: false,
+      sendOnSignUp: true,
       // Verification starts while signed in; a link opened elsewhere must not skip sign-in (or its 2FA step).
       autoSignInAfterVerification: false,
       expiresIn: 60 * 60,
-      sendVerificationEmail: async ({ user, url }) => {
-        await sendMail({
-          kind: "verify-email",
-          to: user.email,
-          subject: "Verify your email for Gawi",
-          text: `Open this link to verify your email: ${url}\nIt works for one hour.`,
-          link: url,
-        });
+      sendVerificationEmail: async ({ user, url }, request) => {
+        // Not awaited: sign-up shouldn't wait on the mail provider, or fail because of it.
+        sendMailInBackground(fromSignUp(request) ? welcomeMail(user.email, url) : verifyMail(user.email, url));
       },
     },
     emailAndPassword: {
@@ -117,13 +150,13 @@ export function createAuth(db: Db) {
       revokeSessionsOnPasswordReset: true,
       // Sent without waiting, so the response takes the same time whether or not the email has an account.
       sendResetPassword: async ({ user, url }) => {
-        void sendMail({
+        sendMailInBackground({
           kind: "reset-password",
           to: user.email,
           subject: "Reset your Gawi password",
           text: `Open this link to choose a new password: ${url}\nIt works for one hour. If you didn't ask for this, you can ignore this email.`,
           link: url,
-        }).catch(logMailError);
+        });
       },
     },
     user: {

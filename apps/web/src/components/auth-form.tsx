@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { GawiLockup } from "@/components/brand/gawi-mark";
+import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,12 +64,12 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         {signUp && (
           <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
-            <Input id="name" name="name" autoComplete="name" required />
+            <Input id="name" name="name" autoComplete="name" placeholder="Your name" required />
           </div>
         )}
         <div className="grid gap-2">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" autoComplete="email" required />
+          <Input id="email" name="email" type="email" autoComplete="email" placeholder="you@example.com" required />
         </div>
         <div className="grid gap-2">
           <div className="flex items-baseline justify-between gap-2">
@@ -82,10 +83,9 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
               </Link>
             )}
           </div>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             minLength={signUp ? PASSWORD_MIN : undefined}
             autoComplete={signUp ? "new-password" : "current-password"}
             required

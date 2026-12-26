@@ -59,6 +59,7 @@ export function TwoFactorForm() {
             id="code"
             name="code"
             autoComplete="one-time-code"
+            placeholder={backup ? "abcde-fghij" : "123456"}
             inputMode={backup ? "text" : "numeric"}
             pattern={backup ? undefined : "[0-9 ]{6,7}"}
             maxLength={backup ? 32 : 7}

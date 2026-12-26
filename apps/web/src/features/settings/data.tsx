@@ -3,9 +3,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PasswordInput } from "@/components/common/password-input";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, useMe } from "@/lib/api";
 import { signOutAndLeave } from "@/lib/sign-out";
@@ -93,9 +93,8 @@ function DeleteAccount() {
           <p className="text-muted-foreground text-sm">Want a copy first? Download your data before you go.</p>
           <div className="grid gap-1.5">
             <Label htmlFor="del-pw">Enter your password to confirm</Label>
-            <Input
+            <PasswordInput
               id="del-pw"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -145,6 +145,7 @@ function EventForm({
           <Label htmlFor="ev-title">Title</Label>
           <Input
             id="ev-title"
+            placeholder="Dentist appointment"
             value={f.title}
             onChange={(e) => set({ title: e.target.value })}
             maxLength={200}
@@ -207,12 +208,19 @@ function EventForm({
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ev-loc">Location</Label>
-          <Input id="ev-loc" value={f.location} onChange={(e) => set({ location: e.target.value })} maxLength={200} />
+          <Input
+            id="ev-loc"
+            placeholder="Makati Med, 4th floor"
+            value={f.location}
+            onChange={(e) => set({ location: e.target.value })}
+            maxLength={200}
+          />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="ev-notes">Notes</Label>
           <Textarea
             id="ev-notes"
+            placeholder="Bring the referral letter"
             value={f.notes}
             onChange={(e) => set({ notes: e.target.value })}
             maxLength={5000}

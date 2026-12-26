@@ -304,6 +304,7 @@ export function TasksView() {
         open={dialog === "new" || dialog === "rename"}
         onOpenChange={(o) => !o && setDialog(null)}
         title={dialog === "rename" ? "Rename list" : "New list"}
+        placeholder="Work, Home or Bills"
         initial={dialog === "rename" ? (current?.name ?? "") : ""}
         submitLabel={dialog === "rename" ? "Save" : "Add list"}
         onSubmit={(name) => {

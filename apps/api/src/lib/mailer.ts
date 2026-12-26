@@ -8,10 +8,11 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { waitUntil } from "@vercel/functions";
 import { Resend } from "resend";
 
 export type Mail = {
-  kind: "invite" | "verify-email" | "reset-password";
+  kind: "welcome" | "invite" | "verify-email" | "reset-password";
   to: string;
   subject: string;
   text: string;
@@ -66,6 +67,14 @@ export async function sendMail(mail: Mail): Promise<{ sent: boolean }> {
 /** For sends that aren't awaited: log the failure without the address or link. */
 export function logMailError(e: unknown) {
   console.error(`[mail] send threw: ${e instanceof Error ? e.message : String(e)}`);
+}
+
+/**
+ * Send without making the request wait. On Vercel, work left running after the response can be frozen, so the
+ * send is handed to waitUntil, which keeps the function alive until it settles. Elsewhere it simply runs.
+ */
+export function sendMailInBackground(mail: Mail) {
+  waitUntil(sendMail(mail).catch(logMailError));
 }
 
 const WEB = () => process.env.BETTER_AUTH_URL ?? "http://localhost:3000";

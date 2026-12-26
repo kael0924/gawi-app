@@ -232,7 +232,14 @@ function SaveMealDialog({
         }}
       >
         <Label htmlFor="meal-name">Name</Label>
-        <Input id="meal-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoFocus />
+        <Input
+          id="meal-name"
+          placeholder="Lunch at work"
+          value={name}
+          maxLength={60}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+        />
       </form>
     </ResponsiveDialog>
   );
@@ -473,6 +480,7 @@ function EditDialog({ ws, item, onClose }: { ws: string; item: LogItem | null; o
           <Label htmlFor="edit-qty">{unit}</Label>
           <Input
             id="edit-qty"
+            placeholder="1"
             type="number"
             inputMode="decimal"
             min="0"

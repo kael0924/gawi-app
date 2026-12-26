@@ -58,6 +58,7 @@ export function TagManager({
                       autoFocus
                       value={editing.name}
                       maxLength={30}
+                      placeholder="Tag name"
                       onChange={(e) => setEditing({ id: t.id, name: e.target.value })}
                       aria-label={`New name for ${t.name}`}
                       className="h-8"

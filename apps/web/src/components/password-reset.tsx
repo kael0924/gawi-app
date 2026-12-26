@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { PASSWORD_MIN } from "@/components/auth-form";
 import { GawiLockup } from "@/components/brand/gawi-mark";
+import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +69,7 @@ export function ForgotPasswordForm() {
       <form onSubmit={onSubmit} className="mt-6 grid gap-4">
         <div className="grid gap-2">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" name="email" type="email" autoComplete="email" required />
+          <Input id="email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         <Button type="submit" disabled={pending}>
@@ -135,26 +136,12 @@ export function ResetPasswordForm() {
       <form onSubmit={onSubmit} className="mt-6 grid gap-4">
         <div className="grid gap-2">
           <Label htmlFor="password">New password</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            minLength={PASSWORD_MIN}
-            autoComplete="new-password"
-            required
-          />
+          <PasswordInput id="password" name="password" minLength={PASSWORD_MIN} autoComplete="new-password" required />
           <p className="text-muted-foreground text-xs">At least {PASSWORD_MIN} characters.</p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="confirm">Type it again</Label>
-          <Input
-            id="confirm"
-            name="confirm"
-            type="password"
-            minLength={PASSWORD_MIN}
-            autoComplete="new-password"
-            required
-          />
+          <PasswordInput id="confirm" name="confirm" minLength={PASSWORD_MIN} autoComplete="new-password" required />
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         <Button type="submit" disabled={pending}>

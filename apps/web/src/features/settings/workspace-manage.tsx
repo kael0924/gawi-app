@@ -94,7 +94,13 @@ function Rename({ ws, name }: { ws: string; name: string }) {
     >
       <div className="grid min-w-0 flex-1 basis-56 gap-1.5">
         <Label htmlFor="ws-rename">Name</Label>
-        <Input id="ws-rename" value={value} onChange={(e) => setValue(e.target.value)} maxLength={60} />
+        <Input
+          id="ws-rename"
+          placeholder="Santos Home"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          maxLength={60}
+        />
       </div>
       <Button type="submit" size="sm" variant="outline" disabled={!dirty || busy}>
         Save
@@ -281,7 +287,13 @@ function ConfirmDialog({
           <Label htmlFor="confirm-name">
             Type <span className="font-semibold">{confirmText}</span> to confirm
           </Label>
-          <Input id="confirm-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+          <Input
+            id="confirm-name"
+            placeholder={confirmText}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+          />
         </div>
       ) : (
         <span />

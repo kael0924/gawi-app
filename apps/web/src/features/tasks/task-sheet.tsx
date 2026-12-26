@@ -106,6 +106,7 @@ function Editor({
         />
         <Input
           aria-label="Title"
+          placeholder="Task name"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => title.trim() && title !== t.title && save({ title: title.trim() })}
@@ -213,6 +214,7 @@ function Editor({
         <Label htmlFor="ts-notes">Notes</Label>
         <Textarea
           id="ts-notes"
+          placeholder="Details, links or a checklist"
           rows={4}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}

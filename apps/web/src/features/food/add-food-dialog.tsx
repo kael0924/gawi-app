@@ -426,6 +426,7 @@ function PortionStep({
             <Label htmlFor="food-qty">{unit === GRAMS ? "Grams" : "How many"}</Label>
             <Input
               id="food-qty"
+              placeholder="1"
               type="number"
               inputMode="decimal"
               min="0"

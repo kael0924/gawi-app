@@ -4,8 +4,8 @@ import { Laptop, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PASSWORD_MIN } from "@/components/auth-form";
+import { PasswordInput } from "@/components/common/password-input";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authClient } from "@/lib/auth-client";
@@ -98,26 +98,18 @@ function PasswordForm() {
         <div className="grid gap-4 px-5 py-4">
           <div className="grid gap-1.5">
             <Label htmlFor="pw-current">Current password</Label>
-            <Input id="pw-current" name="current" type="password" autoComplete="current-password" required />
+            <PasswordInput id="pw-current" name="current" autoComplete="current-password" required />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="pw-new">New password</Label>
-              <Input
-                id="pw-new"
-                name="new"
-                type="password"
-                autoComplete="new-password"
-                minLength={PASSWORD_MIN}
-                required
-              />
+              <PasswordInput id="pw-new" name="new" autoComplete="new-password" minLength={PASSWORD_MIN} required />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="pw-confirm">Confirm new password</Label>
-              <Input
+              <PasswordInput
                 id="pw-confirm"
                 name="confirm"
-                type="password"
                 autoComplete="new-password"
                 minLength={PASSWORD_MIN}
                 required

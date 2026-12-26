@@ -142,7 +142,14 @@ export function ProfileView() {
             <label htmlFor="pf-name" className="font-medium text-sm">
               Full name
             </label>
-            <Input id="pf-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required />
+            <Input
+              id="pf-name"
+              placeholder="Your name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={60}
+              required
+            />
           </div>
           <div className="grid gap-1.5">
             <span className="font-medium text-sm">Email</span>

@@ -11,6 +11,7 @@ export function NameDialog({
   onOpenChange,
   title,
   label = "Name",
+  placeholder,
   initial = "",
   submitLabel = "Save",
   onSubmit,
@@ -19,6 +20,7 @@ export function NameDialog({
   onOpenChange: (o: boolean) => void;
   title: string;
   label?: string;
+  placeholder?: string;
   initial?: string;
   submitLabel?: string;
   onSubmit: (name: string) => void;
@@ -38,7 +40,14 @@ export function NameDialog({
       >
         <div className="grid gap-1.5">
           <Label htmlFor="name-dialog">{label}</Label>
-          <Input id="name-dialog" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus />
+          <Input
+            id="name-dialog"
+            placeholder={placeholder}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={40}
+            autoFocus
+          />
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
