@@ -53,6 +53,11 @@ export const entryInput = z.object({
   note: z.string().trim().max(500).optional(),
 });
 export type EntryInput = z.infer<typeof entryInput>;
+/** Fixing a logged entry: any of its value, time, end time or note. */
+export const entryUpdate = entryInput
+  .extend({ endedAt: entryInput.shape.endedAt.nullable(), note: entryInput.shape.note.nullable() })
+  .partial();
+export type EntryUpdate = z.infer<typeof entryUpdate>;
 
 const realDate = localDateSchema.refine(
   (d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d),

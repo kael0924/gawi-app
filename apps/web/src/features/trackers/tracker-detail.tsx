@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, ChevronLeft, Minus, MoreHorizontal, Trash2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, ChevronLeft, Minus, MoreHorizontal, Pencil, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -35,7 +35,7 @@ import { longDate, shortDate, signed, time } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useDeleteEntry, useDeleteTracker, useTrackerDetail, useUpdateTracker } from "./api";
 import { colorOf, fmt, formatValue, goalText } from "./display";
-import { LogDialog } from "./log-dialog";
+import { type EditingEntry, LogDialog } from "./log-dialog";
 import { TrackerForm } from "./tracker-form";
 
 const RANGES = ["30", "90", "365"] as const;
@@ -49,6 +49,7 @@ export function TrackerDetailView() {
   const [baseline, setBaseline] = useState<"first" | "year" | "custom">("first");
   const [customDate, setCustomDate] = useState("");
   const [logOpen, setLogOpen] = useState(false);
+  const [editing, setEditing] = useState<EditingEntry | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const q = useTrackerDetail(workspace?.kind === "personal" ? ws : undefined, id, {
@@ -329,14 +330,23 @@ export function TrackerDetailView() {
         ) : (
           <ul>
             {entries.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 border-t px-5 py-2.5">
-                <div className="min-w-0 flex-1">
+              <li key={e.id} className="flex items-center gap-1 border-t py-1.5 pr-5 pl-3">
+                {/* Tap the entry to fix it. */}
+                <button
+                  type="button"
+                  onClick={() => setEditing(e)}
+                  className="min-w-0 flex-1 rounded-md px-2 py-1 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Edit entry: ${fmt(t, e.value)}, ${longDate(e.localDate)}`}
+                >
                   <b className="block font-medium text-sm">{fmt(t, e.value)}</b>
                   <small className="block truncate text-muted-foreground text-xs">
                     {longDate(e.localDate)} · {time(e.occurredAt)}
                     {e.note ? ` · ${e.note}` : ""}
                   </small>
-                </div>
+                </button>
+                <Button size="icon" variant="ghost" aria-label="Edit entry" onClick={() => setEditing(e)}>
+                  <Pencil className="size-4" />
+                </Button>
                 <Button
                   size="icon"
                   variant="ghost"
@@ -353,6 +363,7 @@ export function TrackerDetailView() {
       </Card>
 
       <LogDialog ws={ws} tracker={t} last={entries[0]?.value} open={logOpen} onOpenChange={setLogOpen} />
+      <LogDialog ws={ws} tracker={t} editing={editing} open={!!editing} onOpenChange={(o) => !o && setEditing(null)} />
       <TrackerForm ws={ws} open={editOpen} onOpenChange={setEditOpen} editing={t as never} />
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>

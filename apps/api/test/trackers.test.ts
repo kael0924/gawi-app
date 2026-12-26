@@ -6,6 +6,39 @@ const { app, db } = setupApp();
 afterAll(() => db.$pool.end());
 
 describe("trackers", () => {
+  it("edits an entry: value, note, day; the daily goal follows and other workspaces can't touch it", async () => {
+    const u = await signUpWithWorkspace(app, `trk-edit-${Date.now()}@example.com`);
+    const base = `/api/w/${u.personalId}/trackers`;
+    const water = (await (await req(app, "POST", base, u.headers, PRESETS.water)).json()) as { id: string };
+    type R = { entry: { id: string; value: number; note: string | null; localDate: string }; xp: number };
+    const e = (await (await req(app, "POST", `${base}/${water.id}/entries`, u.headers, { value: 300 })).json()) as R;
+    // Typed 300 instead of 3000: fixing it meets today's goal.
+    const fixed = (await (
+      await req(app, "PATCH", `${base}/entries/${e.entry.id}`, u.headers, { value: 3000, note: "Big bottle" })
+    ).json()) as R;
+    expect(fixed.entry).toMatchObject({ value: 3000, note: "Big bottle" });
+    expect(fixed.xp).toBe(20);
+    // Moved to yesterday: today's goal XP goes back.
+    const y = new Date(Date.now() - 86_400_000).toISOString();
+    const moved = (await (
+      await req(app, "PATCH", `${base}/entries/${e.entry.id}`, u.headers, { occurredAt: y })
+    ).json()) as R;
+    expect(moved.xp).toBe(-20);
+    expect(moved.entry.localDate).not.toBe(fixed.entry.localDate);
+    const future = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    expect((await req(app, "PATCH", `${base}/entries/${e.entry.id}`, u.headers, { occurredAt: future })).status).toBe(
+      400,
+    );
+    const other = await signUpWithWorkspace(app, `trk-edit-x-${Date.now()}@example.com`);
+    expect(
+      (
+        await req(app, "PATCH", `/api/w/${other.personalId}/trackers/entries/${e.entry.id}`, other.headers, {
+          value: 1,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
   it("creates a preset, logs entries, awards and takes back XP", async () => {
     const u = await signUpWithWorkspace(app, "trk-owner@example.com");
     const base = `/api/w/${u.personalId}/trackers`;

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useShowXp } from "@/lib/preferences";
-import { useAddEntry } from "./api";
+import { useAddEntry, useUpdateEntry } from "./api";
 import { fmt } from "./display";
 
 const RATINGS = Array.from({ length: 10 }, (_, i) => String(i + 1));
@@ -23,22 +23,29 @@ type Tracker = {
   aggregation: string;
 };
 
-/** One dialog for every tracker type: a number, a duration, or a 1-10 rating with a note. */
+/** An entry being fixed; the dialog opens filled in with it. */
+export type EditingEntry = { id: string; value: number; localDate: string; note?: string | null };
+
+/** One dialog for every tracker type: a number, a duration, or a 1-10 rating with a note. Also fixes an entry. */
 export function LogDialog({
   ws,
   tracker,
   last,
   open,
   onOpenChange,
+  editing,
 }: {
   ws: string;
   tracker: Tracker | null;
   last?: number | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  editing?: EditingEntry | null;
 }) {
   const showXp = useShowXp();
   const add = useAddEntry(ws);
+  const update = useUpdateEntry(ws);
+  const pending = add.isPending || update.isPending;
   const [value, setValue] = useState("");
   const [hours, setHours] = useState("");
   const [mins, setMins] = useState("");
@@ -47,15 +54,24 @@ export function LogDialog({
   const [date, setDate] = useState("");
 
   useEffect(() => {
-    if (open) {
-      setValue("");
-      setHours("");
-      setMins("");
-      setRating(last ? String(Math.round(last)) : "");
-      setNote("");
-      setDate("");
+    if (!open) return;
+    if (editing) {
+      const v = editing.value;
+      setValue(String(v));
+      setHours(String(Math.floor(v / 60) || ""));
+      setMins(String(Math.round(v % 60) || ""));
+      setRating(String(Math.round(v)));
+      setNote(editing.note ?? "");
+      setDate(editing.localDate);
+      return;
     }
-  }, [open, last]);
+    setValue("");
+    setHours("");
+    setMins("");
+    setRating(last ? String(Math.round(last)) : "");
+    setNote("");
+    setDate("");
+  }, [open, last, editing]);
 
   if (!tracker) return null;
   const t = tracker;
@@ -70,6 +86,19 @@ export function LogDialog({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid) return;
+    if (editing) {
+      update.mutate(
+        {
+          id: editing.id,
+          value: parsed,
+          note: note.trim() || null,
+          // Only a new day moves it; the time it was logged stays otherwise.
+          ...(date && date !== editing.localDate ? { occurredAt: new Date(`${date}T12:00:00`).toISOString() } : {}),
+        },
+        { onSuccess: () => onOpenChange(false) },
+      );
+      return;
+    }
     // A past date is logged at noon that day so it lands on the right local day.
     const occurredAt = date ? new Date(`${date}T12:00:00`).toISOString() : undefined;
     add.mutate(
@@ -82,8 +111,8 @@ export function LogDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t.type === "rating" ? `Rate ${t.name}` : `Log ${t.name}`}
-      description={last != null ? `Last: ${fmt(t, last)}` : undefined}
+      title={editing ? `Edit ${t.name} entry` : t.type === "rating" ? `Rate ${t.name}` : `Log ${t.name}`}
+      description={editing ? `Was ${fmt(t, editing.value)}` : last != null ? `Last: ${fmt(t, last)}` : undefined}
     >
       <form id="log-entry" onSubmit={submit} className="grid gap-4 pb-2">
         {t.type === "duration" && (
@@ -165,19 +194,21 @@ export function LogDialog({
             value={date}
             onChange={setDate}
             placeholder="Today"
-            clearable
+            clearable={!editing}
             className="w-full sm:w-44"
           />
-          <p className="text-muted-foreground text-xs">
-            Leave empty for now.{showXp && " Past days are saved but earn no XP."}
-          </p>
+          {!editing && (
+            <p className="text-muted-foreground text-xs">
+              Leave empty for now.{showXp && " Past days are saved but earn no XP."}
+            </p>
+          )}
         </div>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!valid || add.isPending}>
-            {add.isPending ? "Saving…" : "Save"}
+          <Button type="submit" disabled={!valid || pending}>
+            {pending ? "Saving…" : editing ? "Save changes" : "Save"}
           </Button>
         </div>
       </form>

@@ -1,5 +1,5 @@
 "use client";
-import type { EntryInput, TrackerInput } from "@gawi/validation";
+import type { EntryInput, EntryUpdate, TrackerInput } from "@gawi/validation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
@@ -44,6 +44,25 @@ export function useAddEntry(ws: string) {
     onSuccess: (r, vars) => {
       invalidate();
       xp(r.xp, r.progress, r.xp > 5 ? `${vars.name ?? "Goal"}: daily goal met` : `Logged ${vars.name ?? ""}`.trim());
+    },
+    onError: (e) => toast.error(e.message),
+  });
+}
+
+/** Fix a logged entry (value, day, note). */
+export function useUpdateEntry(ws: string) {
+  const invalidate = useInvalidate(ws);
+  const xp = useXpFeedback();
+  return useMutation({
+    mutationFn: ({ id, ...json }: EntryUpdate & { id: string }) =>
+      call(t.entries[":id"].$patch({ param: { workspaceId: ws, id }, json })),
+    onSuccess: (r) => {
+      invalidate();
+      if (r.xp > 0) xp(r.xp, r.progress, "Entry updated, daily goal met");
+      else {
+        xp(0, r.progress);
+        toast.success("Entry updated");
+      }
     },
     onError: (e) => toast.error(e.message),
   });

@@ -1,4 +1,12 @@
-import { entryInput, idParam, PRESETS, trackerDetailQuery, trackerInput, trackerUpdate } from "@gawi/validation";
+import {
+  entryInput,
+  entryUpdate,
+  idParam,
+  PRESETS,
+  trackerDetailQuery,
+  trackerInput,
+  trackerUpdate,
+} from "@gawi/validation";
 import { Hono } from "hono";
 import { z } from "zod";
 import { ctxOf, notFound } from "../../lib/ctx.ts";
@@ -39,6 +47,11 @@ export const trackerRoutes = new Hono<AppEnv>()
     const def = await svc.getDefinition(ctx, c.req.valid("param").id);
     if (!def) throw notFound("Tracker not found");
     return c.json(await svc.addEntry(ctx, def, c.req.valid("json")), 201);
+  })
+  .patch("/entries/:id", write, v("param", idParam), v("json", entryUpdate), async (c) => {
+    const r = await svc.updateEntry(ctxOf(c), c.req.valid("param").id, c.req.valid("json"));
+    if (!r) throw notFound("Entry not found");
+    return c.json(r);
   })
   .delete("/entries/:id", write, v("param", idParam), async (c) => {
     const r = await svc.deleteEntry(ctxOf(c), c.req.valid("param").id);

@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, schema, sql } from "@gawi/db";
-import type { EntryInput, TrackerInput } from "@gawi/validation";
+import type { EntryInput, EntryUpdate, TrackerInput } from "@gawi/validation";
+import { HTTPException } from "hono/http-exception";
 import { addDays, daysBetween, localDateOf } from "../../lib/dates.ts";
 import { awardXp, getProgress, LOG_XP_PER_TRACKER_PER_DAY, revokeTodayXp, revokeXp, XP } from "../../lib/xp.ts";
 import { deleteRemindersFor } from "../reminders/service.ts";
@@ -211,14 +212,7 @@ export async function addEntry(
   const endedAt = input.endedAt ? new Date(input.endedAt) : null;
   // A sleep that ends in the morning counts toward the day you woke up.
   const localDate = localDateOf(endedAt ?? occurredAt, ctx.tz);
-  const value =
-    def.type === "yes_no"
-      ? input.value > 0
-        ? 1
-        : 0
-      : def.type === "rating"
-        ? Math.min(10, Math.max(1, Math.round(input.value)))
-        : input.value;
+  const value = normalise(def, input.value);
   const [entry] = await ctx.db
     .insert(E)
     .values({
@@ -251,6 +245,47 @@ export async function addEntry(
   xp += await syncGoals(ctx);
   const progress = await getProgress(ctx.db, ctx.userId, ctx.today);
   return { entry: entry!, xp, progress };
+}
+
+/** Clamp a value to what the tracker type allows (yes/no is 0 or 1, a rating 1 to 10). */
+function normalise(def: { type: string }, v: number) {
+  if (def.type === "yes_no") return v > 0 ? 1 : 0;
+  if (def.type === "rating") return Math.min(10, Math.max(1, Math.round(v)));
+  return v;
+}
+
+/**
+ * Fix a logged entry. Its day follows the new time, and the daily-goal XP of the old and new day is settled
+ * again. The entry's own log XP stays as it was: editing can't earn it twice or take it away.
+ */
+export async function updateEntry(ctx: Ctx, entryId: string, input: EntryUpdate) {
+  const [cur] = await ctx.db
+    .select()
+    .from(E)
+    .where(and(eq(E.id, entryId), eq(E.workspaceId, ctx.workspaceId)));
+  if (!cur) return null;
+  const def = await getDefinition(ctx, cur.trackerId);
+  if (!def) return null;
+  const occurredAt = input.occurredAt ? new Date(input.occurredAt) : cur.occurredAt;
+  const endedAt = input.endedAt === undefined ? cur.endedAt : input.endedAt ? new Date(input.endedAt) : null;
+  if (endedAt && endedAt <= occurredAt) throw new HTTPException(400, { message: "End after it starts" });
+  const localDate = localDateOf(endedAt ?? occurredAt, ctx.tz);
+  if (localDate > ctx.today) throw new HTTPException(400, { message: "That date hasn't happened yet" });
+  const [entry] = await ctx.db
+    .update(E)
+    .set({
+      value: input.value === undefined ? cur.value : normalise(def, input.value),
+      occurredAt,
+      endedAt,
+      localDate,
+      note: input.note === undefined ? cur.note : input.note || null,
+    })
+    .where(eq(E.id, entryId))
+    .returning();
+  let xp = await syncDailyGoalXp(ctx, def, localDate);
+  if (cur.localDate !== localDate) xp += await syncDailyGoalXp(ctx, def, cur.localDate);
+  xp += await syncGoals(ctx);
+  return { entry: entry!, xp, progress: await getProgress(ctx.db, ctx.userId, ctx.today) };
 }
 
 export async function deleteEntry(ctx: Ctx, entryId: string) {
