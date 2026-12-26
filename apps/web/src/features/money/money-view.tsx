@@ -199,7 +199,7 @@ function Body({
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2">
-        <TotalsCard data={data} ym={ym} current={current} onEditAccount={onEditAccount} />
+        <TotalsCard ws={ws} data={data} ym={ym} current={current} onEditAccount={onEditAccount} />
         <Card className="gap-3 p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-muted-foreground text-sm">Spent in {monthName(ym, { year: !current })}</p>
@@ -267,13 +267,7 @@ function Body({
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Accounts on the left; this month, what is due and recent activity on the right, so both columns fill. */}
         <div className="grid min-w-0 gap-4">
-          <Accounts
-            ws={ws}
-            overview={data}
-            accounts={data.accounts}
-            onEdit={onEditAccount}
-            onAddPayments={onAddPayments}
-          />
+          <Accounts ws={ws} accounts={data.accounts} onEdit={onEditAccount} onAddPayments={onAddPayments} />
         </div>
         <div className="grid min-w-0 gap-4">
           <Card className="gap-0 p-0">
@@ -415,13 +409,11 @@ function WhoPaid({ data, ym }: { data: Overview; ym: string }) {
 
 function Accounts({
   ws,
-  overview,
   accounts,
   onEdit,
   onAddPayments,
 }: {
   ws: string;
-  overview: Overview;
   accounts: Account[];
   onEdit: (a: Account) => void;
   onAddPayments: (a: { id: string; name: string }) => void;
@@ -547,7 +539,7 @@ function Accounts({
         confirmLabel="Delete"
         onConfirm={() => confirm && del.mutate(confirm.id)}
       />
-      <RatesList ws={ws} data={overview} />
+      <RatesList ws={ws} />
     </Card>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 import { CURRENCIES, formatPesos } from "@gawi/validation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { type Overview, type RateRow, useRates, useSavePrefs, useSaveRate } from "./api";
 import { monthName } from "./display";
@@ -21,11 +22,13 @@ const plural = (code: string) => {
  * is ever a minus. Your money, then what you owe split into credit cards, loans and people.
  */
 export function TotalsCard({
+  ws,
   data,
   ym,
   current,
   onEditAccount,
 }: {
+  ws: string;
   data: Overview;
   ym: string;
   current: boolean;
@@ -102,6 +105,7 @@ export function TotalsCard({
             .
           </p>
         ))}
+        <TotalsPicker ws={ws} data={data} />
         {below.length > 0 && (
           <p className="text-warn">
             {below.map((a, k) => (
@@ -125,53 +129,131 @@ export function TotalsCard({
 }
 
 /**
- * How totals are shown when you have more than one currency: a small segmented control beside the exchange
- * rates it depends on, rather than a dropdown on the overview. Only there once there's a choice to make.
+ * How totals are shown when you hold more than one currency. It lives in the overview card it changes: a quiet
+ * line saying how totals are shown now, and "Change" opens the choices, each with a preview of what "Your money"
+ * would read, so you can pick by the result instead of guessing. The card updates in place.
  */
 export function TotalsPicker({ ws, data }: { ws: string; data: Overview }) {
   const save = useSavePrefs(ws);
-  const used = [...new Set(["PHP", ...data.accounts.map((a) => a.currency)])];
+  const rates = useRates(ws);
+  const [open, setOpen] = useState(false);
+  const used = [...new Set(["PHP", ...data.accounts.filter((a) => !a.archived).map((a) => a.currency)])];
   if (used.length < 2 && data.display.totals === "separate") return null;
   const value = data.display.totals === "separate" ? "separate" : data.display.currency;
   const codes = [...new Set([...used, data.display.currency])];
+
+  // Pesos per unit of each currency: your own rate if set, otherwise the daily one.
+  const rate = (c: string) => {
+    if (c === "PHP") return 1;
+    const r = rates.data?.find((x) => x.code === c);
+    return r ? (r.mine ?? r.daily?.phpPerUnit ?? null) : null;
+  };
+  // "Your money" per currency, straight from the accounts.
+  const held = new Map<string, number>();
+  for (const a of data.accounts)
+    if (!a.archived && !a.liability) held.set(a.currency, (held.get(a.currency) ?? 0) + a.balance);
+  const inPesos = [...held].reduce<number | null>((t, [c, n]) => {
+    const r = rate(c);
+    return t === null || r === null ? null : t + n * r;
+  }, 0);
+  const fmt = (n: number, c: string) => formatPesos(Math.max(0, Math.round(n)), { currency: c });
+
+  const options = [
+    {
+      value: "separate",
+      label: "Each currency on its own",
+      preview: [...held]
+        .filter(([, n]) => n !== 0)
+        .map(([c, n]) => fmt(n, c))
+        .join(" and "),
+      missing: false,
+    },
+    ...codes.map((c) => {
+      const r = rate(c);
+      return {
+        value: c,
+        label: `All in ${plural(c)}`,
+        preview: inPesos !== null && r ? fmt(inPesos / r, c) : "",
+        missing: !r,
+      };
+    }),
+  ];
+
+  const pick = (v: string) => {
+    setOpen(false);
+    if (v === value) return;
+    save.mutate(v === "separate" ? { totals: "separate", currency: "PHP" } : { totals: "convert", currency: v }, {
+      onSuccess: () => toast.success(v === "separate" ? "Totals shown per currency" : `Totals shown in ${plural(v)}`),
+    });
+  };
+
   return (
-    <div className="flex flex-col items-start gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-      <span className="shrink-0 text-sm">Show totals</span>
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        size="sm"
-        // With several currencies the buttons wrap onto a second line instead of running off a phone screen.
-        className="flex-wrap justify-start"
-        value={value}
-        onValueChange={(v) =>
-          v &&
-          save.mutate(v === "separate" ? { totals: "separate", currency: "PHP" } : { totals: "convert", currency: v })
-        }
-        aria-label="Show totals"
-      >
-        <ToggleGroupItem value="separate" className="px-2.5" title="Each currency on its own">
-          Separate
-        </ToggleGroupItem>
-        {codes.map((c) => (
-          <ToggleGroupItem key={c} value={c} className="px-2.5" title={`All in ${plural(c)}`}>
-            All {c}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
+    <p className="flex flex-wrap items-center gap-x-1.5">
+      <span>{value === "separate" ? "Totals are kept per currency." : `Totals are shown in ${plural(value)}.`}</span>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            Change
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-80 gap-1 p-1.5">
+          <p className="px-2 pt-1 pb-1.5 text-muted-foreground text-xs">Show your totals</p>
+          <div role="radiogroup" aria-label="Show your totals" className="grid gap-0.5">
+            {options.map((o) => {
+              const on = o.value === value;
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: a styled option row with a preview line; role and aria-checked carry the radio semantics.
+                <button
+                  key={o.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={o.missing || save.isPending}
+                  onClick={() => pick(o.value)}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-md px-2 py-2 text-left outline-none transition-colors hover:bg-muted focus-visible:bg-muted disabled:pointer-events-none disabled:opacity-50",
+                    on && "bg-muted",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border",
+                      on ? "border-foreground" : "border-input",
+                    )}
+                    aria-hidden
+                  >
+                    {on && <span className="size-2 rounded-full bg-foreground" />}
+                  </span>
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="text-sm">{o.label}</span>
+                    <span className="truncate text-muted-foreground text-xs tabular-nums">
+                      {o.missing ? "Needs a rate first: set one under Accounts" : `Your money: ${o.preview || "—"}`}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="px-2 pt-1.5 pb-1 text-muted-foreground text-xs">
+            Converting uses today's exchange rates. Your accounts keep their own currency.
+          </p>
+        </PopoverContent>
+      </Popover>
+    </p>
   );
 }
 
 /** Rates for the currencies your accounts use: the daily one, or your own (needed for ones the feed lacks). */
-export function RatesList({ ws, data }: { ws: string; data?: Overview }) {
+export function RatesList({ ws }: { ws: string }) {
   const rates = useRates(ws);
   if (!rates.data?.length) return null;
   return (
-    <section aria-label="Currencies" className="border-t">
-      <div className="bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs">Currencies</div>
-      {data && <TotalsPicker ws={ws} data={data} />}
-      <ul className="divide-y border-t">
+    <section aria-label="Exchange rates" className="border-t">
+      <div className="bg-muted/40 px-4 py-1.5 text-muted-foreground text-xs">Exchange rates</div>
+      <ul className="divide-y">
         {rates.data.map((r) => (
           <RateRowView key={r.code} ws={ws} r={r} />
         ))}
