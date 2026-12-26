@@ -1,8 +1,10 @@
 "use client";
 import { Check, ChevronsUpDown, LogOut, Monitor, Moon, Plus, Settings, Sun } from "lucide-react";
+import { LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useState } from "react";
+import { GawiIcon, type GawiIconName } from "@/components/brand/gawi-icon";
 import { GawiTile } from "@/components/brand/gawi-mark";
 import {
   DropdownMenu,
@@ -130,6 +132,35 @@ export function UserMenu({ user }: { user?: Me["user"] }) {
   );
 }
 
+/**
+ * One sidebar link. The active page gets a highlight that slides from the last active item (shared layout),
+ * and its icon pops into habit greens.
+ */
+function NavLink({ href, label, icon, active }: { href: string; label: string; icon: GawiIconName; active: boolean }) {
+  return (
+    <SidebarMenuItem>
+      {active && (
+        <motion.span
+          layoutId="nav-active"
+          aria-hidden="true"
+          className="absolute inset-0 rounded-md bg-sidebar-accent"
+          transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.8 }}
+        />
+      )}
+      <SidebarMenuButton
+        asChild
+        isActive={active}
+        className="gi-host relative transition-[background-color,color,padding] duration-150 hover:pl-2.5 data-[active=true]:bg-transparent data-[active=true]:hover:pl-2"
+      >
+        <Link href={href}>
+          <GawiIcon name={icon} active={active} />
+          <span>{label}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 export function AppSidebar({ user }: { user?: Me["user"] }) {
   const pathname = useCurrentPath();
   const { workspace } = useWorkspace();
@@ -144,44 +175,38 @@ export function AppSidebar({ user }: { user?: Me["user"] }) {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
-        {NAV.map(({ group, items }) => {
-          const visible = items.filter((i) => (personal || !i.personalOnly) && (showXp || i.slug !== "progress"));
-          if (!visible.length) return null;
-          return (
-            <SidebarGroup key={group} className="py-1">
-              <SidebarGroupLabel>{group}</SidebarGroupLabel>
-              <SidebarMenu>
-                {visible.map((item) => (
-                  <SidebarMenuItem key={item.slug}>
-                    <SidebarMenuButton asChild isActive={isActive(pathname, `/${item.slug}`)}>
-                      <Link href={`/${item.slug}`}>
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-          );
-        })}
-      </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild isActive={isActive(pathname, "/settings")}>
-              <Link href="/settings">
-                <Settings />
-                <span>Settings</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <UserMenu user={user} />
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
+      <LayoutGroup id="sidebar-nav">
+        <SidebarContent>
+          {NAV.map(({ group, items }) => {
+            const visible = items.filter((i) => (personal || !i.personalOnly) && (showXp || i.slug !== "progress"));
+            if (!visible.length) return null;
+            return (
+              <SidebarGroup key={group} className="py-1">
+                <SidebarGroupLabel>{group}</SidebarGroupLabel>
+                <SidebarMenu>
+                  {visible.map((item) => (
+                    <NavLink
+                      key={item.slug}
+                      href={`/${item.slug}`}
+                      label={item.label}
+                      icon={item.icon}
+                      active={isActive(pathname, `/${item.slug}`)}
+                    />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
+            );
+          })}
+        </SidebarContent>
+        <SidebarFooter>
+          <SidebarMenu>
+            <NavLink href="/settings" label="Settings" icon="settings" active={isActive(pathname, "/settings")} />
+            <SidebarMenuItem>
+              <UserMenu user={user} />
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      </LayoutGroup>
     </Sidebar>
   );
 }

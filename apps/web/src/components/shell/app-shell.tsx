@@ -7,10 +7,23 @@ import { PreferencesSync } from "@/lib/preferences";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
-import { CurrentPathProvider } from "./current-path";
+import { CurrentPathProvider, useCurrentPath } from "./current-path";
 import { QuickLog } from "./quick-log";
 import { TabBar } from "./tab-bar";
 import { WorkspaceProvider } from "./workspace-context";
+
+/** Each page eases in when you arrive on it, so moving around feels connected instead of a hard cut. */
+function PageEnter({ children }: { children: ReactNode }) {
+  const top = useCurrentPath().split("/")[1] ?? "";
+  return (
+    <div
+      key={top}
+      className="fade-in-0 slide-in-from-bottom-1 animate-in duration-300 ease-out motion-reduce:animate-none"
+    >
+      {children}
+    </div>
+  );
+}
 
 /** Always renders the page; parts that need the account show skeletons until it loads. */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -40,7 +53,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AppSidebar user={me.data?.user} />
           <SidebarInset>
             <AppHeader />
-            <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">{children}</main>
+            <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:pb-8">
+              <PageEnter>{children}</PageEnter>
+            </main>
             <TabBar />
             <QuickLog />
             <PreferencesSync />

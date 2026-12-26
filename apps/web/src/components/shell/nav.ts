@@ -1,22 +1,9 @@
-import {
-  BookOpen,
-  CalendarDays,
-  ChartColumn,
-  Flag,
-  House,
-  ListTodo,
-  type LucideIcon,
-  StickyNote,
-  Target,
-  Trophy,
-  Utensils,
-  Wallet,
-} from "lucide-react";
+import type { GawiIconName } from "@/components/brand/gawi-icon";
 
 export type NavItem = {
   slug: string;
   label: string;
-  icon: LucideIcon;
+  icon: GawiIconName;
   /** Health, nutrition and diary exist only in the personal workspace (PLAN §5). */
   personalOnly?: boolean;
 };
@@ -26,32 +13,32 @@ export const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Overview",
     items: [
-      { slug: "today", label: "Today", icon: House },
-      { slug: "progress", label: "Progress", icon: Trophy },
-      { slug: "review", label: "Review", icon: ChartColumn },
+      { slug: "today", label: "Today", icon: "today" },
+      { slug: "progress", label: "Progress", icon: "progress" },
+      { slug: "review", label: "Review", icon: "review" },
     ],
   },
   {
     group: "Track",
     items: [
-      { slug: "trackers", label: "Trackers", icon: Target, personalOnly: true },
-      { slug: "food", label: "Food", icon: Utensils, personalOnly: true },
+      { slug: "trackers", label: "Trackers", icon: "trackers", personalOnly: true },
+      { slug: "food", label: "Food", icon: "food", personalOnly: true },
     ],
   },
   {
     group: "Plan",
     items: [
-      { slug: "goals", label: "Goals", icon: Flag },
-      { slug: "tasks", label: "Tasks", icon: ListTodo },
-      { slug: "calendar", label: "Calendar", icon: CalendarDays },
+      { slug: "goals", label: "Goals", icon: "goals" },
+      { slug: "tasks", label: "Tasks", icon: "tasks" },
+      { slug: "calendar", label: "Calendar", icon: "calendar" },
     ],
   },
-  { group: "Money", items: [{ slug: "money", label: "Money", icon: Wallet }] },
+  { group: "Money", items: [{ slug: "money", label: "Money", icon: "money" }] },
   {
     group: "Write",
     items: [
-      { slug: "notes", label: "Notes", icon: StickyNote },
-      { slug: "diary", label: "Diary", icon: BookOpen, personalOnly: true },
+      { slug: "notes", label: "Notes", icon: "notes" },
+      { slug: "diary", label: "Diary", icon: "diary", personalOnly: true },
     ],
   },
 ];

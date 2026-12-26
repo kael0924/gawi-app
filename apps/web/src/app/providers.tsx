@@ -1,5 +1,6 @@
 "use client";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
@@ -18,7 +19,8 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
         <TooltipProvider delayDuration={300}>
-          {children}
+          {/* Motion follows the device's reduce-motion setting everywhere. */}
+          <MotionConfig reducedMotion="user">{children}</MotionConfig>
           <Toaster position="bottom-right" />
         </TooltipProvider>
       </QueryClientProvider>
