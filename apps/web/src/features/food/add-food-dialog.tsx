@@ -218,7 +218,8 @@ function SearchStep({
       }
     >
       <div className="grid gap-3 pb-1">
-        <div className="grid grid-cols-[minmax(0,1fr)_9rem] items-end gap-2">
+        {/* Pinned while a long result list scrolls under it, so the search can be changed without scrolling back. */}
+        <div className="-mx-4 -mt-1 md:-top-1 sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_9rem] items-end gap-2 border-transparent bg-popover px-4 pt-1 pb-2">
           <div className="relative">
             <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
             <Input
@@ -280,10 +281,17 @@ function SearchStep({
           </div>
         ) : (
           <div className="grid gap-1">
-            {recent && (
+            {recent ? (
               <p className="text-muted-foreground text-xs">
                 {foods.length ? "Foods you log often" : "Type to search over 140 foods from USDA FoodData Central."}
               </p>
+            ) : (
+              foods.some((f) => f.source === "usda") && (
+                // Named once for the list, not on every row: the rows stay about the food.
+                <p className="text-muted-foreground text-xs">
+                  {foods.length} {foods.length === 1 ? "food" : "foods"}, from USDA FoodData Central unless marked
+                </p>
+              )
             )}
             {foods.map((f) => (
               <button
@@ -296,7 +304,7 @@ function SearchStep({
                   <span className="truncate font-medium text-sm">{f.name}</span>
                   <span className="truncate text-muted-foreground text-xs">{kcalPreview(f)}</span>
                 </span>
-                <SourceBadge source={f.source} />
+                {f.source !== "usda" && <SourceBadge source={f.source} />}
               </button>
             ))}
           </div>

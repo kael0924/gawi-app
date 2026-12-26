@@ -51,7 +51,9 @@ test("food", async () => {
     await vis(p.getByLabel("Search foods")).fill("rice white");
     const row = vis(p.getByRole("button", { name: /Rice, white, cooked \(kanin\)/ }));
     await row.waitFor({ timeout: 8000 });
-    ok("source label in words", (await row.innerText()).includes("USDA FoodData Central"));
+    // The source is named once above the list, in words; USDA rows carry no repeated badge.
+    ok("source label in words", await vis(p.getByText(/from USDA FoodData Central unless marked/)).isVisible());
+    ok("no repeated badge", !(await row.innerText()).includes("USDA FoodData Central"));
     await p.screenshot({ path: `${SS}/fd-search.png` });
     await row.click();
     await vis(p.getByText("1 cup = 158 g, as measured by USDA")).waitFor();
