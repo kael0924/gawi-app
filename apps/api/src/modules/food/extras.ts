@@ -253,7 +253,8 @@ export async function logSavedMeal(ctx: Ctx, id: string, date: string, meal: Mea
 // Data from Open Food Facts, (c) Open Food Facts contributors, ODbL 1.0. Products are stored as their own rows
 // (source "off"), never merged into the USDA data, and every screen that shows one names the source.
 const OFF_HOST = "https://world.openfoodfacts.org";
-const userAgent = () => process.env.OFF_USER_AGENT || "Gawi/0.1";
+// Open Food Facts asks for an app name, version and a contact; the site serves as the contact.
+const userAgent = () => process.env.OFF_USER_AGENT || "Gawi/1.0 (https://gawi.forgeplayground.com)";
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 /** Only Open Food Facts' own image host: a product record can't point the app at any other site. */
