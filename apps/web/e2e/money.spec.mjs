@@ -50,9 +50,9 @@ test("money", async () => {
     ok("type suggested", /E-wallet/.test(await vis(p.locator("#acct-kind")).innerText()));
     await vis(p.locator("#acct-bal")).fill("5,000");
     await dialog().getByRole("button", { name: "Add account" }).click();
-    await vis(p.getByText("Net worth")).waitFor();
+    await vis(p.getByText("Your money")).waitFor();
     await p.waitForTimeout(500);
-    ok("net worth 5,000", await vis(p.getByText("₱5,000.00")).first().isVisible());
+    ok("your money 5,000", await vis(p.getByText("₱5,000.00")).first().isVisible());
   });
   await step("add credit card", async () => {
     await vis(p.getByRole("button", { name: "Add account" }))
@@ -68,8 +68,9 @@ test("money", async () => {
     await dialog().getByRole("button", { name: "Add account" }).click();
     await vis(p.getByText("BPI card")).first().waitFor();
     await p.waitForTimeout(600);
-    const card = await vis(p.getByText("Net worth")).locator("xpath=..").innerText();
-    ok(`net worth 4,000 (${card.replace(/\n/g, " ")})`, card.includes("₱4,000.00") && card.includes("₱1,000.00"));
+    // Your money and what you owe are shown apart, never netted into one number.
+    const card = await vis(p.getByText("Your money")).locator("xpath=../..").innerText();
+    ok(`money 5,000, owe 1,000 (${card.replace(/\n/g, " ")})`, card.includes("₱5,000.00") && card.includes("₱1,000.00"));
   });
   await step("add expense", async () => {
     await vis(p.getByRole("button", { name: "Add transaction" }))
@@ -103,7 +104,7 @@ test("money", async () => {
       .locator("xpath=../..")
       .innerText();
     ok("spending unchanged", spent.includes("₱1,250.50"));
-    const card = await vis(p.getByText("Net worth")).locator("xpath=..").innerText();
+    const card = await vis(p.getByText("Your money")).locator("xpath=../..").innerText();
     ok("owe now 500", card.includes("₱500.00"));
   });
   await p.screenshot({ path: `${SHOT}/mo-overview.png`, fullPage: true });

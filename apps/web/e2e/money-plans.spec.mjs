@@ -122,7 +122,7 @@ test("money-plans", async () => {
   await p.screenshot({ path: `${SHOT}/mo-bills.png`, fullPage: true });
   await step("debts not spending", async () => {
     await p.goto(`${B}/money`);
-    await vis(p.getByText("Net worth")).waitFor();
+    await vis(p.getByText("Your money")).waitFor();
     await p.waitForTimeout(800);
     const spent = await vis(p.getByText(/^Spent in/))
       .locator("xpath=../..")
