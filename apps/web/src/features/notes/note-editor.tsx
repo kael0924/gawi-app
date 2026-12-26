@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Attachments } from "@/features/files/attachments";
 import { exportUrl, type Note, useDeleteNote, useUpdateNote } from "./api";
 import { editedText } from "./display";
 
@@ -153,6 +154,7 @@ export function NoteEditor({
 
       <div className="min-h-0 overflow-y-auto px-4 py-4 md:px-10">
         <EditorContent editor={editor} />
+        <Attachments ws={ws} target="note" id={note.id} canEdit={canEdit} className="mt-10" />
       </div>
 
       <div className="flex items-center justify-between border-t px-4 py-2 text-muted-foreground text-xs md:px-10">

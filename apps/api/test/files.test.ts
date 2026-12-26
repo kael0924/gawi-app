@@ -24,10 +24,27 @@ const PDF = new TextEncoder().encode("%PDF-1.7\nhello");
 const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
 const HTML = new TextEncoder().encode("<html><script>alert(1)</script></html>");
 
-function upload(u: U, path: string, bytes: Uint8Array, name = "photo.png", type = "image/png") {
+/** Sent the way a browser sends it: real multipart body, content-type with boundary, content-length. */
+async function upload(
+  u: { headers: Record<string, string> },
+  path: string,
+  bytes: Uint8Array,
+  name = "photo.png",
+  type = "image/png",
+) {
   const fd = new FormData();
   fd.append("file", new File([bytes.slice().buffer as ArrayBuffer], name, { type }));
-  return app.request(path, { method: "POST", headers: u.headers, body: fd });
+  const built = new Request("http://localhost/", { method: "POST", body: fd });
+  const body = await built.arrayBuffer();
+  return app.request(path, {
+    method: "POST",
+    headers: {
+      ...u.headers,
+      "content-type": built.headers.get("content-type")!,
+      "content-length": String(body.byteLength),
+    },
+    body,
+  });
 }
 async function note(u: U, ws = u.personalId) {
   const r = await req(app, "POST", `/api/w/${ws}/notes`, u.headers, { title: "Trip" });
@@ -91,6 +108,10 @@ describe("attachments", () => {
     big.set(PNG);
     expect((await upload(u, p, big)).status).toBe(413);
     expect((await upload(u, attachPath(u.personalId, crypto.randomUUID()), PNG)).status).toBe(404);
+    // A form on another site can send multipart: refused without our Origin, and nowhere but the upload routes.
+    expect((await upload({ headers: { cookie: u.cookie, origin: "https://evil.example" } }, p, PNG)).status).toBe(403);
+    expect((await upload({ headers: { cookie: u.cookie } }, p, PNG)).status).toBe(403);
+    expect((await upload(u, `/api/w/${u.personalId}/notes`, PNG)).status).toBe(415);
     // Ordinary JSON requests keep the small limit.
     const huge = await req(app, "POST", `/api/w/${u.personalId}/notes`, u.headers, { title: "x".repeat(600_000) });
     expect(huge.status).toBe(413);

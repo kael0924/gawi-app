@@ -10,11 +10,16 @@ import type { AppEnv } from "../types.ts";
 
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+/** The routes that take a file upload (multipart) instead of JSON. */
+export const UPLOAD_PATH = /^\/api\/(me\/avatar|w\/[^/]+\/files(\/image)?)\/?$/;
+
 /**
  * CSRF protection for the app's own routes (Better Auth checks its own). Cookie auth + JSON bodies:
  * - browsers mark cross-site requests with Sec-Fetch-Site; refuse those for anything that changes data
  * - when Origin is present it must be one of ours
  * - bodies must be JSON, so a cross-site <form> (text/plain, urlencoded) can never reach a handler
+ * - the one exception is file uploads (multipart, which a <form> can send): only on the upload routes, and only
+ *   with an Origin header that is ours, so a form on another site still can't post one
  */
 export function sameOrigin(allowed: string[]) {
   const origins = new Set(allowed);
@@ -26,7 +31,11 @@ export function sameOrigin(allowed: string[]) {
       if (origin && !origins.has(origin)) throw new HTTPException(403, { message: "Cross-site request refused" });
       const len = c.req.header("content-length");
       const hasBody = (len !== undefined && len !== "0") || c.req.header("transfer-encoding") !== undefined;
-      if (hasBody && !c.req.header("content-type")?.toLowerCase().startsWith("application/json"))
+      const type = c.req.header("content-type")?.toLowerCase() ?? "";
+      const upload = type.startsWith("multipart/form-data") && c.req.method === "POST" && UPLOAD_PATH.test(c.req.path);
+      if (upload && !(origin && origins.has(origin)))
+        throw new HTTPException(403, { message: "Cross-site request refused" });
+      if (hasBody && !upload && !type.startsWith("application/json"))
         throw new HTTPException(415, { message: "Send JSON" });
     }
     await next();
@@ -47,7 +56,6 @@ const uploadBody = bodyLimit({
     throw new HTTPException(413, { message: "That file is over 4 MB" });
   },
 });
-const UPLOAD_PATH = /^\/api\/(me\/avatar|w\/[^/]+\/files(\/image)?)\/?$/;
 /** Every API request is small except the few upload endpoints. */
 export const limitBody = createMiddleware((c, next) =>
   c.req.method === "POST" && UPLOAD_PATH.test(c.req.path) ? uploadBody(c, next) : smallBody(c, next),

@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Attachments } from "@/features/files/attachments";
 import { fmt } from "@/features/trackers/display";
 import { addDaysLocal } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
@@ -242,6 +243,14 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
           save.mutate({ tags: t });
         }}
       />
+
+      {(save.data?.entry?.id ?? entry?.id) ? (
+        <Attachments ws={ws} target="diary" id={(save.data?.entry?.id ?? entry?.id)!} canEdit />
+      ) : (
+        <p className="text-muted-foreground text-xs">
+          Write a line or pick a mood, then you can add photos to this day.
+        </p>
+      )}
 
       {hasFacts && (
         <div className="grid gap-1.5">

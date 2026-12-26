@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { Attachments } from "@/features/files/attachments";
 import { TaskReminders } from "@/features/reminders/reminders";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToday } from "@/lib/use-today";
@@ -222,6 +223,8 @@ function Editor({
           maxLength={5000}
         />
       </div>
+
+      <Attachments ws={ws} target="task" id={t.id} />
 
       <div className="grid gap-1.5">
         <Label>Steps</Label>
