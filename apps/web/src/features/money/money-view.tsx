@@ -265,38 +265,9 @@ function Body({
       {data.shared && <WhoPaid data={data} ym={ym} />}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {/* Accounts with recent activity on the left, this month's picture on the right: two even columns. */}
+        {/* Accounts on the left; this month, what is due and recent activity on the right, so both columns fill. */}
         <div className="grid min-w-0 gap-4">
           <Accounts ws={ws} accounts={data.accounts} onEdit={onEditAccount} onAddPayments={onAddPayments} />
-          <Card className="gap-0 p-0">
-            <div className="flex items-center justify-between gap-2 p-4 pb-1">
-              <h2 className="font-medium">Recent</h2>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/money/transactions">View all</Link>
-              </Button>
-            </div>
-            {data.recent.length === 0 ? (
-              <div className="grid justify-items-start gap-2 px-4 pb-5 text-muted-foreground text-sm">
-                Nothing logged yet.
-                <Button size="sm" variant="outline" onClick={onAddTx}>
-                  <Plus /> Add transaction
-                </Button>
-              </div>
-            ) : (
-              <ul className="divide-y pb-1">
-                {data.recent.map((t) => (
-                  <TxRow
-                    key={t.id}
-                    tx={t}
-                    today={data.today}
-                    onOpen={() => onOpenTx(t)}
-                    compact
-                    shared={!!data.shared}
-                  />
-                ))}
-              </ul>
-            )}
-          </Card>
         </div>
         <div className="grid min-w-0 gap-4">
           <Card className="gap-0 p-0">
@@ -366,6 +337,35 @@ function Body({
                       {u.usual && <span className="block text-muted-foreground text-xs">usual amount</span>}
                     </span>
                   </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card className="gap-0 p-0">
+            <div className="flex items-center justify-between gap-2 p-4 pb-1">
+              <h2 className="font-medium">Recent</h2>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/money/transactions">View all</Link>
+              </Button>
+            </div>
+            {data.recent.length === 0 ? (
+              <div className="grid justify-items-start gap-2 px-4 pb-5 text-muted-foreground text-sm">
+                Nothing logged yet.
+                <Button size="sm" variant="outline" onClick={onAddTx}>
+                  <Plus /> Add transaction
+                </Button>
+              </div>
+            ) : (
+              <ul className="divide-y pb-1">
+                {data.recent.map((t) => (
+                  <TxRow
+                    key={t.id}
+                    tx={t}
+                    today={data.today}
+                    onOpen={() => onOpenTx(t)}
+                    compact
+                    shared={!!data.shared}
+                  />
                 ))}
               </ul>
             )}
