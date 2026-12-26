@@ -59,6 +59,14 @@ test("search", async () => {
       accountId: acct.json.id,
       payee: "Cake for Lola",
     });
+    await api("/calendar/events", "POST", { title: "Lola's 80th birthday dinner", startDate: "2027-01-03" });
+    await api("/goals", "POST", {
+      title: "Visit Lola every month",
+      size: "small",
+      dueDate: "2027-06-30",
+      steps: [{ title: "January visit" }],
+    });
+    await api("/trackers", "POST", { name: "Calls to Lola", type: "number", unit: "", aggregation: "sum" });
     ok("seeded", true);
   });
 
@@ -82,8 +90,10 @@ test("search", async () => {
     await dialog()
       .getByRole("option", { name: /Call Lola for her birthday/ })
       .waitFor({ timeout: 10000 });
-    for (const g of ["Tasks", "Notes", "Diary", "Money"])
-      ok(`group ${g}`, (await dialog().getByText(g, { exact: true }).count()) > 0 || g === "Diary");
+    for (const g of ["Tasks", "Calendar", "Goals", "Notes", "Trackers", "Money"])
+      ok(`group ${g}`, (await dialog().getByText(g, { exact: true }).count()) > 0);
+    ok("event date", (await dialog().getByText("Jan 3").filter({ visible: true }).count()) === 1);
+    ok("goal due", (await dialog().getByText("Due Jun 30").filter({ visible: true }).count()) === 1);
     ok(
       "note snippet",
       (await dialog()
@@ -95,6 +105,31 @@ test("search", async () => {
     ok("debounced (few requests)", searchCalls <= 2);
     ok("unrelated left out", (await dialog().getByText("Buy rice").count()) === 0);
     await p.screenshot({ path: `${SHOTS}/search-results.png` });
+  });
+
+  await step("goal and calendar results open their pages", async () => {
+    await dialog()
+      .getByRole("option", { name: /Visit Lola every month/ })
+      .click();
+    await p.waitForURL(/\/goals\/[0-9a-f-]{36}/, { timeout: 10000 });
+    ok("goal page", true);
+    await p.keyboard.press("ControlOrMeta+k");
+    await dialog().waitFor({ timeout: 5000 });
+    await p.keyboard.type("lola");
+    await dialog()
+      .getByRole("option", { name: /80th birthday dinner/ })
+      .click();
+    await p.waitForURL((u) => u.pathname === "/calendar" && u.searchParams.get("date") === "2027-01-03", {
+      timeout: 10000,
+    });
+    await p.getByText("Lola's 80th birthday dinner").first().waitFor({ timeout: 10000 });
+    ok("calendar on that day", true);
+    await p.keyboard.press("ControlOrMeta+k");
+    await dialog().waitFor({ timeout: 5000 });
+    await p.keyboard.type("lola");
+    await dialog()
+      .getByRole("option", { name: /Call Lola for her birthday/ })
+      .waitFor({ timeout: 10000 });
   });
 
   await step("opens a task and remembers it", async () => {

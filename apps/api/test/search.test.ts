@@ -13,6 +13,9 @@ type Result = {
   notes: Group<{ title: string; snippet: string }>;
   diary: Group<{ date: string; snippet: string }> | null;
   money: Group<{ payee: string | null; amount: number; type: string }>;
+  events: Group<{ title: string; startDate: string; repeats: boolean }>;
+  goals: Group<{ title: string; status: string }>;
+  trackers: Group<{ name: string }> | null;
 };
 
 describe("search", () => {
@@ -37,6 +40,28 @@ describe("search", () => {
       payee: "Cake for Lola",
     });
 
+    await req(app, "POST", `${w}/calendar/events`, u.headers, {
+      title: "Lola's 80th birthday dinner",
+      startDate: "2027-01-03",
+    });
+    await req(app, "POST", `${w}/calendar/events`, u.headers, {
+      title: "Dentist",
+      startDate: "2027-01-04",
+      notes: "Bring Lola",
+    });
+    await req(app, "POST", `${w}/goals`, u.headers, {
+      title: "Visit Lola every month",
+      size: "small",
+      dueDate: "2027-06-30",
+      steps: [{ title: "January visit" }],
+    });
+    await req(app, "POST", `${w}/trackers`, u.headers, {
+      name: "Calls to Lola",
+      type: "number",
+      unit: "",
+      aggregation: "sum",
+    });
+
     const r = await req(app, "GET", `${w}/search?q=lola`, u.headers);
     expect(r.status).toBe(200);
     const s = (await r.json()) as Result;
@@ -46,9 +71,19 @@ describe("search", () => {
     expect(s.notes.items[0]!.snippet).toContain("Lola");
     expect(s.diary?.items[0]).toMatchObject({ date: "2026-12-19" });
     expect(s.money.items[0]).toMatchObject({ payee: "Cake for Lola", amount: 125000, type: "expense" });
+    // Calendar matches title, notes or place; goals and trackers match their names.
+    expect(s.events.total).toBe(2);
+    expect(s.events.items[0]).toMatchObject({
+      title: "Lola's 80th birthday dinner",
+      startDate: "2027-01-03",
+      repeats: false,
+    });
+    expect(s.goals.items[0]).toMatchObject({ title: "Visit Lola every month", status: "active" });
+    expect(s.trackers?.items[0]).toMatchObject({ name: "Calls to Lola" });
 
     const none = (await (await req(app, "GET", `${w}/search?q=zzqx`, u.headers)).json()) as Result;
     expect([none.tasks.total, none.notes.total, none.diary?.total, none.money.total]).toEqual([0, 0, 0, 0]);
+    expect([none.events.total, none.goals.total, none.trackers?.total]).toEqual([0, 0, 0]);
     // Wildcards are plain text, not patterns.
     const pct = (await (await req(app, "GET", `${w}/search?q=%25`, u.headers)).json()) as Result;
     expect(pct.tasks.total).toBe(0);
@@ -73,6 +108,8 @@ describe("search", () => {
     ).json()) as { id: string };
     const shared = (await (await req(app, "GET", `/api/w/${ws.id}/search?q=secret`, a.headers)).json()) as Result;
     expect(shared.diary).toBeNull();
+    expect(shared.trackers).toBeNull();
+    expect(shared.goals.total).toBe(0);
     expect(shared.tasks.total).toBe(0);
   });
 });

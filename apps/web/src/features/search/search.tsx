@@ -1,7 +1,5 @@
 "use client";
 import { formatPesos } from "@gawi/validation";
-// Global search: ⌘K (Ctrl K) or the header button opens it anywhere in the app. One request searches tasks, notes,
-// diary and money in the current workspace; nothing is fetched until the box is open and something is typed.
 import { keepPreviousData } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
@@ -12,17 +10,21 @@ import { useCreateNote } from "@/features/notes/api";
 import { useCreateTask } from "@/features/tasks/api";
 import { dueLabel, time12 } from "@/features/tasks/dates";
 import { call, client, type InferResponseType } from "@/lib/client";
-import { longDate, shortDate } from "@/lib/format";
+import { longDate, num, shortDate } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import { RECENT_SEARCH_PREFIX } from "@/lib/sign-out";
 import { useToday } from "@/lib/use-today";
 import { type PaletteState, type SearchGroup, type SearchHit, SearchPalette } from "./search-palette";
 
+// Global search: ⌘K (Ctrl K) or the header button opens it anywhere in the app. One request searches tasks,
+// calendar, goals, notes, diary, trackers and money in the current workspace; nothing is fetched until the box is open and something is typed.
 export const OPEN_SEARCH = "gawi:search";
 export const openSearch = () => window.dispatchEvent(new Event(OPEN_SEARCH));
 
 const s = client.api.w[":workspaceId"].search;
 type Found = InferResponseType<typeof s.$get, 200>;
+
+const GOAL_STATUS: Record<string, string> = { done: "Done", paused: "Paused", dropped: "Dropped" };
 
 const RECENT_MAX = 5;
 const recentKey = (ws: string) => `${RECENT_SEARCH_PREFIX}${ws}`;
@@ -60,6 +62,27 @@ function toGroups(found: Found, today: string, q: string): SearchGroup[] {
     };
   });
   if (task.length) groups.push({ kind: "task", hits: task, total: found.tasks.total });
+  const event = found.events.items.map<SearchHit>((e) => {
+    // A repeating event's first date may be long past: open the agenda from today, where its next one shows.
+    const day = e.repeats && e.startDate < today ? today : e.startDate;
+    const when = e.startDate === today ? "Today" : shortDate(e.startDate);
+    return {
+      id: e.id,
+      kind: "event",
+      title: e.title,
+      meta: e.repeats ? "Repeats" : [when, !e.allDay && time12(e.startTime)].filter(Boolean).join(", "),
+      href: `/calendar?view=agenda&date=${day}`,
+    };
+  });
+  if (event.length) groups.push({ kind: "event", hits: event, total: found.events.total });
+  const goal = found.goals.items.map<SearchHit>((g) => ({
+    id: g.id,
+    kind: "goal",
+    title: g.title,
+    meta: g.status === "active" ? `Due ${shortDate(g.dueDate)}` : (GOAL_STATUS[g.status] ?? undefined),
+    href: `/goals/${g.id}`,
+  }));
+  if (goal.length) groups.push({ kind: "goal", hits: goal, total: found.goals.total });
   const note = found.notes.items.map<SearchHit>((n) => ({
     id: n.id,
     kind: "note",
@@ -78,6 +101,15 @@ function toGroups(found: Found, today: string, q: string): SearchGroup[] {
     href: `/diary/${d.date}`,
   }));
   if (diary.length && found.diary) groups.push({ kind: "diary", hits: diary, total: found.diary.total });
+  const tracker = (found.trackers?.items ?? []).map<SearchHit>((t) => ({
+    id: t.id,
+    kind: "tracker",
+    title: t.name,
+    meta:
+      t.goalValue != null && t.type !== "yes_no" ? `Goal ${num(t.goalValue)}${t.unit ? ` ${t.unit}` : ""}` : undefined,
+    href: `/trackers/${t.id}`,
+  }));
+  if (tracker.length && found.trackers) groups.push({ kind: "tracker", hits: tracker, total: found.trackers.total });
   const money = found.money.items.map<SearchHit>((x) => ({
     id: x.id,
     kind: "money",

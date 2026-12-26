@@ -5,6 +5,9 @@ const T = schema.tasks;
 const N = schema.notes;
 const D = schema.diaryEntries;
 const X = schema.moneyTransactions;
+const E = schema.calendarEvents;
+const G = schema.goals;
+const K = schema.trackerDefinitions;
 
 /** How many of each kind the search box shows; the rest are behind "See all". */
 const PER_GROUP = 4;
@@ -118,13 +121,75 @@ async function money(ctx: Ctx, q: string) {
   return { items: rows, total: total?.n ?? 0 };
 }
 
-/** Search the workspace. Diary is left out unless this is the caller's own personal workspace. */
+async function events(ctx: Ctx, q: string) {
+  const like = likeOf(q);
+  const where = and(
+    eq(E.workspaceId, ctx.workspaceId),
+    or(ilike(E.title, like), ilike(E.notes, like), ilike(E.location, like)),
+  );
+  const [rows, [total]] = await Promise.all([
+    ctx.db
+      .select({
+        id: E.id,
+        title: E.title,
+        startDate: E.startDate,
+        startTime: E.startTime,
+        allDay: E.allDay,
+        repeats: sql<boolean>`${E.recurrence} is not null`,
+      })
+      .from(E)
+      .where(where)
+      // Upcoming first (soonest), then past ones (latest first).
+      .orderBy(
+        sql`${E.startDate} < ${ctx.today}`,
+        sql`case when ${E.startDate} >= ${ctx.today} then ${E.startDate} end asc`,
+        desc(E.startDate),
+      )
+      .limit(PER_GROUP),
+    ctx.db.select({ n: count() }).from(E).where(where),
+  ]);
+  return { items: rows, total: total?.n ?? 0 };
+}
+
+async function goals(ctx: Ctx, q: string) {
+  const like = likeOf(q);
+  const where = and(eq(G.workspaceId, ctx.workspaceId), or(ilike(G.title, like), ilike(G.why, like)));
+  const [rows, [total]] = await Promise.all([
+    ctx.db
+      .select({ id: G.id, title: G.title, status: G.status, dueDate: G.dueDate })
+      .from(G)
+      .where(where)
+      .orderBy(sql`${G.status} <> 'active'`, G.dueDate)
+      .limit(PER_GROUP),
+    ctx.db.select({ n: count() }).from(G).where(where),
+  ]);
+  return { items: rows, total: total?.n ?? 0 };
+}
+
+async function trackers(ctx: Ctx, q: string) {
+  const where = and(eq(K.workspaceId, ctx.workspaceId), isNull(K.archivedAt), ilike(K.name, likeOf(q)));
+  const [rows, [total]] = await Promise.all([
+    ctx.db
+      .select({ id: K.id, name: K.name, unit: K.unit, goalValue: K.goalValue, type: K.type })
+      .from(K)
+      .where(where)
+      .orderBy(K.sortOrder, K.name)
+      .limit(PER_GROUP),
+    ctx.db.select({ n: count() }).from(K).where(where),
+  ]);
+  return { items: rows, total: total?.n ?? 0 };
+}
+
+/** Search the workspace. Diary and trackers are left out unless this is the caller's own personal workspace. */
 export async function search(ctx: Ctx, q: string, opts: { personal: boolean }) {
-  const [t, n, d, m] = await Promise.all([
+  const [t, e, g, n, d, k, m] = await Promise.all([
     tasks(ctx, q),
+    events(ctx, q),
+    goals(ctx, q),
     notes(ctx, q),
     opts.personal ? diary(ctx, q) : null,
+    opts.personal ? trackers(ctx, q) : null,
     money(ctx, q),
   ]);
-  return { tasks: t, notes: n, diary: d, money: m };
+  return { tasks: t, events: e, goals: g, notes: n, diary: d, trackers: k, money: m };
 }

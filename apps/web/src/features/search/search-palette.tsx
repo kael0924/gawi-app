@@ -30,14 +30,15 @@ export type SearchHit = {
 
 export type SearchGroup = { kind: SearchKind; hits: SearchHit[]; total: number };
 
-const KIND: Record<SearchKind, { label: string; icon: GawiIconName; all: string }> = {
+/** `all` is the page that can show every match (it takes ?q=); kinds without one ask for more words instead. */
+const KIND: Record<SearchKind, { label: string; icon: GawiIconName; all?: string }> = {
   task: { label: "Tasks", icon: "tasks", all: "/tasks" },
   note: { label: "Notes", icon: "notes", all: "/notes" },
   diary: { label: "Diary", icon: "diary", all: "/diary" },
   money: { label: "Money", icon: "money", all: "/money/transactions" },
-  event: { label: "Calendar", icon: "calendar", all: "/calendar" },
-  goal: { label: "Goals", icon: "goals", all: "/goals" },
-  tracker: { label: "Trackers", icon: "trackers", all: "/trackers" },
+  event: { label: "Calendar", icon: "calendar" },
+  goal: { label: "Goals", icon: "goals" },
+  tracker: { label: "Trackers", icon: "trackers" },
 };
 
 /** The typed words, marked in the habit grid's lightest green. */
@@ -236,7 +237,12 @@ export function SearchPalette({
                   {g.hits.map((h) => (
                     <HitRow key={h.id} hit={h} query={q} onOpen={onOpen} />
                   ))}
-                  {g.total > g.hits.length && (
+                  {g.total > g.hits.length && !KIND[g.kind].all && (
+                    <p className="px-3 py-2 pl-10 text-muted-foreground text-xs">
+                      {g.hits.length} of {g.total} shown. Add a word to narrow it down.
+                    </p>
+                  )}
+                  {g.total > g.hits.length && KIND[g.kind].all && (
                     <CommandItem
                       className={cn(ROW, "text-muted-foreground")}
                       onSelect={() => onOpen(`${KIND[g.kind].all}?q=${encodeURIComponent(q)}`)}

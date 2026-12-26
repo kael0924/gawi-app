@@ -10,7 +10,7 @@ const searchQuery = z.object({ q: z.string().trim().min(1).max(100) });
 
 export const searchRoutes = new Hono<AppEnv>().get("/", requireWorkspace(), v("query", searchQuery), async (c) => {
   const w = c.var.workspace;
-  // Same rule as the diary routes: only the owner of a personal workspace sees diary results.
+  // Same rule as the diary and tracker routes: only the owner of a personal workspace sees those results.
   const personal = w.kind === "personal" && w.role.trim() === "owner";
   return c.json(await svc.search(ctxOf(c), c.req.valid("query").q, { personal }));
 });
