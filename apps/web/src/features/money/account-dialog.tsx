@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { type Account, useCreateAccount, useInstitutions, useUpdateAccount } from "./api";
 import { Monogram } from "./display";
+import { AmountInput } from "./fields";
 
 const TYPE_LABEL: Record<string, string> = {
   ewallet: "E-wallets",
@@ -288,15 +289,14 @@ export function AccountDialog({
               <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
                 {currencySymbol(currency).trim()}
               </span>
-              <Input
+              <AmountInput
                 id="acct-bal"
-                inputMode="decimal"
                 style={{ paddingLeft: `${0.75 + currencySymbol(currency).trim().length * 0.55 + 0.4}rem` }}
                 className="tabular-nums"
                 placeholder="0.00"
                 value={balance}
-                onChange={(e) => {
-                  setBalance(e.target.value);
+                onValueChange={(v) => {
+                  setBalance(v);
                   setError("");
                 }}
               />

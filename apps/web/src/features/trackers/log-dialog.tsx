@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -35,6 +36,7 @@ export function LogDialog({
   onOpenChange,
   editing,
   prefill,
+  showView,
 }: {
   ws: string;
   tracker: Tracker | null;
@@ -44,9 +46,15 @@ export function LogDialog({
   editing?: EditingEntry | null;
   /** From Quick log: a value in the tracker's unit (null leaves it empty) and a day other than today. */
   prefill?: { value: number | null; date?: string } | null;
+  /** Quick log: the saved message gets a View button that opens this tracker's history. */
+  showView?: boolean;
 }) {
   const showXp = useShowXp();
-  const add = useAddEntry(ws);
+  const router = useRouter();
+  const add = useAddEntry(
+    ws,
+    showView && tracker ? { label: "View", onClick: () => router.push(`/trackers/${tracker.id}`) } : undefined,
+  );
   const update = useUpdateEntry(ws);
   const pending = add.isPending || update.isPending;
   const [value, setValue] = useState("");

@@ -1,6 +1,7 @@
 "use client";
 import { currencySymbol, formatPesos, parsePesos } from "@gawi/validation";
 import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -15,6 +16,7 @@ import { useToday } from "@/lib/use-today";
 import { AccountDialog } from "./account-dialog";
 import { type Tx, useAccounts, useCategories, useCreateAccount, useCreateTx, useDeleteTx, useUpdateTx } from "./api";
 import { ACCOUNT_GROUPS, logoFor, Monogram } from "./display";
+import { AmountInput } from "./fields";
 
 type Kind = "expense" | "income" | "transfer";
 const NONE = "__none";
@@ -28,6 +30,7 @@ export function TxDialog({
   defaults,
   open,
   onOpenChange,
+  showView,
 }: {
   ws: string;
   shared: boolean;
@@ -43,14 +46,20 @@ export function TxDialog({
   };
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  /** Quick log: the saved message gets a View button that opens Transactions. */
+  showView?: boolean;
 }) {
   const today = useToday();
+  const router = useRouter();
   const accounts = (useAccounts(ws).data ?? []).filter(
     (a) => !a.archived || a.id === tx?.account.id || a.id === tx?.toAccount?.id,
   );
   const categories = useCategories(ws).data ?? [];
   const members = useMembers(shared ? ws : undefined).data ?? [];
-  const create = useCreateTx(ws);
+  const create = useCreateTx(
+    ws,
+    showView ? { label: "View", onClick: () => router.push("/money/transactions") } : undefined,
+  );
   const update = useUpdateTx(ws);
   const del = useDeleteTx(ws);
   const addAccount = useCreateAccount(ws);
@@ -248,16 +257,15 @@ export function TxDialog({
               <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground">
                 {currencySymbol(cur).trim()}
               </span>
-              <Input
+              <AmountInput
                 id="tx-amount"
                 autoFocus
-                inputMode="decimal"
                 placeholder="0.00"
                 style={{ paddingLeft: `${1.15 + currencySymbol(cur).trim().length * 0.6}rem` }}
                 className="h-11 text-lg tabular-nums"
                 value={amount}
-                onChange={(e) => {
-                  setAmount(e.target.value);
+                onValueChange={(v) => {
+                  setAmount(v);
                   setError("");
                 }}
               />
@@ -304,15 +312,14 @@ export function TxDialog({
                 <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
                   {currencySymbol(toCur).trim()}
                 </span>
-                <Input
+                <AmountInput
                   id="tx-to-amount"
-                  inputMode="decimal"
                   placeholder="Leave empty to use today's rate"
                   style={{ paddingLeft: `${1.1 + currencySymbol(toCur).trim().length * 0.55}rem` }}
                   className="tabular-nums"
                   value={toAmount}
-                  onChange={(e) => {
-                    setToAmount(e.target.value);
+                  onValueChange={(v) => {
+                    setToAmount(v);
                     setError("");
                   }}
                 />

@@ -15,12 +15,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToday } from "@/lib/use-today";
 import { cn } from "@/lib/utils";
 import { type Budget, useBudgets, useCategories, useDeleteBudget, useSaveBudget } from "./api";
 import { Amount, Bar, monthName, pesos, shiftMonth } from "./display";
+import { AmountInput } from "./fields";
 import { MoneyHeader } from "./money-nav";
 
 export function BudgetsView() {
@@ -234,14 +234,13 @@ function BudgetDialog({
             <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
               ₱
             </span>
-            <Input
+            <AmountInput
               id="bud-limit"
-              inputMode="decimal"
               placeholder="0.00"
               className="pl-7 tabular-nums"
               value={limit}
-              onChange={(e) => {
-                setLimit(e.target.value);
+              onValueChange={(v) => {
+                setLimit(v);
                 setError("");
               }}
             />

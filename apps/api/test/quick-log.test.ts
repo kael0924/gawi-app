@@ -50,6 +50,24 @@ describe("quick log parser", () => {
     expect(p("bpi savings 500 shopee")).toMatchObject({ accountId: "bpi", categoryId: "Shopping" });
   });
 
+  it("knows Philippine ride and delivery apps", () => {
+    const rides: [string, string][] = [
+      ["angkas 95", "Angkas"],
+      ["joyride 120", "JoyRide"],
+      ["move it 80", "Move It"],
+      ["indrive 250", "inDrive"],
+      ["gsm 310", "GSM"],
+      ["lalamove 450", "Lalamove"],
+      ["grab car 380 gcash", "Grab"],
+    ];
+    for (const [line, payee] of rides)
+      expect(p(line), line).toMatchObject({ kind: "money", payee, categoryId: "Transport" });
+    expect(p("grab food 420")).toMatchObject({ payee: "GrabFood", categoryId: "Dining out" });
+    expect(p("foodpanda 350")).toMatchObject({ payee: "foodpanda", categoryId: "Dining out" });
+    expect(p("pandamart 1200")).toMatchObject({ payee: "pandamart", categoryId: "Groceries" });
+    expect(p("grabmart 900")).toMatchObject({ payee: "GrabMart", categoryId: "Groceries" });
+  });
+
   it("reads income", () => {
     expect(p("sahod 25000")).toMatchObject({ kind: "money", type: "income", amount: 2500000, categoryId: "Salary" });
     expect(p("received 1500 freelance")).toMatchObject({ type: "income", categoryId: "Freelance" });

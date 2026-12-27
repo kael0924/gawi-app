@@ -141,6 +141,7 @@ export function QuickLog() {
         tracker={tracker?.tracker ?? null}
         last={tracker?.tracker.latest?.value ?? null}
         prefill={tracker?.prefill ?? null}
+        showView
         open={!!tracker}
         onOpenChange={(o) => !o && close()}
       />
@@ -196,6 +197,7 @@ function MoneyDraft({
         categoryId: draft.categoryId,
         date,
       }}
+      showView
       open
       onOpenChange={(o) => !o && onClose()}
     />

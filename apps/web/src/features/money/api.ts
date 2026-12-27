@@ -4,7 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from 
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
 import { call, client, type InferResponseType } from "@/lib/client";
-import { useXpFeedback } from "@/lib/progress";
+import { type ToastAction, useXpFeedback } from "@/lib/progress";
 import { useQuery } from "@/lib/query";
 
 const m = client.api.w[":workspaceId"].money;
@@ -84,15 +84,15 @@ function useRefresh(ws: string) {
   return () => qc.invalidateQueries({ queryKey: ["money", ws] });
 }
 
-export function useCreateTx(ws: string) {
+/** action: a button on the saved message (Quick log adds View). */
+export function useCreateTx(ws: string, action?: ToastAction) {
   const refresh = useRefresh(ws);
   const xp = useXpFeedback();
   return useMutation({
     mutationFn: (json: TransactionInput) => call(m.transactions.$post({ param: { workspaceId: ws }, json })),
     onSuccess: (r) => {
       refresh();
-      if (r.xp > 0) xp(r.xp, r.progress ?? undefined, "Logged a transaction");
-      else toast.success("Saved");
+      if (!xp(r.xp, r.progress ?? undefined, "Logged a transaction", action)) toast.success("Saved", { action });
     },
     onError: (e) => toast.error(e.message),
   });

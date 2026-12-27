@@ -44,8 +44,11 @@ const CATEGORY_WORDS: [RegExp, string, "expense" | "income"][] = [
   [/\s(interest)(?=\s)/, "Interest", "income"],
   [/\s(gift from|binigay|bigay ni|regalo galing)(?=\s)/, "Gifts", "income"],
   [BILLS, "Bills and utilities", "expense"],
+  // Delivery apps first, so "grab food" is dining and "grab mart" groceries, not a ride.
+  [/\s(grab ?mart|panda ?mart|metromart|pick ?a ?roo|pickaroo)(?=\s)/, "Groceries", "expense"],
+  [/\s(grab ?food|food ?panda|shopee ?food|angkas food|joyride food|move ?it food)(?=\s)/, "Dining out", "expense"],
   [
-    /\s(grab|angkas|joyride|jeep|jeepney|tricycle|trike|bus|mrt|lrt|taxi|toll|gas|gasolina|diesel|parking|pamasahe|fare|beep)(?=\s)/,
+    /\s(grab|grab ?car|grab ?taxi|angkas|joyride|move ?it|indrive|in ?drive|gsm|green ?gsm|xanh ?sm|lalamove|toktok|borzo|mr ?speedy|transportify|jeep|jeepney|tricycle|trike|bus|p2p|mrt|lrt|taxi|toll|autosweep|easytrip|gas|gasolina|diesel|parking|pamasahe|fare|beep)(?=\s)/,
     "Transport",
     "expense",
   ],
@@ -117,6 +120,30 @@ function daysAgoOf(s: string): { days: number; text: string | null } {
   const m = s.match(/\s(kahapon|yesterday|kagabi|last night)(?=\s)/);
   return m ? { days: 1, text: m[0] } : { days: 0, text: null };
 }
+
+/** Brand names as the companies write them, for the payee. */
+const BRANDS: [RegExp, string][] = [
+  [/^grab ?food$/i, "GrabFood"],
+  [/^grab ?mart$/i, "GrabMart"],
+  [/^grab ?(car|taxi)?$/i, "Grab"],
+  [/^food ?panda$/i, "foodpanda"],
+  [/^panda ?mart$/i, "pandamart"],
+  [/^shopee ?food$/i, "ShopeeFood"],
+  [/^angkas( food)?$/i, "Angkas"],
+  [/^joyride( food)?$/i, "JoyRide"],
+  [/^move ?it( food)?$/i, "Move It"],
+  [/^in ?drive$/i, "inDrive"],
+  [/^(green ?)?gsm$/i, "GSM"],
+  [/^xanh ?sm$/i, "Xanh SM"],
+  [/^lalamove$/i, "Lalamove"],
+  [/^toktok$/i, "toktok"],
+  [/^borzo$/i, "Borzo"],
+  [/^mr ?speedy$/i, "Mr. Speedy"],
+  [/^transportify$/i, "Transportify"],
+  [/^metromart$/i, "MetroMart"],
+  [/^pick ?a ?roo|pickaroo$/i, "Pick.A.Roo"],
+];
+const brandName = (s: string) => BRANDS.find(([re]) => re.test(s.trim()))?.[1];
 
 const titleCase = (s: string) =>
   s
@@ -240,13 +267,22 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickLogDraf
         break;
       }
     }
-    const payee = titleCase(
-      rest
-        .replace(
-          /\s(gamit|using|via|from|sa|ng|para|for|on|paid|bayad|binayaran|gastos|spent|income|received|natanggap|kita|pesos?|piso|php)(?=\s)/g,
-          " ",
-        )
-        .replace(/\s+/g, " "),
+    const said = rest
+      .replace(
+        /\s(gamit|using|via|from|sa|ng|para|for|on|paid|bayad|binayaran|gastos|spent|income|received|natanggap|kita|pesos?|piso|php)(?=\s)/g,
+        " ",
+      )
+      .replace(/\s+/g, " ");
+    const payee = (
+      brandName(said) ??
+      titleCase(
+        rest
+          .replace(
+            /\s(gamit|using|via|from|sa|ng|para|for|on|paid|bayad|binayaran|gastos|spent|income|received|natanggap|kita|pesos?|piso|php)(?=\s)/g,
+            " ",
+          )
+          .replace(/\s+/g, " "),
+      )
     ).slice(0, 80);
     return {
       kind: "money",

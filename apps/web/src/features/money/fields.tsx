@@ -31,6 +31,62 @@ export function Field({
   );
 }
 
+/** "1234567.5" → "1,234,567.5": digits grouped with commas, one dot, at most 2 decimals, an optional leading minus. */
+export function groupDigits(raw: string): string {
+  const neg = /^\s*[-\u2212]/.test(raw);
+  const clean = raw.replace(/[^\d.]/g, "");
+  const dot = clean.indexOf(".");
+  const whole = (dot < 0 ? clean : clean.slice(0, dot)).replace(/^0+(?=\d)/, "");
+  const frac =
+    dot < 0
+      ? null
+      : clean
+          .slice(dot + 1)
+          .replace(/\./g, "")
+          .slice(0, 2);
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${neg ? "-" : ""}${grouped}${frac === null ? "" : `.${frac}`}`;
+}
+
+/**
+ * A money field that adds thousands commas as you type (1,000 / 1,000,000) and keeps the cursor where it was.
+ * The value stays a string; parsePesos reads it with or without commas.
+ */
+export function AmountInput({
+  value,
+  onValueChange,
+  ...props
+}: Omit<React.ComponentProps<typeof Input>, "value" | "onChange"> & {
+  value: string;
+  onValueChange: (v: string) => void;
+}) {
+  return (
+    <Input
+      {...props}
+      inputMode="decimal"
+      value={value}
+      onChange={(e) => {
+        const el = e.target;
+        const caret = el.selectionStart ?? el.value.length;
+        // Count digits, dots and minus before the cursor; put the cursor back after the same count.
+        const keep = el.value.slice(0, caret).replace(/[^\d.\-\u2212]/g, "").length;
+        const next = groupDigits(el.value);
+        onValueChange(next);
+        requestAnimationFrame(() => {
+          if (document.activeElement !== el) return;
+          let seen = 0;
+          let pos = 0;
+          while (pos < next.length && seen < keep) {
+            if (/[\d.-]/.test(next[pos]!)) seen++;
+            pos++;
+          }
+          el.setSelectionRange(pos, pos);
+        });
+      }}
+    />
+  );
+}
+
 export function PesoInput({
   id,
   value,
@@ -47,14 +103,13 @@ export function PesoInput({
       <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
         ₱
       </span>
-      <Input
+      <AmountInput
         id={id}
         autoFocus={autoFocus}
-        inputMode="decimal"
         placeholder="0.00"
         className="pl-7 tabular-nums"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onValueChange={onChange}
       />
     </div>
   );

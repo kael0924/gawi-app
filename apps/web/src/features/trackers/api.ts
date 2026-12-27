@@ -3,7 +3,7 @@ import type { EntryInput, EntryUpdate, TrackerInput } from "@gawi/validation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
-import { useXpFeedback } from "@/lib/progress";
+import { type ToastAction, useXpFeedback } from "@/lib/progress";
 import { useQuery } from "@/lib/query";
 
 const t = client.api.w[":workspaceId"].trackers;
@@ -35,7 +35,8 @@ function useInvalidate(ws: string) {
   return () => qc.invalidateQueries({ queryKey: ["trackers", ws] });
 }
 
-export function useAddEntry(ws: string) {
+/** action: a button on the saved message (Quick log adds View). */
+export function useAddEntry(ws: string, action?: ToastAction) {
   const invalidate = useInvalidate(ws);
   const xp = useXpFeedback();
   return useMutation({
@@ -43,7 +44,8 @@ export function useAddEntry(ws: string) {
       call(t[":id"].entries.$post({ param: { workspaceId: ws, id }, json: body })),
     onSuccess: (r, vars) => {
       invalidate();
-      xp(r.xp, r.progress, r.xp > 5 ? `${vars.name ?? "Goal"}: daily goal met` : `Logged ${vars.name ?? ""}`.trim());
+      const label = r.xp > 5 ? `${vars.name ?? "Goal"}: daily goal met` : `Logged ${vars.name ?? ""}`.trim();
+      if (!xp(r.xp, r.progress, label, action) && action) toast.success(label, { action });
     },
     onError: (e) => toast.error(e.message),
   });
