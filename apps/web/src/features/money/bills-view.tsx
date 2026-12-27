@@ -20,6 +20,7 @@ import {
   type Bill,
   type Debt,
   type Loan,
+  type Tx,
   useAccounts,
   useBills,
   useDebts,
@@ -28,12 +29,16 @@ import {
   useDeleteDebtPayment,
   useDeleteLoan,
   useLoans,
+  useOverview,
   useSkipBill,
+  useTransactions,
 } from "./api";
 import { BillIcon } from "./biller";
 import { Amount, Bar, logoFor, Monogram, pesos } from "./display";
 import { MoneyHeader } from "./money-nav";
 import { BillDialog, DebtDialog, DebtPaymentDialog, LoanDialog, PayBillDialog, PayLoanDialog } from "./plan-dialogs";
+import { TxDialog } from "./tx-dialog";
+import { TxRow } from "./tx-row";
 
 /** When income is expected: "today", "tomorrow", "in 5 days", or how late it is. */
 export const comingText = (due: string, today: string) => {
@@ -80,7 +85,8 @@ const Empty = ({ icon: Icon, text }: { icon: typeof Landmark; text: string }) =>
   </div>
 );
 
-export function BillsView() {
+/** Bills and loans, or (mode "income") the Income tab: the same schedules, for money coming in. */
+export function BillsView({ mode = "bills" }: { mode?: "bills" | "income" }) {
   const { workspace } = useWorkspace();
   const ws = workspace?.id ?? "";
   const today = useToday();
@@ -213,11 +219,123 @@ export function BillsView() {
     );
   };
 
+  // Income tab: what came in this month and recently, beside the schedules.
+  const incomeMode = mode === "income";
+  const overview = useOverview(incomeMode && ws ? ws : undefined);
+  const received = useTransactions(incomeMode && ws ? ws : undefined, { type: "income" });
+  const [editTx, setEditTx] = useState<Tx | null>(null);
+  const recurringIncome = (bills.data ?? []).filter((b) => b.type === "income");
+  const expected = recurringIncome.filter((b) => b.nextDue && b.nextDue <= addDays(today, 14));
+  const nextPay = recurringIncome
+    .map((b) => b.nextDue)
+    .filter((d): d is string => !!d)
+    .sort()[0];
+  const recent = (received.data?.pages[0]?.items ?? []).slice(0, 8);
+
+  const dialogs = (
+    <>
+      {ws && (
+        <>
+          <BillDialog ws={ws} bill={bill} type={newType} open={dlg === "bill"} onOpenChange={close} />
+          <PayBillDialog ws={ws} bill={bill} open={dlg === "pay-bill"} onOpenChange={close} />
+          <LoanDialog ws={ws} open={dlg === "loan"} onOpenChange={close} />
+          <PayLoanDialog ws={ws} loan={loan} open={dlg === "pay-loan"} onOpenChange={close} />
+          <DebtDialog ws={ws} open={dlg === "debt"} onOpenChange={close} />
+          <DebtPaymentDialog ws={ws} debt={debt} open={dlg === "pay-debt"} onOpenChange={close} />
+        </>
+      )}
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(o) => !o && setConfirm(null)}
+        title={confirm?.title ?? ""}
+        description="Payments already recorded stay in your transactions. Debts take their own entries with them."
+        confirmLabel="Remove"
+        onConfirm={() => confirm?.run()}
+      />
+    </>
+  );
+
+  if (incomeMode)
+    return (
+      <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
+        <MoneyHeader
+          title="Income"
+          sub="Salary and other money that comes in, and what has arrived"
+          actions={
+            <Button
+              size="sm"
+              onClick={() => {
+                setBill(null);
+                setNewType("income");
+                setDlg("bill");
+              }}
+            >
+              <Plus /> Add income
+            </Button>
+          }
+        />
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <Card className="gap-1 p-4">
+            <dt className="text-muted-foreground text-xs">Received this month</dt>
+            <dd>
+              <Amount value={overview.data?.totals.income ?? 0} className="font-sans font-semibold text-lg" />
+            </dd>
+          </Card>
+          <Card className="gap-1 p-4">
+            <dt className="text-muted-foreground text-xs">Expected in 14 days</dt>
+            <dd>
+              <Amount value={expected.reduce((t, b) => t + b.amount, 0)} className="font-sans font-semibold text-lg" />
+            </dd>
+          </Card>
+          <Card className="col-span-2 gap-1 p-4 lg:col-span-1">
+            <dt className="text-muted-foreground text-xs">Next payday</dt>
+            <dd className="font-semibold text-lg">
+              {nextPay ? `${shortDate(nextPay)}, ${comingText(nextPay, today).replace("expected ", "")}` : "None set"}
+            </dd>
+          </Card>
+        </dl>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {billSection("income")}
+          <Section
+            title="Received recently"
+            sub="Every income entry, scheduled or not."
+            action={
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/money/transactions?type=income">See all</Link>
+              </Button>
+            }
+          >
+            {!received.data ? (
+              <Skeleton className="m-4 h-16" />
+            ) : recent.length === 0 ? (
+              <Empty icon={HandCoins} text="Nothing received yet. Mark your salary received when it arrives." />
+            ) : (
+              <ul className="divide-y border-t">
+                {recent.map((t) => (
+                  <TxRow key={t.id} tx={t} today={today} compact onOpen={() => setEditTx(t)} />
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+        {dialogs}
+        {ws && (
+          <TxDialog
+            ws={ws}
+            shared={workspace?.kind === "shared"}
+            tx={editTx}
+            open={!!editTx}
+            onOpenChange={(o) => !o && setEditTx(null)}
+          />
+        )}
+      </div>
+    );
+
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
       <MoneyHeader
         title="Bills and loans"
-        sub="What is due, what comes in, what you are paying off, and who owes whom"
+        sub="What is due, what you are paying off, and who owes whom"
         actions={
           <Button
             size="sm"
@@ -260,8 +378,6 @@ export function BillsView() {
         {billSection("expense")}
 
         <div className="grid min-w-0 gap-4">
-          {/* Money coming in sits at the top of the short column, so it isn't buried under a long bill list. */}
-          {billSection("income")}
           <Section
             title="Loans"
             sub="Fixed payments"
@@ -465,24 +581,7 @@ export function BillsView() {
         </div>
       </div>
 
-      {ws && (
-        <>
-          <BillDialog ws={ws} bill={bill} type={newType} open={dlg === "bill"} onOpenChange={close} />
-          <PayBillDialog ws={ws} bill={bill} open={dlg === "pay-bill"} onOpenChange={close} />
-          <LoanDialog ws={ws} open={dlg === "loan"} onOpenChange={close} />
-          <PayLoanDialog ws={ws} loan={loan} open={dlg === "pay-loan"} onOpenChange={close} />
-          <DebtDialog ws={ws} open={dlg === "debt"} onOpenChange={close} />
-          <DebtPaymentDialog ws={ws} debt={debt} open={dlg === "pay-debt"} onOpenChange={close} />
-        </>
-      )}
-      <ConfirmDialog
-        open={!!confirm}
-        onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm?.title ?? ""}
-        description="Payments already recorded stay in your transactions. Debts take their own entries with them."
-        confirmLabel="Remove"
-        onConfirm={() => confirm?.run()}
-      />
+      {dialogs}
     </div>
   );
 }

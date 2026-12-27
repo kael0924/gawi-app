@@ -77,6 +77,62 @@ const PLACES: { label: string; category: string; icon: typeof Car; names: string
 ];
 const OTHER = "__other";
 
+/**
+ * Official app icons, shown as published (Apple App Store artwork from each company's own app, 2026-12-27), in
+ * /public/places; bill companies reuse /public/billers. Apps under one brand share its icon.
+ */
+const LOGOS: Record<string, string> = {
+  grab: "places/grab",
+  grabfood: "places/grab",
+  grabmart: "places/grab",
+  angkas: "places/angkas",
+  joyride: "places/joyride",
+  "move it": "places/moveit",
+  indrive: "places/indrive",
+  gsm: "places/gsm",
+  lalamove: "places/lalamove",
+  toktok: "places/toktok",
+  foodpanda: "places/foodpanda",
+  pandamart: "places/foodpanda",
+  "mcdonald's": "places/mcdonalds",
+  chowking: "places/chowking",
+  "mang inasal": "places/manginasal",
+  kfc: "places/kfc",
+  greenwich: "places/greenwich",
+  starbucks: "places/starbucks",
+  puregold: "places/puregold",
+  shopee: "places/shopee",
+  lazada: "places/lazada",
+  "tiktok shop": "places/tiktokshop",
+  uniqlo: "places/uniqlo",
+  meralco: "billers/meralco",
+  "manila water": "billers/manilawater",
+  pldt: "billers/pldt",
+  smart: "billers/smart",
+  converge: "billers/converge",
+};
+
+/** A place's logo when we ship one, otherwise its group's line icon. */
+export function PlaceIcon({ name, fallback: Fallback }: { name: string; fallback?: typeof Car }) {
+  const file = LOGOS[name.trim().toLowerCase()];
+  if (file)
+    return (
+      <span
+        aria-hidden
+        className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-[5px] border bg-white"
+      >
+        {/* biome-ignore lint/performance/noImgElement: tiny static icons, no optimisation needed */}
+        <img src={`/${file}.png`} alt="" className="size-full object-cover" />
+      </span>
+    );
+  const Icon = Fallback ?? Receipt;
+  return (
+    <span aria-hidden className="grid size-5 shrink-0 place-items-center">
+      <Icon className="size-4 text-muted-foreground" />
+    </span>
+  );
+}
+
 /** The category a known place usually belongs to, for filling an empty category. */
 export const placeCategory = (name: string) =>
   PLACES.find((g) => g.names.some((n) => n.toLowerCase() === name.trim().toLowerCase()))?.category ?? null;
@@ -141,7 +197,7 @@ export function PlaceField({
             options: mine.map((n) => ({
               value: n,
               label: n,
-              icon: <History className="size-4 text-muted-foreground" />,
+              icon: <PlaceIcon name="" fallback={History} />,
             })),
           },
         ]
@@ -152,13 +208,11 @@ export function PlaceField({
         value: n,
         label: n,
         keywords: [g.label, g.category],
-        icon: <g.icon className="size-4 text-muted-foreground" />,
+        icon: <PlaceIcon name={n} fallback={g.icon} />,
       })),
     })),
     {
-      options: [
-        { value: OTHER, label: "Other, type it", icon: <PencilLine className="size-4 text-muted-foreground" /> },
-      ],
+      options: [{ value: OTHER, label: "Other, type it", icon: <PlaceIcon name="" fallback={PencilLine} /> }],
     },
   ];
   return (

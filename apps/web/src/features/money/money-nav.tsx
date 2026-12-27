@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/money", label: "Overview" },
   { href: "/money/transactions", label: "Transactions" },
+  { href: "/money/income", label: "Income" },
   { href: "/money/bills", label: "Bills and loans" },
   { href: "/money/budgets", label: "Budgets" },
   { href: "/money/savings", label: "Savings" },
