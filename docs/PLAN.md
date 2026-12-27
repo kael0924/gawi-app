@@ -17,6 +17,7 @@
 ## 2. Platforms
 - Web first (Next.js), installable; browser notifications.
 - Expo (React Native) mobile app later; push via Firebase Cloud Messaging.
+- Mac desktop app (`apps/desktop`, decided 2026-12-27): Electron shell that loads the live site in its own window; ad-hoc signed until there is an Apple Developer ID. Windows later.
 - Share API, types, validation, tokens and logic with Expo — **not** UI components.
 
 ## 3. Monorepo

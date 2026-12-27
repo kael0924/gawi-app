@@ -1,0 +1,58 @@
+/*
+ * Gawi's own sidebar and header run up to the top of the Mac window; the traffic-light buttons sit in the
+ * sidebar's top-left. Added by the desktop app only (main.js inserts it), so the website is unchanged.
+ * The header and the space above the workspace switcher drag the window, like a title bar.
+ */
+
+/* Room for the traffic lights above the workspace switcher; that strip moves the window.
+ * !important: these override the page's own utility classes, which load after this sheet. */
+/* biome-ignore-all lint/complexity/noImportantStyles: overrides the page's utility classes */
+/* biome-ignore-all lint/style/noDescendingSpecificity: grouped by state for reading, not by specificity */
+[data-slot="sidebar-header"] {
+  padding-top: 48px !important;
+  -webkit-app-region: drag;
+}
+[data-slot="sidebar-header"] > * {
+  -webkit-app-region: no-drag;
+}
+
+/* The page header doubles as the title bar. */
+header.sticky {
+  -webkit-app-region: drag;
+  -webkit-user-select: none;
+  user-select: none;
+}
+header.sticky :is(a, button, input, [role="button"], [role="combobox"], nav, [data-slot]) {
+  -webkit-app-region: no-drag;
+}
+
+/* Sidebar hidden: the traffic lights would sit on the header's first button, so leave them room. */
+body:has([data-slot="sidebar"][data-state="collapsed"]) header.sticky {
+  padding-left: 84px;
+  transition: padding-left 200ms ease-out;
+}
+html.gawi-fullscreen [data-slot="sidebar-header"] {
+  padding-top: 12px !important;
+}
+html.gawi-fullscreen header.sticky {
+  padding-left: 16px !important;
+}
+
+/* Pages without the app shell (sign-in, onboarding): a thin strip along the top moves the window. */
+body:not(:has(header.sticky))::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 32px;
+  z-index: 2147483647;
+  -webkit-app-region: drag;
+}
+html.gawi-fullscreen body::before {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:has([data-slot="sidebar"][data-state="collapsed"]) header.sticky {
+    transition: none;
+  }
+}

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"
+    />
+    <title>Gawi</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --fg: #09090b;
+        --muted: #67676f;
+        --border: #e4e4e7;
+        --cell-0: #ebedf0;
+        --cell-off: #a1a1aa;
+        --brand: #c8452b;
+        --btn: #09090b;
+        --btn-fg: #fafafa;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a0a0a;
+          --fg: #fafafa;
+          --muted: #a1a1aa;
+          --border: #232326;
+          --cell-0: #27272a;
+          --cell-off: #71717a;
+          --btn: #fafafa;
+          --btn-fg: #09090b;
+        }
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--fg);
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+      /* The window has no title bar: this strip moves it. */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto;
+        height: 32px;
+        -webkit-app-region: drag;
+      }
+      main {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        max-width: 22rem;
+        padding: 24px;
+        text-align: center;
+      }
+      svg {
+        width: 132px;
+        height: auto;
+        margin-bottom: 14px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      button {
+        margin-top: 14px;
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 14px;
+        background: var(--btn);
+        color: var(--btn-fg);
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+        transition: transform 0.12s ease, opacity 0.12s ease;
+      }
+      button:hover {
+        opacity: 0.88;
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg id="art" role="img" aria-label="No internet connection"></svg>
+      <h1>You're offline</h1>
+      <p id="msg">Gawi needs an internet connection. Check your Wi-Fi, then try again.</p>
+      <button id="retry" type="button">Try again</button>
+    </main>
+    <script>
+      // The same habit-grid picture the web app shows when it's offline.
+      const rows = ["..ooooooo..", ".o.......o.", "o..ooooo..o", "..o.....o..", "....ooo....", "...........", ".....x....."];
+      const P = 13;
+      const S = 10;
+      const svg = document.getElementById("art");
+      const w = rows[0].length * P - (P - S);
+      const h = rows.length * P - (P - S);
+      svg.setAttribute("viewBox", `-2 -2 ${w + 4} ${h + 4}`);
+      const color = { ".": "var(--cell-0)", o: "var(--cell-off)", x: "var(--brand)" };
+      rows.forEach((row, y) => {
+        [...row].forEach((ch, x) => {
+          const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          for (const [k, v] of Object.entries({ x: x * P, y: y * P, width: S, height: S, rx: 2.2 })) r.setAttribute(k, v);
+          r.setAttribute("fill", color[ch]);
+          svg.appendChild(r);
+        });
+      });
+
+      // Go back to the page that failed; the app only lets Gawi's own pages load.
+      const to = new URLSearchParams(location.search).get("to");
+      const target = to && /^https?:\/\//.test(to) ? to : null;
+      const retry = () => {
+        if (!target) return;
+        document.getElementById("msg").textContent = "Trying again…";
+        location.href = target;
+      };
+      document.getElementById("retry").addEventListener("click", retry);
+      window.addEventListener("online", retry);
+    </script>
+  </body>
+</html>
