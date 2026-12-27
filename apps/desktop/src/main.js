@@ -137,7 +137,10 @@ function markShown(key) {
   writePrefs({ shown: [...shown].slice(-500), primed: true });
 }
 
-/** GET from Gawi with the window's sign-in. null when offline or the answer isn't Gawi's JSON. */
+/**
+ * GET from Gawi with the window's sign-in: { body } on success, { signedOut } on 401, { offline } when the request
+ * never got an answer, null for any other answer (a server error, say).
+ */
 async function api(path) {
   try {
     const res = await session.defaultSession.fetch(`${BASE}${path}`, {
@@ -153,7 +156,7 @@ async function api(path) {
     }
     return { body: await res.json() };
   } catch {
-    return null;
+    return { offline: true };
   }
 }
 
@@ -162,7 +165,7 @@ function refresh() {
   fetching ??= (async () => {
     lastTry = Date.now();
     const r = await api("/api/notifications/desktop");
-    if (!r) {
+    if (!r || r.offline) {
       fetchOk = false;
       return;
     }
@@ -195,7 +198,7 @@ async function tick() {
   const now = Date.now();
   if (now - lastFetch > REFRESH_MS || (!fetchOk && now - lastTry > RETRY_MS)) await refresh();
   for (const n of upcoming) {
-    if (n.at > Date.now() || shown.has(n.key) || checking.has(n.key)) continue;
+    if (n.at > Date.now() || shown.has(n.key) || checking.has(n.key) || (n.retryAt ?? 0) > Date.now()) continue;
     if (Date.now() - n.at > LATE_MS) {
       markShown(n.key);
       continue;
@@ -209,9 +212,17 @@ async function fire(n) {
   let item = n;
   try {
     const r = await api(`/api/notifications/desktop/check?key=${encodeURIComponent(n.key)}`);
-    if (r?.signedOut || (r && !r.body?.wanted)) return void markShown(n.key); // done, read, or switched off
-    if (r?.body?.item) item = { ...n, ...r.body.item };
-    // No answer (offline): show it from the saved list rather than miss a real reminder.
+    if (r?.signedOut) {
+      upcoming = []; // signed out: forget the list, show nothing
+      return;
+    }
+    if (!r) {
+      n.retryAt = Date.now() + 60_000; // server error: ask again in a minute, never show unchecked
+      return;
+    }
+    if (r.body && !r.body.wanted) return void markShown(n.key); // done, read, or switched off
+    if (r.body?.item) item = { ...n, ...r.body.item };
+    // Only a real network failure (offline) shows it from the saved list, rather than miss a real reminder.
   } finally {
     checking.delete(n.key);
   }
@@ -458,6 +469,14 @@ else {
     buildMenu();
     createWindow();
     loadShown();
+    // Signed out, or someone else signed in: forget the old list at once, so its reminders never show, then
+    // fetch the new person's.
+    session.defaultSession.cookies.on("changed", (_e, cookie) => {
+      if (!cookie.name.includes("session_token") || cookie.domain?.replace(/^\./, "") !== new URL(BASE).hostname)
+        return;
+      upcoming = [];
+      refreshSoon();
+    });
     refresh().then(tick);
     setInterval(tick, TICK_MS);
     powerMonitor.on("resume", () => refresh().then(tick));
