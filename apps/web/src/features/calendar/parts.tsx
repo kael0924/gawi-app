@@ -12,11 +12,17 @@ import { addDaysLocal, longDate, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { CalendarItem } from "./api";
 
-export const KIND_LABEL = { event: "Event", task: "Task due", bill: "Bill due", loan: "Loan payment" } as const;
+export const KIND_LABEL = {
+  event: "Event",
+  task: "Task due",
+  bill: "Bill due",
+  loan: "Loan payment",
+  holiday: "Holiday",
+} as const;
 
 /**
  * Each kind has its own shape so it reads without colour: circle = event, outlined square = task,
- * diamond = bill or loan payment.
+ * diamond = bill or loan payment, flag = public holiday.
  */
 export function Marker({
   kind,
@@ -34,6 +40,12 @@ export function Marker({
         <rect x="1.2" y="1.2" width="7.6" height="7.6" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
       )}
       {(kind === "bill" || kind === "loan") && <path d="M5 .6 9.4 5 5 9.4 .6 5Z" fill="var(--warn)" />}
+      {kind === "holiday" && (
+        <>
+          <rect x="1.4" y="0.8" width="1.4" height="8.4" rx=".6" fill="currentColor" />
+          <path d="M2.8 1.2h5.6L7 3.6l1.4 2.4H2.8Z" fill={tagVar("Holiday")} />
+        </>
+      )}
     </svg>
   );
 }
@@ -124,14 +136,16 @@ export function ItemDialog({
 }) {
   const i = item;
   const href = !i ? "#" : i.kind === "task" ? "/tasks" : i.kind === "bill" ? "/money/bills" : `/money/loans/${i.id}`;
+  const holiday = i?.kind === "holiday";
   return (
     <ResponsiveDialog
       open={!!i}
       onOpenChange={(o) => !o && onClose()}
       title={i?.title ?? ""}
-      description={i ? `${KIND_LABEL[i.kind]} · ${longDate(i.date)} · ${timeText(i)}` : undefined}
+      description={i ? `${KIND_LABEL[i.kind]} · ${longDate(i.date)}${holiday ? "" : ` · ${timeText(i)}`}` : undefined}
       footer={
-        i && (
+        i &&
+        !holiday && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" asChild>
               <Link href={href}>
@@ -159,6 +173,12 @@ export function ItemDialog({
             </p>
           )}
           {i.done && <p className="text-muted-foreground">Done.</p>}
+          {holiday && (
+            <p className="text-muted-foreground text-xs">
+              Shown for the country of your timezone (Settings → Profile). Holiday data from date-holidays, CC BY-SA
+              4.0.
+            </p>
+          )}
         </div>
       )}
     </ResponsiveDialog>

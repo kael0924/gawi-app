@@ -9,6 +9,7 @@ import { addDays } from "../../lib/dates.ts";
 import { describeRule, isValidRule, occurrencesBetween } from "../../lib/recurrence.ts";
 import { billDatesBetween, billRepeatText } from "../money/bill-schedule.ts";
 import { listLoans } from "../money/plans.ts";
+import { holidayCountry, holidaysBetween } from "./holidays.ts";
 
 const E = schema.calendarEvents;
 /** Whole days from a to b. */
@@ -16,7 +17,7 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse
 const T = schema.tasks;
 export const CALENDAR_MAX_ITEMS = 3000;
 /** Each kind gets its own share of the items, so a flood of one can't hide the others. */
-const BUDGET = { event: 2000, task: 400, bill: 300, loan: 300 } as const;
+const BUDGET = { event: 2000, task: 400, bill: 300, loan: 300, holiday: 100 } as const;
 /** Rows read per kind for one request, and events kept per workspace. */
 const MAX_ROWS = 2000;
 export const MAX_EVENTS_PER_WORKSPACE = 5000;
@@ -25,7 +26,7 @@ const BL = schema.moneyBills;
 export type CalendarItem = {
   /** Unique per occurrence: kind:id:date */
   key: string;
-  kind: "event" | "task" | "bill" | "loan";
+  kind: "event" | "task" | "bill" | "loan" | "holiday";
   id: string;
   title: string;
   date: string;
@@ -115,7 +116,7 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
   const { from, to } = q;
   const items: CalendarItem[] = [];
   let truncated = false;
-  const used = { event: 0, task: 0, bill: 0, loan: 0 };
+  const used = { event: 0, task: 0, bill: 0, loan: 0, holiday: 0 };
   /** Adds within the kind's share; returns false (and marks the answer truncated) once it's spent. */
   const push = (i: CalendarItem) => {
     if (used[i.kind] >= BUDGET[i.kind]) {
@@ -221,7 +222,25 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
     }
   }
 
-  const order = { event: 0, task: 1, bill: 2, loan: 3 };
+  // Public holidays where the person's timezone points at one country. Read-only; never stored.
+  const country = holidayCountry(ctx.tz);
+  if (country)
+    for (const h of holidaysBetween(country, from, to))
+      if (
+        !push(
+          base({
+            kind: "holiday",
+            id: `${country}-${h.date}`,
+            title: h.name,
+            date: h.date,
+            notes: h.note,
+            tag: "Holiday",
+          }),
+        )
+      )
+        break;
+
+  const order = { holiday: -1, event: 0, task: 1, bill: 2, loan: 3 };
   items.sort(
     (a, b) =>
       a.date.localeCompare(b.date) ||

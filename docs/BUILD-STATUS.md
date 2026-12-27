@@ -94,3 +94,9 @@ Branch: `feat/phase-1b` (from `feat/foundation`).
 ## Stubbed until cloud setup is approved
 Email works once `RESEND_API_KEY` and `MAIL_FROM` are set (production). Still stubbed: Google Calendar push. Voice
 notes (audio) aren't built.
+
+## Follow-ups (2026-12-27)
+- [x] Calendar shows public holidays for the country of the person's timezone (date-holidays, ISC; data CC BY-SA 4.0, credited in the holiday details). Philippines: regular holidays and special non-working days per Proclamation 1427 (2027 checked); Easter Sunday left out; Eid dates marked "not final". Read-only, never stored, not counted toward the event cap.
+- [x] Quick log knows PH ride and delivery apps (Angkas, JoyRide, Move It, inDrive, GSM, Lalamove, toktok, GrabFood, foodpanda, pandamart, GrabMart, MetroMart...) with brand-correct payee names.
+- [x] Money amount fields add thousands commas as you type (AmountInput).
+- [x] Quick log saves show a View button (Transactions or the tracker's history).

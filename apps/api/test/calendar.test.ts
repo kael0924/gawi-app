@@ -329,7 +329,7 @@ describe("calendar", () => {
     const base = `/api/w/${org.id}/calendar`;
     await req(app, "POST", `${base}/events`, owner.headers, { title: "Family dinner", startDate: "2027-01-09" });
     const seen = await json<Feed>(req(app, "GET", `${base}?from=2027-01-01&to=2027-01-31`, viewer.headers));
-    expect(seen.items.map((i) => i.title)).toEqual(["Family dinner"]);
+    expect(seen.items.filter((i) => i.kind !== "holiday").map((i) => i.title)).toEqual(["Family dinner"]);
     expect(
       (await req(app, "POST", `${base}/events`, viewer.headers, { title: "Nope", startDate: "2027-01-09" })).status,
     ).toBe(403);
@@ -337,6 +337,25 @@ describe("calendar", () => {
     const mine = await json<Feed>(
       req(app, "GET", `/api/w/${owner.personalId}/calendar?from=2027-01-01&to=2027-01-31`, owner.headers),
     );
-    expect(mine.items).toHaveLength(0);
+    expect(mine.items.filter((i) => i.kind !== "holiday")).toHaveLength(0);
+  });
+});
+
+describe("public holidays", () => {
+  it("shows Philippine holidays from the person's timezone, read-only and never as events", async () => {
+    const u = await signUpWithWorkspace(app, uniq());
+    const base = `/api/w/${u.personalId}/calendar`;
+    const dec = await json<Feed>(req(app, "GET", `${base}?from=2027-12-01&to=2027-12-31`, u.headers));
+    const hol = dec.items.filter((i) => i.kind === "holiday");
+    // Fixed by law (RA 9492 and Proclamation 1427): these dates can't drift with the server's timezone.
+    expect(hol.map((i) => i.date)).toEqual(
+      expect.arrayContaining(["2027-12-08", "2027-12-24", "2027-12-25", "2027-12-30", "2027-12-31"]),
+    );
+    expect(hol.find((i) => i.date === "2027-12-25")).toMatchObject({ title: expect.stringMatching(/Christmas/) });
+    const mar = await json<Feed>(req(app, "GET", `${base}?from=2027-03-24&to=2027-03-29`, u.headers));
+    const days = mar.items.filter((i) => i.kind === "holiday").map((i) => i.date);
+    expect(days).toEqual(["2027-03-25", "2027-03-26", "2027-03-27"]); // Holy Week; Easter Sunday isn't one
+    // Not a stored event: it can't be opened, moved or deleted through the events API.
+    expect((await req(app, "GET", `${base}/events/${hol[0]!.id}`, u.headers)).status).toBeGreaterThanOrEqual(400);
   });
 });

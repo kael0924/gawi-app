@@ -246,7 +246,7 @@ export function CalendarView() {
 function Legend() {
   return (
     <div className="ml-auto hidden items-center gap-3 text-muted-foreground text-xs sm:flex">
-      {(["event", "task", "bill"] as const).map((k) => (
+      {(["event", "task", "bill", "holiday"] as const).map((k) => (
         <span key={k} className="flex items-center gap-1.5">
           <Marker kind={k} />
           {k === "bill" ? "Bill or loan" : KIND_LABEL[k].replace(" due", "")}
@@ -423,7 +423,8 @@ function MonthChip({
   const { ref, isDragSource } = useDraggable({ id: `${i.key}@${day}`, data: { item: i, day }, disabled: !canDrag });
   return (
     <button
-      ref={ref}
+      // Only draggable items get the drag ref: dnd-kit marks the rest aria-disabled, which reads as unclickable.
+      ref={canDrag ? ref : undefined}
       type="button"
       onClick={onOpen}
       title={`${i.title} · ${timeText(i)}${canDrag ? " · drag to move" : ""}`}
