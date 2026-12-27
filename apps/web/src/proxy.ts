@@ -2,8 +2,9 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
 const AUTH_PAGES = ["/sign-in", "/sign-up", "/two-factor"];
-// Open whether or not you're signed in: a reset link can be opened in a browser that has a session.
-const OPEN_PAGES = ["/forgot-password", "/reset-password"];
+// Open whether or not you're signed in: a reset link can be opened in a browser that has a session, and anyone
+// can read the privacy notice and terms.
+const OPEN_PAGES = ["/forgot-password", "/reset-password", "/privacy", "/terms"];
 
 // Optimistic check only (cookie present). The API verifies the session on every request.
 export function proxy(request: NextRequest) {

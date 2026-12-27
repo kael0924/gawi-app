@@ -112,6 +112,16 @@ export function SignInForm() {
       }
       art={art()}
       smallArt={art(true)}
+      footer={
+        <p className="flex gap-4 text-muted-foreground text-xs">
+          <Link href="/privacy" className="hover:text-foreground">
+            Privacy
+          </Link>
+          <Link href="/terms" className="hover:text-foreground">
+            Terms
+          </Link>
+        </p>
+      }
       caption={caption}
       captionKey={caption}
     >

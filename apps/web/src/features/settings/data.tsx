@@ -1,6 +1,7 @@
 "use client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PasswordInput } from "@/components/common/password-input";
@@ -127,6 +128,17 @@ export function DataSettingsView() {
           }
         />
       </Section>
+      <p className="text-muted-foreground text-sm">
+        How Gawi handles your data:{" "}
+        <Link href="/privacy" className="text-foreground underline underline-offset-4">
+          Privacy Notice
+        </Link>{" "}
+        and{" "}
+        <Link href="/terms" className="text-foreground underline underline-offset-4">
+          Terms of Use
+        </Link>
+        .
+      </p>
       <Section title="Danger zone">
         <DeleteAccount />
       </Section>

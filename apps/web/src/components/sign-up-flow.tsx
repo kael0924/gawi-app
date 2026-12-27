@@ -80,7 +80,7 @@ const CAPTION = [
   "Your first square. More every day you show up.",
 ];
 const ASSURE = [
-  "We use it to sign you in and reach you. We never share it.",
+  "We use it to sign you in and reach you. We never sell it.",
   "Stored as a one-way hash: no one, including us, can read it.",
   "The code proves the inbox is yours, so resets and invites reach you.",
   "Two-step sign-in is one of the next questions.",
@@ -317,6 +317,19 @@ export function SignUpFlow() {
             <GawiIcon name="lock" className="size-3.5" />
             {ASSURE[step]}
           </p>
+          {step < 2 && (
+            <p className="text-muted-foreground text-xs">
+              By creating an account you agree to the{" "}
+              <Link href="/terms" target="_blank" className="text-foreground underline underline-offset-4">
+                Terms of Use
+              </Link>{" "}
+              and to Gawi handling your data, including any health or money details you log, as the{" "}
+              <Link href="/privacy" target="_blank" className="text-foreground underline underline-offset-4">
+                Privacy Notice
+              </Link>{" "}
+              describes.
+            </p>
+          )}
         </form>
 
         <ol className="flex flex-wrap gap-x-5 gap-y-2 text-muted-foreground text-xs" aria-label="Progress">

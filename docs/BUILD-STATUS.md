@@ -100,3 +100,8 @@ notes (audio) aren't built.
 - [x] Quick log knows PH ride and delivery apps (Angkas, JoyRide, Move It, inDrive, GSM, Lalamove, toktok, GrabFood, foodpanda, pandamart, GrabMart, MetroMart...) with brand-correct payee names.
 - [x] Money amount fields add thousands commas as you type (AmountInput).
 - [x] Quick log saves show a View button (Transactions or the tracker's history).
+
+## Phase 2 — public readiness
+- [x] Privacy Notice (/privacy) and Terms of Use (/terms), 2026-12-27: open without signing in; operator "Forge Playground", contact forgeplayground@gmail.com (apps/web/src/lib/legal.ts). Written for the PH Data Privacy Act (RA 10173): controller, data collected, consent for health and money details, processors (Vercel, Neon, Upstash, Resend; Singapore), user-chosen services (own Gemini key, browser speech, push services), retention, rights, NPC complaint. Sign-up shows the agreement line on the email and password steps; sign-in and Settings → Data & account link both pages. Not reviewed by a lawyer
+- [ ] A lawyer reviews the Privacy Notice and Terms before inviting the public
+
