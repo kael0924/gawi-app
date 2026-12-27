@@ -121,6 +121,8 @@ let lastTry = 0;
 let fetchOk = false;
 let signedOut = false;
 let fetching = null;
+// Goes up whenever the sign-in changes; an answer that started before the change is thrown away.
+let generation = 0;
 const checking = new Set();
 // Electron drops a notification's click handler if the object is garbage-collected while on screen.
 const live = new Set();
@@ -162,9 +164,12 @@ async function api(path) {
 
 /** Fetch the next day's reminders. One request at a time. */
 function refresh() {
-  fetching ??= (async () => {
+  if (fetching) return fetching;
+  const gen = generation;
+  const run = (async () => {
     lastTry = Date.now();
     const r = await api("/api/notifications/desktop");
+    if (gen !== generation) return; // the account changed while this was in flight
     if (!r || r.offline) {
       fetchOk = false;
       return;
@@ -187,9 +192,10 @@ function refresh() {
       writePrefs({ shown: [...shown].slice(-500), primed: true });
     }
   })().finally(() => {
-    fetching = null;
+    if (fetching === run) fetching = null;
   });
-  return fetching;
+  fetching = run;
+  return run;
 }
 
 /** Show anything whose time has come, after a last check with Gawi. */
@@ -208,6 +214,7 @@ async function tick() {
 }
 
 async function fire(n) {
+  const gen = generation;
   checking.add(n.key);
   let item = n;
   try {
@@ -226,7 +233,7 @@ async function fire(n) {
   } finally {
     checking.delete(n.key);
   }
-  if (shown.has(n.key)) return;
+  if (shown.has(n.key) || gen !== generation) return; // shown already, or the account changed meanwhile
   markShown(n.key);
   const note = new Notification({ title: text(item.title, 120) || "Gawi", body: text(item.body, 240) });
   live.add(note);
@@ -474,7 +481,9 @@ else {
     session.defaultSession.cookies.on("changed", (_e, cookie) => {
       if (!cookie.name.includes("session_token") || cookie.domain?.replace(/^\./, "") !== new URL(BASE).hostname)
         return;
+      generation++;
       upcoming = [];
+      fetching = null; // don't wait on a fetch made with the old sign-in
       refreshSoon();
     });
     refresh().then(tick);
