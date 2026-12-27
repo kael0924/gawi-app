@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
-import { enablePush } from "@/lib/push";
+import { enablePush, inDesktopApp } from "@/lib/push";
 import { cn } from "@/lib/utils";
 
 const GREENS = ["#26a641", "#39d353", "#0e4429", "#4ae168"];
@@ -353,6 +353,8 @@ export function OnboardingFlow() {
 
   async function togglePush() {
     if (a.push) return set({ push: false });
+    // The Mac app shows reminders itself; browser push can't reach it.
+    if (inDesktopApp()) return set({ push: true });
     try {
       const info = await call(client.api.notifications.push.$get());
       if (!info.publicKey) throw new Error("Push isn't set up on this server yet.");

@@ -4,7 +4,12 @@ import { call, client } from "./client";
 
 const p = client.api.notifications.push;
 
-export type PushState = "unsupported" | "ios-install" | "denied" | "off" | "on";
+export type PushState = "unsupported" | "ios-install" | "denied" | "off" | "on" | "desktop";
+
+/** Inside the Gawi Mac app, which shows reminders as Mac notifications itself (its preload sets this). */
+export const inDesktopApp = () =>
+  typeof window !== "undefined" &&
+  !!(window as { gawiDesktop?: { notifications?: boolean } }).gawiDesktop?.notifications;
 
 export const pushSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -24,6 +29,7 @@ export async function currentSubscription() {
 /** "on" only when this browser is subscribed AND the server has it for the signed-in person. */
 export async function pushState(serverEndpoints: string[]): Promise<PushState> {
   // iPhone and iPad only allow push for a site added to the Home Screen.
+  if (inDesktopApp()) return "desktop";
   if (isIos() && !standalone()) return "ios-install";
   if (!pushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";

@@ -4,6 +4,7 @@ import { outbox } from "../src/lib/mailer.ts";
 import type { Payload, PushResult, PushTarget } from "../src/modules/reminders/push.ts";
 import { clip, DIGEST_LINE_CAP, runDigest, runDue } from "../src/modules/reminders/run.ts";
 import { decide, deliverAt, inQuiet, localToInstant } from "../src/modules/reminders/schedule.ts";
+import { desktopDue } from "../src/modules/reminders/service.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -387,6 +388,46 @@ describe("reminders", () => {
       req(app, "GET", `${u.w}/reminders?kind=task&targetId=${done.next!.id}`, u.headers),
     );
     expect(carried.map((r) => r.offsetMinutes)).toEqual([1440]);
+  });
+});
+
+describe("the Mac app's notifications", () => {
+  it("lists unread reminders once their time (after quiet hours) has come, for two hours", async () => {
+    const u = await signUpWithWorkspace(app, `dk-${uniq()}@example.com`);
+    const other = await signUpWithWorkspace(app, `dk-${uniq()}@example.com`);
+    await db.update(schema.user).set({ timezone: TZ }).where(eq(schema.user.id, u.userId));
+    const add = (
+      userId: string,
+      key: string,
+      fireAt: Date,
+      extra: Partial<typeof schema.notifications.$inferInsert> = {},
+    ) =>
+      db
+        .insert(schema.notifications)
+        .values({ userId, kind: "reminder", title: key, occurrenceKey: key, fireAt, ...extra });
+    await add(u.userId, "afternoon", at("2099-05-10", "14:50"));
+    await add(u.userId, "morning", at("2099-05-10", "11:00"));
+    await add(u.userId, "seen", at("2099-05-10", "14:55"), { readAt: at("2099-05-10", "14:56") });
+    await add(u.userId, "late-night", at("2099-05-09", "23:30"));
+    await add(other.userId, "not-mine", at("2099-05-10", "14:50"));
+    const titles = async (day: string, time: string) =>
+      (await desktopDue(db, u.userId, at(day, time))).map((r) => r.title);
+
+    // 15:00: ten minutes after "afternoon"; "morning" is four hours old; read ones and other people's never show.
+    expect(await titles("2099-05-10", "15:00")).toEqual(["afternoon"]);
+    // Not before its time.
+    expect(await titles("2099-05-10", "14:40")).not.toContain("afternoon");
+    // 23:30 falls in quiet hours (22:00-07:00): nothing at 23:35, then it shows from 07:00.
+    expect(await titles("2099-05-09", "23:35")).not.toContain("late-night");
+    expect(await titles("2099-05-10", "07:10")).toEqual(["late-night"]);
+    expect(await titles("2099-05-10", "09:30")).toEqual([]);
+    // A test notification from Settings shows straight away, quiet hours or not.
+    await add(u.userId, "test-ping", at("2099-05-09", "23:40"), { kind: "test" });
+    expect(await titles("2099-05-09", "23:41")).toEqual(["test-ping"]);
+
+    // Signed in only; and the route answers for the person asking.
+    expect((await req(app, "GET", "/api/notifications/desktop", {})).status).toBe(401);
+    expect((await req(app, "GET", "/api/notifications/desktop", u.headers)).status).toBe(200);
   });
 });
 

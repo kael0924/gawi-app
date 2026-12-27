@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { app, BrowserWindow, globalShortcut, Menu, nativeTheme, screen, session, shell } from "electron";
+import { app, BrowserWindow, globalShortcut, Menu, Notification, nativeTheme, screen, session, shell } from "electron";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const LIVE = "https://gawi.forgeplayground.com";
@@ -14,6 +14,8 @@ const BASE = fromEnv && /^http:\/\/localhost:\d+$/.test(fromEnv) && !app.isPacka
 const ORIGIN = new URL(BASE).origin;
 const QUICK_LOG_KEY = "Control+Alt+Space";
 const WINDOW_CSS = readFileSync(join(HERE, "window.css"), "utf8");
+/** How often the app asks Gawi for reminders to show (web push can't reach an Electron app). */
+const POLL_MS = 30_000;
 
 /** Pages in the Go menu; ⌘1–⌘7 like most Mac apps. */
 const PAGES = [
@@ -70,6 +72,78 @@ function saveBounds() {
   }
 }
 
+/* ---------- Small saved settings ---------- */
+const prefsFile = () => join(app.getPath("userData"), "prefs.json");
+function readPrefs() {
+  try {
+    return JSON.parse(readFileSync(prefsFile(), "utf8"));
+  } catch {
+    return null;
+  }
+}
+function writePrefs(patch) {
+  try {
+    writeFileSync(prefsFile(), JSON.stringify({ ...(readPrefs() ?? {}), ...patch }));
+  } catch {
+    // not worth bothering anyone about
+  }
+}
+
+/* ---------- Reminders as Mac notifications ---------- */
+// Ids already shown, so each reminder pops up once; kept between launches.
+const shown = new Set();
+let firstPoll = true;
+function loadShown() {
+  const v = readPrefs()?.shown;
+  for (const id of Array.isArray(v) ? v.slice(-300) : []) if (typeof id === "string") shown.add(id);
+  firstPoll = shown.size === 0;
+}
+// Electron drops a notification's click handler if the object is garbage-collected while on screen.
+const live = new Set();
+const safePath = (u) => (typeof u === "string" && u.startsWith("/") && !u.startsWith("//") ? u : "/today");
+const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+
+async function pollReminders() {
+  if (!Notification.isSupported()) return;
+  let items;
+  try {
+    const res = await session.defaultSession.fetch(`${BASE}/api/notifications/desktop`, {
+      credentials: "include",
+      headers: { accept: "application/json" },
+    });
+    // Signed out or offline: try again next time.
+    if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return;
+    items = await res.json();
+  } catch {
+    return;
+  }
+  if (!Array.isArray(items)) return;
+  const fresh = items.filter((n) => n && typeof n.id === "string" && !shown.has(n.id));
+  for (const n of fresh) shown.add(n.id);
+  if (fresh.length) writePrefs({ shown: [...shown].slice(-300) });
+  // The very first check only learns what's already there, so installing Gawi doesn't fire a burst.
+  if (firstPoll) {
+    firstPoll = false;
+    return;
+  }
+  for (const n of fresh.slice(0, 5).reverse()) {
+    const note = new Notification({ title: text(n.title, 120) || "Gawi", body: text(n.body, 240) });
+    live.add(note);
+    const url = safePath(n.url);
+    note.on("click", () => go(url));
+    note.on("close", () => live.delete(note));
+    note.show();
+  }
+}
+
+/* ---------- Open at login ---------- */
+const openAtLogin = () => app.getLoginItemSettings().openAtLogin;
+function setOpenAtLogin(on) {
+  app.setLoginItemSettings({ openAtLogin: on });
+  writePrefs({ loginAsked: true });
+  buildMenu();
+}
+
 /* ---------- Actions inside the page ---------- */
 /** Go to a Gawi page without a full reload: click its link in the sidebar when it's there. */
 function go(path) {
@@ -111,6 +185,7 @@ function createWindow() {
     trafficLightPosition: { x: 18, y: 21 },
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#09090b" : "#ffffff",
     webPreferences: {
+      preload: join(HERE, "preload.cjs"),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -119,7 +194,11 @@ function createWindow() {
     },
   });
   if (b.maximized) win.maximize();
-  win.once("ready-to-show", () => win?.show());
+  // Opened at login: stay in the Dock, quietly checking for reminders, until it's clicked.
+  const atLogin = app.getLoginItemSettings().wasOpenedAtLogin;
+  win.once("ready-to-show", () => {
+    if (!atLogin) win?.show();
+  });
 
   const wc = win.webContents;
   const markFullScreen = () =>
@@ -185,6 +264,7 @@ function buildMenu() {
       submenu: [
         { role: "about" },
         { type: "separator" },
+        { label: "Open at login", type: "checkbox", checked: openAtLogin(), click: (i) => setOpenAtLogin(i.checked) },
         { label: "Settings…", accelerator: "Cmd+,", click: () => go("/settings") },
         { type: "separator" },
         { role: "services" },
@@ -261,8 +341,13 @@ else {
         isGawi(origin) && allowed.has(permission) && (permission !== "media" || details.mediaType === "audio"),
     );
 
+    // Asked for when the app was made: start at login unless it was turned off in the menu.
+    if (!readPrefs()?.loginAsked && app.isPackaged) setOpenAtLogin(true);
     buildMenu();
     createWindow();
+    loadShown();
+    pollReminders();
+    setInterval(pollReminders, POLL_MS);
     if (!globalShortcut.register(QUICK_LOG_KEY, quickLog))
       console.warn(`Quick log hotkey ${QUICK_LOG_KEY} is taken by another app`);
   });

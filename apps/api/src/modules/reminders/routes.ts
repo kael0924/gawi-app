@@ -15,6 +15,7 @@ import { vapidPublicKey } from "./push.ts";
 import {
   createReminder,
   deleteReminder,
+  desktopDue,
   getSettings,
   inbox,
   listReminders,
@@ -48,6 +49,8 @@ export const reminderRoutes = new Hono<AppEnv>()
 export const notificationRoutes = new Hono<AppEnv>()
   .use(requireUser)
   .get("/", async (c) => c.json(await inbox(c.var.db, c.var.user!.id)))
+  // The Mac app polls this to show reminders as notifications.
+  .get("/desktop", async (c) => c.json(await desktopDue(c.var.db, c.var.user!.id)))
   .post("/read", v("json", z.object({ ids: z.array(z.uuid()).max(100).optional() })), async (c) => {
     await markRead(c.var.db, c.var.user!.id, c.req.valid("json").ids);
     return c.body(null, 204);

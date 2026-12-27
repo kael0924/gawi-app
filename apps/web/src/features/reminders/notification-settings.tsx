@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Row, Section, SettingsHeader } from "@/features/settings/parts";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
-import { currentSubscription, disablePush, enablePush, type PushState, pushState } from "@/lib/push";
+import { currentSubscription, disablePush, enablePush, inDesktopApp, type PushState, pushState } from "@/lib/push";
 import { type NotificationSettings, useNotificationSettings, usePushInfo, useSaveNotificationSettings } from "./api";
 import { time12 } from "./reminders";
 
@@ -23,6 +23,7 @@ const STATE_TEXT: Record<PushState, string> = {
   denied: "Blocked for this site. Allow notifications in your browser's site settings, then come back.",
   off: "Off. Nothing is sent to this browser.",
   on: "On for this browser.",
+  desktop: "The Gawi app shows reminders as Mac notifications while it's running, even with its window closed.",
 };
 
 function PushCard() {
@@ -67,7 +68,8 @@ function PushCard() {
     try {
       const r = await call(client.api.notifications.push.test.$post());
       qc.invalidateQueries({ queryKey: ["notifications"] });
-      if (r.pushed) toast.success("Test sent. It should appear in a moment.");
+      if (inDesktopApp()) toast.success("Test sent. It shows as a Mac notification within half a minute.");
+      else if (r.pushed) toast.success("Test sent. It should appear in a moment.");
       else if (r.browsers > 0) toast.warning("Couldn't reach your browser's push service. The test is in the bell.");
       else toast.success("Test added to the bell. Turn on push to get it as a notification too.");
     } catch (e) {
@@ -77,9 +79,9 @@ function PushCard() {
   const others = (info.data?.browsers ?? []).filter((b) => b.endpoint !== mine);
 
   return (
-    <Section title="Web push">
+    <Section title={state === "desktop" ? "This app" : "Web push"}>
       <Row
-        label="Push notifications on this browser"
+        label={state === "desktop" ? "Mac notifications" : "Push notifications on this browser"}
         htmlFor={id}
         hint={
           state === null || info.isPending
@@ -93,7 +95,9 @@ function PushCard() {
             <Button size="sm" variant="outline" onClick={test}>
               Send a test
             </Button>
-            <Switch id={id} checked={state === "on"} disabled={!canToggle || busy} onCheckedChange={toggle} />
+            {state !== "desktop" && (
+              <Switch id={id} checked={state === "on"} disabled={!canToggle || busy} onCheckedChange={toggle} />
+            )}
           </>
         }
       />
