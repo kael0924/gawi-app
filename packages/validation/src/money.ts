@@ -72,6 +72,7 @@ export const INSTITUTIONS: Institution[] = [
   I("coinsph", "Coins.ph", "CO", "ewallet", ["coins"]),
   // Multi-currency wallet: often holds US$, S$ or € pay from work abroad.
   I("wise", "Wise", "WI", "ewallet", ["transferwise", "wise wallet"]),
+  I("payoneer", "Payoneer", "PY", "ewallet", ["payoneer wallet"]),
   I("gotyme", "GoTyme Bank", "GT", "digital", ["go tyme"]),
   I("mayabank", "Maya Bank", "MB", "digital", ["maya savings"]),
   I("tonik", "Tonik", "TN", "digital"),
