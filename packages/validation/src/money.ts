@@ -70,6 +70,8 @@ export const INSTITUTIONS: Institution[] = [
   I("shopeepay", "ShopeePay", "SP", "ewallet", ["shopee"]),
   I("grabpay", "GrabPay", "GP", "ewallet", ["grab"]),
   I("coinsph", "Coins.ph", "CO", "ewallet", ["coins"]),
+  // Multi-currency wallet: often holds US$, S$ or € pay from work abroad.
+  I("wise", "Wise", "WI", "ewallet", ["transferwise", "wise wallet"]),
   I("gotyme", "GoTyme Bank", "GT", "digital", ["go tyme"]),
   I("mayabank", "Maya Bank", "MB", "digital", ["maya savings"]),
   I("tonik", "Tonik", "TN", "digital"),
