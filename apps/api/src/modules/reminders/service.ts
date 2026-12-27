@@ -1,6 +1,6 @@
 // Reminders a person sets, their bell, their notification settings and their browsers.
 
-import { and, count, type Db, desc, eq, gte, inArray, isNull, ne, or, schema, sql } from "@gawi/db";
+import { and, count, type Db, desc, eq, inArray, isNull, ne, or, schema, sql } from "@gawi/db";
 import {
   isPushEndpoint,
   type notificationSettingsInput,
@@ -13,9 +13,7 @@ import {
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
-import { safeTimeZone } from "../../lib/dates.ts";
 import { liveSubscriptions, pushTo, type Sender } from "./push.ts";
-import { deliverAt } from "./schedule.ts";
 
 const R = schema.reminders;
 const N = schema.notifications;
@@ -147,34 +145,6 @@ export async function inbox(db: Db, userId: string) {
       .where(and(visible(db, userId), isNull(N.readAt))),
   ]);
   return { items, unread: unread?.n ?? 0 };
-}
-
-/** How long after its time a reminder may still pop up in the desktop app (a Mac that was asleep, say). */
-export const DESKTOP_WINDOW_MS = 2 * 3_600_000;
-
-/**
- * Reminders for the Mac app to show as notifications, which polls this every minute while it runs (web push
- * can't reach it). The bell's unread ones whose delivery time, after quiet hours, is within the last two hours.
- * The app remembers what it has shown, so each appears once.
- */
-export async function desktopDue(db: Db, userId: string, now = new Date()) {
-  const [rows, settings, [u]] = await Promise.all([
-    db
-      .select({ id: N.id, kind: N.kind, title: N.title, body: N.body, url: N.url, fireAt: N.fireAt })
-      .from(N)
-      // Quiet hours can hold one back overnight, so look a day and a half back.
-      .where(and(visible(db, userId), isNull(N.readAt), gte(N.fireAt, new Date(now.getTime() - 36 * 3_600_000))))
-      .orderBy(desc(N.fireAt))
-      .limit(50),
-    getSettings(db, userId),
-    db.select({ tz: schema.user.timezone }).from(schema.user).where(eq(schema.user.id, userId)),
-  ]);
-  const tz = safeTimeZone(u?.tz);
-  return rows
-    .map((r) => ({ ...r, at: r.kind === "test" ? r.fireAt : deliverAt(r.fireAt, tz, settings) }))
-    .filter((r) => r.at <= now && now.getTime() - r.at.getTime() <= DESKTOP_WINDOW_MS)
-    .slice(0, 10)
-    .map(({ id, title, body, url, at }) => ({ id, title, body, url, at }));
 }
 
 export async function markRead(db: Db, userId: string, ids?: string[]) {

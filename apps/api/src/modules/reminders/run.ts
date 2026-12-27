@@ -55,7 +55,7 @@ const DEFAULTS = {
 };
 type Settings = typeof DEFAULTS;
 
-type Due = {
+export type Due = {
   userId: string;
   workspaceId: string;
   kind: "reminder" | "bill" | "event";
@@ -94,7 +94,7 @@ function eventDays(e: typeof EV.$inferSelect, from: string, to: string) {
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 /** Events anyone could need now: one-off ones near the window, and every repeating one (expanded later). */
-function eventRowsQuery(db: Db, now: Date, lo: string, hi: string) {
+function eventRowsQuery(db: Db, now: Date, lo: string, hi: string, userId?: string) {
   return (
     db
       .select({ ev: EV, userId: M.userId, tz: U.timezone })
@@ -103,6 +103,7 @@ function eventRowsQuery(db: Db, now: Date, lo: string, hi: string) {
       .innerJoin(U, and(eq(U.id, M.userId), notBanned(now)))
       .where(
         and(
+          userId ? eq(M.userId, userId) : undefined,
           lte(EV.startDate, hi),
           or(isNotNull(EV.recurrence), gte(sql`coalesce(${EV.endDate}, ${EV.startDate})`, lo)),
         ),
@@ -113,6 +114,16 @@ function eventRowsQuery(db: Db, now: Date, lo: string, hi: string) {
 }
 
 async function runPush(db: Db, now: Date, send: Sender | null) {
+  return deliver(db, now, send, await collectDue(db, now));
+}
+
+/**
+ * Every reminder occurrence around now: for everyone (the tick), or for one person (the Mac app's forecast).
+ * `aheadMs` is how far ahead calendar events are listed; the tick only needs what could go out soon.
+ */
+export async function collectDue(db: Db, now: Date, opts: { userId?: string; aheadMs?: number } = {}) {
+  const mine = (col: Parameters<typeof eq>[0]) => (opts.userId ? eq(col, opts.userId) : undefined);
+  const aheadMs = opts.aheadMs ?? MAX_LATE_MS;
   const utcToday = now.toISOString().slice(0, 10);
   // Every zone is within ±14 h of UTC, so ±2 days covers anyone's "today" and "yesterday".
   const lo = addDays(utcToday, -2);
@@ -137,7 +148,7 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
     .innerJoin(T, and(eq(T.id, R.targetId), eq(T.workspaceId, R.workspaceId)))
     .innerJoin(M, and(eq(M.organizationId, R.workspaceId), eq(M.userId, R.createdBy)))
     .innerJoin(U, and(eq(U.id, R.createdBy), notBanned(now)))
-    .where(and(eq(R.kind, "task"), ne(T.status, "done"), between(T.dueDate, lo, addDays(hi, 7))));
+    .where(and(mine(R.createdBy), eq(R.kind, "task"), ne(T.status, "done"), between(T.dueDate, lo, addDays(hi, 7))));
   for (const r of taskRows) {
     const tz = safeTimeZone(r.tz);
     const at = localToInstant(r.dueDate!, r.dueTime ?? DAY_TIME, tz);
@@ -177,11 +188,12 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
     .innerJoin(TD, and(eq(TD.id, R.targetId), eq(TD.workspaceId, R.workspaceId), isNull(TD.archivedAt)))
     .innerJoin(M, and(eq(M.organizationId, R.workspaceId), eq(M.userId, R.createdBy)))
     .innerJoin(U, and(eq(U.id, R.createdBy), notBanned(now)))
-    .where(eq(R.kind, "tracker"));
+    .where(and(mine(R.createdBy), eq(R.kind, "tracker")));
   for (const r of trackerRows) {
     const tz = safeTimeZone(r.tz);
     const today = localDateOf(now, tz);
-    for (const day of [addDays(today, -1), today]) {
+    // Tomorrow too, so the Mac app can see the next morning's ones coming; the tick ignores what isn't due yet.
+    for (const day of [addDays(today, -1), today, addDays(today, 1)]) {
       if (r.days.length && !r.days.includes(weekdayOf(day))) continue;
       const fireAt = localToInstant(day, r.time ?? DAY_TIME, tz);
       if (fireAt < r.createdAt) continue;
@@ -205,7 +217,7 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
     .from(BL)
     .innerJoin(M, eq(M.organizationId, BL.workspaceId))
     .innerJoin(U, and(eq(U.id, M.userId), notBanned(now)))
-    .where(and(isNull(BL.archivedAt), between(BL.nextDue, lo, addDays(hi, 3))));
+    .where(and(mine(M.userId), isNull(BL.archivedAt), between(BL.nextDue, lo, addDays(hi, 3))));
   for (const r of billRows) {
     const tz = safeTimeZone(r.tz);
     const b = r.bill;
@@ -235,7 +247,7 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
   // Calendar events: every member of the workspace. Timed ones 30 minutes before, all-day ones at 9:00 AM on
   // the first day. The key carries the date and start time, so moving the event re-arms it.
   const perUser = new Map<string, number>();
-  for (const r of await eventRowsQuery(db, now, lo, hi)) {
+  for (const r of await eventRowsQuery(db, now, lo, hi, opts.userId)) {
     const tz = safeTimeZone(r.tz);
     const e = r.ev;
     for (const { start } of eventDays(e, lo, hi)) {
@@ -247,7 +259,8 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
       const fireAt = timed ? new Date(at.getTime() - EVENT_LEAD_MINUTES * 60_000) : at;
       if (fireAt < e.createdAt) continue;
       // Only what could go out now or soon; the rest waits for a later run.
-      if (Math.abs(fireAt.getTime() - now.getTime()) > MAX_LATE_MS) continue;
+      const ahead = fireAt.getTime() - now.getTime();
+      if (ahead > aheadMs || -ahead > MAX_LATE_MS) continue;
       perUser.set(budgetKey, n + 1);
       const when = timed ? `Starts at ${time12(e.startTime!)}` : "All day today";
       due.push({
@@ -267,7 +280,7 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
     }
   }
 
-  return deliver(db, now, send, due);
+  return due;
 }
 
 /**

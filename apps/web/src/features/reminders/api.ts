@@ -2,6 +2,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferRequestType, type InferResponseType } from "@/lib/client";
+import { desktopRefresh } from "@/lib/push";
 import { useQuery } from "@/lib/query";
 
 const w = client.api.w[":workspaceId"];
@@ -23,7 +24,10 @@ export function useAddReminder(ws: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (json: ReminderInput) => call(w.reminders.$post({ param: { workspaceId: ws }, json })),
-    onSuccess: (_r, v) => qc.invalidateQueries({ queryKey: ["reminders", ws, v.kind, v.targetId] }),
+    onSuccess: (_r, v) => {
+      desktopRefresh();
+      return qc.invalidateQueries({ queryKey: ["reminders", ws, v.kind, v.targetId] });
+    },
     onError: (e) => toast.error(e.message),
   });
 }
@@ -32,7 +36,10 @@ export function useRemoveReminder(ws: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => call(w.reminders[":id"].$delete({ param: { workspaceId: ws, id } })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["reminders", ws] }),
+    onSuccess: () => {
+      desktopRefresh();
+      return qc.invalidateQueries({ queryKey: ["reminders", ws] });
+    },
     onError: (e) => toast.error(e.message),
   });
 }
@@ -80,7 +87,10 @@ export function useSaveNotificationSettings() {
       if (ctx?.prev) qc.setQueryData(["notifications", "settings"], ctx.prev);
       toast.error(e.message);
     },
-    onSuccess: (data) => qc.setQueryData(["notifications", "settings"], data),
+    onSuccess: (data) => {
+      desktopRefresh();
+      qc.setQueryData(["notifications", "settings"], data);
+    },
   });
 }
 

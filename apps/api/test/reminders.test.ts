@@ -1,10 +1,10 @@
 import { and, eq, schema } from "@gawi/db";
 import { afterAll, describe, expect, it } from "vitest";
 import { outbox } from "../src/lib/mailer.ts";
+import { desktopCheck, desktopUpcoming } from "../src/modules/reminders/desktop.ts";
 import type { Payload, PushResult, PushTarget } from "../src/modules/reminders/push.ts";
 import { clip, DIGEST_LINE_CAP, runDigest, runDue } from "../src/modules/reminders/run.ts";
 import { decide, deliverAt, inQuiet, localToInstant } from "../src/modules/reminders/schedule.ts";
-import { desktopDue } from "../src/modules/reminders/service.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -391,43 +391,104 @@ describe("reminders", () => {
   });
 });
 
-describe("the Mac app's notifications", () => {
-  it("lists unread reminders once their time (after quiet hours) has come, for two hours", async () => {
+describe("the Mac app's reminders", () => {
+  it("lists the next day's reminders at their real time and re-checks each just before it shows", async () => {
     const u = await signUpWithWorkspace(app, `dk-${uniq()}@example.com`);
     const other = await signUpWithWorkspace(app, `dk-${uniq()}@example.com`);
     await db.update(schema.user).set({ timezone: TZ }).where(eq(schema.user.id, u.userId));
-    const add = (
-      userId: string,
-      key: string,
-      fireAt: Date,
-      extra: Partial<typeof schema.notifications.$inferInsert> = {},
-    ) =>
-      db
-        .insert(schema.notifications)
-        .values({ userId, kind: "reminder", title: key, occurrenceKey: key, fireAt, ...extra });
-    await add(u.userId, "afternoon", at("2099-05-10", "14:50"));
-    await add(u.userId, "morning", at("2099-05-10", "11:00"));
-    await add(u.userId, "seen", at("2099-05-10", "14:55"), { readAt: at("2099-05-10", "14:56") });
-    await add(u.userId, "late-night", at("2099-05-09", "23:30"));
-    await add(other.userId, "not-mine", at("2099-05-10", "14:50"));
-    const titles = async (day: string, time: string) =>
-      (await desktopDue(db, u.userId, at(day, time))).map((r) => r.title);
+    const w = `/api/w/${u.personalId}`;
+    const task = async (title: string, dueTime: string, offsetMinutes: number) => {
+      const t = await json<{ id: string }>(
+        req(app, "POST", `${w}/tasks`, u.headers, { title, dueDate: "2099-06-10", dueTime }),
+      );
+      expect(
+        (await req(app, "POST", `${w}/reminders`, u.headers, { kind: "task", targetId: t.id, offsetMinutes })).status,
+      ).toBe(201);
+      return t.id;
+    };
+    const rent = await task("Pay rent", "15:00", 30);
+    await task("Late night", "23:30", 0);
+    const water = await json<{ id: string }>(
+      req(app, "POST", `${w}/trackers`, u.headers, {
+        name: "Water",
+        type: "number",
+        unit: "ml",
+        aggregation: "sum",
+        goalValue: 2000,
+      }),
+    );
+    await req(app, "POST", `${w}/reminders`, u.headers, { kind: "tracker", targetId: water.id, time: "15:00" });
 
-    // 15:00: ten minutes after "afternoon"; "morning" is four hours old; read ones and other people's never show.
-    expect(await titles("2099-05-10", "15:00")).toEqual(["afternoon"]);
-    // Not before its time.
-    expect(await titles("2099-05-10", "14:40")).not.toContain("afternoon");
-    // 23:30 falls in quiet hours (22:00-07:00): nothing at 23:35, then it shows from 07:00.
-    expect(await titles("2099-05-09", "23:35")).not.toContain("late-night");
-    expect(await titles("2099-05-10", "07:10")).toEqual(["late-night"]);
-    expect(await titles("2099-05-10", "09:30")).toEqual([]);
-    // A test notification from Settings shows straight away, quiet hours or not.
-    await add(u.userId, "test-ping", at("2099-05-09", "23:40"), { kind: "test" });
-    expect(await titles("2099-05-09", "23:41")).toEqual(["test-ping"]);
+    // 9:00 AM: the day ahead, soonest first. 23:30 falls in quiet hours, so it shows at 7:00 the next morning.
+    const ahead = await desktopUpcoming(db, u.userId, at("2099-06-10", "09:00"));
+    expect(ahead.map((i) => i.title)).toEqual(["Pay rent", "Water", "Late night"]);
+    expect(ahead.map((i) => i.at.toISOString())).toEqual(
+      [at("2099-06-10", "14:30"), at("2099-06-10", "15:00"), at("2099-06-11", "07:00")].map((d) => d.toISOString()),
+    );
+    expect(ahead[0]).toMatchObject({ body: "Due in 30 minutes", url: `/tasks?task=${rent}` });
+    expect(await desktopUpcoming(db, other.userId, at("2099-06-10", "09:00"))).toEqual([]);
 
-    // Signed in only; and the route answers for the person asking.
+    // Reminders switched off in Settings: nothing to show.
+    const settings = await json<Record<string, unknown>>(req(app, "GET", "/api/notifications/settings", u.headers));
+    await req(app, "PUT", "/api/notifications/settings", u.headers, { ...settings, reminders: false });
+    expect(await desktopUpcoming(db, u.userId, at("2099-06-10", "09:00"))).toEqual([]);
+    await req(app, "PUT", "/api/notifications/settings", u.headers, settings);
+
+    // The last-moment check: still wanted, then not once the task is done or the water is logged.
+    const rentKey = ahead[0]!.key;
+    const waterKey = ahead[1]!.key;
+    expect(await desktopCheck(db, u.userId, rentKey, at("2099-06-10", "14:30"))).toEqual({
+      wanted: true,
+      item: { title: "Pay rent", body: "Due in 30 minutes", url: `/tasks?task=${rent}` },
+    });
+    await req(app, "PATCH", `${w}/tasks/${rent}`, u.headers, { status: "done" });
+    expect((await desktopCheck(db, u.userId, rentKey, at("2099-06-10", "14:31"))).wanted).toBe(false);
+    expect((await desktopCheck(db, u.userId, waterKey, at("2099-06-10", "15:00"))).wanted).toBe(true);
+    await db.insert(schema.trackerEntries).values({
+      workspaceId: u.personalId,
+      createdBy: u.userId,
+      trackerId: water.id,
+      value: 2500,
+      occurredAt: at("2099-06-10", "12:00"),
+      localDate: "2099-06-10",
+    });
+    expect((await desktopCheck(db, u.userId, waterKey, at("2099-06-10", "15:01"))).wanted).toBe(false);
+    // Unknown, or someone else's: never.
+    expect((await desktopCheck(db, other.userId, waterKey, at("2099-06-10", "15:00"))).wanted).toBe(false);
+    expect((await desktopCheck(db, u.userId, "task:nope", at("2099-06-10", "15:00"))).wanted).toBe(false);
+
+    // Already read in the bell (say, on the phone): dropped from the list and from the check.
+    const callId = await task("Call bank", "16:00", 0);
+    await runDue(db, at("2099-06-10", "16:01"), null);
+    await req(app, "POST", "/api/notifications/read", u.headers, {});
+    const later = await desktopUpcoming(db, u.userId, at("2099-06-10", "16:05"));
+    expect(later.map((i) => i.title)).not.toContain("Call bank");
+    expect(
+      (await desktopCheck(db, u.userId, `task:${callId}:2099-06-10T16:00`, at("2099-06-10", "16:05"))).wanted,
+    ).toBe(false);
+    // More than two hours late (a Mac asleep all afternoon): today's water is left to the bell; tomorrow's is next.
+    const evening = await desktopUpcoming(db, u.userId, at("2099-06-10", "18:00"));
+    expect(evening.map((i) => [i.title, i.at.toISOString()])).toEqual([
+      ["Late night", at("2099-06-11", "07:00").toISOString()],
+      ["Water", at("2099-06-11", "15:00").toISOString()],
+    ]);
+
+    // A test from Settings is listed straight away, quiet hours or not, until it's read.
+    await db.insert(schema.notifications).values({
+      userId: u.userId,
+      kind: "test",
+      title: "Gawi",
+      occurrenceKey: "test:dk",
+      fireAt: new Date(),
+    });
+    expect((await desktopUpcoming(db, u.userId)).map((i) => i.key)).toContain("test:dk");
+    expect((await desktopCheck(db, u.userId, "test:dk")).wanted).toBe(true);
+
+    // Signed in only, and the check needs a key.
     expect((await req(app, "GET", "/api/notifications/desktop", {})).status).toBe(401);
     expect((await req(app, "GET", "/api/notifications/desktop", u.headers)).status).toBe(200);
+    expect((await req(app, "GET", "/api/notifications/desktop/check", u.headers)).status).toBe(400);
+    expect((await req(app, "GET", "/api/notifications/desktop/check?key=test%3Adk", u.headers)).status).toBe(200);
   });
 });
 

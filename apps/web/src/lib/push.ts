@@ -7,9 +7,11 @@ const p = client.api.notifications.push;
 export type PushState = "unsupported" | "ios-install" | "denied" | "off" | "on" | "desktop";
 
 /** Inside the Gawi Mac app, which shows reminders as Mac notifications itself (its preload sets this). */
-export const inDesktopApp = () =>
-  typeof window !== "undefined" &&
-  !!(window as { gawiDesktop?: { notifications?: boolean } }).gawiDesktop?.notifications;
+type Desktop = { notifications?: boolean; refresh?: () => void };
+const desktop = () => (typeof window !== "undefined" ? (window as { gawiDesktop?: Desktop }).gawiDesktop : undefined);
+export const inDesktopApp = () => !!desktop()?.notifications;
+/** In the Mac app, fetch its reminder list again now (after a change), instead of at the next hourly refresh. */
+export const desktopRefresh = () => desktop()?.refresh?.();
 
 export const pushSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;

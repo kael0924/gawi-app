@@ -4,7 +4,19 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { app, BrowserWindow, globalShortcut, Menu, Notification, nativeTheme, screen, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  Notification,
+  nativeTheme,
+  powerMonitor,
+  screen,
+  session,
+  shell,
+} from "electron";
 
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const LIVE = "https://gawi.forgeplayground.com";
@@ -14,8 +26,17 @@ const BASE = fromEnv && /^http:\/\/localhost:\d+$/.test(fromEnv) && !app.isPacka
 const ORIGIN = new URL(BASE).origin;
 const QUICK_LOG_KEY = "Control+Alt+Space";
 const WINDOW_CSS = readFileSync(join(HERE, "window.css"), "utf8");
-/** How often the app asks Gawi for reminders to show (web push can't reach an Electron app). */
-const POLL_MS = 30_000;
+/* Reminders: fetch the next day's list, show each at its time (web push can't reach an Electron app). */
+/** Ask for a fresh list this often, and when the window comes back to the front or the Mac wakes. */
+const REFRESH_MS = 60 * 60_000;
+/** Look at the saved list this often. Local only: no request unless something is due. */
+const TICK_MS = 15_000;
+/** Coming back to the window refreshes at most this often. */
+const FOCUS_REFRESH_MS = 2 * 60_000;
+/** After a failed fetch (offline, server down), try again this often. */
+const RETRY_MS = 5 * 60_000;
+/** Older than this (a Mac asleep for hours) and it stays in the bell instead of popping up. */
+const LATE_MS = 2 * 60 * 60_000;
 
 /** Pages in the Go menu; ⌘1–⌘7 like most Mac apps. */
 const PAGES = [
@@ -90,50 +111,131 @@ function writePrefs(patch) {
 }
 
 /* ---------- Reminders as Mac notifications ---------- */
-// Ids already shown, so each reminder pops up once; kept between launches.
+// Keys of reminders already shown (or skipped), so each pops up once; kept between launches.
 const shown = new Set();
-let firstPoll = true;
-function loadShown() {
-  const v = readPrefs()?.shown;
-  for (const id of Array.isArray(v) ? v.slice(-300) : []) if (typeof id === "string") shown.add(id);
-  firstPoll = shown.size === 0;
-}
+// The first list after install only learns what's past, so installing Gawi doesn't fire a burst.
+let primed = false;
+let upcoming = []; // { key, title, body, url, at (ms) }, soonest first
+let lastFetch = 0;
+let lastTry = 0;
+let fetchOk = false;
+let signedOut = false;
+let fetching = null;
+const checking = new Set();
 // Electron drops a notification's click handler if the object is garbage-collected while on screen.
 const live = new Set();
 const safePath = (u) => (typeof u === "string" && u.startsWith("/") && !u.startsWith("//") ? u : "/today");
 const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 
-async function pollReminders() {
-  if (!Notification.isSupported()) return;
-  let items;
+function loadShown() {
+  const p = readPrefs();
+  for (const k of Array.isArray(p?.shown) ? p.shown.slice(-500) : []) if (typeof k === "string") shown.add(k);
+  primed = p?.primed === true;
+}
+function markShown(key) {
+  shown.add(key);
+  writePrefs({ shown: [...shown].slice(-500), primed: true });
+}
+
+/** GET from Gawi with the window's sign-in. null when offline or the answer isn't Gawi's JSON. */
+async function api(path) {
   try {
-    const res = await session.defaultSession.fetch(`${BASE}/api/notifications/desktop`, {
+    const res = await session.defaultSession.fetch(`${BASE}${path}`, {
       credentials: "include",
+      cache: "no-store",
       headers: { accept: "application/json" },
     });
-    // Signed out or offline: try again next time.
-    if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) return;
-    items = await res.json();
+    const json = res.ok && res.headers.get("content-type")?.includes("application/json");
+    // Always finish reading the answer: an unread one holds a lock that stalls the next request to the same address.
+    if (!json) {
+      await res.body?.cancel().catch(() => {});
+      return res.status === 401 ? { signedOut: true } : null;
+    }
+    return { body: await res.json() };
   } catch {
-    return;
+    return null;
   }
-  if (!Array.isArray(items)) return;
-  const fresh = items.filter((n) => n && typeof n.id === "string" && !shown.has(n.id));
-  for (const n of fresh) shown.add(n.id);
-  if (fresh.length) writePrefs({ shown: [...shown].slice(-300) });
-  // The very first check only learns what's already there, so installing Gawi doesn't fire a burst.
-  if (firstPoll) {
-    firstPoll = false;
-    return;
+}
+
+/** Fetch the next day's reminders. One request at a time. */
+function refresh() {
+  fetching ??= (async () => {
+    lastTry = Date.now();
+    const r = await api("/api/notifications/desktop");
+    if (!r) {
+      fetchOk = false;
+      return;
+    }
+    fetchOk = true;
+    lastFetch = Date.now();
+    signedOut = !!r.signedOut;
+    if (r.signedOut || !Array.isArray(r.body)) {
+      upcoming = [];
+      return;
+    }
+    upcoming = r.body
+      .filter((n) => n && typeof n.key === "string" && n.key.length <= 300)
+      .map((n) => ({ key: n.key, title: n.title, body: n.body, url: n.url, at: Date.parse(n.at) }))
+      .filter((n) => Number.isFinite(n.at));
+    if (!primed) {
+      // A test from Settings is always fresh, so it still shows.
+      for (const n of upcoming) if (n.at <= Date.now() && !n.key.startsWith("test:")) shown.add(n.key);
+      primed = true;
+      writePrefs({ shown: [...shown].slice(-500), primed: true });
+    }
+  })().finally(() => {
+    fetching = null;
+  });
+  return fetching;
+}
+
+/** Show anything whose time has come, after a last check with Gawi. */
+async function tick() {
+  if (!Notification.isSupported()) return;
+  const now = Date.now();
+  if (now - lastFetch > REFRESH_MS || (!fetchOk && now - lastTry > RETRY_MS)) await refresh();
+  for (const n of upcoming) {
+    if (n.at > Date.now() || shown.has(n.key) || checking.has(n.key)) continue;
+    if (Date.now() - n.at > LATE_MS) {
+      markShown(n.key);
+      continue;
+    }
+    fire(n);
   }
-  for (const n of fresh.slice(0, 5).reverse()) {
-    const note = new Notification({ title: text(n.title, 120) || "Gawi", body: text(n.body, 240) });
-    live.add(note);
-    const url = safePath(n.url);
-    note.on("click", () => go(url));
-    note.on("close", () => live.delete(note));
-    note.show();
+}
+
+async function fire(n) {
+  checking.add(n.key);
+  let item = n;
+  try {
+    const r = await api(`/api/notifications/desktop/check?key=${encodeURIComponent(n.key)}`);
+    if (r?.signedOut || (r && !r.body?.wanted)) return void markShown(n.key); // done, read, or switched off
+    if (r?.body?.item) item = { ...n, ...r.body.item };
+    // No answer (offline): show it from the saved list rather than miss a real reminder.
+  } finally {
+    checking.delete(n.key);
   }
+  if (shown.has(n.key)) return;
+  markShown(n.key);
+  const note = new Notification({ title: text(item.title, 120) || "Gawi", body: text(item.body, 240) });
+  live.add(note);
+  const url = safePath(item.url);
+  note.on("click", () => go(url));
+  note.on("close", () => live.delete(note));
+  note.show();
+}
+
+/**
+ * Fetch soon (signed in, Settings changed, a reminder added, a test sent), then show what's due. Calls close
+ * together, like the page loads around signing in, become one fetch a moment after the last of them.
+ */
+let soon = null;
+function refreshSoon() {
+  clearTimeout(soon);
+  soon = setTimeout(() => {
+    soon = null;
+    refresh().then(tick);
+  }, 1_000);
 }
 
 /* ---------- Open at login ---------- */
@@ -236,6 +338,16 @@ function createWindow() {
   });
 
   for (const ev of ["resize", "move"]) win.on(ev, saveBounds);
+  // Signed in (or back) after the last list said signed out: fetch now, not at the next hourly refresh.
+  const afterSignIn = () => {
+    if (signedOut) refreshSoon();
+  };
+  win.webContents.on("did-navigate", afterSignIn);
+  win.webContents.on("did-navigate-in-page", afterSignIn);
+  // Back at the window: pick up reminders added on the phone or the website since the last list.
+  win.on("focus", () => {
+    if (Date.now() - lastFetch > FOCUS_REFRESH_MS) refresh().then(tick);
+  });
   // Closing the window keeps Gawi in the Dock, like Mail or Discord; ⌘Q quits.
   win.on("close", (e) => {
     saveBounds();
@@ -346,8 +458,13 @@ else {
     buildMenu();
     createWindow();
     loadShown();
-    pollReminders();
-    setInterval(pollReminders, POLL_MS);
+    refresh().then(tick);
+    setInterval(tick, TICK_MS);
+    powerMonitor.on("resume", () => refresh().then(tick));
+    // Only Gawi's own pages may ask for a refresh (see preload.cjs).
+    ipcMain.on("gawi:refresh", (e) => {
+      if (isGawi(e.senderFrame?.url ?? "")) refreshSoon();
+    });
     if (!globalShortcut.register(QUICK_LOG_KEY, quickLog))
       console.warn(`Quick log hotkey ${QUICK_LOG_KEY} is taken by another app`);
   });

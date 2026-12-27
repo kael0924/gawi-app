@@ -9,7 +9,15 @@ import { Switch } from "@/components/ui/switch";
 import { Row, Section, SettingsHeader } from "@/features/settings/parts";
 import { useMe } from "@/lib/api";
 import { call, client } from "@/lib/client";
-import { currentSubscription, disablePush, enablePush, inDesktopApp, type PushState, pushState } from "@/lib/push";
+import {
+  currentSubscription,
+  desktopRefresh,
+  disablePush,
+  enablePush,
+  inDesktopApp,
+  type PushState,
+  pushState,
+} from "@/lib/push";
 import { type NotificationSettings, useNotificationSettings, usePushInfo, useSaveNotificationSettings } from "./api";
 import { time12 } from "./reminders";
 
@@ -68,8 +76,10 @@ function PushCard() {
     try {
       const r = await call(client.api.notifications.push.test.$post());
       qc.invalidateQueries({ queryKey: ["notifications"] });
-      if (inDesktopApp()) toast.success("Test sent. It shows as a Mac notification within half a minute.");
-      else if (r.pushed) toast.success("Test sent. It should appear in a moment.");
+      if (inDesktopApp()) {
+        desktopRefresh();
+        toast.success("Test sent. It shows as a Mac notification in a moment.");
+      } else if (r.pushed) toast.success("Test sent. It should appear in a moment.");
       else if (r.browsers > 0) toast.warning("Couldn't reach your browser's push service. The test is in the bell.");
       else toast.success("Test added to the bell. Turn on push to get it as a notification too.");
     } catch (e) {
