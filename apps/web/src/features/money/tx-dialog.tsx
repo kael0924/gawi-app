@@ -182,9 +182,7 @@ export function TxDialog({
         return {
           label: g.label,
           options: [
-            ...(cash
-              ? [{ value: CASH, label: "Cash", icon: <Monogram text="₱" className="size-5 text-[9px]" /> }]
-              : []),
+            ...(cash ? [{ value: CASH, label: "Cash", icon: <Monogram cash className="size-5" /> }] : []),
             ...list.map((a) => ({
               value: a.id,
               label: a.name,
@@ -192,7 +190,8 @@ export function TxDialog({
               keywords: [a.institution?.name ?? "", g.label, ...(a.kind === "cash" ? ["cash", "pera", "wallet"] : [])],
               icon: (
                 <Monogram
-                  text={a.kind === "cash" ? "₱" : (a.institution?.short ?? a.name.slice(0, 2).toUpperCase())}
+                  cash={a.kind === "cash"}
+                  text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
                   logo={logoFor(a.institution?.id, a.name)}
                   className="size-5 text-[8.5px]"
                 />

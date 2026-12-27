@@ -454,6 +454,7 @@ function Accounts({
               {items.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 px-4 py-2.5">
                   <Monogram
+                    cash={a.kind === "cash"}
                     text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
                     logo={logoFor(a.institution?.id, a.name)}
                   />

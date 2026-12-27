@@ -150,6 +150,7 @@ export function AccountSelect({
               keywords: [a.institution?.name ?? ""],
               icon: (
                 <Monogram
+                  cash={a.kind === "cash"}
                   text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
                   logo={logoFor(a.institution?.id, a.name)}
                   className="size-5 text-[8.5px]"

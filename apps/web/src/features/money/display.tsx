@@ -1,4 +1,5 @@
 import { formatPesos, INSTITUTIONS } from "@gawi/validation";
+import { GawiIcon } from "@/components/brand/gawi-icon";
 import { cn } from "@/lib/utils";
 
 export const pesos = formatPesos;
@@ -62,10 +63,13 @@ export function logoFor(institutionId: string | null | undefined, name: string) 
 export function Monogram({
   text,
   logo,
+  cash,
   className,
 }: {
   text?: string | null;
   logo?: string | null;
+  /** Cash on hand: Gawi's own peso icon on the habit grid instead of initials. */
+  cash?: boolean;
   className?: string;
 }) {
   const file = logo ? (SHARED[logo] ?? logo) : null;
@@ -81,6 +85,18 @@ export function Monogram({
           alt=""
           className={cn("size-full", PADDED.has(file) ? "object-contain p-[12%]" : "object-cover")}
         />
+      </span>
+    );
+  if (cash)
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-md border bg-muted text-[#26a641] dark:text-[#39d353]",
+          className,
+        )}
+      >
+        <GawiIcon name="cash" className="size-[68%]" />
       </span>
     );
   return (

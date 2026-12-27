@@ -9,6 +9,8 @@ const ICONS = {
   today: ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".X...X.", ".X.X.X.", ".XXXXX."],
   tasks: ["XX.XXXX", "XX.....", ".......", "XX.XXXX", "XX.....", ".......", "XX.XXXX"],
   trackers: [".XXXXX.", "X.....X", "X.XXX.X", "X.X.X.X", "X.XXX.X", "X.....X", ".XXXXX."],
+  // The peso sign: a P with two bars across it, for cash you hold.
+  cash: [".XXXX..", ".X...X.", "XXXXXXX", ".X...X.", "XXXXXXX", ".X.....", ".X....."],
   money: [".......", "XXXXXXX", "X.....X", "X..X..X", "X.....X", "XXXXXXX", "......."],
   food: [".X.X.X.", "X.X.X..", ".......", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX.."],
   goals: ["XXXXX..", "XXXXXX.", "XXXXX..", "X......", "X......", "X......", "X......"],
