@@ -35,6 +35,13 @@ import { Amount, Bar, logoFor, Monogram, pesos } from "./display";
 import { MoneyHeader } from "./money-nav";
 import { BillDialog, DebtDialog, DebtPaymentDialog, LoanDialog, PayBillDialog, PayLoanDialog } from "./plan-dialogs";
 
+/** When income is expected: "today", "tomorrow", "in 5 days", or how late it is. */
+export const comingText = (due: string, today: string) => {
+  const n = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
+  if (n < 0) return n === -1 ? "1 day late" : `${-n} days late`;
+  return n === 0 ? "expected today" : n === 1 ? "expected tomorrow" : `expected in ${n} days`;
+};
+
 export const dueText = (due: string, today: string) => {
   const n = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
   if (n < 0) return n === -1 ? "overdue by 1 day" : `overdue by ${-n} days`;
@@ -83,6 +90,8 @@ export function BillsView() {
   const hasAccounts = (useAccounts(ws || undefined).data?.length ?? 0) > 0;
   const [dlg, setDlg] = useState<null | "bill" | "loan" | "debt" | "pay-bill" | "pay-loan" | "pay-debt">(null);
   const [bill, setBill] = useState<Bill | null>(null);
+  // What a new entry is: a bill, or recurring income (salary).
+  const [newType, setNewType] = useState<"expense" | "income">("expense");
   const [loan, setLoan] = useState<Loan | null>(null);
   const [debt, setDebt] = useState<Debt | null>(null);
   const [confirm, setConfirm] = useState<null | { title: string; run: () => void }>(null);
@@ -93,21 +102,128 @@ export function BillsView() {
   const delPayment = useDeleteDebtPayment(ws);
   const close = (o: boolean) => !o && setDlg(null);
 
-  const dueSoon = (bills.data ?? []).filter((b) => b.nextDue && b.nextDue <= addDays(today, 14));
+  const dueSoon = (bills.data ?? []).filter(
+    (b) => b.type === "expense" && b.nextDue && b.nextDue <= addDays(today, 14),
+  );
   const loanLeft = (loans.data ?? []).reduce((s, l) => s + l.remaining, 0);
   const owedToYou = (debts.data ?? []).filter((d) => d.direction === "they_owe").reduce((s, d) => s + d.left, 0);
   const youOwe = (debts.data ?? []).filter((d) => d.direction === "i_owe").reduce((s, d) => s + d.left, 0);
+
+  const billSection = (type: "expense" | "income") => {
+    const income = type === "income";
+    const list = (bills.data ?? []).filter((b) => b.type === type);
+    return (
+      <Section
+        title={income ? "Recurring income" : "Recurring bills"}
+        sub={
+          income
+            ? "Salary, allowance, reimbursements. You confirm what arrived."
+            : "Usual amounts. You confirm the real one."
+        }
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setBill(null);
+              setNewType(type);
+              setDlg("bill");
+            }}
+          >
+            <Plus /> Add
+          </Button>
+        }
+      >
+        {!bills.data ? (
+          <Skeleton className="m-4 h-16" />
+        ) : list.length === 0 ? (
+          <Empty
+            icon={income ? HandCoins : CalendarClock}
+            text={
+              income
+                ? "No recurring income yet. Add your salary to see when it comes in."
+                : "No bills yet. Add Meralco, internet or rent to see what's due."
+            }
+          />
+        ) : (
+          <ul className="divide-y border-t">
+            {list.map((b) => (
+              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                {income ? <Monogram cash /> : <BillIcon name={b.name} />}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-sm">{b.name}</p>
+                  <p className={cn("text-xs", b.overdue && !income ? "text-destructive" : "text-muted-foreground")}>
+                    {b.nextDue
+                      ? `${shortDate(b.nextDue)}, ${income ? comingText(b.nextDue, today) : dueText(b.nextDue, today)}`
+                      : income
+                        ? "No more pay dates"
+                        : "No more due dates"}{" "}
+                    · usually {pesos(b.amount)}
+                  </p>
+                  {b.lastPaid && (
+                    <p className="truncate text-muted-foreground text-xs">
+                      {income ? "Last received" : "Last paid"} {pesos(b.lastPaid.amount)} on {shortDate(b.lastPaid.on)}{" "}
+                      {income ? "in" : "from"} {b.lastPaid.account}
+                    </p>
+                  )}
+                </div>
+                {b.nextDue && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="order-last ml-11 w-[calc(100%-2.75rem)] sm:order-none sm:ml-0 sm:w-auto"
+                    disabled={!hasAccounts}
+                    onClick={() => {
+                      setBill(b);
+                      setDlg("pay-bill");
+                    }}
+                  >
+                    {income ? "Mark received" : "Mark paid"}
+                  </Button>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${b.name}`}>
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        setBill(b);
+                        setDlg("bill");
+                      }}
+                    >
+                      Edit
+                    </DropdownMenuItem>
+                    {b.nextDue && <DropdownMenuItem onSelect={() => skip.mutate(b.id)}>Skip this one</DropdownMenuItem>}
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => setConfirm({ title: `Remove ${b.name}?`, run: () => delBill.mutate(b.id) })}
+                    >
+                      Remove
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    );
+  };
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-[minmax(0,1fr)] gap-5">
       <MoneyHeader
         title="Bills and loans"
-        sub="What is due, what you are paying off, and who owes whom"
+        sub="What is due, what comes in, what you are paying off, and who owes whom"
         actions={
           <Button
             size="sm"
             onClick={() => {
               setBill(null);
+              setNewType("expense");
               setDlg("bill");
             }}
           >
@@ -141,90 +257,11 @@ export function BillsView() {
       </dl>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Section
-          title="Recurring bills"
-          sub="Usual amounts. You confirm the real one."
-          action={
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setBill(null);
-                setDlg("bill");
-              }}
-            >
-              <Plus /> Add
-            </Button>
-          }
-        >
-          {!bills.data ? (
-            <Skeleton className="m-4 h-16" />
-          ) : bills.data.length === 0 ? (
-            <Empty icon={CalendarClock} text="No bills yet. Add Meralco, internet or rent to see what's due." />
-          ) : (
-            <ul className="divide-y border-t">
-              {bills.data.map((b) => (
-                <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                  <BillIcon name={b.name} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-sm">{b.name}</p>
-                    <p className={cn("text-xs", b.overdue ? "text-destructive" : "text-muted-foreground")}>
-                      {b.nextDue ? `${shortDate(b.nextDue)}, ${dueText(b.nextDue, today)}` : "No more due dates"} ·
-                      usually {pesos(b.amount)}
-                    </p>
-                    {b.lastPaid && (
-                      <p className="truncate text-muted-foreground text-xs">
-                        Last paid {pesos(b.lastPaid.amount)} on {shortDate(b.lastPaid.on)} from {b.lastPaid.account}
-                      </p>
-                    )}
-                  </div>
-                  {b.nextDue && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="order-last ml-11 w-[calc(100%-2.75rem)] sm:order-none sm:ml-0 sm:w-auto"
-                      disabled={!hasAccounts}
-                      onClick={() => {
-                        setBill(b);
-                        setDlg("pay-bill");
-                      }}
-                    >
-                      Mark paid
-                    </Button>
-                  )}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="size-7" aria-label={`More for ${b.name}`}>
-                        <MoreHorizontal />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onSelect={() => {
-                          setBill(b);
-                          setDlg("bill");
-                        }}
-                      >
-                        Edit
-                      </DropdownMenuItem>
-                      {b.nextDue && (
-                        <DropdownMenuItem onSelect={() => skip.mutate(b.id)}>Skip this one</DropdownMenuItem>
-                      )}
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => setConfirm({ title: `Remove ${b.name}?`, run: () => delBill.mutate(b.id) })}
-                      >
-                        Remove
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+        {billSection("expense")}
 
         <div className="grid min-w-0 gap-4">
+          {/* Money coming in sits at the top of the short column, so it isn't buried under a long bill list. */}
+          {billSection("income")}
           <Section
             title="Loans"
             sub="Fixed payments"
@@ -430,7 +467,7 @@ export function BillsView() {
 
       {ws && (
         <>
-          <BillDialog ws={ws} bill={bill} open={dlg === "bill"} onOpenChange={close} />
+          <BillDialog ws={ws} bill={bill} type={newType} open={dlg === "bill"} onOpenChange={close} />
           <PayBillDialog ws={ws} bill={bill} open={dlg === "pay-bill"} onOpenChange={close} />
           <LoanDialog ws={ws} open={dlg === "loan"} onOpenChange={close} />
           <PayLoanDialog ws={ws} loan={loan} open={dlg === "pay-loan"} onOpenChange={close} />

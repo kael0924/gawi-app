@@ -222,7 +222,10 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
         tz,
         payload: {
           title: b.name,
-          body: `${formatPesos(b.amount)} ${before === 0 ? "due today" : `due in ${before} days`}`,
+          body:
+            b.type === "income"
+              ? `${formatPesos(b.amount)} expected ${before === 0 ? "today" : `in ${before} days`}`
+              : `${formatPesos(b.amount)} ${before === 0 ? "due today" : `due in ${before} days`}`,
           url: "/money/bills",
         },
       });

@@ -84,6 +84,37 @@ describe("bills", () => {
     expect(skipped.nextDue).toBe("2027-02-05");
   });
 
+  it("recurring income: receiving adds income to the account and moves to the next pay date", async () => {
+    const { u, m, cash, bal, totals } = await setup("inc");
+    const cats = await json<{ id: string; name: string; kind: string }[]>(req(app, "GET", `${m}/categories`, u.headers));
+    const salary = cats.find((c) => c.kind === "income" && c.name === "Salary")!;
+    const food = cats.find((c) => c.kind === "expense")!;
+    const base = { name: "Salary", type: "income", amount: 3000000, recurrence: "FREQ=MONTHLY;BYMONTHDAY=15" };
+    // Income takes an income category and can't pay down a loan.
+    expect(
+      (await req(app, "POST", `${m}/bills`, u.headers, { ...base, nextDue: "2026-12-15", categoryId: food.id }))
+        .status,
+    ).toBe(400);
+    const b = await json<{ id: string; type: string }>(
+      req(app, "POST", `${m}/bills`, u.headers, { ...base, nextDue: "2026-12-15", categoryId: salary.id }),
+    );
+    expect(b.type).toBe("income");
+    // Not counted as a bill due.
+    const up = await json<{ upcoming: { id: string }[] }>(req(app, "GET", `${m}/overview`, u.headers));
+    expect((up.upcoming ?? []).some((x) => x.id === b.id)).toBe(false);
+    const got = await json<{ transaction: { type: string; source: string } }>(
+      req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 2950000, accountId: cash.id, paidOn: today }),
+    );
+    expect(got.transaction).toMatchObject({ type: "income", source: "bill" });
+    expect(await bal()).toBe(1000000 + 2950000);
+    expect((await totals()).income).toBe(2950000);
+    expect((await totals()).spent).toBe(0);
+    const list = await json<{ id: string; nextDue: string; lastPaid: { amount: number } }[]>(
+      req(app, "GET", `${m}/bills`, u.headers),
+    );
+    expect(list.find((x) => x.id === b.id)).toMatchObject({ nextDue: "2027-01-15", lastPaid: { amount: 2950000 } });
+  });
+
   it("custom dates: uneven loan schedule moves date by date, then runs out", async () => {
     const { u, m, cash } = await setup("blc");
     type B = { id: string; nextDue: string | null; dueDates: string[] | null; repeatText: string };

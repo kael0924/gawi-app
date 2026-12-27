@@ -142,7 +142,11 @@ export function ItemDialog({
       open={!!i}
       onOpenChange={(o) => !o && onClose()}
       title={i?.title ?? ""}
-      description={i ? `${KIND_LABEL[i.kind]} · ${longDate(i.date)}${holiday ? "" : ` · ${timeText(i)}`}` : undefined}
+      description={
+        i
+          ? `${i.kind === "bill" && i.tag === "Income" ? "Expected income" : KIND_LABEL[i.kind]} · ${longDate(i.date)}${holiday ? "" : ` · ${timeText(i)}`}`
+          : undefined
+      }
       footer={
         i &&
         !holiday && (

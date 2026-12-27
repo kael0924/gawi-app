@@ -197,6 +197,8 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       title: b.name,
       amount: b.amount,
       repeatText: billRepeatText(b),
+      // Recurring income (salary) shows on its pay dates, tagged so it reads as money coming in.
+      ...(b.type === "income" ? { tag: "Income" } : {}),
     };
     if (next >= from) push(base({ ...common, date: next, overdue: next < ctx.today }));
     for (const d of billDatesBetween(b, next, from, to, 100))

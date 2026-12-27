@@ -42,7 +42,9 @@ const asDb = (tx: unknown) => tx as Ctx["db"];
 async function checkRefs(
   ctx: Ctx,
   refs: { accountId?: string | null; categoryId?: string | null; payToAccountId?: string | null },
+  type: "expense" | "income" = "expense",
 ) {
+  if (type === "income" && refs.payToAccountId) throw bad("Income can't pay down a loan");
   if (refs.payToAccountId) {
     const [a] = await ctx.db
       .select({ kind: A.kind })
@@ -63,9 +65,11 @@ async function checkRefs(
       .select({ kind: C.kind })
       .from(C)
       .where(and(eq(C.id, refs.categoryId), eq(C.workspaceId, ctx.workspaceId)));
-    if (c?.kind !== "expense") throw bad("Pick an expense category");
+    if (c?.kind !== type) throw bad(type === "income" ? "Pick an income category" : "Pick an expense category");
   }
 }
+
+const billType = (t: string) => (t === "income" ? "income" : "expense") as "expense" | "income";
 
 /* ---------- Bills ---------- */
 export async function listBills(ctx: Ctx) {
@@ -94,6 +98,7 @@ export async function listBills(ctx: Ctx) {
   return rows.map((b) => ({
     id: b.id,
     name: b.name,
+    type: billType(b.type),
     amount: b.amount,
     recurrence: b.recurrence,
     repeatText: billRepeatText(b),
@@ -130,7 +135,7 @@ function endAfter(recurrence: string, nextDue: string | null, n: number | undefi
 export async function createBill(ctx: Ctx, { endsAfter, ...raw }: z.infer<typeof billInput>) {
   const input = { ...raw, recurrence: endAfter(raw.recurrence, raw.nextDue, endsAfter) };
   const dates = schedule(input.recurrence, input.dueDates);
-  await checkRefs(ctx, input);
+  await checkRefs(ctx, input, input.type);
   const [row] = await ctx.db
     .insert(BL)
     .values({
@@ -146,7 +151,12 @@ export async function createBill(ctx: Ctx, { endsAfter, ...raw }: z.infer<typeof
 }
 
 export async function updateBill(ctx: Ctx, id: string, patch: z.infer<typeof billUpdate>) {
-  await checkRefs(ctx, patch);
+  const [own] = await ctx.db
+    .select({ type: BL.type })
+    .from(BL)
+    .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId)));
+  if (!own) return null;
+  await checkRefs(ctx, patch, patch.type ?? billType(own.type));
   const { archived, endsAfter, ...fields } = patch;
   const rest: Omit<typeof fields, "nextDue"> & { nextDue?: string | null } = fields;
   if (patch.recurrence !== undefined || patch.dueDates !== undefined || endsAfter) {
@@ -203,10 +213,20 @@ export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPa
       throw new HTTPException(409, { message: "That bill was just updated. Refresh and try again." });
     if (b.payToAccountId === input.accountId) throw bad("Pay from a different account than the one you pay down");
     const on = input.paidOn ?? ctx.today;
-    // Paying down a loan or card account moves the money there; it was already counted when borrowed.
+    // Income lands in the account; paying down a loan or card account moves the money there (it was already
+    // counted when borrowed); anything else is spent.
     const r = await createTransaction(
       ctx,
-      b.payToAccountId
+      billType(b.type) === "income"
+        ? {
+            type: "income",
+            amount: input.amount,
+            accountId: input.accountId,
+            categoryId: b.categoryId,
+            occurredOn: on,
+            payee: b.name,
+          }
+        : b.payToAccountId
         ? {
             type: "transfer",
             amount: input.amount,
@@ -728,7 +748,14 @@ export async function upcoming(ctx: Ctx, days = 14) {
     ctx.db
       .select({ id: BL.id, name: BL.name, amount: BL.amount, due: BL.nextDue })
       .from(BL)
-      .where(and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt), lte(BL.nextDue, until)))
+      .where(
+        and(
+          eq(BL.workspaceId, ctx.workspaceId),
+          isNull(BL.archivedAt),
+          eq(BL.type, "expense"),
+          lte(BL.nextDue, until),
+        ),
+      )
       .orderBy(asc(BL.nextDue)),
     listLoans(ctx),
   ]);

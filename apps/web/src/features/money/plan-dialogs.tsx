@@ -26,6 +26,7 @@ import {
   useSaveBill,
 } from "./api";
 import { BillIcon } from "./biller";
+import { Monogram } from "./display";
 import { AccountSelect, Field, FormError, NONE, PesoInput, pesoText } from "./fields";
 
 type DialogProps = { ws: string; open: boolean; onOpenChange: (o: boolean) => void };
@@ -127,10 +128,17 @@ export function BillDialog({
   open,
   onOpenChange,
   payTo,
-}: DialogProps & { bill?: Bill | null; payTo?: { id: string; name: string } | null }) {
+  type = "expense",
+}: DialogProps & {
+  bill?: Bill | null;
+  payTo?: { id: string; name: string } | null;
+  /** For a new entry: a bill, or income that arrives on a schedule (salary). An edit keeps the bill's own. */
+  type?: "expense" | "income";
+}) {
   const today = useToday();
   const accounts = useAccounts(ws).data ?? [];
-  const cats = (useCategories(ws).data ?? []).filter((c) => c.kind === "expense");
+  const income = (bill?.type ?? type) === "income";
+  const cats = (useCategories(ws).data ?? []).filter((c) => c.kind === (income ? "income" : "expense"));
   const save = useSaveBill(ws);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
@@ -157,7 +165,9 @@ export function BillDialog({
     setCount("");
     setDates(bill?.dueDates ?? []);
     setAccountId(bill?.accountId ?? "");
-    setCategoryId(bill?.categoryId ?? cats.find((c) => c.name === "Bills and utilities")?.id ?? "");
+    setCategoryId(
+      bill?.categoryId ?? cats.find((c) => c.name === (income ? "Salary" : "Bills and utilities"))?.id ?? "",
+    );
     setError("");
   }, [open, bill]);
   const options = repeatOptions(due || today).filter((o) => o.value !== "none");
@@ -166,17 +176,22 @@ export function BillDialog({
   const custom = value === CUSTOM;
   const submit = async () => {
     const cents = parsePesos(amount);
-    if (!name.trim()) return setError("Name the bill");
+    if (!name.trim()) return setError(income ? "Name it, like Salary" : "Name the bill");
     if (!cents) return setError("Enter the usual amount like 2,500.00");
-    if (custom && !dates.length) return setError("Tap at least one due date");
-    if (!custom && !due) return setError("Pick the next due date");
+    if (custom && !dates.length) return setError(income ? "Tap at least one pay date" : "Tap at least one due date");
+    if (!custom && !due) return setError(income ? "Pick the next pay date" : "Pick the next due date");
     const n = Number(count);
     if (!custom && ends === "count" && !(Number.isInteger(n) && n >= 1 && n <= 600))
-      return setError("Enter how many payments are left, like 6");
+      return setError(income ? "Enter how many times it's left, like 6" : "Enter how many payments are left, like 6");
     if (!custom && ends === "date" && (!endDate || endDate < due))
-      return setError("Pick a last payment date on or after the next due date");
+      return setError(
+        income
+          ? "Pick a last date on or after the next pay date"
+          : "Pick a last payment date on or after the next due date",
+      );
     await save.mutateAsync({
       id: bill?.id,
+      type: income ? "income" : "expense",
       name: name.trim(),
       amount: cents,
       nextDue: custom ? dates[0]! : due,
@@ -185,14 +200,18 @@ export function BillDialog({
       dueDates: custom ? dates : null,
       accountId: accountId || null,
       categoryId: categoryId || null,
-      payToAccountId: payToId || null,
+      payToAccountId: income ? null : payToId || null,
     });
     onOpenChange(false);
   };
   return (
     <Form
-      title={bill ? "Edit bill" : "Add bill"}
-      description="Use the usual amount. You confirm the real one when you pay."
+      title={income ? (bill ? "Edit recurring income" : "Add recurring income") : bill ? "Edit bill" : "Add bill"}
+      description={
+        income
+          ? "Use the usual amount. You confirm what actually arrived each time."
+          : "Use the usual amount. You confirm the real one when you pay."
+      }
       open={open}
       onOpenChange={onOpenChange}
       submitLabel="Save"
@@ -202,11 +221,11 @@ export function BillDialog({
       <Field id="bill-name" label="Name">
         {/* The logo or icon follows what you type, so you can see the bill was recognised. */}
         <div className="flex items-center gap-2">
-          <BillIcon name={name} className="size-9" />
+          {income ? <Monogram cash className="size-9" /> : <BillIcon name={name} className="size-9" />}
           <Input
             id="bill-name"
             maxLength={60}
-            placeholder="Meralco, PLDT, rent"
+            placeholder={income ? "Salary, allowance, reimbursement" : "Meralco, PLDT, rent"}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -227,7 +246,7 @@ export function BillDialog({
           />
         </Field>
         {!custom && (
-          <Field id="bill-due" label="Next due">
+          <Field id="bill-due" label={income ? "Next pay date" : "Next due"}>
             <DateField id="bill-due" value={due} onChange={(v) => v && setDue(v)} />
           </Field>
         )}
@@ -259,7 +278,7 @@ export function BillDialog({
         </Select>
       </Field>
       {custom && (
-        <Field id="bill-dates" label="Due dates">
+        <Field id="bill-dates" label={income ? "Pay dates" : "Due dates"}>
           <MultiDateField
             id="bill-dates"
             value={dates}
@@ -285,13 +304,15 @@ export function BillDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="never">Never</SelectItem>
-                <SelectItem value="count">After a number of payments</SelectItem>
+                <SelectItem value="count">
+                  {income ? "After a number of times" : "After a number of payments"}
+                </SelectItem>
                 <SelectItem value="date">On a date</SelectItem>
               </SelectContent>
             </Select>
           </Field>
           {ends === "count" && (
-            <Field id="bill-count" label="Payments left">
+            <Field id="bill-count" label={income ? "Times left" : "Payments left"}>
               <Input
                 id="bill-count"
                 inputMode="numeric"
@@ -299,21 +320,23 @@ export function BillDialog({
                 value={count}
                 onChange={(e) => setCount(e.target.value.replace(/\D/g, "").slice(0, 3))}
               />
-              <p className="text-muted-foreground text-xs">Counting the next due date.</p>
+              <p className="text-muted-foreground text-xs">
+                {income ? "Counting the next pay date." : "Counting the next due date."}
+              </p>
             </Field>
           )}
           {ends === "date" && (
-            <Field id="bill-end" label="Last payment">
+            <Field id="bill-end" label={income ? "Last date" : "Last payment"}>
               <DateField id="bill-end" value={endDate} onChange={(v) => setEndDate(v ?? "")} />
             </Field>
           )}
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="bill-account" label="Usually paid from">
+        <Field id="bill-account" label={income ? "Usually goes to" : "Usually paid from"}>
           <AccountSelect
             id="bill-account"
-            accounts={accounts.filter((a) => a.id !== payToId)}
+            accounts={income ? accounts.filter((a) => !a.liability) : accounts.filter((a) => a.id !== payToId)}
             value={accountId}
             onChange={setAccountId}
             optional
@@ -333,7 +356,7 @@ export function BillDialog({
           />
         </Field>
       </div>
-      <PayDownField id="bill-payto" accounts={accounts} value={payToId} onChange={setPayToId} />
+      {!income && <PayDownField id="bill-payto" accounts={accounts} value={payToId} onChange={setPayToId} />}
       <FormError error={error} />
     </Form>
   );
@@ -356,24 +379,25 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
     setError("");
   }, [open, bill]);
   if (!bill) return null;
+  const income = bill.type === "income";
   const submit = async () => {
     const cents = parsePesos(amount);
-    if (!cents) return setError("Enter what you paid");
-    if (!accountId) return setError("Pick the account you paid from");
-    await pay.mutateAsync({ id: bill.id, amount: cents, accountId, paidOn: on || undefined });
+    if (!cents) return setError(income ? "Enter what arrived" : "Enter what you paid");
+    if (!accountId) return setError(income ? "Pick the account it went to" : "Pick the account you paid from");
+    await pay.mutateAsync({ id: bill.id, amount: cents, accountId, paidOn: on || undefined, income });
     onOpenChange(false);
   };
   return (
     <Form
-      title={`Pay ${bill.name}`}
-      description={`Usually ${formatPesos(bill.amount)}. Enter what you actually paid.`}
+      title={income ? `Received ${bill.name}` : `Pay ${bill.name}`}
+      description={`Usually ${formatPesos(bill.amount)}. Enter what you actually ${income ? "received" : "paid"}.`}
       open={open}
       onOpenChange={onOpenChange}
-      submitLabel="Mark paid"
+      submitLabel={income ? "Mark received" : "Mark paid"}
       pending={pay.isPending}
       onSubmit={submit}
     >
-      <Field id="pay-amount" label="Amount paid">
+      <Field id="pay-amount" label={income ? "Amount received" : "Amount paid"}>
         <PesoInput
           id="pay-amount"
           autoFocus
@@ -385,15 +409,17 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
         />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="pay-account" label="Paid from">
+        <Field id="pay-account" label={income ? "Went to" : "Paid from"}>
           <AccountSelect
             id="pay-account"
-            accounts={accounts.filter((a) => a.id !== bill.payToAccountId)}
+            accounts={
+              income ? accounts.filter((a) => !a.liability) : accounts.filter((a) => a.id !== bill.payToAccountId)
+            }
             value={accountId}
             onChange={setAccountId}
           />
         </Field>
-        <Field id="pay-date" label="Paid on">
+        <Field id="pay-date" label={income ? "Received on" : "Paid on"}>
           <DateField id="pay-date" max={today} value={on} onChange={(v) => v && setOn(v)} />
         </Field>
       </div>

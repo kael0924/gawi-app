@@ -268,16 +268,25 @@ export const useSaveBill = (ws: string) =>
     ws,
     ({ id, ...json }: BillInput & { id?: string }) =>
       id ? call(m.bills[":id"].$patch({ param: { ...P(ws), id }, json })) : call(m.bills.$post({ param: P(ws), json })),
-    "Bill saved",
+    (_r, v) => (v.type === "income" ? "Income saved" : "Bill saved"),
   );
 export const useDeleteBill = (ws: string) =>
   usePlanMutation(ws, (id: string) => call(m.bills[":id"].$delete({ param: { ...P(ws), id } })), "Bill removed");
 export const usePayBill = (ws: string) =>
   usePlanMutation(
     ws,
-    ({ id, ...json }: { id: string; amount: number; accountId: string; paidOn?: string }) =>
-      call(m.bills[":id"].pay.$post({ param: { ...P(ws), id }, json })),
-    "Bill paid",
+    ({
+      id,
+      income: _i,
+      ...json
+    }: {
+      id: string;
+      amount: number;
+      accountId: string;
+      paidOn?: string;
+      income?: boolean;
+    }) => call(m.bills[":id"].pay.$post({ param: { ...P(ws), id }, json })),
+    (_r, v) => (v.income ? "Marked received" : "Bill paid"),
   );
 export const useSkipBill = (ws: string) =>
   usePlanMutation(

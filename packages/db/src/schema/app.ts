@@ -359,13 +359,18 @@ export const moneyPrefs = pgTable("money_prefs", {
     .notNull(),
 });
 
-/** Recurring bills: a usual amount; paying one writes the real expense and moves to the next due date. */
+/**
+ * Recurring bills and recurring income: a usual amount; confirming one writes the real expense (or income) and
+ * moves to the next date.
+ */
 export const moneyBills = pgTable(
   "money_bills",
   {
     id: uuid().primaryKey().defaultRandom(),
     ...tenantColumns,
     name: text().notNull(),
+    /** "expense" for a bill you pay, "income" for money that comes in on a schedule (salary, allowance). */
+    type: text().notNull().default("expense"),
     amount: centavos().notNull(),
     recurrence: text().notNull(),
     /** Null once a bill has no more occurrences. */

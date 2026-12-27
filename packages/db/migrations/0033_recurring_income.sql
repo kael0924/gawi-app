@@ -1,0 +1,1 @@
+ALTER TABLE "money_bills" ADD COLUMN "type" text DEFAULT 'expense' NOT NULL;
