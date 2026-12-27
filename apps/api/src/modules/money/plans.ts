@@ -93,10 +93,7 @@ export async function listBills(ctx: Ctx) {
     .where(and(eq(X.workspaceId, ctx.workspaceId), eq(X.source, "bill"), isNull(X.deletedAt)))
     .orderBy(sql`${X.occurredOn} desc`, sql`${X.createdAt} desc`);
   // Bills report pesos; income reports what landed, in that account's currency.
-  const lastPaid = new Map<
-    string,
-    { amount: number; on: string; account: string; own: number; currency: string }
-  >();
+  const lastPaid = new Map<string, { amount: number; on: string; account: string; own: number; currency: string }>();
   for (const l of last) {
     const id = l.ref?.split(":")[0];
     if (id && !lastPaid.has(id))
@@ -242,22 +239,22 @@ export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPa
             payee: b.name,
           }
         : b.payToAccountId
-        ? {
-            type: "transfer",
-            amount: input.amount,
-            accountId: input.accountId,
-            toAccountId: b.payToAccountId,
-            occurredOn: on,
-            payee: b.name,
-          }
-        : {
-            type: "expense",
-            amount: input.amount,
-            accountId: input.accountId,
-            categoryId: b.categoryId,
-            occurredOn: on,
-            payee: b.name,
-          },
+          ? {
+              type: "transfer",
+              amount: input.amount,
+              accountId: input.accountId,
+              toAccountId: b.payToAccountId,
+              occurredOn: on,
+              payee: b.name,
+            }
+          : {
+              type: "expense",
+              amount: input.amount,
+              accountId: input.accountId,
+              categoryId: b.categoryId,
+              occurredOn: on,
+              payee: b.name,
+            },
       // Income is entered as what landed, in the receiving account's own currency; bills are in pesos.
       { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx), pesos: billType(b.type) !== "income" },
     );
@@ -765,12 +762,7 @@ export async function upcoming(ctx: Ctx, days = 14) {
       .select({ id: BL.id, name: BL.name, amount: BL.amount, due: BL.nextDue })
       .from(BL)
       .where(
-        and(
-          eq(BL.workspaceId, ctx.workspaceId),
-          isNull(BL.archivedAt),
-          eq(BL.type, "expense"),
-          lte(BL.nextDue, until),
-        ),
+        and(eq(BL.workspaceId, ctx.workspaceId), isNull(BL.archivedAt), eq(BL.type, "expense"), lte(BL.nextDue, until)),
       )
       .orderBy(asc(BL.nextDue)),
     listLoans(ctx),
