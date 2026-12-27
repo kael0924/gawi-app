@@ -57,7 +57,18 @@ export const aiRoutes = new Hono<AppEnv>()
     const { key } = c.req.valid("json");
     const check = await checkGeminiKey(key);
     if (check === "invalid")
-      throw new HTTPException(400, { message: "Google didn't accept that key. Copy it again from AI Studio" });
+      throw new HTTPException(400, {
+        message: "Google didn't accept that key. Copy the whole key again from AI Studio",
+      });
+    if (check === "new")
+      throw new HTTPException(400, {
+        message: "Google hasn't switched that key on yet. New keys take about a minute; try again shortly",
+      });
+    if (check === "type")
+      throw new HTTPException(400, {
+        message:
+          "Google refused this kind of key for Gemini. In AI Studio, create a new key in a new project and try that one",
+      });
     if (check !== "ok") throw new HTTPException(503, { message: "Couldn't check the key with Google. Try again" });
     const userId = c.var.user!.id;
     const values = { secret: seal(key, userId), last4: key.slice(-4), status: "ok", verifiedAt: new Date() };

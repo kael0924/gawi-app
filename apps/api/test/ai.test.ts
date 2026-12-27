@@ -122,6 +122,27 @@ describe("quick log helper with the person's own Gemini key", () => {
     expect(await json(req(app, "GET", "/api/ai/quick-log", u.headers))).toMatchObject({ status: "invalid" });
   });
 
+  it("checks keys on the model with a free token count and explains a refused key type", async () => {
+    const real = globalThis.fetch;
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.startsWith("https://generativelanguage.googleapis.com/")) return real(input, init);
+      urls.push(url);
+      return new Response(
+        JSON.stringify({
+          error: { status: "UNAUTHENTICATED", details: [{ reason: "ACCESS_TOKEN_TYPE_UNSUPPORTED" }] },
+        }),
+        { status: 401 },
+      );
+    });
+    const u = await signUpWithWorkspace(app, uniq());
+    const r = await req(app, "PUT", "/api/ai/key", u.headers, { key: `AQ.${KEY}`, accepted: true });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { error?: string; message?: string }).error ?? "").toMatch(/kind of key/);
+    expect(urls[0]).toMatch(/:countTokens$/);
+  });
+
   it("treats an odd answer as not sure", async () => {
     const u = await signUpWithWorkspace(app, uniq());
     mockGoogle({ reply: { kind: "money", amount: -5, payee: "x" } });

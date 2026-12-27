@@ -34,16 +34,37 @@ const SYSTEM = [
   "If unsure, answer kind unknown. Never invent names that are not in the lists.",
 ].join(" ");
 
-/** Asks Google whether a key works, without spending a generation. */
-export async function checkGeminiKey(key: string): Promise<"ok" | "invalid" | "busy" | "failed"> {
+export type KeyCheck = "ok" | "invalid" | "new" | "type" | "busy" | "failed";
+
+/** Google's reason code from an error body (never the body itself: it can echo the request). */
+async function reasonOf(res: Response): Promise<string> {
+  const b = (await res.json().catch(() => null)) as {
+    error?: { status?: string; details?: { reason?: string }[] };
+  } | null;
+  return b?.error?.details?.find((d) => d.reason)?.reason ?? b?.error?.status ?? "";
+}
+
+/**
+ * Asks Google whether a key works on the model Quick log uses. countTokens is free and doesn't use the person's
+ * generation allowance, and it works for both key kinds (older "AIza…" and newer "AQ." auth keys).
+ */
+export async function checkGeminiKey(key: string): Promise<KeyCheck> {
   try {
-    const res = await fetch(`${BASE}/models?pageSize=1`, {
-      headers: { "x-goog-api-key": key },
+    const res = await fetch(`${BASE}/models/${model()}:countTokens`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: "gawi" }] }] }),
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return "ok";
+    if (res.status === 429) return "busy";
+    const why = await reasonOf(res);
+    // Status and reason code only, so a refused key can be diagnosed without logging it.
+    console.error(`[gemini] key check refused (${res.status} ${why || "-"})`);
+    if (why === "ACCESS_TOKEN_TYPE_UNSUPPORTED") return "type";
+    if (res.status === 401 && why === "UNAUTHENTICATED") return "new";
     if (res.status === 400 || res.status === 401 || res.status === 403) return "invalid";
-    return res.status === 429 ? "busy" : "failed";
+    return "failed";
   } catch {
     return "failed";
   }
