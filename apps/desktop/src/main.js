@@ -251,11 +251,14 @@ else {
     // Gawi may show notifications, copy to the clipboard and use the mic for voice Quick log; nothing else.
     const allowed = new Set(["notifications", "clipboard-sanitized-write", "media", "fullscreen"]);
     session.defaultSession.setPermissionRequestHandler((wc, permission, done, details) => {
-      const media = permission !== "media" || (details.mediaTypes ?? []).every((t) => t === "audio");
+      // Microphone only: an empty or mixed list (camera, screen) is refused.
+      const types = details.mediaTypes ?? [];
+      const media = permission !== "media" || (types.length > 0 && types.every((t) => t === "audio"));
       done(isGawi(wc.getURL()) && allowed.has(permission) && media);
     });
     session.defaultSession.setPermissionCheckHandler(
-      (_wc, permission, origin) => isGawi(origin) && allowed.has(permission),
+      (_wc, permission, origin, details) =>
+        isGawi(origin) && allowed.has(permission) && (permission !== "media" || details.mediaType === "audio"),
     );
 
     buildMenu();
