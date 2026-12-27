@@ -43,6 +43,7 @@ export function Combobox({
   action,
   disabled,
   className,
+  hintInField = true,
   "aria-label": ariaLabel,
 }: {
   id?: string;
@@ -56,6 +57,8 @@ export function Combobox({
   action?: { label: string; icon?: React.ReactNode; onSelect: () => void };
   disabled?: boolean;
   className?: string;
+  /** Off for a narrow field (a currency code): the hint then shows only in the list. */
+  hintInField?: boolean;
   "aria-label"?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -83,7 +86,9 @@ export function Combobox({
           <span className={cn("flex min-w-0 items-center gap-1.5", !selected && "text-muted-foreground")}>
             {selected?.icon}
             <span className="truncate">{selected ? selected.label : placeholder}</span>
-            {selected?.hint && <span className="shrink-0 text-muted-foreground text-xs">{selected.hint}</span>}
+            {hintInField && selected?.hint && (
+              <span className="shrink-0 text-muted-foreground text-xs">{selected.hint}</span>
+            )}
           </span>
           <ChevronDownIcon
             className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}

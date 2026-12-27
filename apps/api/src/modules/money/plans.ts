@@ -83,6 +83,8 @@ export async function listBills(ctx: Ctx) {
     .select({
       ref: X.sourceRef,
       amount: sql<number>`coalesce(${X.baseAmount}, ${X.amount})::float8`,
+      own: X.amount,
+      currency: A.currency,
       on: X.occurredOn,
       account: A.name,
     })
@@ -90,15 +92,21 @@ export async function listBills(ctx: Ctx) {
     .innerJoin(A, eq(A.id, X.accountId))
     .where(and(eq(X.workspaceId, ctx.workspaceId), eq(X.source, "bill"), isNull(X.deletedAt)))
     .orderBy(sql`${X.occurredOn} desc`, sql`${X.createdAt} desc`);
-  const lastPaid = new Map<string, { amount: number; on: string; account: string }>();
+  // Bills report pesos; income reports what landed, in that account's currency.
+  const lastPaid = new Map<
+    string,
+    { amount: number; on: string; account: string; own: number; currency: string }
+  >();
   for (const l of last) {
     const id = l.ref?.split(":")[0];
-    if (id && !lastPaid.has(id)) lastPaid.set(id, { amount: l.amount, on: l.on, account: l.account });
+    if (id && !lastPaid.has(id))
+      lastPaid.set(id, { amount: l.amount, on: l.on, account: l.account, own: l.own, currency: l.currency });
   }
   return rows.map((b) => ({
     id: b.id,
     name: b.name,
     type: billType(b.type),
+    currency: b.currency,
     amount: b.amount,
     recurrence: b.recurrence,
     repeatText: billRepeatText(b),
@@ -132,7 +140,13 @@ function endAfter(recurrence: string, nextDue: string | null, n: number | undefi
   return withUntil(recurrence, last);
 }
 
+/** Only income may be in another currency: bills, loans and debts are kept in pesos. */
+function checkCurrency(type: "expense" | "income", currency: string | undefined) {
+  if (type === "expense" && currency && currency !== "PHP") throw bad("Bills are kept in pesos");
+}
+
 export async function createBill(ctx: Ctx, { endsAfter, ...raw }: z.infer<typeof billInput>) {
+  checkCurrency(raw.type ?? "expense", raw.currency);
   const input = { ...raw, recurrence: endAfter(raw.recurrence, raw.nextDue, endsAfter) };
   const dates = schedule(input.recurrence, input.dueDates);
   await checkRefs(ctx, input, input.type);
@@ -157,6 +171,7 @@ export async function updateBill(ctx: Ctx, id: string, patch: z.infer<typeof bil
     .where(and(eq(BL.id, id), eq(BL.workspaceId, ctx.workspaceId)));
   if (!own) return null;
   await checkRefs(ctx, patch, patch.type ?? billType(own.type));
+  checkCurrency(patch.type ?? billType(own.type), patch.currency);
   const { archived, endsAfter, ...fields } = patch;
   const rest: Omit<typeof fields, "nextDue"> & { nextDue?: string | null } = fields;
   if (patch.recurrence !== undefined || patch.dueDates !== undefined || endsAfter) {
@@ -243,7 +258,8 @@ export async function payBill(ctx: Ctx, id: string, input: z.infer<typeof billPa
             occurredOn: on,
             payee: b.name,
           },
-      { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx), pesos: true },
+      // Income is entered as what landed, in the receiving account's own currency; bills are in pesos.
+      { source: "bill", sourceRef: `${b.id}:${due}`, db: asDb(tx), pesos: billType(b.type) !== "income" },
     );
     await tx
       .update(BL)

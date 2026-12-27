@@ -164,12 +164,13 @@ export function BillsView({ mode = "bills" }: { mode?: "bills" | "income" }) {
                       : income
                         ? "No more pay dates"
                         : "No more due dates"}{" "}
-                    · usually {pesos(b.amount)}
+                    · usually {pesos(b.amount, { currency: b.currency })}
                   </p>
                   {b.lastPaid && (
                     <p className="truncate text-muted-foreground text-xs">
-                      {income ? "Last received" : "Last paid"} {pesos(b.lastPaid.amount)} on {shortDate(b.lastPaid.on)}{" "}
-                      {income ? "in" : "from"} {b.lastPaid.account}
+                      {income ? "Last received" : "Last paid"}{" "}
+                      {income ? pesos(b.lastPaid.own, { currency: b.lastPaid.currency }) : pesos(b.lastPaid.amount)} on{" "}
+                      {shortDate(b.lastPaid.on)} {income ? "in" : "from"} {b.lastPaid.account}
                     </p>
                   )}
                 </div>
@@ -231,6 +232,11 @@ export function BillsView({ mode = "bills" }: { mode?: "bills" | "income" }) {
     .filter((d): d is string => !!d)
     .sort()[0];
   const recent = (received.data?.pages[0]?.items ?? []).slice(0, 8);
+  const expectedByCur = new Map<string, number>();
+  for (const b of expected) expectedByCur.set(b.currency, (expectedByCur.get(b.currency) ?? 0) + b.amount);
+  const expectedText = expectedByCur.size
+    ? [...expectedByCur].map(([currency, v]) => pesos(v, { currency })).join(" + ")
+    : pesos(0);
 
   const dialogs = (
     <>
@@ -284,7 +290,8 @@ export function BillsView({ mode = "bills" }: { mode?: "bills" | "income" }) {
           <Card className="gap-1 p-4">
             <dt className="text-muted-foreground text-xs">Expected in 14 days</dt>
             <dd>
-              <Amount value={expected.reduce((t, b) => t + b.amount, 0)} className="font-sans font-semibold text-lg" />
+              {/* Kept per currency, never converted: "₱25,000.00 + US$2,000.00". */}
+              <span className="font-semibold text-lg tabular-nums">{expectedText}</span>
             </dd>
           </Card>
           <Card className="col-span-2 gap-1 p-4 lg:col-span-1">

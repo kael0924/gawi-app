@@ -222,6 +222,8 @@ export const billInput = z.object({
   name: z.string().trim().min(1, "Name the bill").max(60),
   /** A bill you pay, or income that arrives on a schedule (salary, allowance, reimbursement). */
   type: z.enum(["expense", "income"]).optional(),
+  /** Recurring income can be in another currency; bills stay in pesos. */
+  currency: z.enum(CURRENCY_CODES).optional(),
   amount: centavos,
   /** An RRULE, or "CUSTOM" with dueDates. */
   recurrence: rule,

@@ -224,7 +224,7 @@ async function runPush(db: Db, now: Date, send: Sender | null) {
           title: b.name,
           body:
             b.type === "income"
-              ? `${formatPesos(b.amount)} expected ${before === 0 ? "today" : `in ${before} days`}`
+              ? `${formatPesos(b.amount, { currency: b.currency })} expected ${before === 0 ? "today" : `in ${before} days`}`
               : `${formatPesos(b.amount)} ${before === 0 ? "due today" : `due in ${before} days`}`,
           url: "/money/bills",
         },

@@ -1,5 +1,5 @@
 "use client";
-import { formatPesos, monthlyPayment, parsePesos } from "@gawi/validation";
+import { type BillInput, CURRENCIES, formatPesos, monthlyPayment, parsePesos } from "@gawi/validation";
 import { type ReactNode, useEffect, useState } from "react";
 import { DateField, MultiDateField } from "@/components/common/date-field";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
@@ -142,6 +142,7 @@ export function BillDialog({
   const save = useSaveBill(ws);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("PHP");
   const [due, setDue] = useState("");
   const [rule, setRule] = useState("");
   const [dates, setDates] = useState<string[]>([]);
@@ -157,7 +158,8 @@ export function BillDialog({
     if (!open) return;
     setPayToId(bill?.payToAccountId ?? payTo?.id ?? "");
     setName(bill?.name ?? payTo?.name ?? "");
-    setAmount(bill ? pesoText(bill.amount) : "");
+    setAmount(bill ? pesoText(bill.amount, bill.currency) : "");
+    setCurrency(bill?.currency ?? "PHP");
     setDue(bill?.nextDue ?? today);
     setRule(baseRule(bill?.recurrence ?? ""));
     setEndDate(untilOf(bill?.recurrence ?? ""));
@@ -192,6 +194,7 @@ export function BillDialog({
     await save.mutateAsync({
       id: bill?.id,
       type: income ? "income" : "expense",
+      currency: (income ? currency : "PHP") as BillInput["currency"],
       name: name.trim(),
       amount: cents,
       nextDue: custom ? dates[0]! : due,
@@ -236,14 +239,38 @@ export function BillDialog({
       </Field>
       <div className={cn("grid gap-4", !custom && "sm:grid-cols-2")}>
         <Field id="bill-amount" label="Usual amount">
-          <PesoInput
-            id="bill-amount"
-            value={amount}
-            onChange={(v) => {
-              setAmount(v);
-              setError("");
-            }}
-          />
+          {/* Income can be paid in another currency, like a US$ or S$ salary. */}
+          <div className={cn(income && "grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2")}>
+            {income && (
+              <Combobox
+                id="bill-currency"
+                aria-label="Currency"
+                hintInField={false}
+                value={currency}
+                onChange={setCurrency}
+                searchPlaceholder="Search currencies"
+                groups={[
+                  {
+                    options: CURRENCIES.map((c) => ({
+                      value: c.code,
+                      label: c.code,
+                      hint: c.name,
+                      keywords: [c.name],
+                    })),
+                  },
+                ]}
+              />
+            )}
+            <PesoInput
+              id="bill-amount"
+              currency={income ? currency : "PHP"}
+              value={amount}
+              onChange={(v) => {
+                setAmount(v);
+                setError("");
+              }}
+            />
+          </div>
         </Field>
         {!custom && (
           <Field id="bill-due" label={income ? "Next pay date" : "Next due"}>
@@ -370,16 +397,25 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
   const [accountId, setAccountId] = useState("");
   const [on, setOn] = useState("");
   const [error, setError] = useState("");
+  // The usual amount, when it can go straight in: bills are pesos; income only into an account of its currency.
+  const usualFor = (id: string) => {
+    if (!bill) return "";
+    if (bill.type !== "income") return pesoText(bill.amount);
+    const cur = accounts.find((a) => a.id === id)?.currency ?? "PHP";
+    return cur === bill.currency ? pesoText(bill.amount, cur) : "";
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when the dialog opens
   useEffect(() => {
     if (!open || !bill) return;
-    setAmount(pesoText(bill.amount));
-    setAccountId(bill.accountId ?? accounts.find((a) => !a.liability)?.id ?? "");
+    const id = bill.accountId ?? accounts.find((a) => !a.liability)?.id ?? "";
+    setAccountId(id);
+    setAmount(usualFor(id));
     setOn(today);
     setError("");
   }, [open, bill]);
   if (!bill) return null;
   const income = bill.type === "income";
+  const accountCur = accounts.find((a) => a.id === accountId)?.currency ?? "PHP";
   const submit = async () => {
     const cents = parsePesos(amount);
     if (!cents) return setError(income ? "Enter what arrived" : "Enter what you paid");
@@ -390,16 +426,21 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
   return (
     <Form
       title={income ? `Received ${bill.name}` : `Pay ${bill.name}`}
-      description={`Usually ${formatPesos(bill.amount)}. Enter what you actually ${income ? "received" : "paid"}.`}
+      description={
+        income
+          ? `Usually ${formatPesos(bill.amount, { currency: bill.currency })}. Enter what landed, in the account's currency.`
+          : `Usually ${formatPesos(bill.amount)}. Enter what you actually paid.`
+      }
       open={open}
       onOpenChange={onOpenChange}
       submitLabel={income ? "Mark received" : "Mark paid"}
       pending={pay.isPending}
       onSubmit={submit}
     >
-      <Field id="pay-amount" label={income ? "Amount received" : "Amount paid"}>
+      <Field id="pay-amount" label={income ? `Amount received (${accountCur})` : "Amount paid"}>
         <PesoInput
           id="pay-amount"
+          currency={income ? accountCur : "PHP"}
           autoFocus
           value={amount}
           onChange={(v) => {
@@ -416,7 +457,11 @@ export function PayBillDialog({ ws, bill, open, onOpenChange }: DialogProps & { 
               income ? accounts.filter((a) => !a.liability) : accounts.filter((a) => a.id !== bill.payToAccountId)
             }
             value={accountId}
-            onChange={setAccountId}
+            onChange={(id) => {
+              // Switching between a US$ and a peso account: the old figure no longer means the same.
+              if (income && amount === usualFor(accountId)) setAmount(usualFor(id));
+              setAccountId(id);
+            }}
           />
         </Field>
         <Field id="pay-date" label={income ? "Received on" : "Paid on"}>

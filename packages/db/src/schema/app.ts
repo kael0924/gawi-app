@@ -371,6 +371,8 @@ export const moneyBills = pgTable(
     name: text().notNull(),
     /** "expense" for a bill you pay, "income" for money that comes in on a schedule (salary, allowance). */
     type: text().notNull().default("expense"),
+    /** Income can be paid in another currency (a US$ or S$ salary); amount is in its smallest unit. Bills: PHP. */
+    currency: text().notNull().default("PHP"),
     amount: centavos().notNull(),
     recurrence: text().notNull(),
     /** Null once a bill has no more occurrences. */

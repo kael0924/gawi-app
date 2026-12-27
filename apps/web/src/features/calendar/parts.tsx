@@ -60,7 +60,7 @@ export function itemMeta(i: CalendarItem) {
   return [
     i.endDate ? `Until ${shortDate(i.endDate)}` : null,
     i.location,
-    i.amount != null ? pesos(i.amount) : null,
+    i.amount != null ? pesos(i.amount, { currency: i.currency ?? undefined }) : null,
     i.repeatText,
     i.projected && i.kind !== "event" ? "Upcoming repeat" : null,
   ]

@@ -86,14 +86,15 @@ describe("bills", () => {
 
   it("recurring income: receiving adds income to the account and moves to the next pay date", async () => {
     const { u, m, cash, bal, totals } = await setup("inc");
-    const cats = await json<{ id: string; name: string; kind: string }[]>(req(app, "GET", `${m}/categories`, u.headers));
+    const cats = await json<{ id: string; name: string; kind: string }[]>(
+      req(app, "GET", `${m}/categories`, u.headers),
+    );
     const salary = cats.find((c) => c.kind === "income" && c.name === "Salary")!;
     const food = cats.find((c) => c.kind === "expense")!;
     const base = { name: "Salary", type: "income", amount: 3000000, recurrence: "FREQ=MONTHLY;BYMONTHDAY=15" };
     // Income takes an income category and can't pay down a loan.
     expect(
-      (await req(app, "POST", `${m}/bills`, u.headers, { ...base, nextDue: "2026-12-15", categoryId: food.id }))
-        .status,
+      (await req(app, "POST", `${m}/bills`, u.headers, { ...base, nextDue: "2026-12-15", categoryId: food.id })).status,
     ).toBe(400);
     const b = await json<{ id: string; type: string }>(
       req(app, "POST", `${m}/bills`, u.headers, { ...base, nextDue: "2026-12-15", categoryId: salary.id }),
@@ -113,6 +114,56 @@ describe("bills", () => {
       req(app, "GET", `${m}/bills`, u.headers),
     );
     expect(list.find((x) => x.id === b.id)).toMatchObject({ nextDue: "2027-01-15", lastPaid: { amount: 2950000 } });
+  });
+
+  it("recurring income in US dollars: received as what landed, in each account's own currency", async () => {
+    const { u, m, cash, bal } = await setup("usd");
+    await req(app, "PUT", `${m}/rates`, u.headers, { code: "USD", phpPerUnit: 58 });
+    const usd = await json<Acct>(
+      req(app, "POST", `${m}/accounts`, u.headers, { name: "Wise USD", kind: "bank", currency: "USD" }),
+    );
+    // Bills stay in pesos.
+    expect(
+      (
+        await req(app, "POST", `${m}/bills`, u.headers, {
+          name: "Rent",
+          currency: "USD",
+          amount: 1,
+          recurrence: "FREQ=MONTHLY",
+          nextDue: today,
+        })
+      ).status,
+    ).toBe(400);
+    const b = await json<{ id: string; currency: string; amount: number }>(
+      req(app, "POST", `${m}/bills`, u.headers, {
+        name: "Remote job",
+        type: "income",
+        currency: "USD",
+        amount: 200000,
+        recurrence: "FREQ=MONTHLY;BYMONTHDAY=1",
+        nextDue: "2026-12-01",
+      }),
+    );
+    expect(b).toMatchObject({ currency: "USD", amount: 200000 });
+    // Into the dollar account: US$2,000.00 stays US$2,000.00.
+    const got = await json<{ transaction: { amount: number; baseAmount: number; currency: string } }>(
+      req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, { amount: 200000, accountId: usd.id, paidOn: today }),
+    );
+    expect(got.transaction).toMatchObject({ amount: 200000, baseAmount: 11600000, currency: "USD" });
+    // Next month it lands in pesos, converted by the bank: ₱115,000.00 is what's recorded.
+    await req(app, "POST", `${m}/bills/${b.id}/pay`, u.headers, {
+      amount: 11500000,
+      accountId: cash.id,
+      paidOn: today,
+    });
+    expect(await bal()).toBe(1000000 + 11500000);
+    const list = await json<{ id: string; nextDue: string; lastPaid: { own: number; currency: string } }[]>(
+      req(app, "GET", `${m}/bills`, u.headers),
+    );
+    expect(list.find((x) => x.id === b.id)).toMatchObject({
+      nextDue: "2027-02-01",
+      lastPaid: { own: 11500000, currency: "PHP" },
+    });
   });
 
   it("custom dates: uneven loan schedule moves date by date, then runs out", async () => {

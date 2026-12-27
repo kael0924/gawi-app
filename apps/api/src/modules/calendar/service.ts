@@ -47,6 +47,8 @@ export type CalendarItem = {
   overdue: boolean;
   /** Events: their label, e.g. "Salary". */
   tag: string | null;
+  /** The amount's currency when it isn't pesos (recurring income in US$ or S$). */
+  currency: string | null;
 };
 
 const base = (x: Partial<CalendarItem> & Pick<CalendarItem, "kind" | "id" | "title" | "date">): CalendarItem => ({
@@ -63,6 +65,7 @@ const base = (x: Partial<CalendarItem> & Pick<CalendarItem, "kind" | "id" | "tit
   amount: null,
   overdue: false,
   tag: null,
+  currency: null,
   ...x,
 });
 
@@ -199,6 +202,7 @@ export async function listCalendar(ctx: Ctx, q: { from: string; to: string }) {
       repeatText: billRepeatText(b),
       // Recurring income (salary) shows on its pay dates, tagged so it reads as money coming in.
       ...(b.type === "income" ? { tag: "Income" } : {}),
+      ...(b.currency !== "PHP" ? { currency: b.currency } : {}),
     };
     if (next >= from) push(base({ ...common, date: next, overdue: next < ctx.today }));
     for (const d of billDatesBetween(b, next, from, to, 100))

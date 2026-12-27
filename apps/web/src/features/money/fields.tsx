@@ -1,5 +1,5 @@
 "use client";
-import { formatPesos } from "@gawi/validation";
+import { currencySymbol, formatPesos } from "@gawi/validation";
 import type { ReactNode } from "react";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,9 @@ import { ACCOUNT_GROUPS, logoFor, Monogram } from "./display";
 
 export const NONE = "__none";
 /** 123450 → "1,234.50" for prefilling a peso field. */
-export const pesoText = (c: number) => formatPesos(Math.abs(c)).replace("₱", "");
+/** An amount as a field's text, without its symbol (the field shows that): pesos unless a currency is given. */
+export const pesoText = (c: number, currency = "PHP") =>
+  formatPesos(Math.abs(c), { currency }).replace(currencySymbol(currency).trim(), "").trim();
 
 export function Field({
   id,
@@ -92,22 +94,27 @@ export function PesoInput({
   value,
   onChange,
   autoFocus,
+  currency = "PHP",
 }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
   autoFocus?: boolean;
+  /** Pesos unless given: the symbol in front follows it (US$, S$). */
+  currency?: string;
 }) {
+  const sym = currencySymbol(currency).trim();
   return (
     <div className="relative">
       <span className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-3 text-muted-foreground text-sm">
-        ₱
+        {sym}
       </span>
       <AmountInput
         id={id}
         autoFocus={autoFocus}
         placeholder="0.00"
-        className="pl-7 tabular-nums"
+        className="tabular-nums"
+        style={{ paddingLeft: `${0.75 + sym.length * 0.55 + 0.4}rem` }}
         value={value}
         onValueChange={onChange}
       />
