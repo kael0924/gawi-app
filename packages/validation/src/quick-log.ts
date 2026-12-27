@@ -20,6 +20,8 @@ export type QuickLogDraft =
       categoryId: string | null;
       accountId: string | null;
       daysAgo: number;
+      /** Said "cash" but has no cash account yet: the form offers Cash and makes the account on save. */
+      cash?: boolean;
     }
   /** value is null when the tracker is clear but the amount isn't; the dialog opens empty. */
   | { kind: "tracker"; trackerId: string; value: number | null; daysAgo: number }
@@ -80,7 +82,8 @@ const CATEGORY_WORDS: [RegExp, string, "expense" | "income"][] = [
 const ACCOUNT_ALIASES: [RegExp, RegExp][] = [
   [/\s(gcash|g-cash)(?=\s)/, /gcash/],
   [/\s(maya|paymaya)(?=\s)/, /maya/],
-  [/\s(cash|pera|wallet|bulsa)(?=\s)/, /cash|wallet|pitaka/],
+  // Whole words only: "cash" must not pick GCash.
+  [/\s(cash|pera|wallet|bulsa)(?=\s)/, /\b(cash|wallet|pitaka)\b/],
   [/\s(credit card|cc|card)(?=\s)/, /credit|card/],
 ];
 
@@ -255,6 +258,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickLogDraf
         break;
       }
     }
+    let cash = false;
     if (!accountId) {
       for (const [said, named] of ACCOUNT_ALIASES) {
         const m = rest.match(said);
@@ -262,6 +266,9 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickLogDraf
         const a = ctx.accounts.find((a) => named.test(a.name.toLowerCase()));
         if (a) {
           accountId = a.id;
+          rest = rest.replace(m[0], " ");
+        } else if (named.test("cash")) {
+          cash = true;
           rest = rest.replace(m[0], " ");
         }
         break;
@@ -293,6 +300,7 @@ export function parseQuickLog(input: string, ctx: QuickLogContext): QuickLogDraf
       categoryId,
       accountId,
       daysAgo: when.days,
+      ...(cash ? { cash: true } : {}),
     };
   }
 

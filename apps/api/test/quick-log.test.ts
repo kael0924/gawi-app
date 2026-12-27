@@ -66,6 +66,10 @@ describe("quick log parser", () => {
     expect(p("foodpanda 350")).toMatchObject({ payee: "foodpanda", categoryId: "Dining out" });
     expect(p("pandamart 1200")).toMatchObject({ payee: "pandamart", categoryId: "Groceries" });
     expect(p("grabmart 900")).toMatchObject({ payee: "GrabMart", categoryId: "Groceries" });
+    // "cash" with no cash account yet: not part of the payee; the form offers Cash.
+    const noCash = { ...ctx, accounts: ctx.accounts.filter((a) => a.id !== "cash") };
+    expect(parseQuickLog("grab 180 cash", noCash)).toMatchObject({ payee: "Grab", accountId: null, cash: true });
+    expect(p("grab 180 cash")).toMatchObject({ payee: "Grab", accountId: "cash" });
   });
 
   it("reads income", () => {

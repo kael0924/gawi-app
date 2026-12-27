@@ -7,7 +7,7 @@ import { GawiIcon } from "@/components/brand/gawi-icon";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { AddFoodDialog } from "@/features/food/add-food-dialog";
 import { useAccounts } from "@/features/money/api";
-import { TxDialog } from "@/features/money/tx-dialog";
+import { CASH, TxDialog } from "@/features/money/tx-dialog";
 import { type TrackerCard, useTrackers } from "@/features/trackers/api";
 import { colorOf, fmt } from "@/features/trackers/display";
 import { LogDialog } from "@/features/trackers/log-dialog";
@@ -184,7 +184,9 @@ function MoneyDraft({
 }) {
   const accounts = useAccounts(ws).data ?? [];
   const acct = accounts.find((a) => a.id === draft.accountId);
-  const accountId = acct && !(draft.pesos && acct.currency !== "PHP") ? acct.id : undefined;
+  const hasCash = accounts.some((a) => a.kind === "cash" && !a.archived);
+  const accountId =
+    acct && !(draft.pesos && acct.currency !== "PHP") ? acct.id : draft.cash && !hasCash ? CASH : undefined;
   return (
     <TxDialog
       ws={ws}

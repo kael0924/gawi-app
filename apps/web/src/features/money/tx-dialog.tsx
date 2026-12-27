@@ -14,14 +14,25 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMembers } from "@/features/tasks/api";
 import { useToday } from "@/lib/use-today";
 import { AccountDialog } from "./account-dialog";
-import { type Tx, useAccounts, useCategories, useCreateAccount, useCreateTx, useDeleteTx, useUpdateTx } from "./api";
+import {
+  type Tx,
+  useAccounts,
+  useCategories,
+  useCreateAccount,
+  useCreateTx,
+  useDeleteTx,
+  useTransactions,
+  useUpdateTx,
+} from "./api";
 import { ACCOUNT_GROUPS, logoFor, Monogram } from "./display";
 import { AmountInput } from "./fields";
+import { PlaceField } from "./place-field";
 
 type Kind = "expense" | "income" | "transfer";
 const NONE = "__none";
 /** Cash is always offered; picking it before you have a Cash account makes one (starting at ₱0) when you save. */
-const CASH = "__cash";
+/** "Cash" before a cash account exists; saving with it makes the account. */
+export const CASH = "__cash";
 
 export function TxDialog({
   ws,
@@ -56,6 +67,11 @@ export function TxDialog({
   );
   const categories = useCategories(ws).data ?? [];
   const members = useMembers(shared ? ws : undefined).data ?? [];
+  // Places used lately, from the first page of expenses (already cached when Transactions was opened).
+  const recentTx = useTransactions(open ? ws : undefined, { type: "expense" });
+  const recentPayees = [
+    ...new Set((recentTx.data?.pages[0]?.items ?? []).map((t) => t.payee?.trim()).filter((p): p is string => !!p)),
+  ];
   const create = useCreateTx(
     ws,
     showView ? { label: "View", onClick: () => router.push("/money/transactions") } : undefined,
@@ -172,11 +188,11 @@ export function TxDialog({
             ...list.map((a) => ({
               value: a.id,
               label: a.name,
-              hint: a.liability ? "you owe" : undefined,
-              keywords: [a.institution?.name ?? "", g.label],
+              hint: a.liability ? "you owe" : a.kind === "cash" ? "cash" : undefined,
+              keywords: [a.institution?.name ?? "", g.label, ...(a.kind === "cash" ? ["cash", "pera", "wallet"] : [])],
               icon: (
                 <Monogram
-                  text={a.institution?.short ?? a.name.slice(0, 2).toUpperCase()}
+                  text={a.kind === "cash" ? "₱" : (a.institution?.short ?? a.name.slice(0, 2).toUpperCase())}
                   logo={logoFor(a.institution?.id, a.name)}
                   className="size-5 text-[8.5px]"
                 />
@@ -335,13 +351,32 @@ export function TxDialog({
             {type !== "transfer" && (
               <div className="grid gap-2">
                 <Label htmlFor="tx-payee">{type === "income" ? "From" : "Where"}</Label>
-                <Input
-                  id="tx-payee"
-                  maxLength={80}
-                  placeholder={type === "income" ? "Employer or client" : "Store, person or service"}
-                  value={payee}
-                  onChange={(e) => setPayee(e.target.value)}
-                />
+                {type === "expense" ? (
+                  <PlaceField
+                    key={open ? (tx?.id ?? "new") : "closed"}
+                    id="tx-payee"
+                    value={payee}
+                    recent={recentPayees}
+                    onChange={(name, cat) => {
+                      setPayee(name);
+                      // A listed place fills an empty category with its usual one.
+                      if (cat && categoryId === NONE) {
+                        const c = categories.find(
+                          (x) => x.kind === "expense" && x.name.toLowerCase() === cat.toLowerCase(),
+                        );
+                        if (c) setCategoryId(c.id);
+                      }
+                    }}
+                  />
+                ) : (
+                  <Input
+                    id="tx-payee"
+                    maxLength={80}
+                    placeholder="Employer or client"
+                    value={payee}
+                    onChange={(e) => setPayee(e.target.value)}
+                  />
+                )}
               </div>
             )}
           </div>

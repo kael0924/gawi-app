@@ -10,6 +10,7 @@ import { StatusPanel } from "@/components/common/status-art";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useUpdateTask } from "@/features/tasks/api";
 import { time12 } from "@/features/tasks/dates";
@@ -20,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { type CalendarItem, useCalendar, useUpdateEvent } from "./api";
 import { type CalView, dayHeading, days, minutes, rangeOf, step, titleOf, VIEWS, WEEKDAYS } from "./dates";
 import { EventDialog, type EventTarget } from "./event-dialog";
-import { byDay, ItemDialog, ItemRow, KIND_LABEL, Marker, tagVar, timeText } from "./parts";
+import { byDay, ItemDialog, ItemRow, Marker, tagVar, timeText } from "./parts";
 
 const isDate = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -55,10 +56,20 @@ export function CalendarView() {
   const range = date ? rangeOf(view, date) : { from: "", to: "" };
   const q = useCalendar(ws && date ? ws : undefined, range.from, range.to);
   const all = q.data?.items ?? [];
-  // Filter by event tag: only events with that tag (tasks and bills have no tags).
+  // What to show: each kind can be hidden (remembered on this device), and events narrowed to one tag.
+  const [hidden, setHidden] = useHiddenKinds();
   const [tagFilter, setTagFilter] = useState<string | null>(null);
-  const tags = [...new Set(all.map((i) => i.tag).filter((t): t is string => !!t))].sort();
-  const items = tagFilter ? all.filter((i) => i.tag === tagFilter) : all;
+  const tags = [
+    ...new Set(
+      all
+        .filter((i) => i.kind === "event")
+        .map((i) => i.tag)
+        .filter((t): t is string => !!t),
+    ),
+  ].sort();
+  const items = all.filter(
+    (i) => !hidden.has(filterKind(i.kind)) && (!tagFilter || i.kind !== "event" || i.tag === tagFilter),
+  );
 
   const open = (i: CalendarItem) => {
     setDayOpen(null);
@@ -117,7 +128,7 @@ export function CalendarView() {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1 gap-y-2">
         <Button
           variant="outline"
           size="icon"
@@ -147,40 +158,20 @@ export function CalendarView() {
         >
           Today
         </Button>
-        <Legend />
+        <Filters
+          hidden={hidden}
+          onToggle={(k) => {
+            const next = new Set(hidden);
+            if (next.has(k)) next.delete(k);
+            else next.add(k);
+            setHidden(next);
+          }}
+          tags={[...new Set([...tags, ...(tagFilter ? [tagFilter] : [])])]}
+          tag={tagFilter}
+          onTag={setTagFilter}
+        />
       </div>
 
-      {(tags.length > 0 || tagFilter) && (
-        <fieldset className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <legend className="sr-only">Show by tag</legend>
-          <button
-            type="button"
-            aria-pressed={!tagFilter}
-            onClick={() => setTagFilter(null)}
-            className={cn(
-              "rounded-full border px-2.5 py-1 text-xs hover:bg-muted",
-              !tagFilter && "border-foreground/40 bg-muted font-medium",
-            )}
-          >
-            Everything
-          </button>
-          {[...new Set([...tags, ...(tagFilter ? [tagFilter] : [])])].map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={tagFilter === t}
-              onClick={() => setTagFilter(tagFilter === t ? null : t)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-muted",
-                tagFilter === t && "border-foreground/40 bg-muted font-medium",
-              )}
-            >
-              <span className="size-2 rounded-full" style={{ background: tagVar(t) }} />
-              {t}
-            </button>
-          ))}
-        </fieldset>
-      )}
       {q.data?.truncated && (
         <p role="status" className="text-muted-foreground text-sm">
           There's too much to show at once here, so some items are left out. Try a shorter view, like Week.
@@ -243,18 +234,96 @@ export function CalendarView() {
   );
 }
 
-function Legend() {
+type FilterKind = "event" | "task" | "bill" | "holiday";
+const FILTERS: { kind: FilterKind; label: string }[] = [
+  { kind: "event", label: "Events" },
+  { kind: "task", label: "Tasks" },
+  { kind: "bill", label: "Bills" },
+  { kind: "holiday", label: "Holidays" },
+];
+/** Loan payments sit with bills. */
+const filterKind = (k: CalendarItem["kind"]): FilterKind => (k === "loan" ? "bill" : k);
+const HIDE_KEY = "gawi.calendar.hidden";
+
+function useHiddenKinds() {
+  const [hidden, set] = useState<Set<FilterKind>>(() => new Set());
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HIDE_KEY) ?? "[]") as string[];
+      set(new Set(saved.filter((k): k is FilterKind => FILTERS.some((f) => f.kind === k))));
+    } catch {}
+  }, []);
+  const save = (next: Set<FilterKind>) => {
+    set(next);
+    try {
+      localStorage.setItem(HIDE_KEY, JSON.stringify([...next]));
+    } catch {}
+  };
+  return [hidden, save] as const;
+}
+
+/**
+ * One row that is both the legend and the filter: each kind shows its marker and turns on or off, and events
+ * can be narrowed to one tag. Off reads as off without colour: the button is unpressed and its label struck through.
+ */
+function Filters({
+  hidden,
+  onToggle,
+  tags,
+  tag,
+  onTag,
+}: {
+  hidden: Set<FilterKind>;
+  onToggle: (k: FilterKind) => void;
+  tags: string[];
+  tag: string | null;
+  onTag: (t: string | null) => void;
+}) {
   return (
-    <div className="ml-auto hidden items-center gap-3 text-muted-foreground text-xs sm:flex">
-      {(["event", "task", "bill", "holiday"] as const).map((k) => (
-        <span key={k} className="flex items-center gap-1.5">
-          <Marker kind={k} />
-          {k === "bill" ? "Bill or loan" : KIND_LABEL[k].replace(" due", "")}
-        </span>
-      ))}
-    </div>
+    <fieldset className="-mx-1 flex w-full min-w-0 items-center gap-1 overflow-x-auto px-1 [scrollbar-width:none] sm:ml-auto sm:w-auto">
+      <legend className="sr-only">Show on calendar</legend>
+      {FILTERS.map((f) => {
+        const on = !hidden.has(f.kind);
+        return (
+          <button
+            key={f.kind}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onToggle(f.kind)}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-[background-color,color,transform] active:scale-[0.97]",
+              on
+                ? "border-border bg-background text-foreground hover:bg-muted"
+                : "border-dashed text-muted-foreground hover:bg-muted/60",
+            )}
+          >
+            <span className={cn("transition-opacity", !on && "opacity-40")}>
+              <Marker kind={f.kind} tag={f.kind === "holiday" ? "Holiday" : null} className="text-muted-foreground" />
+            </span>
+            <span className={cn(!on && "line-through decoration-muted-foreground/60")}>{f.label}</span>
+          </button>
+        );
+      })}
+      {tags.length > 0 && !hidden.has("event") && (
+        <Select value={tag ?? ALL_TAGS} onValueChange={(v) => onTag(v === ALL_TAGS ? null : v)}>
+          <SelectTrigger size="sm" className="h-8 w-auto shrink-0 gap-1.5 text-xs" aria-label="Event tag">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value={ALL_TAGS}>All tags</SelectItem>
+            {tags.map((t) => (
+              <SelectItem key={t} value={t}>
+                <span className="size-2 rounded-full" style={{ background: tagVar(t) }} />
+                {t}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </fieldset>
   );
 }
+const ALL_TAGS = "__all";
 
 /* ---------- Month ---------- */
 
