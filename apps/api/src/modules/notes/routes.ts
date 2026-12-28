@@ -1,10 +1,10 @@
 import {
   idParam,
+  lockInput,
   noteInput,
   noteQuery,
   noteUnlock,
   noteUpdate,
-  sealedInput,
   tagMerge,
   tagRename,
 } from "@gawi/validation";
@@ -57,13 +57,13 @@ export const noteRoutes = new Hono<AppEnv>()
     if (!note) throw notFound("Note not found");
     return c.json(note);
   })
-  .post("/:id/lock", personal, v("param", idParam), v("json", sealedInput), async (c) => {
+  .post("/:id/lock", personal, v("param", idParam), v("json", lockInput), async (c) => {
     const note = await svc.lockNote(ctxOf(c), c.req.valid("param").id, c.req.valid("json"));
     if (!note) throw notFound("Note not found");
     return c.json(note);
   })
   .post("/:id/unlock", personal, v("param", idParam), v("json", noteUnlock), async (c) => {
-    const note = await svc.unlockNote(ctxOf(c), c.req.valid("param").id, c.req.valid("json").content);
+    const note = await svc.unlockNote(ctxOf(c), c.req.valid("param").id, c.req.valid("json"));
     if (!note) throw notFound("Note not found");
     return c.json(note);
   })

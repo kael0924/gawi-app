@@ -19,6 +19,12 @@ const keyVersionField = z.number().int().min(1);
 /** What the server stores for a locked note body. It can't read it; it only checks shape and size. */
 export const sealedInput = z.object({ cipher: cipherField, iv: ivField, keyVersion: keyVersionField });
 
+/**
+ * Locking a note: the sealed body plus the updatedAt the client last saw. Locking wipes the plain body, so a lock
+ * from a device holding an old copy is refused (409) instead of sealing that copy over newer text.
+ */
+export const lockInput = sealedInput.extend({ expectedUpdatedAt: z.iso.datetime() });
+
 export const noteInput = z
   .object({
     /** Only for a locked note: the id is bound into the ciphertext, so the client picks it. */
@@ -68,8 +74,11 @@ export const noteUpdate = z
     }
   });
 
-/** Unlocking a note permanently: the browser decrypts and sends the plain doc back. */
-export const noteUnlock = z.object({ content: tiptapDoc });
+/**
+ * Unlocking a note permanently: the browser decrypts and sends the plain doc back, with the updatedAt it decrypted.
+ * A stale one is refused (409), so an old copy never replaces newer encrypted text.
+ */
+export const noteUnlock = z.object({ content: tiptapDoc, expectedUpdatedAt: z.iso.datetime() });
 
 const b64Blob = (max: number) => z.string().min(1).max(max).regex(base64, "Invalid encrypted data");
 

@@ -1,5 +1,12 @@
 import { and, asc, count, desc, eq, inArray, schema, sql } from "@gawi/db";
-import { NOTE_TEMPLATES, type noteInput, type noteQuery, type noteUpdate, type sealedInput } from "@gawi/validation";
+import {
+  type lockInput,
+  NOTE_TEMPLATES,
+  type noteInput,
+  type noteQuery,
+  type noteUnlock,
+  type noteUpdate,
+} from "@gawi/validation";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
@@ -11,7 +18,8 @@ const L = schema.noteTagLinks;
 type NoteInput = z.infer<typeof noteInput>;
 type NoteUpdate = z.infer<typeof noteUpdate>;
 type NoteQuery = z.infer<typeof noteQuery>;
-type Sealed = z.infer<typeof sealedInput>;
+type LockInput = z.infer<typeof lockInput>;
+type UnlockInput = z.infer<typeof noteUnlock>;
 type Db = Ctx["db"];
 
 const words = (t: string) => (t.match(/\S+/g) ?? []).length;
@@ -28,6 +36,10 @@ function conflict(updatedAt: Date) {
   const error = "This note changed somewhere else";
   return new HTTPException(409, { message: error, res: Response.json({ error, updatedAt }) });
 }
+
+/** True when the row's updatedAt is the one the client last saw (same millisecond rounding as updateNote). */
+const sameUpdatedAt = (expected: string) =>
+  sql<boolean>`date_trunc('milliseconds', ${N.updatedAt}) = date_trunc('milliseconds', ${expected}::timestamptz)`;
 
 async function hasVault(db: Db, userId: string) {
   const [v] = await db
@@ -221,14 +233,7 @@ export async function updateNote(ctx: Ctx, id: string, patch: NoteUpdate) {
     const rows = await tx
       .update(N)
       .set(set)
-      .where(
-        and(
-          where,
-          patch.expectedUpdatedAt === undefined
-            ? undefined
-            : sql`date_trunc('milliseconds', ${N.updatedAt}) = date_trunc('milliseconds', ${patch.expectedUpdatedAt}::timestamptz)`,
-        ),
-      )
+      .where(and(where, patch.expectedUpdatedAt === undefined ? undefined : sameUpdatedAt(patch.expectedUpdatedAt)))
       .returning({ id: N.id });
     if (rows.length === 0) {
       // The row is held FOR UPDATE above, so zero rows here can only mean the timestamp didn't match.
@@ -243,16 +248,22 @@ export async function updateNote(ctx: Ctx, id: string, patch: NoteUpdate) {
 
 /**
  * Seals a note: stores the ciphertext and wipes the plain body in one transaction, so a failure leaves the note
- * as it was. Null when the note isn't here.
+ * as it was. Null when the note isn't here. The body is wiped, so a lock from a device that holds an older copy
+ * (stale `expectedUpdatedAt`) throws a 409 with the current updatedAt instead of sealing that copy over newer text.
  */
-export async function lockNote(ctx: Ctx, id: string, sealed: Sealed) {
+export async function lockNote(ctx: Ctx, id: string, sealed: LockInput) {
   const ok = await ctx.db.transaction(async (tx) => {
     const db = tx as unknown as Db;
     const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
     if (!(await hasVault(db, ctx.userId))) throw new HTTPException(409, { message: NO_VAULT });
-    const [cur] = await tx.select({ locked: N.locked }).from(N).where(where).for("update");
+    const [cur] = await tx
+      .select({ locked: N.locked, updatedAt: N.updatedAt, fresh: sameUpdatedAt(sealed.expectedUpdatedAt) })
+      .from(N)
+      .where(where)
+      .for("update");
     if (!cur) return false;
     if (cur.locked) throw new HTTPException(409, { message: "This note is already locked." });
+    if (!cur.fresh) throw conflict(cur.updatedAt);
     const F = schema.files;
     const [files] = await tx
       .select({ n: count() })
@@ -277,29 +288,38 @@ export async function lockNote(ctx: Ctx, id: string, sealed: Sealed) {
   return ok ? getNote(ctx, id) : null;
 }
 
-/** Removes the lock for good: the browser decrypted the body and sends it back as plain content. */
-export async function unlockNote(ctx: Ctx, id: string, doc: unknown) {
-  const content = sanitizeDoc(doc);
-  const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
-  const rows = await ctx.db
-    .update(N)
-    .set({
-      locked: false,
-      cipher: null,
-      iv: null,
-      keyVersion: null,
-      content,
-      bodyText: docText(content),
-      lastEditedBy: ctx.userId,
-    })
-    .where(and(where, eq(N.locked, true)))
-    .returning({ id: N.id });
-  if (rows.length === 0) {
-    const [cur] = await ctx.db.select({ id: N.id }).from(N).where(where);
-    if (!cur) return null;
-    throw new HTTPException(409, { message: "This note isn't locked." });
-  }
-  return getNote(ctx, id);
+/**
+ * Removes the lock for good: the browser decrypted the body and sends it back as plain content. A stale
+ * `expectedUpdatedAt` (the note was saved somewhere else since it was decrypted) throws a 409 with the current
+ * updatedAt, so an old copy never replaces newer encrypted text.
+ */
+export async function unlockNote(ctx: Ctx, id: string, input: UnlockInput) {
+  const content = sanitizeDoc(input.content);
+  const ok = await ctx.db.transaction(async (tx) => {
+    const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
+    const [cur] = await tx
+      .select({ locked: N.locked, updatedAt: N.updatedAt, fresh: sameUpdatedAt(input.expectedUpdatedAt) })
+      .from(N)
+      .where(where)
+      .for("update");
+    if (!cur) return false;
+    if (!cur.locked) throw new HTTPException(409, { message: "This note isn't locked." });
+    if (!cur.fresh) throw conflict(cur.updatedAt);
+    await tx
+      .update(N)
+      .set({
+        locked: false,
+        cipher: null,
+        iv: null,
+        keyVersion: null,
+        content,
+        bodyText: docText(content),
+        lastEditedBy: ctx.userId,
+      })
+      .where(where);
+    return true;
+  });
+  return ok ? getNote(ctx, id) : null;
 }
 
 export async function deleteNote(ctx: Ctx, id: string) {
