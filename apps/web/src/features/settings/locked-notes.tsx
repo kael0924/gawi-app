@@ -523,7 +523,7 @@ function DiaryLockRow({ hasVault, onSetUp }: { hasVault: boolean; onSetUp?: () =
         title="Unlock first"
         description="Turning this off opens Diary without asking, so unlock with your fingerprint or passphrase first."
       >
-        <UnlockCard noteTitle="Diary is locked" />
+        <UnlockCard kind="diary" />
       </ResponsiveDialog>
     </>
   );

@@ -331,3 +331,161 @@ test("no fingerprint rows: card is the passphrase card", async () => {
   await s.b.close();
   verdict(s.results, s.errs);
 });
+
+// ---- Lock Diary too: Diary's pages and its search rows hide entries until locked notes are unlocked. ----
+
+const ENTRY = "Lola let me stir the adobo";
+/** Moves inside the app without a page load (a load would drop the key from memory and lock). */
+const goClient = (p, path) => p.evaluate((u) => window.next.router.push(u), path);
+const diaryLocked = (p) => p.getByRole("heading", { name: "Diary is locked" });
+const pill = (p) => p.getByTestId("diary-open-pill");
+
+/** A locked note set up (and open), then "Lock Diary too" turned on in Settings. Returns the note's URL. */
+async function diaryLockOn(p, title = "Diary lock note") {
+  await setUpWithNote(p, title);
+  const noteUrl = p.url();
+  await goClient(p, "/settings/security");
+  await diarySwitch(p).click();
+  await p.waitForFunction(
+    () => document.querySelector('[role=switch][aria-label="Lock Diary too"]')?.getAttribute("aria-checked") === "true",
+  );
+  return noteUrl;
+}
+
+/** Writes today's entry in the open Diary and waits for it to save. */
+async function writeEntry(p, text) {
+  await goClient(p, "/diary");
+  await body(p).waitFor({ timeout: 20_000 });
+  await body(p).click();
+  await p.keyboard.type(text);
+  await p.getByText(/^Saved \d/).waitFor({ timeout: 20_000 });
+}
+
+test("diary lock hides the day and asks first", async () => {
+  const s = await start("Diary Hide");
+  const { p, ok, step } = s;
+  await step("turn it on and write while open", async () => {
+    await diaryLockOn(p);
+    await writeEntry(p, ENTRY);
+    ok("Open · Lock now pill while open", await pill(p).isVisible());
+  });
+  await step("Lock now locks the page in place", async () => {
+    await pill(p).getByRole("button", { name: "Lock now" }).click();
+    await diaryLocked(p).waitFor({ timeout: 15_000 });
+    ok("entry text gone from the page", !(await p.content()).includes("stir the adobo"));
+    ok("side panel says why", await p.getByText("The calendar and search show once Diary is unlocked.").isVisible());
+  });
+  await step("opening /diary asks first", async () => {
+    await p.goto(`${BASE}/diary`);
+    await diaryLocked(p).waitFor({ timeout: 20_000 });
+    ok("Diary is locked shown", await diaryLocked(p).isVisible());
+    ok(
+      "diary copy on the card",
+      await p.getByText("Enter your passphrase to open Diary and your locked notes.").isVisible(),
+    );
+    ok("entry text not in the DOM", !(await p.content()).includes("stir the adobo"));
+    ok("no editor", (await body(p).count()) === 0);
+    ok("no pill while locked", (await pill(p).count()) === 0);
+    await p.screenshot({ path: `${SHOTS}/fp-diary-locked.png` });
+  });
+  await s.b.close();
+  verdict(s.results, s.errs);
+});
+
+test("deep link makes no diary request while locked", async () => {
+  const s = await start("Diary Deep");
+  const { p, ok, step } = s;
+  const hits = [];
+  await step("turn it on", async () => {
+    await diaryLockOn(p);
+  });
+  await step("open a day straight from its link", async () => {
+    const day = await p.evaluate(() => new Date().toLocaleDateString("en-CA"));
+    p.on("request", (r) => {
+      if (/\/api\/w\/[^/]+\/diary(\/|\?|$)/.test(r.url())) hits.push(r.url());
+    });
+    // A page load: the notes key is gone, so Diary is locked.
+    await p.goto(`${BASE}/diary/${day}`);
+    await diaryLocked(p).waitFor({ timeout: 20_000 });
+    await p.waitForTimeout(1500);
+    ok(`no diary requests while locked (${hits.join(", ") || "none"})`, hits.length === 0);
+  });
+  await s.b.close();
+  verdict(s.results, s.errs);
+});
+
+test("unlocking diary opens notes too, Lock now locks both", async () => {
+  const s = await start("Diary Both");
+  const { p, ok, step } = s;
+  let noteUrl;
+  await step("turn it on, then a page load locks", async () => {
+    noteUrl = await diaryLockOn(p, "Both note");
+    await p.goto(`${BASE}/diary`);
+    await diaryLocked(p).waitFor({ timeout: 20_000 });
+  });
+  await step("unlock Diary with the passphrase", async () => {
+    await unlockField(p).fill(PASS);
+    await unlockField(p).press("Enter");
+    await body(p).waitFor({ timeout: 20_000 });
+    ok("Diary open", await body(p).isVisible());
+    ok("pill shown", await pill(p).isVisible());
+    ok("calendar back", await p.getByRole("button", { name: "Previous month" }).isVisible());
+  });
+  await step("the locked note is open too", async () => {
+    await goClient(p, new URL(noteUrl).pathname);
+    await body(p).waitFor({ timeout: 20_000 });
+    ok("note open without asking", (await unlockField(p).count()) === 0);
+  });
+  await step("Lock now in Diary locks both", async () => {
+    await goClient(p, "/diary");
+    await pill(p).waitFor({ timeout: 20_000 });
+    await pill(p).getByRole("button", { name: "Lock now" }).click();
+    await diaryLocked(p).waitFor({ timeout: 15_000 });
+    await goClient(p, new URL(noteUrl).pathname);
+    await unlockField(p).waitFor({ timeout: 20_000 });
+    ok("note locked again", (await body(p).count()) === 0);
+  });
+  await s.b.close();
+  verdict(s.results, s.errs);
+});
+
+test("search shows only the date while locked", async () => {
+  const s = await start("Diary Search");
+  const { p, ok, step } = s;
+  const palette = () => p.getByRole("dialog");
+  const search = async () => {
+    await p.keyboard.press("ControlOrMeta+k");
+    await palette().waitFor();
+    await p.keyboard.type("adobo");
+  };
+  await step("write while open, then lock", async () => {
+    await diaryLockOn(p);
+    await writeEntry(p, ENTRY);
+    await pill(p).getByRole("button", { name: "Lock now" }).click();
+    await diaryLocked(p).waitFor({ timeout: 15_000 });
+  });
+  await step("locked: date only", async () => {
+    await search();
+    await palette().getByText("Unlock to read").waitFor({ timeout: 20_000 });
+    const text = await palette().innerText();
+    // The row's title is the day, as Search writes it ("Tue, Dec 29, 2026").
+    const date = await p.evaluate(() => new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+    ok(`diary row has the date (${date})`, text.includes(date));
+    ok("no snippet text", !text.includes("stir"));
+    await p.screenshot({ path: `${SHOTS}/fp-diary-search-locked.png` });
+    await p.keyboard.press("Escape");
+  });
+  await step("unlocked: the words show", async () => {
+    await p.goto(`${BASE}/diary`);
+    await unlockField(p).fill(PASS);
+    await unlockField(p).press("Enter");
+    await body(p).waitFor({ timeout: 20_000 });
+    await search();
+    await palette()
+      .getByText(/stir the adobo/)
+      .waitFor({ timeout: 20_000 });
+    ok("snippet shows once open", (await palette().getByText("Unlock to read").count()) === 0);
+  });
+  await s.b.close();
+  verdict(s.results, s.errs);
+});

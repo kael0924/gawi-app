@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PersonalOnly } from "@/components/common/personal-only";
 import { DiarySkeleton, Lines } from "@/components/common/skeletons";
@@ -30,13 +30,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Attachments } from "@/features/files/attachments";
+import { useLockNow } from "@/features/notes/locked/lock-bar";
+import { PixelLock } from "@/features/notes/locked/pixel-lock";
+import { UnlockCard } from "@/features/notes/locked/unlock-card";
 import { fmt } from "@/features/trackers/display";
 import { addDaysLocal, num } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { UrlQuery } from "@/lib/use-url-query";
 import { cn } from "@/lib/utils";
-import { type DiaryDay, useDiaryDay, useDiaryMonth, useDiarySearch, useOnThisDay, useSaveDay } from "./api";
+import {
+  type DiaryDay,
+  useDiaryDay,
+  useDiaryLocked,
+  useDiaryMonth,
+  useDiarySearch,
+  useOnThisDay,
+  useSaveDay,
+} from "./api";
 import { dayLabel, MOOD_COLOR, MOODS, monthCells, monthLabel, moodName, shiftMonth, shortDay } from "./display";
 
 const SAVE_DELAY = 800;
@@ -45,10 +56,12 @@ const hrefFor = (day: string, today: string) => (day === today ? "/diary" : `/di
 export function DiaryView({ date }: { date?: string }) {
   const { workspace } = useWorkspace();
   const today = useToday();
+  const lock = useDiaryLocked();
   if (workspace && workspace.kind !== "personal") return <PersonalOnly what="Diary entries" />;
   const ws = workspace?.id;
   const day = date ?? today;
-  if (!ws || !today || !day) return <DiarySkeleton />;
+  // Fails closed: until the account says whether Diary is locked, nothing of it is fetched or shown.
+  if (!ws || !today || !day || !lock.ready) return <DiarySkeleton />;
   if (day > today)
     return (
       <div className="mx-auto grid max-w-md gap-2 py-14 text-center">
@@ -65,48 +78,37 @@ export function DiaryView({ date }: { date?: string }) {
       data-bleed
       className="grid w-full grid-cols-[minmax(0,1fr)] lg:h-[calc(100svh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_300px]"
     >
-      <DayPage key={day} ws={ws} day={day} today={today} />
+      {lock.locked ? (
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:min-h-0" data-testid="diary-day">
+          <DayHeader day={day} today={today} />
+          <UnlockCard kind="diary" />
+        </div>
+      ) : (
+        <DayPage key={day} ws={ws} day={day} today={today} lockable={lock.on} />
+      )}
       <aside
         aria-label="Diary tools"
         className="grid content-start border-t bg-sidebar lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
       >
-        <MonthPanel ws={ws} day={day} today={today} />
-        <SearchPanel ws={ws} today={today} />
-        <OnThisDay ws={ws} day={day} today={today} />
+        {lock.locked ? (
+          <p className="p-4 text-muted-foreground text-sm">The calendar and search show once Diary is unlocked.</p>
+        ) : (
+          <>
+            <MonthPanel ws={ws} day={day} today={today} />
+            <SearchPanel ws={ws} today={today} />
+            <OnThisDay ws={ws} day={day} today={today} />
+          </>
+        )}
       </aside>
     </div>
   );
 }
 
-function DayPage({ ws, day, today }: { ws: string; day: string; today: string }) {
-  const router = useRouter();
+function DayPage({ ws, day, today, lockable }: { ws: string; day: string; today: string; lockable: boolean }) {
   const q = useDiaryDay(ws, day);
-  const isToday = day === today;
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:min-h-0" data-testid="diary-day">
-      <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Previous day"
-          onClick={() => router.push(hrefFor(addDaysLocal(day, -1), today))}
-        >
-          <ChevronLeft />
-        </Button>
-        <div className="min-w-0 flex-1 text-center">
-          <h1 className="truncate font-semibold tracking-tight">{isToday ? "Today" : dayLabel(day)}</h1>
-          {isToday && <p className="text-muted-foreground text-xs">{dayLabel(day)}</p>}
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Next day"
-          disabled={isToday}
-          onClick={() => router.push(hrefFor(addDaysLocal(day, 1), today))}
-        >
-          <ChevronRight />
-        </Button>
-      </div>
+      <DayHeader day={day} today={today} pill={lockable ? <OpenPill /> : null} />
       <div className="px-4 lg:min-h-0 lg:overflow-y-auto md:px-8">
         <div className="mx-auto w-full max-w-[68ch]">
           {q.isPending ? (
@@ -121,6 +123,61 @@ function DayPage({ ws, day, today }: { ws: string; day: string; today: string })
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** "Open · Lock now" while a locked Diary is open; Lock now locks Diary and every locked note, like the notes bar. */
+function OpenPill() {
+  const { lockNow, busy } = useLockNow();
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-ok-bg py-0.5 pr-0.5 pl-2 font-medium text-ok text-xs"
+      data-testid="diary-open-pill"
+    >
+      <PixelLock open />
+      Open
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-11 rounded-full px-2 text-foreground text-xs sm:h-6"
+        onClick={() => void lockNow()}
+        disabled={busy}
+      >
+        Lock now
+      </Button>
+    </span>
+  );
+}
+
+/** Previous and next day around the date; the same whether Diary is open or locked. */
+function DayHeader({ day, today, pill }: { day: string; today: string; pill?: ReactNode }) {
+  const router = useRouter();
+  const isToday = day === today;
+  return (
+    <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Previous day"
+        onClick={() => router.push(hrefFor(addDaysLocal(day, -1), today))}
+      >
+        <ChevronLeft />
+      </Button>
+      <div className="min-w-0 flex-1 text-center">
+        <h1 className="truncate font-semibold tracking-tight">{isToday ? "Today" : dayLabel(day)}</h1>
+        {isToday && <p className="text-muted-foreground text-xs">{dayLabel(day)}</p>}
+      </div>
+      {pill}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Next day"
+        disabled={isToday}
+        onClick={() => router.push(hrefFor(addDaysLocal(day, 1), today))}
+      >
+        <ChevronRight />
+      </Button>
     </div>
   );
 }

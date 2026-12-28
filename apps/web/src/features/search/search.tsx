@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { openQuickLog } from "@/components/shell/quick-log";
 import { useWorkspace } from "@/components/shell/workspace-context";
+import { useDiaryLocked } from "@/features/diary/api";
 import { moodName } from "@/features/diary/display";
 import { useCreateNote, useLockedDocs, useNotes } from "@/features/notes/api";
 import { UnlockSheet } from "@/features/notes/locked/lock-sheet";
@@ -76,7 +77,13 @@ function snippetAt(text: string, at: number): string {
 /** Kinds in the order the groups are shown. */
 const ORDER: SearchGroup["kind"][] = ["task", "event", "goal", "note", "diary", "tracker", "money"];
 
-function toGroups(found: Found, today: string, q: string, unlocked: boolean): SearchGroup[] {
+/**
+ * "Lock Diary too": "locked" shows a diary hit as its date only; "open" marks it as a locked Diary that is open;
+ * undefined when the lock is off (or there's no vault).
+ */
+type DiaryLock = "locked" | "open" | undefined;
+
+function toGroups(found: Found, today: string, q: string, unlocked: boolean, diaryLock: DiaryLock): SearchGroup[] {
   const groups: SearchGroup[] = [];
   const task = found.tasks.items.map<SearchHit>((t) => {
     const due = dueLabel(t.dueDate, today)?.text;
@@ -125,9 +132,10 @@ function toGroups(found: Found, today: string, q: string, unlocked: boolean): Se
     id: d.date,
     kind: "diary",
     title: longDate(d.date),
-    snippet: d.snippet || undefined,
-    meta: moodName(d.mood) ?? undefined,
+    snippet: diaryLock === "locked" ? undefined : d.snippet || undefined,
+    meta: diaryLock === "locked" ? undefined : (moodName(d.mood) ?? undefined),
     href: `/diary/${d.date}`,
+    lock: diaryLock,
   }));
   if (diary.length && found.diary) groups.push({ kind: "diary", hits: diary, total: found.diary.total });
   const tracker = (found.trackers?.items ?? []).map<SearchHit>((t) => ({
@@ -191,6 +199,9 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
   const createTask = useCreateTask(ws);
   const createNote = useCreateNote(ws);
   const lock = useNoteLock();
+  const diary = useDiaryLocked();
+  // Fails closed: while the account is loading, diary hits show as locked.
+  const diaryLock: DiaryLock = !diary.ready || diary.locked ? "locked" : diary.on ? "open" : undefined;
   const [unlockOpen, setUnlockOpen] = useState(false);
 
   // Locked notes (Personal only): their words never reach the server, so they're matched here, and only while open.
@@ -227,7 +238,7 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
     staleTime: 0,
   });
   const groups = useMemo(() => {
-    const base = found.data && q ? toGroups(found.data, today, q, lock.unlocked) : [];
+    const base = found.data && q ? toGroups(found.data, today, q, lock.unlocked, diaryLock) : [];
     if (!found.data || !onDevice.length) return base;
     // Matches found on this device join the Notes group; a title match on the server becomes the richer row.
     const notes = base.find((g) => g.kind === "note") ?? { kind: "note" as const, hits: [], total: 0 };
@@ -238,7 +249,7 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
     return [...base.filter((g) => g.kind !== "note"), next].sort(
       (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
     );
-  }, [found.data, today, q, lock.unlocked, onDevice]);
+  }, [found.data, today, q, lock.unlocked, diaryLock, onDevice]);
   const lockedHint: LockedHint | undefined =
     personal && lockedNotes.length > 0
       ? {

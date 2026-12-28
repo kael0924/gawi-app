@@ -29,6 +29,12 @@ export type TiptapDoc = JSONContent;
 /** Decrypted note docs live in the query cache under this prefix, and only while unlocked. */
 export const NOTE_PLAIN_KEY = ["note-plain"] as const;
 
+/**
+ * Diary's page caches ("Lock Diary too"), dropped with the note text on every lock. Prefixes: the full keys add the
+ * workspace and the day, month or search. Today's "On this day" (diary-otd) isn't locked, so it stays.
+ */
+const DIARY_KEYS = [["diary-day"], ["diary-month"], ["diary-search"]] as const;
+
 type NoteLock = {
   unlocked: boolean;
   lastReason: LockReason | null;
@@ -162,6 +168,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       setUnlocked(false);
       setDeadline(null);
       qc.removeQueries({ queryKey: NOTE_PLAIN_KEY });
+      for (const queryKey of DIARY_KEYS) qc.removeQueries({ queryKey });
       if (wasUnlocked || reason !== "other-tab") setLastReason(reason);
       // Nobody pressed Lock, so nothing else would say a save was missed: tell them here and on the unlock card.
       // Edits kept as a new note were already announced by the editor, so that one only gets the card line.

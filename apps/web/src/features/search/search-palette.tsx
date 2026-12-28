@@ -27,7 +27,7 @@ export type SearchHit = {
   /** Money in (green) or out. */
   tone?: "in" | "out";
   href: string;
-  /** A locked note: shown with the pixel lock, closed or open. */
+  /** A locked note, or a diary day while "Lock Diary too" is on: shown with the pixel lock, closed or open. */
   lock?: "locked" | "open";
   /** A locked note whose words matched here in the browser (the snippet never came from the server). */
   onDevice?: boolean;
@@ -85,7 +85,7 @@ const ROW = "h-11 gap-3 rounded-lg! px-3 max-sm:h-14 [&>svg:last-child]:hidden";
 function HitRow({ hit, query, onOpen }: { hit: SearchHit; query: string; onOpen: (href: string) => void }) {
   // On phones a long date would squeeze the title, so it moves under it (amounts stay on the right).
   const metaBelow = !hit.snippet && !hit.tone && !!hit.meta && !hit.lock;
-  const second = !!hit.snippet || !!hit.lock;
+  const second = !!hit.snippet || (!!hit.lock && !(hit.kind === "diary" && hit.lock === "open"));
   return (
     <CommandItem
       value={`${hit.kind}-${hit.id}`}
@@ -109,7 +109,9 @@ function HitRow({ hit, query, onOpen }: { hit: SearchHit; query: string; onOpen:
             {hit.snippet && " · "}
             <span className="text-ok">Searched on this device</span>
           </span>
-        ) : hit.lock ? (
+        ) : hit.kind === "diary" && hit.lock === "locked" ? (
+          <span className="truncate text-muted-foreground text-xs">Unlock to read</span>
+        ) : hit.lock && hit.kind !== "diary" ? (
           <span className="truncate text-muted-foreground text-xs">
             {hit.lock === "open" ? "Locked note, open" : "Locked note · title match"}
           </span>

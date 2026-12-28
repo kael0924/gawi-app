@@ -34,8 +34,18 @@ const linkClass =
  *
  * With a fingerprint added on this device it leads with "Unlock with fingerprint" and keeps the passphrase one tap
  * away. A cancelled or failed fingerprint never counts as a wrong try. Without one, the card is the passphrase card.
+ *
+ * `kind="diary"`: the same card in front of Diary ("Lock Diary too"), titled "Diary is locked" with Diary's copy.
  */
-export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: string[] }) {
+export function UnlockCard({
+  noteTitle,
+  tags,
+  kind = "note",
+}: {
+  noteTitle?: string;
+  tags?: string[];
+  kind?: "note" | "diary";
+}) {
   const lock = useNoteLock();
   const vault = useVault();
   const mode = usePreferences().notesAutoLock;
@@ -183,7 +193,9 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
     <div className="grid min-h-0 flex-1 place-items-center px-5 py-7">
       <div ref={card} className="grid w-full max-w-[380px] justify-items-center gap-3 text-center">
         <PixelLock size="lg" open={lock.unlocked} />
-        <h2 className="mt-1.5 font-semibold text-[17px] tracking-tight">{noteTitle || "Untitled"}</h2>
+        <h2 className="mt-1.5 font-semibold text-[17px] tracking-tight">
+          {kind === "diary" ? "Diary is locked" : noteTitle || "Untitled"}
+        </h2>
         {tags && tags.length > 0 && (
           <div className="flex flex-wrap justify-center gap-1.5">
             {tags.map((t) => (
@@ -220,7 +232,9 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
         ) : shown === "ready" || shown === "failed" ? (
           <>
             <p className="text-[13.5px] text-muted-foreground">
-              This note is locked. Use your fingerprint or passphrase to open it and your other locked notes.
+              {kind === "diary"
+                ? "Use your fingerprint or passphrase to open Diary. It also opens your locked notes."
+                : "This note is locked. Use your fingerprint or passphrase to open it and your other locked notes."}
             </p>
             {shown === "failed" && (
               <p role="alert" className="flex items-start gap-1.5 text-[13px] text-destructive-text">
@@ -260,7 +274,9 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
         ) : (
           <>
             <p className="text-[13.5px] text-muted-foreground">
-              This note is locked. Enter your passphrase to open it and your other locked notes.
+              {kind === "diary"
+                ? "Enter your passphrase to open Diary and your locked notes."
+                : "This note is locked. Enter your passphrase to open it and your other locked notes."}
             </p>
             <form
               noValidate
