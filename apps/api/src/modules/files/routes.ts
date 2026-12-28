@@ -31,7 +31,7 @@ export const fileRoutes = new Hono<AppEnv>()
     if (!(await svc.targetExists(c.var.db, ws, target, id)))
       throw new HTTPException(404, { message: "That item isn't here any more" });
     if (target === "note" && (await svc.isLockedNote(c.var.db, ws, id)))
-      throw new HTTPException(409, { message: "Locked notes can't have photos or files yet." });
+      throw new HTTPException(409, { message: svc.LOCKED_NOTE_FILES });
     const row = await svc.saveUpload(c.var.db, {
       userId: c.var.user!.id,
       workspaceId: ws,

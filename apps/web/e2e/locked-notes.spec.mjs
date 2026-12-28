@@ -474,3 +474,67 @@ test("locking an old copy shows the conflict bar instead of overwriting", async 
   });
   await finish(s);
 });
+
+test("leaving a conflicted plain note that another device locked never sends the new words", async () => {
+  const s = await start("Locked Eleven");
+  const { p, ok, step } = s;
+  const api = (path, init) =>
+    p.evaluate(
+      async ([path, init]) => {
+        const me = await (await fetch("/api/me")).json();
+        const ws = me.workspaces.find((w) => w.kind === "personal").id;
+        const r = await fetch(`/api/w/${ws}/notes${path}`, {
+          ...init,
+          headers: { "content-type": "application/json" },
+        });
+        return { status: r.status, json: await r.json().catch(() => null) };
+      },
+      [path, init],
+    );
+  const doc = (text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const sent = [];
+  p.on("request", (r) => sent.push(r.postData() ?? ""));
+  let id = "";
+  await step("conflict bar on a plain note, new words typed, then another device locks it", async () => {
+    await setUpWithNote(p, "Set-up note");
+    const made = await api("", { method: "POST", body: JSON.stringify({ title: "Gift ideas", content: doc("old") }) });
+    id = made.json.id;
+    await p.goto(`${BASE}/notes/${id}`);
+    await body(p).getByText("old").waitFor({ timeout: 15_000 });
+    await api(`/${id}`, { method: "PATCH", body: JSON.stringify({ content: doc("newer from phone") }) });
+    await p.getByRole("button", { name: "Note actions" }).filter({ visible: true }).click();
+    await p.getByRole("menuitem", { name: "Lock this note" }).click();
+    await p.fill("#ln-unlock-sheet-pass", PASS);
+    await p.locator("#ln-unlock-sheet-pass").press("Enter");
+    await p.getByTestId("lock-note-confirm").click();
+    await p.getByTestId("note-conflict").filter({ visible: true }).waitFor({ timeout: 15_000 });
+    await body(p).click();
+    await p.keyboard.press("End");
+    await p.keyboard.type(" quokkaword");
+    await p.waitForTimeout(800);
+    const cur = (await api(`/${id}`)).json;
+    const lock = await api(`/${id}/lock`, {
+      method: "POST",
+      body: JSON.stringify({
+        cipher: "c2VhbGVkLW9uLXRoZS1waG9uZQ",
+        iv: "AAECAwQFBgcICQoL",
+        keyVersion: 1,
+        expectedUpdatedAt: cur.updatedAt,
+      }),
+    });
+    ok(`locked on the other device (${lock.status})`, lock.status === 200);
+  });
+  await step("leave the note: the copy is made locked, the new words never leave the device", async () => {
+    await p.locator("a[href^='/notes/']").filter({ hasText: "Set-up note" }).filter({ visible: true }).first().click();
+    await p
+      .getByText(/Your changes were kept as a new note/)
+      .first()
+      .waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(800);
+    ok("no request carried the new words", !sent.some((b) => b.includes("quokkaword")));
+    const list = (await api("")).json;
+    const copy = list.find((n) => n.title === "Gift ideas (copy from this device)");
+    ok("the copy is a locked note", copy?.locked === true);
+  });
+  await finish(s);
+});

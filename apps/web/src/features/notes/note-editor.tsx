@@ -28,6 +28,7 @@ import { Attachments } from "@/features/files/attachments";
 import { ApiError } from "@/lib/api";
 import {
   exportUrl,
+  fetchFreshNote,
   type Note,
   patchNote,
   useCreateLockedNote,
@@ -335,6 +336,48 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   );
 
   /**
+   * Leaving a plain note during a conflict keeps the edits as a new note. The change made somewhere else may have
+   * been a lock: then the copy is only ever made locked (sealed on this device), and never sent as plain text. If
+   * that can't be checked (offline) or locked notes are locked here, nothing is sent and a message says so.
+   */
+  const keepPlainCopy = useCallback(
+    async (doc: JSONContent) => {
+      const name = `${(titleRef.current || "Untitled").slice(0, 170)} (copy from this device)`;
+      const kept = () => toast(`Your changes were kept as a new note, "${name}".`);
+      let nowLocked = qc.getQueryData<Note>(["note", ws, note.id])?.locked === true;
+      if (!nowLocked) {
+        try {
+          nowLocked = (await fetchFreshNote(qc, ws, note.id)).locked;
+        } catch (e) {
+          // A deleted note has no lock to respect; anything else (offline, server error) can't be checked.
+          if (!(e instanceof ApiError && e.status === 404)) {
+            toast.error("Couldn't check this note with Gawi, so the changes you made here weren't kept.");
+            return;
+          }
+        }
+      }
+      if (nowLocked) {
+        try {
+          await createLockedRef.current({ doc, title: name });
+          kept();
+        } catch (e) {
+          toast.error(
+            e instanceof LockedError
+              ? "This note was locked on another device. Locked notes are locked here, so the changes you made couldn't be kept."
+              : "This note was locked on another device, and the changes you made here couldn't be kept.",
+          );
+        }
+        return;
+      }
+      try {
+        await createPlainRef.current({ title: name, content: doc as NoteUpdate["content"] });
+        kept();
+      } catch {}
+    },
+    [qc, ws, note.id],
+  );
+
+  /**
    * While the conflict bar shows (a Lock was refused because the note changed somewhere else), plain saves pause
    * too: they would write this screen's older text over the newer one. Leaving the note then keeps the edits as a
    * new note instead, so nothing typed here is lost.
@@ -348,11 +391,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
         if (!leaving) return;
         pending.current = {};
         const doc = editorRef.current?.getJSON();
-        const name = `${(titleRef.current || "Untitled").slice(0, 170)} (copy from this device)`;
-        void createPlainRef
-          .current({ title: name, content: doc as NoteUpdate["content"] })
-          .then(() => toast(`Your changes were kept as a new note, "${name}".`))
-          .catch(() => {});
+        if (doc) void keepPlainCopy(doc);
         return;
       }
       pending.current = {};
@@ -366,7 +405,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           setDirty(left.title !== undefined || !!left.content);
         });
     },
-    [clearTimer, savePlain],
+    [clearTimer, savePlain, keepPlainCopy],
   );
 
   const flush = useCallback(

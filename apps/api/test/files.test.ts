@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { eq, schema } from "@gawi/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { todayIn } from "../src/lib/dates.ts";
+import { saveUpload } from "../src/modules/files/service.ts";
 import { req, setupApp, signUpWithWorkspace } from "./helpers.ts";
 
 const { app, db } = setupApp();
@@ -162,6 +163,27 @@ describe("attachments", () => {
     const tf = await json<FileView>(upload(u, attachPath(u.personalId, t.id, "task"), PDF, "r.pdf"));
     expect((await req(app, "DELETE", `/api/w/${u.personalId}/tasks/${t.id}`, u.headers)).status).toBe(204);
     expect((await req(app, "GET", tf.url, u.headers)).status).toBe(404);
+    expect(storedCount()).toBe(before);
+  });
+
+  it("a lock that lands after the route's check still stops the file, and the stored bytes are removed", async () => {
+    const u = await person();
+    const n = await note(u);
+    // The route already saw an unlocked note; now another device locks it before the row is written.
+    await db
+      .update(schema.notes)
+      .set({ locked: true, cipher: "c2VhbGVk", iv: "AAECAwQFBgcICQoL", keyVersion: 1 })
+      .where(eq(schema.notes.id, n.id));
+    const before = storedCount();
+    const err = await saveUpload(db, {
+      userId: u.userId,
+      workspaceId: u.personalId,
+      purpose: "attachment",
+      target: { type: "note", id: n.id },
+      file: new File([PNG.slice().buffer as ArrayBuffer], "late.png", { type: "image/png" }),
+    }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 409, message: "Locked notes can't have photos or files yet." });
+    expect(await db.select().from(schema.files).where(eq(schema.files.targetId, n.id))).toHaveLength(0);
     expect(storedCount()).toBe(before);
   });
 

@@ -70,22 +70,32 @@ export async function saveUpload(
   const pathname = `${opts.workspaceId ? `w/${opts.workspaceId}` : `u/${opts.userId}`}/${id}.${EXT[type]}`;
   await storeFile(pathname, bytes, type);
   try {
-    const [row] = await db
-      .insert(F)
-      .values({
-        id,
-        workspaceId: opts.workspaceId,
-        createdBy: opts.userId,
-        purpose: opts.purpose,
-        targetType: opts.target?.type ?? null,
-        targetId: opts.target?.id ?? null,
-        pathname,
-        contentType: type,
-        size: bytes.length,
-        name: cleanFileName(file.name, type),
-      })
-      .returning();
-    return row!;
+    return await db.transaction(async (tx) => {
+      // The route checks for a locked note first, but a lock can land while the bytes upload. lockNote holds the
+      // note FOR UPDATE while it counts files, so reading the flag FOR SHARE here means one of the two waits and
+      // sees the other: a locked note never ends up holding an unencrypted file.
+      if (opts.target?.type === "note") {
+        const N = schema.notes;
+        const [note] = await tx.select({ locked: N.locked }).from(N).where(eq(N.id, opts.target.id)).for("share");
+        if (note?.locked) throw new HTTPException(409, { message: LOCKED_NOTE_FILES });
+      }
+      const [row] = await tx
+        .insert(F)
+        .values({
+          id,
+          workspaceId: opts.workspaceId,
+          createdBy: opts.userId,
+          purpose: opts.purpose,
+          targetType: opts.target?.type ?? null,
+          targetId: opts.target?.id ?? null,
+          pathname,
+          contentType: type,
+          size: bytes.length,
+          name: cleanFileName(file.name, type),
+        })
+        .returning();
+      return row!;
+    });
   } catch (e) {
     await removeFiles([pathname]);
     throw e;
@@ -101,6 +111,8 @@ export async function targetExists(db: Db, workspaceId: string, type: AttachTarg
     .where(and(eq(table.id, id), eq(table.workspaceId, workspaceId)));
   return Boolean(row);
 }
+
+export const LOCKED_NOTE_FILES = "Locked notes can't have photos or files yet.";
 
 /** Locked notes can't hold files yet: the server can't encrypt them for the note's key. */
 export async function isLockedNote(db: Db, workspaceId: string, noteId: string) {

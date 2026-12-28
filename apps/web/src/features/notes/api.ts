@@ -1,6 +1,6 @@
 "use client";
 import type { NoteInput, NoteUpdate } from "@gawi/validation";
-import { keepPreviousData, useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, type QueryClient, useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useQuery } from "@/lib/query";
@@ -27,14 +27,29 @@ export const useNotes = (ws: string | undefined, q: { q?: string; tag?: string; 
     placeholderData: keepPreviousData,
   });
 
+const getNote = (ws: string, id: string) => call(w.notes[":id"].$get({ param: { workspaceId: ws, id } }));
+
 export const useNote = (ws: string | undefined, id: string | undefined) =>
   useQuery({
     queryKey: ["note", ws, id],
-    queryFn: () => call(w.notes[":id"].$get({ param: { workspaceId: ws!, id: id! } })),
+    queryFn: () => getNote(ws!, id!),
     enabled: !!ws && !!id,
     // The editor owns the content while open; don't overwrite typing with a refetch.
     refetchOnWindowFocus: false,
     staleTime: Number.POSITIVE_INFINITY,
+  });
+
+/**
+ * The note as the server has it right now (never the cached copy), also written to the cache. Offline it fails at
+ * once instead of waiting for the network, so the caller can say so rather than act later on an old answer.
+ */
+export const fetchFreshNote = (qc: QueryClient, ws: string, id: string) =>
+  qc.fetchQuery({
+    queryKey: ["note", ws, id],
+    queryFn: () => getNote(ws, id),
+    staleTime: 0,
+    retry: false,
+    networkMode: "always",
   });
 
 export const useNoteTags = (ws?: string) =>
