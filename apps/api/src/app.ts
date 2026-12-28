@@ -118,7 +118,8 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .route("/api/w/:workspaceId/search", searchRoutes);
 
   app.onError((err, c) => {
-    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+    // An exception that brings its own response (a 409 with extra fields) is sent as built.
+    if (err instanceof HTTPException) return err.res ? err.getResponse() : c.json({ error: err.message }, err.status);
     logError(err);
     return c.json({ error: "Something went wrong" }, 500);
   });

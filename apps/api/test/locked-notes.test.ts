@@ -1,4 +1,4 @@
-import { schema } from "@gawi/db";
+import { eq, schema } from "@gawi/db";
 import {
   NOTE_CIPHER_MAX,
   noteInput,
@@ -209,5 +209,303 @@ describe("note vault API", () => {
     expect(ids).toContain(theirs!.id);
     expect((await req(app, "GET", url, me.headers)).status).toBe(404);
     expect((await req(app, "GET", url, other.headers)).status).toBe(200);
+  });
+});
+
+describe("locked notes in the notes API", () => {
+  const { app, db } = setupApp();
+  const email = (n: string) => `${n}-${crypto.randomUUID()}@example.com`;
+  const cipher = "c2VhbGVkLWJvZHktYnl0ZXMtZm9yLXRlc3Rz";
+  const sealed = { cipher, iv: "AAECAwQFBgcICQoL", keyVersion: 1 };
+  const body = (text: string) => ({
+    type: "doc" as const,
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  type U = Awaited<ReturnType<typeof signUpWithWorkspace>>;
+  type NoteOut = {
+    id: string;
+    title: string;
+    content: unknown;
+    locked: boolean;
+    cipher: string | null;
+    iv: string | null;
+    keyVersion: number | null;
+    words: number;
+    preview: string;
+    pinned: boolean;
+    updatedAt: string;
+  };
+  const notes = (u: U) => `/api/w/${u.personalId}/notes`;
+  const withVault = async (n: string) => {
+    const u = await signUpWithWorkspace(app, email(n));
+    expect((await req(app, "POST", "/api/me/note-vault", u.headers, vault)).status).toBe(201);
+    return u;
+  };
+  const plainNote = async (u: U, title = "Plans", text = "zanzibarword secret plans") => {
+    const r = await req(app, "POST", notes(u), u.headers, { title, content: body(text) });
+    expect(r.status).toBe(201);
+    return (await r.json()) as NoteOut;
+  };
+  const lockedNote = async (u: U, title = "Diary") => {
+    const n = await plainNote(u, title);
+    const r = await req(app, "POST", `${notes(u)}/${n.id}/lock`, u.headers, sealed);
+    expect(r.status).toBe(200);
+    return (await r.json()) as NoteOut;
+  };
+  const row = async (id: string) => (await db.select().from(schema.notes).where(eq(schema.notes.id, id)))[0]!;
+  const errorOf = async (r: Response) => ((await r.json()) as { error: string }).error;
+
+  it("lock clears content and bodyText and stores cipher", async () => {
+    const u = await withVault("lk-clear");
+    const n = await plainNote(u);
+    const r = await req(app, "POST", `${notes(u)}/${n.id}/lock`, u.headers, sealed);
+    expect(r.status).toBe(200);
+    const out = (await r.json()) as NoteOut;
+    expect(out).toMatchObject({ locked: true, cipher, iv: sealed.iv, keyVersion: 1, words: 0, preview: "" });
+    const dbRow = await row(n.id);
+    expect(dbRow.content).toEqual({ type: "doc", content: [] });
+    expect(dbRow.bodyText).toBe("");
+    expect(dbRow.cipher).toBe(cipher);
+    expect(dbRow.locked).toBe(true);
+    const list = (await (await req(app, "GET", notes(u), u.headers)).json()) as NoteOut[];
+    expect(list.find((x) => x.id === n.id)).toMatchObject({ locked: true, preview: "" });
+  });
+
+  it("failed lock leaves content untouched", async () => {
+    const u = await withVault("lk-fail");
+    const n = await plainNote(u);
+    const r = await req(app, "POST", `${notes(u)}/${n.id}/lock`, u.headers, { ...sealed, iv: "bad" });
+    expect(r.status).toBe(400);
+    const got = (await (await req(app, "GET", `${notes(u)}/${n.id}`, u.headers)).json()) as NoteOut;
+    expect(got.content).toEqual(body("zanzibarword secret plans"));
+    expect(got.locked).toBe(false);
+    expect(got.cipher).toBeNull();
+  });
+
+  it("lock of an already locked note is 409", async () => {
+    const u = await withVault("lk-twice");
+    const n = await lockedNote(u);
+    expect((await req(app, "POST", `${notes(u)}/${n.id}/lock`, u.headers, sealed)).status).toBe(409);
+  });
+
+  it("lock in a shared workspace is 403", async () => {
+    const u = await withVault("lk-shared");
+    await db.update(schema.user).set({ emailVerified: true }).where(eq(schema.user.id, u.userId));
+    const created = await req(app, "POST", "/api/auth/organization/create", u.headers, {
+      name: "Home",
+      slug: `lk-${crypto.randomUUID()}`,
+    });
+    const ws = ((await created.json()) as { id: string }).id;
+    const n = (await (
+      await req(app, "POST", `/api/w/${ws}/notes`, u.headers, { title: "Shared", content: body("hi") })
+    ).json()) as NoteOut;
+    const lock = await req(app, "POST", `/api/w/${ws}/notes/${n.id}/lock`, u.headers, sealed);
+    expect(lock.status).toBe(403);
+    const unlock = await req(app, "POST", `/api/w/${ws}/notes/${n.id}/unlock`, u.headers, { content: doc });
+    expect(unlock.status).toBe(403);
+    const create = await req(app, "POST", `/api/w/${ws}/notes`, u.headers, {
+      locked: true,
+      id: crypto.randomUUID(),
+      ...sealed,
+    });
+    expect(create.status).toBe(403);
+    expect(await errorOf(create)).toBe("This is only available in your personal workspace");
+  });
+
+  it("lock with attachments is 409", async () => {
+    const u = await withVault("lk-files");
+    const n = await plainNote(u);
+    await db.insert(schema.files).values({
+      workspaceId: u.personalId,
+      createdBy: u.userId,
+      purpose: "attachment",
+      targetType: "note",
+      targetId: n.id,
+      pathname: `w/${u.personalId}/x.png`,
+      contentType: "image/png",
+      size: 10,
+      name: "x.png",
+    });
+    const r = await req(app, "POST", `${notes(u)}/${n.id}/lock`, u.headers, sealed);
+    expect(r.status).toBe(409);
+    expect(await errorOf(r)).toBe("Remove the photos and files first. Locked notes can't have them yet.");
+    expect((await row(n.id)).locked).toBe(false);
+  });
+
+  it("lock without a vault is 409", async () => {
+    const u = await signUpWithWorkspace(app, email("lk-novault"));
+    const n = await plainNote(u);
+    const r = await req(app, "POST", `${notes(u)}/${n.id}/lock`, u.headers, sealed);
+    expect(r.status).toBe(409);
+    expect(await errorOf(r)).toBe("Set up locked notes first.");
+    const create = await req(app, "POST", notes(u), u.headers, { locked: true, id: crypto.randomUUID(), ...sealed });
+    expect(create.status).toBe(409);
+    expect(await errorOf(create)).toBe("Set up locked notes first.");
+  });
+
+  it("create locked note with client id", async () => {
+    const u = await withVault("lk-create");
+    const id = crypto.randomUUID();
+    const r = await req(app, "POST", notes(u), u.headers, {
+      locked: true,
+      id,
+      title: "Private",
+      tags: ["x"],
+      ...sealed,
+    });
+    expect(r.status).toBe(201);
+    const out = (await r.json()) as NoteOut & { tags: { name: string }[] };
+    expect(out).toMatchObject({ id, title: "Private", locked: true, cipher, iv: sealed.iv, keyVersion: 1, words: 0 });
+    expect(out.tags.map((t) => t.name)).toEqual(["x"]);
+    expect((await row(id)).bodyText).toBe("");
+    const again = await req(app, "POST", notes(u), u.headers, { locked: true, id, ...sealed });
+    expect(again.status).toBe(409);
+  });
+
+  it("PATCH content on locked note is 400", async () => {
+    const u = await withVault("lk-patch-content");
+    const n = await lockedNote(u);
+    const r = await req(app, "PATCH", `${notes(u)}/${n.id}`, u.headers, { content: body("leak") });
+    expect(r.status).toBe(400);
+    expect(await errorOf(r)).toBe("This note is locked. Open it to edit.");
+    expect((await row(n.id)).bodyText).toBe("");
+  });
+
+  it("PATCH cipher on a normal note is 400", async () => {
+    const u = await withVault("lk-patch-plain");
+    const n = await plainNote(u);
+    const r = await req(app, "PATCH", `${notes(u)}/${n.id}`, u.headers, {
+      cipher,
+      iv: sealed.iv,
+      expectedUpdatedAt: n.updatedAt,
+    });
+    expect(r.status).toBe(400);
+    expect((await row(n.id)).cipher).toBeNull();
+  });
+
+  it("PATCH cipher with fresh expectedUpdatedAt saves; stale is 409 with updatedAt", async () => {
+    const u = await withVault("lk-patch-cipher");
+    const n = await lockedNote(u);
+    const fresh = await req(app, "PATCH", `${notes(u)}/${n.id}`, u.headers, {
+      cipher: "bmV3ZXItY2lwaGVy",
+      iv: "BBECAwQFBgcICQoL",
+      expectedUpdatedAt: n.updatedAt,
+    });
+    expect(fresh.status).toBe(200);
+    const saved = (await fresh.json()) as NoteOut;
+    expect(saved).toMatchObject({ cipher: "bmV3ZXItY2lwaGVy", iv: "BBECAwQFBgcICQoL", locked: true });
+
+    const stale = await req(app, "PATCH", `${notes(u)}/${n.id}`, u.headers, {
+      cipher: "c3RhbGUtY2lwaGVy",
+      iv: "CCECAwQFBgcICQoL",
+      expectedUpdatedAt: n.updatedAt,
+    });
+    expect(stale.status).toBe(409);
+    expect(((await stale.json()) as { updatedAt: string }).updatedAt).toBe(saved.updatedAt);
+    expect((await row(n.id)).cipher).toBe("bmV3ZXItY2lwaGVy");
+
+    const missing = await req(app, "PATCH", `${notes(u)}/${crypto.randomUUID()}`, u.headers, {
+      cipher,
+      iv: sealed.iv,
+      expectedUpdatedAt: n.updatedAt,
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  it("PATCH title and pin on locked note works without expectedUpdatedAt", async () => {
+    const u = await withVault("lk-patch-title");
+    const n = await lockedNote(u);
+    const r = await req(app, "PATCH", `${notes(u)}/${n.id}`, u.headers, { title: "Renamed", pinned: true });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ title: "Renamed", pinned: true, locked: true, cipher });
+  });
+
+  it("search by body word does not find a locked note; title word does", async () => {
+    const u = await withVault("lk-search");
+    const n = await lockedNote(u, "Quokkatitle thoughts");
+    const list = async (q: string) =>
+      ((await (await req(app, "GET", `${notes(u)}?q=${q}`, u.headers)).json()) as NoteOut[]).map((x) => x.id);
+    const global = async (q: string) =>
+      (
+        (await (await req(app, "GET", `/api/w/${u.personalId}/search?q=${q}`, u.headers)).json()) as {
+          notes: { items: { id: string; locked: boolean }[] };
+        }
+      ).notes.items;
+    expect(await list("zanzibarword")).not.toContain(n.id);
+    expect(await list("quokkatitle")).toContain(n.id);
+    expect((await global("zanzibarword")).map((x) => x.id)).not.toContain(n.id);
+    const hit = (await global("quokkatitle")).find((x) => x.id === n.id);
+    expect(hit?.locked).toBe(true);
+  });
+
+  it("export of locked note is 409", async () => {
+    const u = await withVault("lk-export");
+    const n = await lockedNote(u);
+    const r = await req(app, "GET", `${notes(u)}/${n.id}/export`, u.headers);
+    expect(r.status).toBe(409);
+    expect(await errorOf(r)).toBe("Export locked notes from the note itself while it's open.");
+  });
+
+  it("upload to locked note is 409", async () => {
+    const u = await withVault("lk-upload");
+    const n = await lockedNote(u);
+    const fd = new FormData();
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    fd.append("file", new File([png.buffer as ArrayBuffer], "p.png", { type: "image/png" }));
+    const built = new Request("http://localhost/", { method: "POST", body: fd });
+    const payload = await built.arrayBuffer();
+    const r = await app.request(`/api/w/${u.personalId}/files?target=note&id=${n.id}`, {
+      method: "POST",
+      headers: {
+        ...u.headers,
+        "content-type": built.headers.get("content-type")!,
+        "content-length": String(payload.byteLength),
+      },
+      body: payload,
+    });
+    expect(r.status).toBe(409);
+    expect(await errorOf(r)).toBe("Locked notes can't have photos or files yet.");
+  });
+
+  it("unlock restores content and bodyText", async () => {
+    const u = await withVault("lk-unlock");
+    const n = await lockedNote(u);
+    const r = await req(app, "POST", `${notes(u)}/${n.id}/unlock`, u.headers, { content: body("back in the open") });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({
+      locked: false,
+      cipher: null,
+      iv: null,
+      keyVersion: null,
+      words: 4,
+      content: body("back in the open"),
+    });
+    const dbRow = await row(n.id);
+    expect(dbRow.bodyText).toBe("back in the open");
+    expect(dbRow.cipher).toBeNull();
+    expect((await req(app, "POST", `${notes(u)}/${n.id}/unlock`, u.headers, { content: doc })).status).toBe(409);
+    expect(
+      (await req(app, "POST", `${notes(u)}/${crypto.randomUUID()}/unlock`, u.headers, { content: doc })).status,
+    ).toBe(404);
+  });
+
+  it("account export contains cipher, not the text", async () => {
+    const u = await withVault("lk-acct");
+    await lockedNote(u);
+    const r = await req(app, "GET", "/api/me/export", u.headers);
+    expect(r.status).toBe(200);
+    const text = await r.text();
+    expect(text).toContain(cipher);
+    expect(text).not.toContain("zanzibarword");
+    const out = JSON.parse(text) as { noteVault: Record<string, unknown>; lockedNotesNote: string };
+    expect(out.lockedNotesNote).toBe("Locked notes need your passphrase or recovery phrase to read.");
+    expect(out.noteVault).toMatchObject({
+      kdf: "argon2id",
+      kdfParams: vault.kdfParams,
+      salt: vault.salt,
+      wrappedByPassphrase: vault.wrappedByPassphrase,
+      keyVersion: 1,
+    });
+    expect(out.noteVault).not.toHaveProperty("userId");
   });
 });

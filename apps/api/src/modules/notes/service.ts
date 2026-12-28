@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, inArray, schema, sql } from "@gawi/db";
-import { NOTE_TEMPLATES, type noteInput, type noteQuery, type noteUpdate } from "@gawi/validation";
+import { NOTE_TEMPLATES, type noteInput, type noteQuery, type noteUpdate, type sealedInput } from "@gawi/validation";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Ctx } from "../../lib/ctx.ts";
@@ -11,9 +11,31 @@ const L = schema.noteTagLinks;
 type NoteInput = z.infer<typeof noteInput>;
 type NoteUpdate = z.infer<typeof noteUpdate>;
 type NoteQuery = z.infer<typeof noteQuery>;
+type Sealed = z.infer<typeof sealedInput>;
 type Db = Ctx["db"];
 
 const words = (t: string) => (t.match(/\S+/g) ?? []).length;
+/** What a locked note keeps in `content`: nothing. The body lives only in `cipher`. */
+const emptyDoc = () => ({ type: "doc" as const, content: [] as unknown[] });
+
+const NO_VAULT = "Set up locked notes first.";
+
+/**
+ * 409 for a stale save. Thrown (not returned) so the typed client still sees a Note as PATCH's result; the body
+ * carries the current updatedAt for the "This note changed somewhere else" bar.
+ */
+function conflict(updatedAt: Date) {
+  const error = "This note changed somewhere else";
+  return new HTTPException(409, { message: error, res: Response.json({ error, updatedAt }) });
+}
+
+async function hasVault(db: Db, userId: string) {
+  const [v] = await db
+    .select({ userId: schema.noteVaults.userId })
+    .from(schema.noteVaults)
+    .where(eq(schema.noteVaults.userId, userId));
+  return Boolean(v);
+}
 
 /** Prefix full-text query from user input: letters and digits only, so nothing reaches tsquery syntax. */
 function tsQuery(q: string) {
@@ -65,8 +87,10 @@ async function setTags(db: Db, ctx: Ctx, noteId: string, names: string[]) {
 const summaryCols = {
   id: N.id,
   title: N.title,
-  preview: sql<string>`left(${N.bodyText}, 200)`,
+  // bodyText is already '' for a locked note; the case keeps a preview empty even if that ever slipped.
+  preview: sql<string>`case when ${N.locked} then '' else left(${N.bodyText}, 200) end`,
   pinned: N.pinned,
+  locked: N.locked,
   createdAt: N.createdAt,
   updatedAt: N.updatedAt,
   lastEditedBy: N.lastEditedBy,
@@ -100,17 +124,25 @@ export async function listNotes(ctx: Ctx, q: NoteQuery) {
 
 export async function getNote(ctx: Ctx, id: string) {
   const [row] = await ctx.db
-    .select({ ...summaryCols, content: N.content, bodyText: N.bodyText })
+    .select({
+      ...summaryCols,
+      content: N.content,
+      bodyText: N.bodyText,
+      cipher: N.cipher,
+      iv: N.iv,
+      keyVersion: N.keyVersion,
+    })
     .from(N)
     .leftJoin(schema.user, eq(schema.user.id, N.lastEditedBy))
     .where(and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId)));
   if (!row) return null;
   const tags = await tagsFor(ctx.db, [id]);
   const { bodyText, ...rest } = row;
-  return { ...rest, tags: tags.get(id) ?? [], words: words(bodyText) };
+  return { ...rest, tags: tags.get(id) ?? [], words: row.locked ? 0 : words(bodyText) };
 }
 
 export async function createNote(ctx: Ctx, input: NoteInput) {
+  if (input.locked) return createLockedNote(ctx, input);
   const tpl = input.templateId ? NOTE_TEMPLATES[input.templateId] : null;
   const content = sanitizeDoc(input.content ?? tpl?.content ?? NOTE_TEMPLATES.blank.content);
   const id = await ctx.db.transaction(async (tx) => {
@@ -131,8 +163,49 @@ export async function createNote(ctx: Ctx, input: NoteInput) {
   return (await getNote(ctx, id))!;
 }
 
+/** A new locked note. The client picks the id because it's bound into the ciphertext. */
+async function createLockedNote(ctx: Ctx, input: NoteInput) {
+  const id = await ctx.db.transaction(async (tx) => {
+    const db = tx as unknown as Db;
+    if (!(await hasVault(db, ctx.userId))) throw new HTTPException(409, { message: NO_VAULT });
+    const [row] = await tx
+      .insert(N)
+      .values({
+        id: input.id!,
+        workspaceId: ctx.workspaceId,
+        createdBy: ctx.userId,
+        lastEditedBy: ctx.userId,
+        title: input.title ?? "",
+        content: emptyDoc(),
+        bodyText: "",
+        locked: true,
+        cipher: input.cipher!,
+        iv: input.iv!,
+        keyVersion: input.keyVersion!,
+      })
+      .onConflictDoNothing()
+      .returning({ id: N.id });
+    if (!row) throw new HTTPException(409, { message: "That note already exists" });
+    if (input.tags) await setTags(db, ctx, row.id, input.tags);
+    return row.id;
+  });
+  return (await getNote(ctx, id))!;
+}
+
+/**
+ * Null when the note isn't here. On a locked note, `content` is refused and a cipher save is checked against
+ * `expectedUpdatedAt` (ciphertext can't be merged); a stale one throws a 409 with the current updatedAt.
+ */
 export async function updateNote(ctx: Ctx, id: string, patch: NoteUpdate) {
   const ok = await ctx.db.transaction(async (tx) => {
+    const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
+    const [cur] = await tx.select({ locked: N.locked }).from(N).where(where).for("update");
+    if (!cur) return false;
+    if (cur.locked && patch.content !== undefined)
+      throw new HTTPException(400, { message: "This note is locked. Open it to edit." });
+    if (!cur.locked && patch.cipher !== undefined)
+      throw new HTTPException(400, { message: "Lock this note before saving it encrypted." });
+
     const set: Partial<typeof N.$inferInsert> = { lastEditedBy: ctx.userId };
     if (patch.title !== undefined) set.title = patch.title;
     if (patch.pinned !== undefined) set.pinned = patch.pinned;
@@ -141,16 +214,92 @@ export async function updateNote(ctx: Ctx, id: string, patch: NoteUpdate) {
       set.content = content;
       set.bodyText = docText(content);
     }
+    if (patch.cipher !== undefined) {
+      set.cipher = patch.cipher;
+      set.iv = patch.iv;
+    }
     const rows = await tx
       .update(N)
       .set(set)
-      .where(and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId)))
+      .where(
+        and(
+          where,
+          patch.expectedUpdatedAt === undefined
+            ? undefined
+            : sql`date_trunc('milliseconds', ${N.updatedAt}) = date_trunc('milliseconds', ${patch.expectedUpdatedAt}::timestamptz)`,
+        ),
+      )
       .returning({ id: N.id });
-    if (rows.length === 0) return false;
+    if (rows.length === 0) {
+      // The row is held FOR UPDATE above, so zero rows here can only mean the timestamp didn't match.
+      const [now] = await tx.select({ updatedAt: N.updatedAt }).from(N).where(where);
+      throw conflict(now!.updatedAt);
+    }
     if (patch.tags !== undefined) await setTags(tx as unknown as Db, ctx, id, patch.tags);
     return true;
   });
   return ok ? getNote(ctx, id) : null;
+}
+
+/**
+ * Seals a note: stores the ciphertext and wipes the plain body in one transaction, so a failure leaves the note
+ * as it was. Null when the note isn't here.
+ */
+export async function lockNote(ctx: Ctx, id: string, sealed: Sealed) {
+  const ok = await ctx.db.transaction(async (tx) => {
+    const db = tx as unknown as Db;
+    const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
+    if (!(await hasVault(db, ctx.userId))) throw new HTTPException(409, { message: NO_VAULT });
+    const [cur] = await tx.select({ locked: N.locked }).from(N).where(where).for("update");
+    if (!cur) return false;
+    if (cur.locked) throw new HTTPException(409, { message: "This note is already locked." });
+    const F = schema.files;
+    const [files] = await tx
+      .select({ n: count() })
+      .from(F)
+      .where(and(eq(F.workspaceId, ctx.workspaceId), eq(F.targetType, "note"), eq(F.targetId, id)));
+    if ((files?.n ?? 0) > 0)
+      throw new HTTPException(409, { message: "Remove the photos and files first. Locked notes can't have them yet." });
+    await tx
+      .update(N)
+      .set({
+        locked: true,
+        cipher: sealed.cipher,
+        iv: sealed.iv,
+        keyVersion: sealed.keyVersion,
+        content: emptyDoc(),
+        bodyText: "",
+        lastEditedBy: ctx.userId,
+      })
+      .where(where);
+    return true;
+  });
+  return ok ? getNote(ctx, id) : null;
+}
+
+/** Removes the lock for good: the browser decrypted the body and sends it back as plain content. */
+export async function unlockNote(ctx: Ctx, id: string, doc: unknown) {
+  const content = sanitizeDoc(doc);
+  const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
+  const rows = await ctx.db
+    .update(N)
+    .set({
+      locked: false,
+      cipher: null,
+      iv: null,
+      keyVersion: null,
+      content,
+      bodyText: docText(content),
+      lastEditedBy: ctx.userId,
+    })
+    .where(and(where, eq(N.locked, true)))
+    .returning({ id: N.id });
+  if (rows.length === 0) {
+    const [cur] = await ctx.db.select({ id: N.id }).from(N).where(where);
+    if (!cur) return null;
+    throw new HTTPException(409, { message: "This note isn't locked." });
+  }
+  return getNote(ctx, id);
 }
 
 export async function deleteNote(ctx: Ctx, id: string) {
@@ -163,9 +312,12 @@ export async function deleteNote(ctx: Ctx, id: string) {
 
 export async function exportMarkdown(ctx: Ctx, id: string) {
   const [row] = await ctx.db
-    .select({ title: N.title, content: N.content })
+    .select({ title: N.title, content: N.content, locked: N.locked })
     .from(N)
     .where(and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId)));
+  // The server can't read a locked body; the browser builds that export while the note is open.
+  if (row?.locked)
+    throw new HTTPException(409, { message: "Export locked notes from the note itself while it's open." });
   return row ? { title: row.title, markdown: docMarkdown(row.title, row.content) } : null;
 }
 

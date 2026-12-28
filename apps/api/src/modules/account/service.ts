@@ -74,6 +74,23 @@ export async function exportData(db: Db, userId: string) {
     const rows = await db.select().from(t).where(eq(t.userId, userId));
     if (rows.length) personalData[getTableName(t)] = rows;
   }
+  // Wrapped keys only: useless without the passphrase or recovery phrase, which never reach the server.
+  const V = schema.noteVaults;
+  const [noteVault] = await db
+    .select({
+      kdf: V.kdf,
+      kdfParams: V.kdfParams,
+      salt: V.salt,
+      wrappedByPassphrase: V.wrappedByPassphrase,
+      recoverySalt: V.recoverySalt,
+      wrappedByRecovery: V.wrappedByRecovery,
+      keyVersion: V.keyVersion,
+      recoveryCreatedAt: V.recoveryCreatedAt,
+      createdAt: V.createdAt,
+      updatedAt: V.updatedAt,
+    })
+    .from(V)
+    .where(eq(V.userId, userId));
   return {
     format: "gawi-export-1",
     exportedAt: new Date().toISOString(),
@@ -81,6 +98,8 @@ export async function exportData(db: Db, userId: string) {
     workspaces: ws.map((w) => ({ id: w.id, name: w.name, kind: w.kind ?? "shared", role: w.role.trim() })),
     personal: personalData,
     data: workspaceData,
+    noteVault: noteVault ?? null,
+    lockedNotesNote: "Locked notes need your passphrase or recovery phrase to read.",
   };
 }
 

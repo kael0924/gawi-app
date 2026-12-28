@@ -102,6 +102,16 @@ export async function targetExists(db: Db, workspaceId: string, type: AttachTarg
   return Boolean(row);
 }
 
+/** Locked notes can't hold files yet: the server can't encrypt them for the note's key. */
+export async function isLockedNote(db: Db, workspaceId: string, noteId: string) {
+  const N = schema.notes;
+  const [row] = await db
+    .select({ locked: N.locked })
+    .from(N)
+    .where(and(eq(N.id, noteId), eq(N.workspaceId, workspaceId)));
+  return row?.locked === true;
+}
+
 export async function listAttachments(db: Db, workspaceId: string, type: AttachTarget, id: string) {
   const rows = await db
     .select()

@@ -67,7 +67,7 @@ async function notes(ctx: Ctx, q: string) {
   );
   const [rows, [total]] = await Promise.all([
     ctx.db
-      .select({ id: N.id, title: N.title, bodyText: N.bodyText, updatedAt: N.updatedAt })
+      .select({ id: N.id, title: N.title, bodyText: N.bodyText, updatedAt: N.updatedAt, locked: N.locked })
       .from(N)
       .where(where)
       .orderBy(desc(N.pinned), desc(N.updatedAt))
