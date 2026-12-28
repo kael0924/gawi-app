@@ -261,7 +261,11 @@ export function TasksView() {
             {tasks.error.message}
           </Empty>
         ) : rows.length === 0 ? (
-          <Empty icon={sel.view === "completed" ? CheckCheck : ListTodo} title={q ? "No tasks match" : emptyTitle(sel)}>
+          <Empty
+            bare
+            icon={sel.view === "completed" ? CheckCheck : ListTodo}
+            title={q ? "No tasks match" : emptyTitle(sel)}
+          >
             {q ? "Try another word." : emptyText(sel, showXp)}
           </Empty>
         ) : layout === "board" ? (

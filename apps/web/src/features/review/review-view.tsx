@@ -147,45 +147,7 @@ export function ReviewView() {
     return (
       <div className="mx-auto grid w-full max-w-5xl gap-5">
         {header}
-        <Card className="mx-auto grid w-full max-w-xl gap-4 p-6">
-          <div>
-            <h2 className="font-semibold text-lg">Not enough data yet</h2>
-            <p className="mt-1 text-muted-foreground text-sm">
-              A review needs at least {d.needed} days of entries to say anything true about change. You have logged{" "}
-              {d.daysLogged} {d.daysLogged === 1 ? "day" : "days"} so far. Keep logging and it will appear on its own.
-            </p>
-          </div>
-          <div className="grid gap-1.5">
-            <span className="flex justify-between text-sm">
-              <span>Days logged</span>
-              <span className="tabular-nums">
-                {d.daysLogged} of {d.needed}
-              </span>
-            </span>
-            <HBar
-              pct={(d.daysLogged / d.needed) * 100}
-              color="var(--color-habit)"
-              label={`${d.daysLogged} of ${d.needed} days logged`}
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <Link href="/trackers">Open Trackers</Link>
-            </Button>
-            <Button variant="outline" onClick={openQuickLog}>
-              Quick log
-            </Button>
-          </div>
-          <div className="border-t pt-4">
-            <p className="mb-2 font-medium text-sm">What you will see</p>
-            <ul className="grid gap-1 text-muted-foreground text-sm">
-              <li>The biggest changes, from where you started to now</li>
-              <li>Trackers, skills and habits, with your best month and longest streak</li>
-              <li>Money in and out, your savings rate and top categories</li>
-              <li>Tasks completed, diary moods and your year goals</li>
-            </ul>
-          </div>
-        </Card>
+        <ReviewWaiting logged={d.daysLogged} needed={d.needed} />
       </div>
     );
 
@@ -571,5 +533,93 @@ function GoalsBlock({ d }: { d: ReadyReview }) {
         ))}
       </ul>
     </Block>
+  );
+}
+
+/** Shapes of the sections a ready review fills in, drawn faint so it's clear what comes later. */
+const COMING = [
+  { title: "Biggest changes", text: "From where you started to now", bars: null },
+  { title: "Trackers, skills and habits", text: "Best month and longest streak", bars: [30, 55, 40, 70, 50, 85, 60] },
+  { title: "Money", text: "In and out, savings rate, top categories", bars: [60, 45, 70, 35, 65, 50, 40] },
+  { title: "Tasks, moods and goals", text: "What got done and how the days felt", bars: null },
+];
+
+/** Not enough days yet: the days as a habit grid that fills in, on the page itself rather than in a card. */
+function ReviewWaiting({ logged, needed }: { logged: number; needed: number }) {
+  const have = Math.min(logged, needed);
+  const left = needed - have;
+  return (
+    <div className="grid gap-8 pt-1">
+      <div className="grid items-start gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-7">
+        <div role="img" aria-label={`${have} of ${needed} days logged`} className="grid w-fit grid-cols-7 gap-1.5">
+          {Array.from({ length: needed }, (_, i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed cells
+              key={i}
+              title={i < have ? "Logged" : i === have ? "Next: log something to fill it" : "Not yet"}
+              className={cn(
+                "size-[22px] rounded-[5px] bg-muted transition-transform hover:scale-110 motion-reduce:transition-none",
+                i < have && "bg-habit",
+                i === have && "bg-transparent ring-2 ring-habit ring-inset",
+              )}
+            />
+          ))}
+        </div>
+        <div>
+          <h2 className="font-semibold text-xl tracking-tight">
+            {left <= 3
+              ? `${left} more ${left === 1 ? "day" : "days"} and your review is ready`
+              : `Your review fills in after ${needed} days`}
+          </h2>
+          <p className="mt-1.5 max-w-[56ch] text-muted-foreground text-sm leading-relaxed">
+            A review needs at least {needed} days of entries to say anything true about change. Keep logging and it will
+            appear here on its own.
+          </p>
+          <p className="mt-2.5 text-[13px] text-muted-foreground">
+            <span className="font-semibold text-foreground tabular-nums">
+              {have} of {needed}
+            </span>{" "}
+            days logged
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button asChild className="max-sm:h-11 max-sm:flex-1">
+              <Link href="/trackers">Open Trackers</Link>
+            </Button>
+            <Button variant="outline" onClick={openQuickLog} className="max-sm:h-11 max-sm:flex-1">
+              Quick log
+            </Button>
+          </div>
+        </div>
+      </div>
+      <section aria-label="What you will see">
+        <h3 className="mb-2.5 font-medium text-[13px] text-muted-foreground">What you will see</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {COMING.map((c) => (
+            <div
+              key={c.title}
+              className="grid gap-2.5 rounded-xl border border-dashed p-4 text-muted-foreground text-sm"
+            >
+              <div>
+                <p className="font-medium text-foreground/80">{c.title}</p>
+                <p className="mt-0.5">{c.text}</p>
+              </div>
+              {c.bars ? (
+                <div className="flex h-11 items-end gap-1 opacity-60" aria-hidden="true">
+                  {c.bars.map((h, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: fixed bars
+                    <span key={i} className="flex-1 rounded-t-[3px] bg-muted" style={{ height: `${h}%` }} />
+                  ))}
+                </div>
+              ) : (
+                <div className="grid gap-2 opacity-70" aria-hidden="true">
+                  <span className="h-2 w-[70%] rounded-full bg-muted" />
+                  <span className="h-2 w-[45%] rounded-full bg-muted" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }

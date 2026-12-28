@@ -36,7 +36,7 @@ test("review", async () => {
 
   await step("not enough data", async () => {
     await p.goto(`${B}/review`);
-    await vis(p.getByText("Not enough data yet")).waitFor({ timeout: 30000 });
+    await vis(p.getByText("Your review fills in after 14 days")).waitFor({ timeout: 30000 });
     ok("sparse state", (await p.getByRole("img", { name: "0 of 14 days logged" }).count()) === 1);
     await p.screenshot({ path: `${SS}/rv-sparse.png` });
   });
