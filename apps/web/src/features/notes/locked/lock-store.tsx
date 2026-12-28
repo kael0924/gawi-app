@@ -54,8 +54,11 @@ const IDLE_MS: Record<Exclude<Preferences["notesAutoLock"], "blur">, number> = {
 };
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll"] as const;
 const ACTIVITY_THROTTLE_MS = 1000;
+/** A save that never settles must not keep the key in memory: lock anyway after this long. */
+const FLUSH_CAP_MS = 5000;
 
-class LockedError extends Error {
+/** Thrown by seal/open when there is no key in memory (told apart from a failed decrypt). */
+export class LockedError extends Error {
   constructor() {
     super("Locked notes are locked");
     this.name = "LockedError";
@@ -97,7 +100,14 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
     async (reason: LockReason) => {
       epoch.current++;
       // Save what's pending while the key is still here; a failing flush never stops the lock.
-      await Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn)));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn))),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, FLUSH_CAP_MS);
+        }),
+      ]);
+      clearTimeout(timer);
       const wasUnlocked = key.current !== null;
       key.current = null;
       setUnlocked(false);
@@ -138,7 +148,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       if (blob.kdf === "argon2id" && !wasmAvailable())
         throw new UnsupportedKdfError("This browser can't open these notes (WebAssembly is off)");
       const notesKey = await unwrap(blob);
-      if (epoch.current !== started) return; // locked while unlocking
+      if (epoch.current !== started) throw new LockedError(); // locked (here or in another tab) while unlocking
       key.current = { key: notesKey, userId: account.user.id, keyVersion: blob.keyVersion };
       lastActivity.current = Date.now();
       setNow(Date.now());
@@ -189,7 +199,9 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
     channel.current = ch;
     if (!ch) return;
     ch.onmessage = (e: MessageEvent<LockMessage>) => {
-      if (e.data?.type === "lock" && key.current) void lockAll("other-tab");
+      if (e.data?.type !== "lock") return;
+      epoch.current++; // an unlock still in flight here must not finish
+      if (key.current) void lockAll("other-tab");
     };
     return () => {
       ch.close();
