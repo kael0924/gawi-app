@@ -489,3 +489,41 @@ test("search shows only the date while locked", async () => {
   await s.b.close();
   verdict(s.results, s.errs);
 });
+
+test("recent diary row shows no mood while locked", async () => {
+  const s = await start("Diary Recent");
+  const { p, ok, step } = s;
+  const palette = () => p.getByRole("dialog");
+  const recent = () => palette().getByRole("group", { name: "Recent" });
+  await step("write with a mood, then open it from search while open", async () => {
+    await diaryLockOn(p);
+    await writeEntry(p, ENTRY);
+    await p.getByRole("radio", { name: "Great" }).click();
+    await p.getByText(/^Saved \d/).waitFor({ timeout: 20_000 });
+    await p.keyboard.press("ControlOrMeta+k");
+    await palette().waitFor();
+    await p.keyboard.type("adobo");
+    await palette()
+      .getByText(/stir the adobo/)
+      .click();
+    await palette().waitFor({ state: "hidden" });
+  });
+  await step("lock, then Recent reads as locked with no mood", async () => {
+    await pill(p).getByRole("button", { name: "Lock now" }).click();
+    await diaryLocked(p).waitFor({ timeout: 15_000 });
+    await p.keyboard.press("ControlOrMeta+k");
+    await recent().waitFor({ timeout: 15_000 });
+    const text = await recent().innerText();
+    ok(`recent row reads as locked (${text.replace(/\s+/g, " ")})`, text.includes("Unlock to read"));
+    ok("no mood on the recent row", !text.includes("Great"));
+    const stored = await p.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => k.includes("recent"))
+        .map((k) => localStorage.getItem(k))
+        .join(""),
+    );
+    ok("no mood saved in recent searches", stored.length > 0 && !stored.includes("Great"));
+  });
+  await s.b.close();
+  verdict(s.results, s.errs);
+});

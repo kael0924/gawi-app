@@ -31,11 +31,18 @@ const GOAL_STATUS: Record<string, string> = { done: "Done", paused: "Paused", dr
 
 const RECENT_MAX = 5;
 const recentKey = (ws: string) => `${RECENT_SEARCH_PREFIX}${ws}`;
+/** What a recent row may keep: never the snippet or the lock state, and never a diary day's mood (Diary may lock). */
+const forRecent = ({ snippet: _s, lock: _l, onDevice: _d, ...r }: SearchHit): SearchHit =>
+  r.kind === "diary" ? { ...r, meta: undefined } : r;
 function readRecent(ws: string): SearchHit[] {
   try {
     const v = JSON.parse(localStorage.getItem(recentKey(ws)) ?? "[]");
+    // forRecent also cleans rows saved before it existed (a diary row could carry its mood).
     return Array.isArray(v)
-      ? v.filter((h) => h && typeof h.href === "string" && h.href.startsWith("/")).slice(0, RECENT_MAX)
+      ? v
+          .filter((h) => h && typeof h.href === "string" && h.href.startsWith("/"))
+          .slice(0, RECENT_MAX)
+          .map(forRecent)
       : [];
   } catch {
     return [];
@@ -237,6 +244,11 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
     // Show what was found last time at once, but always check again: something may have been added since.
     staleTime: 0,
   });
+  // Recent diary rows follow the same lock as live ones.
+  const recentShown = useMemo(
+    () => recent.map((h) => (h.kind === "diary" && diaryLock ? { ...h, lock: diaryLock } : h)),
+    [recent, diaryLock],
+  );
   const groups = useMemo(() => {
     const base = found.data && q ? toGroups(found.data, today, q, lock.unlocked, diaryLock) : [];
     if (!found.data || !onDevice.length) return base;
@@ -282,11 +294,8 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
     if (hit && ws) {
       const next = [hit, ...recent.filter((r) => !(r.kind === hit.kind && r.id === hit.id))].slice(0, RECENT_MAX);
       try {
-        // Never the snippet (a locked note's may be decrypted text) or the lock state, which changes.
-        localStorage.setItem(
-          recentKey(ws),
-          JSON.stringify(next.map(({ snippet: _s, lock: _l, onDevice: _d, ...r }) => r)),
-        );
+        // Never the snippet (a locked note's may be decrypted text), the lock state (it changes) or a diary mood.
+        localStorage.setItem(recentKey(ws), JSON.stringify(next.map(forRecent)));
       } catch {}
     }
     go(href);
@@ -316,7 +325,7 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
         onQueryChange={setQuery}
         state={state}
         groups={groups}
-        recent={recent}
+        recent={recentShown}
         scope={workspace?.name ?? "Gawi"}
         personal={personal}
         canCreate={canEdit}

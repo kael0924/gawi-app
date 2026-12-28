@@ -169,6 +169,8 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       setDeadline(null);
       qc.removeQueries({ queryKey: NOTE_PLAIN_KEY });
       for (const queryKey of DIARY_KEYS) qc.removeQueries({ queryKey });
+      // Global search results hold diary snippets too; they are fetched again when searched.
+      qc.removeQueries({ queryKey: ["search"] });
       if (wasUnlocked || reason !== "other-tab") setLastReason(reason);
       // Nobody pressed Lock, so nothing else would say a save was missed: tell them here and on the unlock card.
       // Edits kept as a new note were already announced by the editor, so that one only gets the card line.
