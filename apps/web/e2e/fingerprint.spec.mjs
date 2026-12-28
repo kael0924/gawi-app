@@ -225,6 +225,43 @@ test("cleared storage shows Use fingerprint instead", async () => {
   verdict(s.results, s.errs);
 });
 
+test("wrong passphrase in Add fingerprint counts towards the wait", async () => {
+  const s = await start("Finger Wrong");
+  const { p, ok, step } = s;
+  const msg = p.locator("#ln-add-msg");
+  const tryWrong = async () => {
+    await p.fill("#ln-add-pass", "not the passphrase at all");
+    await p.getByRole("button", { name: "Continue", exact: true }).click();
+    await msg.filter({ hasText: /\S/ }).waitFor({ timeout: 20_000 });
+  };
+  await step("set up, then open Add fingerprint", async () => {
+    await setUpWithNote(p, "Wrong note");
+    await lockNow(p);
+    await unlockField(p).waitFor({ timeout: 15_000 });
+    await addVirtualAuthenticator(p);
+    await p.goto(`${BASE}/settings/security`);
+    await p.getByRole("button", { name: "Add this Mac" }).click();
+  });
+  await step("a wrong passphrase says so inline", async () => {
+    await tryWrong();
+    ok("inline wrong-passphrase message", /didn't open your notes/.test(await msg.innerText()));
+  });
+  await step("the third wrong try starts the wait", async () => {
+    await tryWrong();
+    await tryWrong();
+    ok("wait shown after three wrong tries", /Too many tries\. Try again in \d+ seconds\./.test(await msg.innerText()));
+    // Even the right passphrase waits now; nothing is asked of the device.
+    await p.fill("#ln-add-pass", PASS);
+    await p.getByRole("button", { name: "Continue", exact: true }).click();
+    await p.waitForTimeout(500);
+    ok("still waiting with the right passphrase", /Too many tries/.test(await msg.innerText()));
+    ok("no device added", (await device(p).count()) === 0);
+    await p.screenshot({ path: `${SHOTS}/fp-add-wait.png` });
+  });
+  await s.b.close();
+  verdict(s.results, s.errs);
+});
+
 test("Lock Diary too: set-up first, unlock to turn off", async () => {
   const s = await start("Finger Diary");
   const { p, ok, step } = s;

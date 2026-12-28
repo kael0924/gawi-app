@@ -336,13 +336,7 @@ function FingerprintRow({ vault }: { vault: Vault }) {
           </ul>
         )}
       </Row>
-      <AddFingerprint
-        open={adding}
-        onOpenChange={setAdding}
-        vault={vault}
-        device={device}
-        onAdded={(id) => setRemembered(id)}
-      />
+      <AddFingerprint open={adding} onOpenChange={setAdding} device={device} onAdded={(id) => setRemembered(id)} />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(o) => !o && setRemoving(null)}
@@ -357,18 +351,17 @@ function FingerprintRow({ vault }: { vault: Vault }) {
 
 /**
  * Adds this device: the passphrase once (checked here, before any prompt), then the browser's fingerprint prompt.
- * A cancelled prompt says nothing and leaves the dialog open. Never touches the wrong-tries wait.
+ * A cancelled prompt says nothing and leaves the dialog open. A wrong passphrase counts towards the same wait as
+ * the unlock card and Change passphrase; nothing else does (cancel, unsupported device, already added, API errors).
  */
 function AddFingerprint({
   open,
   onOpenChange,
-  vault,
   device,
   onAdded,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  vault: Vault;
   device: "Mac" | "phone";
   onAdded: (credentialId: string) => void;
 }) {
@@ -389,11 +382,14 @@ function AddFingerprint({
   async function save() {
     const user = me.data?.user;
     if (!pass || busy || !user) return;
+    const wait = waitEndsAt();
+    if (wait) return setError(`Too many tries. Try again in ${secs(wait)} seconds.`);
     setBusy(true);
     setError("");
     try {
       // Check the passphrase against the vault as it is now (it may have changed on another device).
-      const v = (await qc.fetchQuery({ queryKey: VAULT_KEY, queryFn: fetchVault, staleTime: 0 })) ?? vault;
+      const v = await qc.fetchQuery({ queryKey: VAULT_KEY, queryFn: fetchVault, staleTime: 0 });
+      if (!v) throw new Error("Locked notes aren't set up any more.");
       const enrolled = await enrolPasskey({
         vault: toVaultBlob(v),
         passphrase: pass,
@@ -401,6 +397,8 @@ function AddFingerprint({
         userName: user.email,
         existing: usablePasskeys(v),
       });
+      // The passphrase was right (enrolPasskey checks it before the prompt), so the wait starts over.
+      clearWrongTries();
       await add.mutateAsync(enrolled);
       rememberCredentialId(enrolled.credentialId);
       onAdded(enrolled.credentialId);
@@ -408,14 +406,20 @@ function AddFingerprint({
       onOpenChange(false);
     } catch (e) {
       if (e instanceof PasskeyCancelledError) return;
+      if (e instanceof WrongPassphraseError) {
+        const ends = recordWrongTry();
+        return setError(
+          ends
+            ? `Too many tries. Try again in ${secs(ends)} seconds.`
+            : "That passphrase didn't open your notes. Check for typos, spaces and caps lock.",
+        );
+      }
       setError(
-        e instanceof WrongPassphraseError
-          ? "That passphrase didn't open your notes. Check for typos, spaces and caps lock."
-          : e instanceof UnsupportedKdfError
-            ? "This browser can't open locked notes. Try another browser."
-            : e instanceof Error
-              ? e.message
-              : "Couldn't add it. Try again.",
+        e instanceof UnsupportedKdfError
+          ? "This browser can't open locked notes. Try another browser."
+          : e instanceof Error
+            ? e.message
+            : "Couldn't add it. Try again.",
       );
     } finally {
       setBusy(false);
@@ -502,7 +506,15 @@ function DiaryLockRow({ hasVault, onSetUp }: { hasVault: boolean; onSetUp?: () =
         htmlFor={id}
         hint="Diary asks for your fingerprint or passphrase before it opens, and locks with your notes. Entries stay readable by search and Review; this keeps out people using your device."
         control={
-          <Switch id={id} aria-label="Lock Diary too" checked={on} disabled={save.isPending} onCheckedChange={change} />
+          <Switch
+            id={id}
+            aria-label="Lock Diary too"
+            checked={on}
+            disabled={save.isPending}
+            onCheckedChange={change}
+            // Same look; its invisible hit area grows to about 44px tall on phones.
+            className="max-sm:after:-inset-y-3.5"
+          />
         }
       />
       <ResponsiveDialog

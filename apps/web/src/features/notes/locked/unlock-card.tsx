@@ -62,7 +62,7 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
   // Mirrors the module-level count so the "one more try" hint re-renders (the React Compiler caches pure reads).
   const [tries, setTries] = useState(() => wrongTries());
 
-  // Vault answers from create/patch carry no passkey list; treat that as none until the next fetch.
+  // Defensive: the cached vault always has a passkey list (vault-api fills it in after create and patch).
   const passkeys = vault.data?.passkeys ? usablePasskeys(vault.data) : [];
   const fingerprint = prf === true && passkeys.length > 0;
 
