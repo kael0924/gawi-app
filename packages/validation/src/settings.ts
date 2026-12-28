@@ -6,12 +6,17 @@ export const THEMES = ["light", "dark", "system"] as const;
 export const HIDEABLE_MODULES = ["trackers", "food", "goals", "tasks", "calendar", "money", "notes", "diary"] as const;
 export type HideableModule = (typeof HIDEABLE_MODULES)[number];
 
+/** How soon locked notes lock again: after this much idle time, or as soon as the tab is hidden. */
+export const AUTO_LOCK = ["1m", "5m", "15m", "blur"] as const;
+export type AutoLock = (typeof AUTO_LOCK)[number];
+
 export const preferencesInput = z
   .object({
     theme: z.enum(THEMES),
     showXp: z.boolean(),
     celebrations: z.boolean(),
     hiddenModules: z.array(z.enum(HIDEABLE_MODULES)).max(HIDEABLE_MODULES.length),
+    notesAutoLock: z.enum(AUTO_LOCK),
     /** true marks onboarding done (finished or skipped); it can't be undone from the client. */
     onboarded: z.literal(true),
   })

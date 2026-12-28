@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   date,
   doublePrecision,
   index,
@@ -181,9 +182,25 @@ export const notes = pgTable(
     /** Plain text extracted on the server from `content`, for preview, search and word count. */
     bodyText: text().notNull().default(""),
     pinned: boolean().notNull().default(false),
+    /**
+     * End-to-end encrypted note. While locked, `content` stays an empty doc and `bodyText` empty, so previews,
+     * word count and the search index below never hold anything from the body. The server can't read `cipher`.
+     */
+    locked: boolean().notNull().default(false),
+    /** AES-GCM ciphertext of the Tiptap doc, base64. Null unless locked. */
+    cipher: text(),
+    /** AES-GCM nonce (12 bytes), base64. Null unless locked. */
+    iv: text(),
+    /** Which vault key version sealed it (note_vaults.keyVersion). Null unless locked. */
+    keyVersion: integer(),
     lastEditedBy: uuid().references(() => user.id, { onDelete: "set null" }),
   },
   (t) => [
+    // A locked note without its ciphertext would be unrecoverable data loss, so the database refuses it.
+    check(
+      "notes_locked_has_cipher",
+      sql`${t.locked} = false OR (${t.cipher} IS NOT NULL AND ${t.iv} IS NOT NULL AND ${t.keyVersion} IS NOT NULL)`,
+    ),
     index("notes_workspace_updated_idx").on(t.workspaceId, t.updatedAt),
     index("notes_search_idx").using("gin", sql`to_tsvector('simple', ${t.title} || ' ' || ${t.bodyText})`),
   ],
@@ -804,6 +821,8 @@ export const userPreferences = pgTable("user_preferences", {
   aiAssist: boolean().notNull().default(false),
   /** When aiAssist was last turned on, as a record that the warning was shown and accepted. */
   aiAssistOn: timestamp({ withTimezone: true }),
+  /** When locked notes lock again: 1m | 5m | 15m of idle time, or blur (as soon as the tab is hidden). */
+  notesAutoLock: text().notNull().default("5m"),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())
@@ -827,6 +846,33 @@ export const userAiKeys = pgTable("user_ai_keys", {
   /** ok | invalid (Google refused it later; the person needs to add a new one) */
   status: text().notNull().default("ok"),
   verifiedAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp({ withTimezone: true })
+    .defaultNow()
+    .$onUpdate(() => new Date())
+    .notNull(),
+});
+
+/**
+ * One row per person for locked notes. Holds only wrapped keys: the notes key is wrapped by a key derived from
+ * the passphrase (and, optionally, from a recovery phrase), in the browser. The server never sees either secret
+ * or the notes key, so it can't open a locked note; losing both the passphrase and the phrase loses the notes.
+ */
+export const noteVaults = pgTable("note_vaults", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** argon2id | pbkdf2-sha256 (the fallback where Argon2 can't run) */
+  kdf: text().notNull(),
+  /** Cost settings for the kdf, so they can be raised later without breaking old vaults. */
+  kdfParams: jsonb().$type<Record<string, unknown>>().notNull(),
+  salt: text().notNull(),
+  wrappedByPassphrase: text().notNull(),
+  /** Null when recovery was skipped. */
+  recoverySalt: text(),
+  wrappedByRecovery: text(),
+  keyVersion: integer().notNull().default(1),
+  recoveryCreatedAt: timestamp({ withTimezone: true }),
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()

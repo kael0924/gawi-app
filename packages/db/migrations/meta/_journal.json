@@ -246,6 +246,13 @@
       "when": 1798339714199,
       "tag": "0034_income_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798438227237,
+      "tag": "0035_locked_notes",
+      "breakpoints": true
     }
   ]
 }
