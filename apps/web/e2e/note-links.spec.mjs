@@ -165,6 +165,36 @@ test("links in notes: type, card, open, copy, remove, cmd-click, older notes", a
     for (const pg of pages) await pg.close();
   });
 
+  await step("on a Mac, Ctrl-click doesn't open the link", async () => {
+    const mac = await p.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
+    if (!mac) return ok("not a Mac: skipped", true);
+    const pages = [];
+    const onPage = (pg) => pages.push(pg);
+    ctx.on("page", onPage);
+    await link().click({ modifiers: ["Control"] });
+    await p.waitForTimeout(1000);
+    ctx.off("page", onPage);
+    ok(`no new tab on Ctrl-click (${pages.length})`, pages.length === 0);
+    for (const pg of pages) await pg.close();
+    await p.keyboard.press("Escape");
+  });
+
+  await step("Mod-Enter and Alt-Enter in a link open the card with Open focused", async () => {
+    await link().click();
+    await card(p).waitFor({ timeout: 5000 });
+    await p.keyboard.press("Escape");
+    await card(p).waitFor({ state: "hidden", timeout: 5000 });
+    for (const keys of ["ControlOrMeta+Enter", "Alt+Enter"]) {
+      await p.keyboard.press(keys);
+      await card(p).waitFor({ timeout: 5000 });
+      const focused = await p.evaluate(() => document.activeElement?.textContent ?? "");
+      ok(`${keys} focuses Open (${focused})`, focused === "Open");
+      await p.keyboard.press("Escape");
+      await card(p).waitFor({ state: "hidden", timeout: 5000 });
+    }
+    ok("no line break added", (await link().count()) === 1);
+  });
+
   await step("Remove link keeps the text, Undo puts it back", async () => {
     await link().click();
     await card(p).getByRole("button", { name: "Remove link", exact: true }).click();
@@ -175,6 +205,15 @@ test("links in notes: type, card, open, copy, remove, cmd-click, older notes", a
     await p.getByRole("button", { name: "Undo" }).dispatchEvent("click");
     await link().waitFor({ timeout: 5000 });
     ok("Undo re-links", true);
+    // Typing before the address moves it: Undo still finds it.
+    await link().click();
+    await card(p).getByRole("button", { name: "Remove link", exact: true }).click();
+    await p.getByText("Link removed. The text stays.").waitFor({ timeout: 5000 });
+    await p.keyboard.press("Home");
+    await p.keyboard.type("Note: ");
+    await p.getByRole("button", { name: "Undo" }).dispatchEvent("click");
+    await link().waitFor({ timeout: 5000 });
+    ok(`Undo after typing re-links the same words (${await link().innerText()})`, (await link().innerText()) === "https://example.com/docs");
     await link().click();
     await card(p).getByRole("button", { name: "Remove link", exact: true }).click();
     await p.waitForTimeout(1500);

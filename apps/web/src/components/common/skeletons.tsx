@@ -155,46 +155,40 @@ export function CalendarSkeleton() {
   );
 }
 
+/** The diary's own layout (data-bleed, like DiaryView): the day on the left, the month and search on the right. */
 export function DiaryBody() {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <Panel className="grid gap-5">
-        <div className="flex items-center justify-between">
-          <Skeleton className="size-7 rounded-md" />
-          <div className="grid justify-items-center gap-1.5">
+    <div
+      data-bleed
+      className="grid w-full grid-cols-[minmax(0,1fr)] lg:h-[calc(100svh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_300px]"
+    >
+      <div className="grid min-w-0 content-start">
+        <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
+          <Skeleton className="size-9 rounded-md" />
+          <div className="grid flex-1 justify-items-center gap-1.5">
             <Skeleton className="h-4 w-16" />
             <Skeleton className="h-3 w-40" />
           </div>
-          <Skeleton className="size-7 rounded-md" />
+          <Skeleton className="size-9 rounded-md" />
         </div>
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-28" />
+        <div className="mx-auto grid w-full max-w-[70ch] gap-5 px-4 pt-5 md:px-8 md:pt-8">
           <div className="grid grid-cols-5 gap-2">
             {range(5).map((i) => (
               <Skeleton key={i} className="h-9 rounded-md" />
             ))}
           </div>
+          <Skeleton className="h-14 rounded-lg" />
+          <Lines n={4} className="min-h-40" />
         </div>
-        <Skeleton className="h-14 rounded-lg" />
-        <div className="flex gap-2">
-          {range(9).map((i) => (
-            <Skeleton key={i} className="size-6 rounded" />
+      </div>
+      <div className="grid content-start gap-4 border-t bg-sidebar p-4 lg:border-t-0 lg:border-l">
+        <Skeleton className="mx-auto h-4 w-28" />
+        <div className="grid grid-cols-7 gap-1.5">
+          {range(35).map((i) => (
+            <Skeleton key={i} className="aspect-square rounded-md" />
           ))}
         </div>
-        <Lines n={4} className="min-h-40" />
-      </Panel>
-      <div className="grid gap-4">
-        <Panel className="grid gap-3">
-          <Skeleton className="mx-auto h-4 w-28" />
-          <div className="grid grid-cols-7 gap-1.5">
-            {range(35).map((i) => (
-              <Skeleton key={i} className="aspect-square rounded-md" />
-            ))}
-          </div>
-        </Panel>
-        <Panel className="p-3">
-          <Skeleton className="h-9 rounded-md" />
-        </Panel>
+        <Skeleton className="h-9 rounded-md" />
       </div>
     </div>
   );
@@ -202,7 +196,7 @@ export function DiaryBody() {
 
 export function DiarySkeleton() {
   return (
-    <div className="mx-auto w-full max-w-5xl" aria-busy="true">
+    <div className="contents" aria-busy="true">
       <span className="sr-only">Loading</span>
       <DiaryBody />
     </div>
@@ -561,8 +555,10 @@ export function SettingsCard({ rows = 3, avatar }: { rows?: number; avatar?: boo
 
 export function NoteSkeleton() {
   return (
+    // Same frame as NotesView (data-bleed fills the page), so nothing jumps when the note arrives.
     <div
-      className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-8.5rem)] md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:rounded-xl md:border md:bg-card"
+      data-bleed
+      className="grid w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-3.5rem)] md:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]"
       aria-busy="true"
     >
       <span className="sr-only">Loading</span>

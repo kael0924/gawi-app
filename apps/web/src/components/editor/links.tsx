@@ -1,6 +1,7 @@
 "use client";
-// Links in the Tiptap editors (notes, diary). A click on a link shows the link card (Open, Copy, Remove link);
-// Cmd or Ctrl click opens it straight away. Only http, https and mailto addresses are linked or opened.
+// Links in the Tiptap editors (notes, diary). A click on a link shows the link card (Open, Copy, Remove link), and
+// so does Mod-Enter or Alt-Enter with the cursor in a link. Cmd-click on a Mac, Ctrl-click elsewhere, opens it
+// straight away. Only http, https and mailto addresses are linked or opened.
 import { findLinks, isSafeHref } from "@gawi/notes-core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -53,7 +54,11 @@ export function linkifyPlainAddresses(editor: Editor | null) {
   editor.view.dispatch(tr);
 }
 
-export type LinkHit = { href: string; from: number; to: number; top: number; left: number };
+/** `focus`: opened from the keyboard, so the card puts focus on Open. */
+export type LinkHit = { href: string; from: number; to: number; top: number; left: number; focus?: boolean };
+
+const isMac = () =>
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 const openKey = new PluginKey<{ from: number; to: number } | null>("gawiOpenLink");
 
@@ -73,8 +78,38 @@ const LinkClicks = Extension.create<{
   anchor: RefObject<HTMLElement | null>;
 }>({
   name: "gawiLinkClicks",
+  // Above StarterKit, whose hard break also listens for Mod-Enter: inside a link the card wins.
+  priority: 1000,
   addOptions() {
     return { onOpen: () => {}, anchor: { current: null } };
+  },
+  addKeyboardShortcuts() {
+    const openCard = () => {
+      const { view } = this.editor;
+      const { state } = view;
+      const type = state.schema.marks.link;
+      const { from, to } = state.selection;
+      if (!type) return false;
+      const range = getMarkRange(state.doc.resolve(from), type);
+      if (!range || to > range.to) return false;
+      const mark = state.doc.nodeAt(range.from)?.marks.find((m) => m.type === type);
+      const href = String(mark?.attrs.href ?? "");
+      if (!href) return false;
+      const box = this.options.anchor.current?.getBoundingClientRect();
+      const start = view.coordsAtPos(range.from);
+      const end = view.coordsAtPos(range.to);
+      this.options.onOpen({
+        href,
+        from: range.from,
+        to: range.to,
+        top: box ? end.bottom - box.top + 6 : 0,
+        left: box ? Math.max(0, Math.min(start.left - box.left, box.width - 340)) : 0,
+        focus: true,
+      });
+      view.dispatch(state.tr.setMeta(openKey, { from: range.from, to: range.to }));
+      return true;
+    };
+    return { "Mod-Enter": openCard, "Alt-Enter": openCard };
   },
   addProseMirrorPlugins() {
     const { onOpen, anchor } = this.options;
@@ -107,7 +142,8 @@ const LinkClicks = Extension.create<{
             const mark = range && view.state.doc.nodeAt(range.from)?.marks.find((m) => m.type === type);
             const href = String(mark?.attrs.href ?? "");
             if (!range || !href) return false;
-            if (event.metaKey || event.ctrlKey) {
+            // Cmd on a Mac (Ctrl-click there is a right click), Ctrl elsewhere.
+            if (isMac() ? event.metaKey : event.ctrlKey) {
               openHref(href);
               return true;
             }
@@ -138,9 +174,6 @@ const LinkClicks = Extension.create<{
     ];
   },
 });
-
-const isMac = () =>
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /**
  * Link card state for one editor. Add `extension` to the editor's extensions and render `<LinkCard>` inside the
@@ -196,12 +229,15 @@ export function LinkCard({
   const closeRef = useRef(close);
   closeRef.current = close;
 
-  // Closes on Escape, a click elsewhere, typing, or the cursor leaving the link.
+  // Closes on Escape, a click elsewhere, typing, or the cursor leaving the link. Escape is heard only in the editor
+  // and the card, and goes no further, so it doesn't also close a sheet or page behind them. On a phone the sheet
+  // handles Escape itself.
   useEffect(() => {
     if (!hit || !editor) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       e.preventDefault();
+      e.stopPropagation();
       closeRef.current();
       editor.commands.focus();
     };
@@ -218,17 +254,24 @@ export function LinkCard({
       const { from, to } = editor.state.selection;
       if (from < hit.from || to > hit.to) closeRef.current();
     };
-    document.addEventListener("keydown", onKey);
+    const keyTargets = mobile ? [] : [editor.view.dom, card.current].filter((el): el is HTMLElement => !!el);
+    for (const el of keyTargets) el.addEventListener("keydown", onKey);
     if (!mobile) document.addEventListener("pointerdown", onDown);
     editor.on("transaction", onTx);
     editor.on("selectionUpdate", onSel);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      for (const el of keyTargets) el.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
       editor.off("transaction", onTx);
       editor.off("selectionUpdate", onSel);
     };
   }, [hit, editor, mobile]);
+
+  // Opened from the keyboard: focus Open, so Enter opens and Tab reaches Copy and Remove link.
+  const firstAction = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (hit?.focus && !mobile) firstAction.current?.focus();
+  }, [hit, mobile]);
 
   if (!hit || !editor) return null;
   const { href, from, to } = hit;
@@ -256,12 +299,30 @@ export function LinkCard({
     const text = editor.state.doc.textBetween(from, to);
     close();
     editor.chain().focus().setTextSelection({ from, to }).unsetLink().setTextSelection(to).run();
+    // Typing after the removal moves the text: follow it, so Undo still finds it.
+    let at = { from, to };
+    const follow = ({
+      transaction,
+    }: {
+      transaction: { mapping: { map: (pos: number, assoc?: number) => number } };
+    }) => {
+      at = { from: transaction.mapping.map(at.from, 1), to: transaction.mapping.map(at.to, -1) };
+    };
+    editor.on("transaction", follow);
+    const stop = () => editor.off("transaction", follow);
     toast("Link removed. The text stays.", {
+      onDismiss: stop,
+      onAutoClose: stop,
       action: {
         label: "Undo",
         onClick: () => {
-          if (editor.isDestroyed || editor.state.doc.textBetween(from, to) !== text) return;
-          editor.chain().focus().setTextSelection({ from, to }).setLink({ href }).setTextSelection(to).run();
+          stop();
+          if (editor.isDestroyed) return;
+          if (at.from >= at.to || editor.state.doc.textBetween(at.from, at.to) !== text) {
+            toast.error("Couldn't put the link back. The text around it changed.");
+            return;
+          }
+          editor.chain().focus().setTextSelection(at).setLink({ href }).setTextSelection(at.to).run();
         },
       },
     });
@@ -304,12 +365,14 @@ export function LinkCard({
         <Address href={href} />
       </p>
       <div className="flex gap-0.5">
-        {actions.map(([label, icon, run]) => (
+        {actions.map(([label, icon, run], i) => (
           <Button
             key={label}
+            ref={i === 0 ? firstAction : undefined}
             variant="ghost"
             size="sm"
-            className="flex-1 transition-[background-color,transform] active:scale-95 motion-reduce:transition-none"
+            // Touch tablets get the desktop card: full-size targets there.
+            className="flex-1 transition-[background-color,transform] active:scale-95 motion-reduce:transition-none pointer-coarse:h-11"
             // Keep the cursor in the editor.
             onMouseDown={(e) => e.preventDefault()}
             onClick={run}
