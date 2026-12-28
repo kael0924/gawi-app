@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** The parsed error body, for callers that need more than the message (a 409's current updatedAt). */
+    public body: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -14,7 +16,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, { ...init, credentials: "same-origin" });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new ApiError(res.status, body.error ?? "Something went wrong");
+    throw new ApiError(res.status, body.error ?? "Something went wrong", body);
   }
   return res.json() as Promise<T>;
 }

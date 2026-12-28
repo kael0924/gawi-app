@@ -1,0 +1,284 @@
+"use client";
+import {
+  decryptDoc,
+  encryptDoc,
+  type Sealed,
+  UnsupportedKdfError,
+  unlockWithPassphrase,
+  unlockWithRecovery,
+  type VaultBlob,
+  wasmAvailable,
+} from "@gawi/notes-core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { JSONContent } from "@tiptap/react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { api, type Me, type Preferences } from "@/lib/api";
+import { DEFAULT_PREFERENCES } from "@/lib/preferences";
+import { fetchVault, toVaultBlob, VAULT_KEY } from "./vault-api";
+
+/** Tabs tell each other to lock on this channel (sign-out posts here too). */
+export const LOCK_CHANNEL = "gawi-lock";
+export type LockMessage = { type: "lock" };
+
+export type LockReason = "manual" | "idle" | "blur" | "signout" | "other-tab";
+export type TiptapDoc = JSONContent;
+
+/** Decrypted note docs live in the query cache under this prefix, and only while unlocked. */
+export const NOTE_PLAIN_KEY = ["note-plain"] as const;
+
+type NoteLock = {
+  unlocked: boolean;
+  /** Until auto-lock; null when locked or the mode is blur. */
+  msLeft: number | null;
+  lastReason: LockReason | null;
+  /** Throws WrongPassphraseError, or UnsupportedKdfError when this browser can't run the vault's KDF. */
+  unlock(passphrase: string): Promise<void>;
+  /** Throws WrongRecoveryPhraseError, or UnsupportedKdfError. */
+  unlockWithRecovery(phrase: string): Promise<void>;
+  /** Runs flush hooks first, then clears the key and decrypted cache, and tells other tabs. */
+  lockAll(reason: LockReason): Promise<void>;
+  /** The editor registers its pending-save flush; returns the unregister function. */
+  registerFlush(fn: () => Promise<void>): () => void;
+  /** Resets the idle timer (Keep open button). */
+  keepOpen(): void;
+  seal(doc: unknown, noteId: string): Promise<Sealed>;
+  open(sealed: Sealed, noteId: string, keyVersion: number): Promise<TiptapDoc>;
+};
+
+const NoteLockContext = createContext<NoteLock | null>(null);
+
+const IDLE_MS: Record<Exclude<Preferences["notesAutoLock"], "blur">, number> = {
+  "1m": 60_000,
+  "5m": 5 * 60_000,
+  "15m": 15 * 60_000,
+};
+const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll"] as const;
+const ACTIVITY_THROTTLE_MS = 1000;
+
+class LockedError extends Error {
+  constructor() {
+    super("Locked notes are locked");
+    this.name = "LockedError";
+  }
+}
+
+function openChannel(): BroadcastChannel | null {
+  try {
+    return typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(LOCK_CHANNEL);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Holds the notes key (non-extractable CryptoKey) in memory only: a ref, never storage. Mounted once inside the
+ * QueryClientProvider. It renders nothing of its own.
+ */
+export function NoteLockProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient();
+  const key = useRef<{ key: CryptoKey; userId: string; keyVersion: number } | null>(null);
+  const flushes = useRef(new Set<() => Promise<void>>());
+  const channel = useRef<BroadcastChannel | null>(null);
+  // Bumped by every lock, so an unlock that finishes after a lock started is thrown away.
+  const epoch = useRef(0);
+  const lastActivity = useRef(0);
+
+  const [unlocked, setUnlocked] = useState(false);
+  const [lastReason, setLastReason] = useState<LockReason | null>(null);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // The account (for the auto-lock mode) is read only while unlocked, so public pages never ask for it.
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me"), enabled: unlocked });
+  const mode = me.data?.preferences.notesAutoLock ?? DEFAULT_PREFERENCES.notesAutoLock;
+  const idleMs = mode === "blur" ? null : IDLE_MS[mode];
+
+  const runLock = useCallback(
+    async (reason: LockReason) => {
+      epoch.current++;
+      // Save what's pending while the key is still here; a failing flush never stops the lock.
+      await Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn)));
+      const wasUnlocked = key.current !== null;
+      key.current = null;
+      setUnlocked(false);
+      setDeadline(null);
+      qc.removeQueries({ queryKey: NOTE_PLAIN_KEY });
+      if (wasUnlocked || reason !== "other-tab") setLastReason(reason);
+      if (reason !== "other-tab") {
+        try {
+          channel.current?.postMessage({ type: "lock" } satisfies LockMessage);
+        } catch {}
+      }
+    },
+    [qc],
+  );
+
+  const locking = useRef<Promise<void> | null>(null);
+  const lockAll = useCallback(
+    (reason: LockReason) => {
+      // One lock at a time: the idle tick and a click can both ask while flushes are still saving.
+      locking.current ??= runLock(reason).finally(() => {
+        locking.current = null;
+      });
+      return locking.current;
+    },
+    [runLock],
+  );
+
+  const finishUnlock = useCallback(
+    async (unwrap: (vault: VaultBlob) => Promise<CryptoKey>) => {
+      const started = epoch.current;
+      const [vault, account] = await Promise.all([
+        qc.fetchQuery({ queryKey: VAULT_KEY, queryFn: fetchVault, staleTime: 0 }),
+        qc.ensureQueryData({ queryKey: ["me"], queryFn: () => api<Me>("/me") }),
+      ]);
+      if (!vault) throw new Error("Set up locked notes first.");
+      const blob = toVaultBlob(vault);
+      // hash-wasm throws its own error without WebAssembly; callers get one typed error instead.
+      if (blob.kdf === "argon2id" && !wasmAvailable())
+        throw new UnsupportedKdfError("This browser can't open these notes (WebAssembly is off)");
+      const notesKey = await unwrap(blob);
+      if (epoch.current !== started) return; // locked while unlocking
+      key.current = { key: notesKey, userId: account.user.id, keyVersion: blob.keyVersion };
+      lastActivity.current = Date.now();
+      setNow(Date.now());
+      setUnlocked(true);
+    },
+    [qc],
+  );
+
+  const unlock = useCallback(
+    (passphrase: string) => finishUnlock((v) => unlockWithPassphrase(v, passphrase)),
+    [finishUnlock],
+  );
+  const unlockRecovery = useCallback(
+    (phrase: string) => finishUnlock((v) => unlockWithRecovery(v, phrase)),
+    [finishUnlock],
+  );
+
+  const registerFlush = useCallback((fn: () => Promise<void>) => {
+    flushes.current.add(fn);
+    return () => {
+      flushes.current.delete(fn);
+    };
+  }, []);
+
+  const keepOpen = useCallback(() => {
+    if (!key.current || idleMs === null) return;
+    const t = Date.now();
+    lastActivity.current = t;
+    setNow(t);
+    setDeadline(t + idleMs);
+  }, [idleMs]);
+
+  const seal = useCallback(async (doc: unknown, noteId: string) => {
+    const k = key.current;
+    if (!k) throw new LockedError();
+    return encryptDoc(k.key, doc, { userId: k.userId, noteId, keyVersion: k.keyVersion });
+  }, []);
+
+  const open = useCallback(async (sealed: Sealed, noteId: string, keyVersion: number) => {
+    const k = key.current;
+    if (!k) throw new LockedError();
+    return (await decryptDoc(k.key, sealed, { userId: k.userId, noteId, keyVersion })) as TiptapDoc;
+  }, []);
+
+  // Other tabs: a lock there locks here.
+  useEffect(() => {
+    const ch = openChannel();
+    channel.current = ch;
+    if (!ch) return;
+    ch.onmessage = (e: MessageEvent<LockMessage>) => {
+      if (e.data?.type === "lock" && key.current) void lockAll("other-tab");
+    };
+    return () => {
+      ch.close();
+      channel.current = null;
+    };
+  }, [lockAll]);
+
+  // Never leave the key behind when the provider goes away.
+  useEffect(
+    () => () => {
+      epoch.current++;
+      key.current = null;
+    },
+    [],
+  );
+
+  // Timed modes: (re)start the countdown when unlocking or when the mode changes.
+  useEffect(() => {
+    if (!unlocked || idleMs === null) {
+      setDeadline(null);
+      return;
+    }
+    const t = Date.now();
+    lastActivity.current = t;
+    setDeadline(t + idleMs);
+  }, [unlocked, idleMs]);
+
+  // Activity inside the app pushes the deadline back, at most once a second.
+  useEffect(() => {
+    if (!unlocked || idleMs === null) return;
+    const onActivity = () => {
+      const t = Date.now();
+      if (t - lastActivity.current < ACTIVITY_THROTTLE_MS) return;
+      lastActivity.current = t;
+      setDeadline(t + idleMs);
+    };
+    const opts = { capture: true, passive: true } as const;
+    for (const ev of ACTIVITY_EVENTS) window.addEventListener(ev, onActivity, opts);
+    return () => {
+      for (const ev of ACTIVITY_EVENTS) window.removeEventListener(ev, onActivity, opts);
+    };
+  }, [unlocked, idleMs]);
+
+  // The countdown ticks once a second and locks when it runs out (also catches up after the tab sleeps).
+  useEffect(() => {
+    if (deadline === null) return;
+    const tick = () => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= deadline) void lockAll("idle");
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [deadline, lockAll]);
+
+  // Blur mode: leaving the tab locks.
+  useEffect(() => {
+    if (!unlocked || mode !== "blur") return;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void lockAll("blur");
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [unlocked, mode, lockAll]);
+
+  const msLeft = unlocked && deadline !== null ? Math.max(0, deadline - now) : null;
+
+  const value = useMemo<NoteLock>(
+    () => ({
+      unlocked,
+      msLeft,
+      lastReason,
+      unlock,
+      unlockWithRecovery: unlockRecovery,
+      lockAll,
+      registerFlush,
+      keepOpen,
+      seal,
+      open,
+    }),
+    [unlocked, msLeft, lastReason, unlock, unlockRecovery, lockAll, registerFlush, keepOpen, seal, open],
+  );
+
+  return <NoteLockContext.Provider value={value}>{children}</NoteLockContext.Provider>;
+}
+
+export function useNoteLock(): NoteLock {
+  const ctx = useContext(NoteLockContext);
+  if (!ctx) throw new Error("useNoteLock must be used inside NoteLockProvider");
+  return ctx;
+}

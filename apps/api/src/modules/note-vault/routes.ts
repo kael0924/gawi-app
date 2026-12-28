@@ -23,7 +23,12 @@ export const noteVaultRoutes = new Hono<AppEnv>()
       if (!vault) throw new HTTPException(404, { message: "Locked notes aren't set up yet" });
       return c.json(vault);
     } catch (e) {
-      if (e instanceof svc.ConflictError) return c.json({ error: e.message, updatedAt: e.updatedAt }, 409);
+      // Thrown (not returned) so the typed client still sees the vault as PATCH's result.
+      if (e instanceof svc.ConflictError)
+        throw new HTTPException(409, {
+          message: e.message,
+          res: Response.json({ error: e.message, updatedAt: e.updatedAt }, { status: 409 }),
+        });
       throw e;
     }
   })

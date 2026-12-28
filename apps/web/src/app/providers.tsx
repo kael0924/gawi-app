@@ -5,6 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { type ReactNode, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { NoteLockProvider } from "@/features/notes/locked/lock-store";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
@@ -18,11 +19,13 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
-        <TooltipProvider delayDuration={300}>
-          {/* Motion follows the device's reduce-motion setting everywhere. */}
-          <MotionConfig reducedMotion="user">{children}</MotionConfig>
-          <Toaster position="bottom-right" />
-        </TooltipProvider>
+        <NoteLockProvider>
+          <TooltipProvider delayDuration={300}>
+            {/* Motion follows the device's reduce-motion setting everywhere. */}
+            <MotionConfig reducedMotion="user">{children}</MotionConfig>
+            <Toaster position="bottom-right" />
+          </TooltipProvider>
+        </NoteLockProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );
