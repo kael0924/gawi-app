@@ -338,7 +338,9 @@ const ENTRY = "Lola let me stir the adobo";
 /** Moves inside the app without a page load (a load would drop the key from memory and lock). */
 const goClient = (p, path) => p.evaluate((u) => window.next.router.push(u), path);
 const diaryLocked = (p) => p.getByRole("heading", { name: "Diary is locked" });
-const pill = (p) => p.getByTestId("diary-open-pill");
+// Visible only: with Cache Components a route you left stays in the DOM, hidden (React Activity), so opening a day
+// from /diary leaves the /diary page's pill behind too.
+const pill = (p) => p.getByTestId("diary-open-pill").filter({ visible: true });
 
 /** A locked note set up (and open), then "Lock Diary too" turned on in Settings. Returns the note's URL. */
 async function diaryLockOn(p, title = "Diary lock note") {
@@ -507,6 +509,10 @@ test("recent diary row shows no mood while locked", async () => {
       .getByText(/stir the adobo/)
       .click();
     await palette().waitFor({ state: "hidden" });
+    // Wait for the day's own page: until it commits, /diary's pill is still on screen, and a click that picked it
+    // keeps waiting once Next hides that page (it stays in the DOM, hidden).
+    await p.waitForURL(/\/diary\/\d{4}-\d{2}-\d{2}$/);
+    await body(p).waitFor();
   });
   await step("lock, then Recent reads as locked with no mood", async () => {
     await pill(p).getByRole("button", { name: "Lock now" }).click();
