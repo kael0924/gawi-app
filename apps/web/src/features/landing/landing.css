@@ -563,7 +563,7 @@
   z-index: 2;
   transform: translate(-50%, -50%)
     translate(calc(var(--x) * 1cqw * (1 - var(--be))), calc(var(--y) * 1cqh * (1 - var(--be))))
-    rotate(calc(var(--r) * (1 - var(--be)) + var(--be) * 200deg)) scale(calc(1 - var(--be) * 0.82));
+    rotate(calc(var(--r) * (1 - var(--be)))) scale(calc(1 - var(--be) * 0.82));
   opacity: calc(1 - clamp(0, calc((var(--b) - 0.75) * 4), 1));
 }
 .lp .app .fl {
