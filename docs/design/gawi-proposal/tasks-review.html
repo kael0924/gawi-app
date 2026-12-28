@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks spacing and Review empty state · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi proposal: Tasks page sits too close to the top bar, two options (full height like Notes, or more room at the top); Review 'Not enough data yet' without a card, with a 14-day habit grid that fills as you log and a faded preview of what the review will show. Current vs proposed, light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .tr-cur{margin:0 0 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden}
+  .tr-cur img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;object-position:top left;border-bottom:1px solid var(--border)}
+  body[data-device=phone] .tr-cur img{width:300px;max-width:100%;margin:0 auto;max-height:620px}
+  .tr-cur figcaption{padding:10px 14px;font-size:13px;color:var(--fg-2)}
+  .tr-cur figcaption b{color:var(--fg);margin-right:6px}
+  .tr-tag{display:block;font-size:11.5px;font-weight:600;color:var(--mf);margin:0 0 6px}
+  .tr-tag.pro{color:var(--ok)}
+  .tr-cur .tr-tag{padding:10px 14px 0}
+  .frame .page.tr-bleed{padding:0!important;max-width:none!important;margin:0!important;display:flex;flex-direction:column;min-height:640px}
+
+  /* ---------- tasks ---------- */
+  .tk{display:grid;grid-template-columns:232px minmax(0,1fr);flex:1;min-height:0}
+  .tk-nav{border-right:1px solid var(--border);padding:22px 12px;display:flex;flex-direction:column;gap:2px;background:var(--bg)}
+  .tk-nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--fg);font-size:14px;text-align:left;padding:8px 10px;border-radius:8px;transition:background .12s}
+  .tk-nav button:hover{background:var(--hover)}
+  .tk-nav button:active{transform:scale(.99)}
+  .tk-nav button[aria-current=true]{background:var(--muted);font-weight:500}
+  .tk-nav button .n{margin-left:auto;font-size:12px;color:var(--mf)}
+  .tk-nav .h{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--mf);padding:18px 10px 6px}
+  .tk-nav .h button{width:auto;padding:4px}
+  .tk-main{padding:40px 40px 32px;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .tk-main.roomy{padding-top:56px}
+  .tk-col{max-width:820px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:14px;flex:1}
+  .tk-head{display:flex;align-items:flex-end;gap:10px}
+  .tk-head h1{margin:0;font-size:26px;letter-spacing:-.02em;line-height:1.1}
+  .tk-head p{margin:4px 0 0;font-size:13.5px;color:var(--mf)}
+  .tk-head .sp{flex:1}
+  .tk-add{display:flex;gap:8px}
+  .tk-add .input{flex:1}
+  .tk-grp{font-size:13px;color:var(--mf);margin:6px 0 -4px}
+  .tk-grp.bad{color:var(--danger)}
+  .tk-list{border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .tk-row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--border);background:var(--card);transition:background .12s}
+  .tk-row:first-child{border-top:0}
+  .tk-row:hover{background:var(--hover)}
+  .tk-row .ck{width:18px;height:18px;border:1.5px solid var(--mf);border-radius:999px;margin-top:2px;flex:none;background:transparent;padding:0;transition:transform .1s,border-color .12s}
+  .tk-row .ck:hover{border-color:var(--ok)}
+  .tk-row .ck:active{transform:scale(.9)}
+  .tk-row b{font-weight:500;font-size:14px;display:block}
+  .tk-row small{font-size:12px;color:var(--mf);display:flex;gap:10px;margin-top:3px}
+  .tk-row small .due{color:var(--ok)}
+  .tk-row small .od{color:var(--danger)}
+  .tk-empty{flex:1;display:grid;place-items:center;text-align:center;padding:24px 0 48px}
+  .tk-empty b{display:block;font-size:15px;margin-top:14px}
+  .tk-empty span{font-size:13.5px;color:var(--mf)}
+  /* old-style page for option A: centred block with its own inner nav */
+  .tkA{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;max-width:1024px;width:100%;margin:0 auto;padding:56px 24px 32px}
+  .tkA .tk-nav{border:0;padding:0;background:transparent}
+  .tkA .tk-empty{border:1px dashed var(--border);border-radius:12px;padding:40px 0;flex:none}
+  body[data-device=phone] .tk,body[data-device=phone] .tkA{grid-template-columns:1fr;padding:0;gap:0}
+  body[data-device=phone] .tk-nav{display:none}
+  body[data-device=phone] .tk-main{padding:20px 16px}
+  body[data-device=phone] .tk-chips{display:flex}
+  .tk-chips{display:none;gap:6px;overflow:auto;padding-bottom:2px}
+  .tk-chips button{border:1px solid var(--border);background:var(--card);border-radius:999px;font-size:13px;padding:0 14px;min-height:36px;white-space:nowrap;color:var(--fg)}
+  .tk-chips button[aria-current=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+  /* habit grid art (status art style) */
+  .hg{display:inline-grid;grid-template-columns:repeat(9,10px);gap:3px}
+  .hg i{width:10px;height:10px;border-radius:2px;background:var(--cell-0,var(--muted))}
+  .hg i.on{background:var(--ok)}
+  .hg i.mid{background:color-mix(in oklab,var(--ok) 55%,var(--bg))}
+
+  /* ---------- review ---------- */
+  .rv{padding:40px 40px 48px;max-width:1080px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+  .rv-head{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+  .rv-head h1{margin:0;font-size:26px;letter-spacing:-.02em}
+  .rv-head p{margin:4px 0 0;font-size:13.5px;color:var(--mf)}
+  .rv-head .sp{flex:1}
+  .rv-seg{display:inline-flex;background:var(--muted);border-radius:8px;padding:2px}
+  .rv-seg button{border:0;background:transparent;font-size:13px;padding:6px 12px;border-radius:6px;color:var(--fg-2)}
+  .rv-seg button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 1px 2px color-mix(in oklab,var(--fg) 12%,transparent)}
+  .rv-wait{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:start;padding:8px 0 4px}
+  .rv-days{display:grid;grid-template-columns:repeat(7,22px);gap:5px}
+  .rv-days i{width:22px;height:22px;border-radius:5px;background:var(--muted);transition:transform .15s}
+  .rv-days i.on{background:var(--ok)}
+  .rv-days i.today{box-shadow:inset 0 0 0 2px var(--ok);background:transparent}
+  .rv-days i:hover{transform:scale(1.08)}
+  .rv-wait h2{margin:0;font-size:20px;letter-spacing:-.01em}
+  .rv-wait p{margin:6px 0 0;font-size:14px;color:var(--fg-2);max-width:56ch;line-height:1.55}
+  .rv-wait .cnt{font-size:13px;color:var(--mf);margin-top:10px}
+  .rv-wait .cnt b{color:var(--fg);font-weight:600}
+  .rv-wait .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .rv-soon h3{font-size:13px;font-weight:500;color:var(--mf);margin:0 0 10px}
+  .rv-ghost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .rv-g{border:1px dashed var(--border);border-radius:12px;padding:16px;display:grid;gap:10px;color:var(--mf);font-size:13.5px}
+  .rv-g b{color:var(--fg-2);font-weight:500;font-size:14px}
+  .rv-g .bars{display:flex;align-items:flex-end;gap:4px;height:44px;opacity:.55}
+  .rv-g .bars i{flex:1;border-radius:3px 3px 0 0;background:var(--muted)}
+  .rv-g .line{height:8px;border-radius:9px;background:var(--muted);opacity:.7}
+  body[data-device=phone] .rv{padding:20px 16px 32px;gap:22px}
+  body[data-device=phone] .rv-wait{grid-template-columns:1fr;gap:16px}
+  body[data-device=phone] .rv-ghost{grid-template-columns:1fr}
+  body[data-device=phone] .rv-wait .acts .btn{flex:1;min-height:44px}
+
+  /* ---------- top spacing comparison ---------- */
+  .sp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  body[data-device=phone] .sp-grid{grid-template-columns:1fr}
+  .sp-col{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .sp-col .tr-tag{display:flex;align-items:baseline;gap:8px}
+  .sp-col .tr-tag b{font-size:13px;color:var(--fg)}
+  .sp-col.pick .tr-tag{color:var(--ok)}
+  .sp-shot{position:relative;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;background:var(--bg);height:330px;transition:border-color .15s}
+  .sp-col.pick .sp-shot{border-color:var(--ok)}
+  .sp-top{height:44px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:12px;color:var(--mf)}
+  .sp-top b{color:var(--fg);font-weight:500}
+  .sp-top .sp{flex:1}
+  .sp-top i{display:block;width:70px;height:20px;border:1px solid var(--border);border-radius:6px}
+  .sp-body{position:relative;padding:var(--top) 22px 0;display:flex;flex-direction:column;gap:10px}
+  .sp-ruler{position:absolute;left:6px;top:0;height:var(--top);width:10px;border-left:1.5px solid var(--warn);display:flex;align-items:center}
+  .sp-ruler::before,.sp-ruler::after{content:"";position:absolute;left:-4px;width:7px;border-top:1.5px solid var(--warn)}
+  .sp-ruler::before{top:0}.sp-ruler::after{bottom:0}
+  .sp-ruler span{position:absolute;left:6px;font-size:10.5px;font-weight:600;color:var(--warn);white-space:nowrap}
+  .sp-h{display:flex;align-items:flex-end;gap:8px}
+  .sp-h h4{margin:0;font-size:19px;letter-spacing:-.02em;line-height:1.15}
+  .sp-h p{margin:2px 0 0;font-size:11.5px;color:var(--mf)}
+  .sp-h .sp{flex:1}
+  .sp-h .btn{min-height:26px;font-size:11.5px;padding:0 9px}
+  .sp-in{height:28px;border:1px solid var(--border);border-radius:7px;font-size:11.5px;color:var(--mf);display:flex;align-items:center;padding:0 10px}
+  .sp-g{font-size:11px;color:var(--mf);margin-top:2px}
+  .sp-g.bad{color:var(--danger)}
+  .sp-row{border:1px solid var(--border);border-radius:9px;padding:8px 10px;display:flex;gap:8px;align-items:center;font-size:12px;background:var(--card)}
+  .sp-row i{width:13px;height:13px;border:1.5px solid var(--mf);border-radius:99px;flex:none}
+  .sp-bar{height:5px;border-radius:9px;background:var(--muted);overflow:hidden}
+  .sp-bar span{display:block;height:100%;width:75%;background:var(--ok)}
+  .sp-pick{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .sp-pick .btn[aria-pressed=true]{border-color:var(--ok);color:var(--ok)}
+  @media (prefers-reduced-motion:reduce){.sp-shot{transition:none}.rv-days i,.tk-row .ck,.tk-nav button{transition:none}}
+</style>
+</head>
+<body>
+<section class="px-intro">
+  <h2>Tasks spacing and Review empty state</h2>
+  <p>Two small layout fixes. On Tasks, the title and the add box sit tight under the top bar while the page below is mostly empty. On Review, the "Not enough data yet" message sits in a box floating in the middle of the page, with a progress bar that says little.</p>
+  <div class="why" style="margin-top:14px">
+    <div><h4>What changes</h4><ul>
+      <li><b>Tasks gets room to breathe.</b> I recommend making it full height like Notes: the Today / Upcoming / Lists column sits against the sidebar with one dividing line, and the task list has more space above it. The other option keeps today's layout and only adds space at the top.</li>
+      <li><b>Empty Tasks.</b> "Nothing due today" sits in the middle of the free space instead of in a dashed box at the top.</li>
+      <li><b>Review without the box.</b> The message sits on the page itself, left-aligned under the title like every other page.</li>
+      <li><b>Days as a habit grid.</b> The 14 days a review needs show as 14 squares that turn green as you log, the same grid the Gawi mark uses, instead of a thin bar.</li>
+      <li><b>A preview of what's coming.</b> "What you will see" becomes four faded outlines of the real review sections, so it's clear what fills in later.</li>
+    </ul></div>
+    <div class="ln-call" style="border-color:var(--warn);background:var(--warn-bg)"><h4 style="color:var(--warn)">Needs your call</h4><ul>
+      <li><b>Tasks:</b> "Add space only" is now the first view: the same page as today, with the title and add box moved down from 24 to 56 pixels under the top bar. Nothing else changes. "Full height" is still there to compare.</li>
+      <li>Nothing is removed from either page.</li>
+    </ul></div>
+  </div>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#tasks">Tasks</a><a href="#spacing">Top spacing</a><a href="#review">Review</a></nav>
+
+<section class="cmp" id="tasks">
+  <h3>Tasks has more room at the top</h3>
+  <p class="lead">Things to try: switch between the two options and the empty day, pick another list, tick a task. Switch Screen to phone in the top bar.</p>
+  <div class="viewrow"><span class="lbl" id="tasks-vl">View</span><div role="tablist" aria-labelledby="tasks-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="tr-cur" data-cur><span class="tr-tag">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="tr-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The title sat 24 pixels under the top bar, closer than anything else on the screen, so the page felt pushed up.</li>
+      <li>Tasks has its own list of views, like Notes has its list of notes. Giving it the same full-height column makes the two pages feel like one app.</li>
+      <li>An empty day is a calm moment, so its message sits in the middle of the free space instead of in a box.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Full height: the Tasks page marks itself with <code>data-bleed</code> (as Notes and Diary do). The view column becomes <code>w-[232px] border-r h-[calc(100svh-3.5rem)]</code>; the main area gets <code>px-10 pt-10</code> and a <code>max-w-[820px] mx-auto</code> column.</li>
+      <li>Add space only: the page container's top padding goes from <code>pt-6</code> to <code>pt-14</code> on <code>md</code> and up.</li>
+      <li>Empty state: drop the dashed border; the StatusArt block becomes <code>flex-1 grid place-items-center</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="spacing">
+  <h3>How much space at the top: 24, 40 or 56 pixels</h3>
+  <p class="lead">The same page three times. The orange mark is the gap between the top bar and the page title. 24 is today. Switch the page to see that one change applies to every page, and switch Screen to phone in the top bar.</p>
+  <div class="viewrow"><span class="lbl" id="sp-vl">Page</span><div role="tablist" aria-labelledby="sp-vl"></div></div>
+  <div class="sp-grid" data-sp></div>
+  <div class="sp-pick" role="group" aria-label="Mark the one you like"></div>
+  <p class="sample">All sample data is invented for this proposal. Everything in these previews, gaps included, is drawn at 80% of real size so three fit side by side. The numbers are the real gaps.</p>
+  <div class="why">
+    <div><h4>What to look for</h4><ul>
+      <li><b>24 (today):</b> the title nearly touches the top bar's line, so the page feels pushed up.</li>
+      <li><b>40 (my pick):</b> a little more than the 32 pixels at the sides, so the page looks evenly framed. Your list stays high on the screen.</li>
+      <li><b>56:</b> calm, but on a 13-inch laptop it costs about one task row and starts to look like something is still loading above.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>One change in the shared page frame (<code>app-shell.tsx</code>): <code>md:py-6</code> becomes <code>md:pt-8 lg:pt-10 md:pb-8</code> for 40, or <code>md:pt-10 lg:pt-14</code> for 56.</li>
+      <li>Phone keeps today's 20 pixels. Notes and Diary fill the window, so they are not affected.</li>
+      <li>Every other page (Tasks, Goals, Review, Trackers, Calendar, Money, Settings) moves together, so nothing jumps when you switch pages.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="review">
+  <h3>Review: waiting for enough days</h3>
+  <p class="lead">Things to try: switch between few days and almost there, hover the squares, press the buttons.</p>
+  <div class="viewrow"><span class="lbl" id="review-vl">View</span><div role="tablist" aria-labelledby="review-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="tr-cur" data-cur><span class="tr-tag">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="tr-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>A single box in the middle of an empty page reads as an error. Text on the page, aligned with the title, reads as "this page is getting ready".</li>
+      <li>Fourteen squares show both how many days you have and how many are left at a glance, and they match the habit grid everywhere else in Gawi.</li>
+      <li>Faded outlines of the real sections tell you more than a bullet list, and they turn into the real review in the same places.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>In the Review empty state component: drop the <code>Card</code>; the block becomes a two-column grid (<code>grid-cols-[auto_1fr] gap-7</code>, one column on phone) under the page header.</li>
+      <li>The progress bar becomes 14 cells (<code>grid-cols-7 gap-1.5</code>, 22px squares, <code>bg-ok</code> for logged days, an outlined square for today).</li>
+      <li>"What you will see" becomes four dashed-border placeholders in a two-column grid, with a title and a faded chart or line each.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell;
+  const CUR = {
+    tasks: {
+      full: ['tr-cur-d-tasks.jpg', 'tr-cur-p-tasks.jpg', 'The title sits 24 pixels under the top bar, and the views and lists float in a centred block.'],
+      roomy: ['tr-cur-d-tasks.jpg', 'tr-cur-p-tasks.jpg', 'Same page today: the title and add box are pushed up against the top bar.'],
+      empty: ['tr-cur-d-tasks-empty.jpg', 'tr-cur-p-tasks-empty.jpg', 'An empty day: "Nothing due today" sits in a dashed box at the top, with the rest of the page blank.'],
+    },
+    review: {
+      few: ['tr-cur-d-review-empty.jpg', 'tr-cur-p-review-empty.jpg', 'A box in the middle of the page, a thin progress bar, and a plain list of what is coming.'],
+      near: ['tr-cur-d-review-empty.jpg', 'tr-cur-p-review-empty.jpg', 'Same box at any count; the bar is the only thing that moves.'],
+    },
+  };
+  function setCur(sec, key, view) {
+    const fig = sec.querySelector('[data-cur]'), [d, p, cap] = CUR[key][view];
+    const img = fig.querySelector('img');
+    img.src = 'shots/' + (PX.isPhone() ? p : d);
+    img.alt = 'Current: ' + cap.split('.')[0];
+    fig.querySelector('figcaption').innerHTML = `<b>Today</b>${cap}`;
+  }
+  function mount(frame, active, crumb, body) {
+    frame.innerHTML = GawiShell.html({ active, crumb, body });
+    frame.querySelector('main.page').classList.add('tr-bleed');
+    if (!frame.dataset.bound) { GawiShell.bind(frame); frame.dataset.bound = 1; }
+  }
+  const grid = (on) => { let s = ''; for (let r = 0; r < 7; r++) for (let c = 0; c < 9; c++) s += `<i class="${on.includes(r * 9 + c) ? 'on' : (on.some(x => Math.abs(x - (r * 9 + c)) === 1) ? 'mid' : '')}"></i>`; return `<span class="hg" aria-hidden="true">${s}</span>`; };
+
+  /* ---------- tasks ---------- */
+  const secT = document.getElementById('tasks'), frameT = secT.querySelector('.frame');
+  const TS = { view: 'roomy', list: 'today', done: new Set() };
+  const TASKS = [
+    { id: 1, t: 'Return the borrowed tripod', od: 'Overdue · Dec 26', l: 'Home' },
+    { id: 2, t: 'Call Lola for her birthday', due: 'Today · 6:00 PM', p: 'Medium', l: 'Home' },
+    { id: 3, t: 'Wrap gifts for the cousins', due: 'Today', p: 'High', l: 'Home' },
+    { id: 4, t: 'Water the plants', due: 'Today', rep: 'Weekly on Wed, Sat', l: 'Home' },
+  ];
+  const VIEWS = [['today', 'sun', 'Today', 3], ['upcoming', 'calendar', 'Upcoming', ''], ['inbox', 'square-check', 'Inbox', 1], ['done', 'check', 'Completed', '']];
+  const LISTS = [['home', 'Home', 5], ['work', 'Work', 2]];
+  function tasksBody() {
+    const empty = TS.view === 'empty';
+    const nav = `<nav class="tk-nav" aria-label="Task views">${VIEWS.map(([id, ic, n, c]) => `<button data-t="list" data-id="${id}" aria-current="${TS.list === id}">${L(ic, 'ic sm')}${n}<span class="n">${empty ? '' : c}</span></button>`).join('')}
+      <div class="h"><span>Lists</span><button data-t="newlist" aria-label="New list">${L('plus', 'ic sm')}</button></div>
+      ${empty ? '<span style="font-size:12.5px;color:var(--mf);padding:0 10px">Add lists like Work, Home or Bills.</span>' : LISTS.map(([id, n, c]) => `<button data-t="list" data-id="${id}" aria-current="${TS.list === id}">${L('list', 'ic sm')}${n}<span class="n">${c}</span></button>`).join('')}</nav>`;
+    const left = TASKS.filter(x => !TS.done.has(x.id));
+    const row = x => `<div class="tk-row"><button class="ck" data-t="tick" data-id="${x.id}" aria-label="Complete ${x.t}"></button><div><b>${x.t}</b><small>${x.od ? `<span class="od">${x.od}</span>` : `<span class="due">${x.due}</span>`}${x.p ? `<span>${x.p}</span>` : ''}${x.rep ? `<span>${x.rep}</span>` : ''}<span>${x.l}</span></small></div></div>`;
+    const od = left.filter(x => x.od), td = left.filter(x => !x.od);
+    const content = empty || !left.length
+      ? `<div class="tk-empty"><div>${grid([30, 31, 32, 22, 40])}<b>Nothing due today</b><span>Enjoy the free time, or add something above.</span></div></div>`
+      : `${od.length ? `<div class="tk-grp bad">Overdue · ${od.length}</div><div class="tk-list">${od.map(row).join('')}</div>` : ''}${td.length ? `<div class="tk-grp">Today · ${td.length}</div><div class="tk-list">${td.map(row).join('')}</div>` : ''}`;
+    const head = `<div class="tk-chips" role="tablist">${VIEWS.map(([id, , n]) => `<button data-t="list" data-id="${id}" aria-current="${TS.list === id}">${n}</button>`).join('')}</div>
+      <div class="tk-head"><div><h1>Today</h1>${TS.view === 'roomy' ? '' : `<p>${empty ? 'Monday, December 28' : `Monday, December 28 · ${left.length} to do`}</p>`}</div><span class="sp"></span>
+        <div class="input" style="width:200px;display:flex;align-items:center;gap:6px">${L('search', 'ic sm')}<input placeholder="Search" aria-label="Search tasks" style="border:0;background:transparent;outline:0;width:100%;color:inherit"></div>
+        <button class="btn ghost icon" data-t="mode" aria-label="List view">${L('list-checks')}</button><button class="btn ghost icon" data-t="mode" aria-label="Board view">${L('columns-3')}</button></div>
+      <div class="tk-add"><input class="input" placeholder="Add a task, e.g. Pay Meralco fri 5pm p1 #bills every month" aria-label="Add a task"><button class="btn" data-t="add">${L('plus', 'ic sm')}Add</button></div>`;
+    if (TS.view === 'roomy') return `<div class="tkA">${nav}<div class="tk-col" style="max-width:none">${head}${content}</div></div>`;
+    return `<div class="tk">${nav}<div class="tk-main"><div class="tk-col">${head}${content}</div></div></div>`;
+  }
+  const drawT = () => mount(frameT, 'tasks', 'Tasks', tasksBody());
+  frameT.addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    const k = b.dataset.t;
+    if (k === 'list') { TS.list = b.dataset.id; drawT(); }
+    else if (k === 'tick') { TS.done.add(+b.dataset.id); drawT(); PX.toast('Task done · +5 XP', frameT); }
+    else PX.toast({ newlist: 'New list, as today', mode: 'List and board views work as today', add: 'Adds the task, as today' }[k] || 'Works as today', frameT);
+  });
+  PX.viewRow(secT, [{ id: 'roomy', label: 'Add space only (your pick)' }, { id: 'full', label: 'Full height' }, { id: 'empty', label: 'Empty day' }], id => {
+    TS.view = id; TS.done = new Set(); setCur(secT, 'tasks', id); drawT();
+  });
+
+  /* ---------- top spacing comparison ---------- */
+  const secS = document.getElementById('spacing'), gridS = secS.querySelector('[data-sp]'), pickS = secS.querySelector('.sp-pick');
+  const SS = { page: 'tasks', pick: 40 };
+  const OPTS = [[24, 'Today'], [40, 'My pick'], [56, 'More room']];
+  function spBody(page) {
+    if (page === 'goals') return `<div class="sp-h"><div><h4>2026 goals</h4><p>0 of 1 done</p></div><span class="sp"></span><button class="btn sm primary" data-s="x">New goal</button></div>
+      <div class="sp-row" style="flex-direction:column;align-items:stretch;gap:6px"><b style="font-weight:500">Read 4 books before the year ends</b><div class="sp-bar"><span></span></div><span style="color:var(--mf);font-size:11px">3 of 4 steps</span></div>`;
+    if (page === 'review') return `<div class="sp-h"><div><h4>Year in review 2026</h4><p>A calm look back at what changed.</p></div><span class="sp"></span><button class="btn sm" data-s="x">Compare</button></div>
+      <div class="sp-row" style="flex-direction:column;align-items:flex-start;gap:4px"><b style="font-weight:500">Your review fills in after 14 days</b><span style="color:var(--mf);font-size:11px">3 of 14 days logged</span></div>`;
+    return `<div class="sp-h"><h4>Today</h4><span class="sp"></span><button class="btn sm" data-s="x">${L('list-checks', 'ic sm')}</button></div>
+      <div class="sp-in">Add a task, e.g. Pay Meralco fri 5pm</div>
+      <div class="sp-g bad">Overdue · 1</div><div class="sp-row"><i></i>Return the borrowed tripod</div>
+      <div class="sp-g">Today · 3</div><div class="sp-row"><i></i>Call Lola for her birthday</div><div class="sp-row"><i></i>Wrap gifts for the cousins</div><div class="sp-row"><i></i>Water the plants</div>`;
+  }
+  const CRUMB = { tasks: 'Tasks', goals: 'Goals', review: 'Review' };
+  function drawS() {
+    const ph = PX.isPhone();
+    gridS.innerHTML = OPTS.map(([px, lbl]) => {
+      const show = ph ? 20 : px;
+      return `<div class="sp-col ${SS.pick === px ? 'pick' : ''}"><span class="tr-tag ${SS.pick === px ? 'pro' : ''}"><b>${px} px</b>${lbl}${ph ? ' (phone stays 20)' : ''}</span>
+        <div class="sp-shot" style="--top:${Math.round(show * 0.8)}px"><div class="sp-top"><span>Personal</span>/<b>${CRUMB[SS.page]}</b><span class="sp"></span><i></i></div>
+        <div class="sp-body"><span class="sp-ruler" aria-hidden="true"><span>${show}</span></span>${spBody(SS.page)}</div></div></div>`;
+    }).join('');
+    pickS.innerHTML = OPTS.map(([px]) => `<button class="btn sm" data-pick="${px}" aria-pressed="${SS.pick === px}">${SS.pick === px ? L('check', 'ic sm') : ''}${px} px</button>`).join('');
+  }
+  secS.addEventListener('click', e => {
+    const p = e.target.closest('[data-pick]');
+    if (p) { SS.pick = +p.dataset.pick; drawS(); PX.toast(`Marked ${SS.pick} px. Tell me in chat and I will build it.`, secS); return; }
+    if (e.target.closest('[data-s]')) PX.toast('Works as today', secS);
+  });
+  document.addEventListener('px:change', drawS);
+  PX.viewRow(secS, [{ id: 'tasks', label: 'Tasks' }, { id: 'goals', label: 'Goals' }, { id: 'review', label: 'Review' }], id => { SS.page = id; drawS(); });
+
+  /* ---------- review ---------- */
+  const secR = document.getElementById('review'), frameR = secR.querySelector('.frame');
+  const RS = { n: 3 };
+  function reviewBody() {
+    let cells = ''; for (let i = 0; i < 14; i++) cells += `<i class="${i < RS.n ? 'on' : i === RS.n ? 'today' : ''}" title="${i < RS.n ? 'Logged' : i === RS.n ? 'Today: log something to fill it' : 'Not yet'}"></i>`;
+    const left = 14 - RS.n;
+    const bars = h => `<div class="bars">${h.map(x => `<i style="height:${x}%"></i>`).join('')}</div>`;
+    return `<div class="rv">
+      <div class="rv-head"><div><h1>Year in review 2026</h1><p>A calm look back at what changed.</p></div><span class="sp"></span>
+        <div class="rv-seg" role="group" aria-label="Period"><button aria-pressed="true" data-r="x">Year</button><button aria-pressed="false" data-r="x">Month</button></div>
+        <button class="btn ghost icon sm" data-r="x" aria-label="Previous year">${L('chevron-left')}</button><span style="font-weight:500">2026</span><button class="btn ghost icon sm" data-r="x" aria-label="Next year" disabled>${L('chevron-right')}</button>
+        <button class="btn sm" data-r="cmp">Compare periods</button></div>
+      <div class="rv-wait">
+        <div class="rv-days" role="img" aria-label="${RS.n} of 14 days logged">${cells}</div>
+        <div><h2>${left <= 3 ? `${left} more day${left === 1 ? '' : 's'} and your review is ready` : 'Your review fills in after 14 days'}</h2>
+          <p>A review needs at least 14 days of entries to say anything true about change. Keep logging and it will appear here on its own.</p>
+          <div class="cnt"><b>${RS.n} of 14</b> days logged</div>
+          <div class="acts"><button class="btn primary" data-r="trk">Open Trackers</button><button class="btn" data-r="ql">${L('plus', 'ic sm')}Quick log</button></div></div>
+      </div>
+      <div class="rv-soon"><h3>What you will see</h3><div class="rv-ghost">
+        <div class="rv-g"><b>Biggest changes</b><span>From where you started to now</span><div class="line" style="width:70%"></div><div class="line" style="width:45%"></div></div>
+        <div class="rv-g"><b>Trackers, skills and habits</b><span>Best month and longest streak</span>${bars([30, 55, 40, 70, 50, 85, 60])}</div>
+        <div class="rv-g"><b>Money</b><span>In and out, savings rate, top categories</span>${bars([60, 45, 70, 35, 65, 50, 40])}</div>
+        <div class="rv-g"><b>Tasks, moods and goals</b><span>What got done and how the days felt</span><div class="line" style="width:80%"></div><div class="line" style="width:55%"></div></div>
+      </div></div>
+    </div>`;
+  }
+  const drawR = () => mount(frameR, 'review', 'Review', reviewBody());
+  frameR.addEventListener('click', e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    PX.toast({ trk: 'Opens Trackers', ql: 'Opens Quick log', cmp: 'Compare periods, as today' }[b.dataset.r] || 'Works as today', frameR);
+  });
+  PX.viewRow(secR, [{ id: 'few', label: 'Few days logged' }, { id: 'near', label: 'Almost there' }], id => {
+    RS.n = id === 'few' ? 3 : 12; setCur(secR, 'review', id); drawR();
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>
