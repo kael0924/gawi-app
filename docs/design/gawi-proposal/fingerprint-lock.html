@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fingerprint unlock and Diary lock · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi proposal: unlock locked notes with a fingerprint (Touch ID, phone fingerprint or face) as well as the passphrase; Diary can ask for the fingerprint or passphrase before it opens; Settings rows for fingerprint devices and Lock Diary too; what search shows while Diary is locked. Current vs proposed, light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  .fp-cur{margin:0 0 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden}
+  .fp-cur img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;object-position:top left;border-bottom:1px solid var(--border)}
+  body[data-device=phone] .fp-cur img{width:300px;max-width:100%;margin:0 auto;max-height:620px}
+  .fp-cur figcaption{padding:10px 14px;font-size:13px;color:var(--fg-2)}
+  .fp-cur figcaption b{color:var(--fg);margin-right:6px}
+  .fp-tag{display:block;font-size:11.5px;font-weight:600;color:var(--mf);margin:0 0 6px}
+  .fp-tag.pro{color:var(--ok)}
+  .fp-cur .fp-tag{padding:10px 14px 0}
+  .frame .page.fp-bleed{padding:0!important;max-width:none!important;margin:0!important;display:flex;flex-direction:column;min-height:620px}
+
+  /* pixel art: 7x7 grid icons in the Gawi style */
+  .px7{display:inline-grid;grid-template-columns:repeat(7,1fr);gap:1px;flex:none}
+  .px7 i{border-radius:1px;background:transparent}
+  .px7 i.on{background:currentColor}
+  .px7.sm{width:16px;height:16px}
+  .px7.md{width:22px;height:22px}
+  .px7.lg{width:56px;height:56px;gap:2px}
+  .px7.lg i{border-radius:2px}
+  .px7.lg i:not(.on){background:color-mix(in oklab,currentColor 10%,transparent)}
+
+  /* notes layout behind the unlock card */
+  .fn{display:grid;grid-template-columns:minmax(240px,280px) minmax(0,1fr);flex:1;min-height:0}
+  .fn-list{border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:8px}
+  .fn-list h1{font-size:18px;letter-spacing:-.02em;margin:0 4px 4px}
+  .fn-it{display:grid;gap:2px;border-radius:8px;padding:8px 10px;font-size:13px;text-align:left;border:0;background:transparent;color:var(--fg)}
+  .fn-it[aria-current=true]{background:var(--muted)}
+  .fn-it span{font-size:12px;color:var(--mf);display:flex;align-items:center;gap:5px}
+  .fn-main{display:grid;place-items:center;padding:24px}
+
+  /* the unlock card, shared by notes and diary */
+  .uc{width:100%;max-width:380px;display:grid;justify-items:center;text-align:center;gap:12px}
+  .uc .art{color:var(--fg)}
+  .uc h2{margin:4px 0 0;font-size:18px;letter-spacing:-.01em}
+  .uc p{margin:0;font-size:13.5px;color:var(--fg-2);line-height:1.5}
+  .uc .stack{display:grid;gap:8px;width:100%}
+  .uc .btn.big{min-height:44px;font-size:14px;justify-content:center;gap:8px}
+  .uc .link{background:none;border:0;color:var(--fg-2);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:6px;cursor:pointer}
+  .uc .link:hover{color:var(--fg)}
+  .uc .meta{font-size:12px;color:var(--mf)}
+  .uc .err{font-size:13px;color:var(--danger)}
+  .uc .waiting{display:flex;align-items:center;gap:10px;justify-content:center;font-size:13.5px;color:var(--fg-2);min-height:44px}
+  .pulse{animation:fpPulse 1.4s ease-in-out infinite}
+  @keyframes fpPulse{50%{opacity:.35}}
+  .uc .pw{display:flex;align-items:center;gap:6px;width:100%}
+  .uc .pw .input{flex:1}
+  .uc .divider{display:flex;align-items:center;gap:10px;width:100%;font-size:12px;color:var(--mf)}
+  .uc .divider::before,.uc .divider::after{content:"";flex:1;border-top:1px solid var(--border)}
+
+  /* diary */
+  .fd{display:grid;grid-template-columns:minmax(0,1fr) 280px;flex:1;min-height:0}
+  .fd-main{display:flex;flex-direction:column;min-width:0}
+  .fd-head{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border)}
+  .fd-head .t{flex:1;text-align:center}
+  .fd-head .t b{display:block;font-size:14px}
+  .fd-head .t span{font-size:11.5px;color:var(--mf)}
+  .fd-body{padding:18px 40px;display:grid;gap:12px;align-content:start;max-width:740px;width:100%;margin:0 auto}
+  .fd-moods{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .fd-moods button{min-height:32px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:12.5px;color:var(--fg)}
+  .fd-moods button[aria-pressed=true]{border-color:var(--ok);color:var(--ok);font-weight:600}
+  .fd-text{font-size:14px;line-height:1.7;color:var(--fg)}
+  .fd-facts{display:flex;flex-wrap:wrap;gap:6px}
+  .fd-facts span{font-size:12px;background:var(--muted);color:var(--fg-2);border-radius:999px;padding:3px 9px}
+  .fd-aside{border-left:1px solid var(--border);padding:14px;display:grid;gap:10px;align-content:start;font-size:12.5px;color:var(--mf)}
+  .fd-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .fd-cal i{aspect-ratio:1;border-radius:5px;background:var(--muted)}
+  .fd-cal i.m{background:color-mix(in oklab,var(--ok) 55%,var(--bg))}
+  .fd-locked{flex:1;display:grid;place-items:center;padding:24px}
+  .lockpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-2);border:1px solid var(--border);border-radius:999px;padding:3px 4px 3px 10px}
+  .lockpill .btn{min-height:24px;font-size:12px;padding:0 8px}
+
+  /* settings */
+  .fs{padding:28px 32px;max-width:760px;width:100%;margin:0 auto;display:grid;gap:14px}
+  .fs h1{margin:0;font-size:24px;letter-spacing:-.02em}
+  .fs > p{margin:-8px 0 0;color:var(--mf);font-size:13.5px}
+  .fs-card{border:1px solid var(--border);border-radius:12px;background:var(--card);overflow:hidden}
+  .fs-row{display:flex;align-items:center;gap:14px;padding:14px 18px;border-top:1px solid var(--border)}
+  .fs-row:first-child{border-top:0}
+  .fs-row .tx{flex:1;min-width:0}
+  .fs-row .tx b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+  .fs-row .tx span{display:block;font-size:13px;color:var(--mf);margin-top:2px;line-height:1.45}
+  .fs-on{font-size:11.5px;font-weight:600;color:var(--ok);background:color-mix(in oklab,var(--ok) 12%,transparent);border-radius:6px;padding:1px 6px}
+  .fs-dev{display:grid;gap:6px;margin-top:8px}
+  .fs-dev div{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+  .fs-dev div span{color:var(--mf);font-size:12px;flex:1}
+  .fs-dev .btn{min-height:26px;font-size:12px}
+  .new{font-size:10.5px;font-weight:600;color:var(--ok);border:1px solid color-mix(in oklab,var(--ok) 40%,transparent);border-radius:5px;padding:0 5px}
+
+  /* search while locked */
+  .fq{flex:1;display:grid;place-items:start center;padding:40px 24px;background:color-mix(in oklab,var(--fg) 6%,var(--bg))}
+  .fq-box{width:100%;max-width:560px;border:1px solid var(--border);border-radius:12px;background:var(--card);box-shadow:0 12px 40px color-mix(in oklab,var(--fg) 14%,transparent);overflow:hidden}
+  .fq-in{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border);font-size:14px}
+  .fq-g{padding:8px 8px 4px;font-size:11.5px;color:var(--mf)}
+  .fq-r{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:0 6px;border-radius:8px;font-size:13.5px;border:0;background:transparent;width:calc(100% - 12px);text-align:left;color:var(--fg)}
+  .fq-r:hover{background:var(--hover)}
+  .fq-r span{color:var(--mf);font-size:12px}
+  .fq-r .sp{flex:1}
+  .fq-last{height:6px}
+
+  body[data-device=phone] .fn,body[data-device=phone] .fd{grid-template-columns:1fr}
+  body[data-device=phone] .fn-list,body[data-device=phone] .fd-aside{display:none}
+  body[data-device=phone] .fd-body{padding:16px}
+  body[data-device=phone] .fs{padding:20px 16px}
+  body[data-device=phone] .fs-row{flex-wrap:wrap}
+  body[data-device=phone] .fs-row > .btn,body[data-device=phone] .fs-row > .select{min-height:44px}
+  body[data-device=phone] .uc .link{min-height:44px}
+  @media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+</style>
+</head>
+<body>
+<section class="px-intro">
+  <h2>Fingerprint unlock, and a lock on Diary</h2>
+  <p>Open your locked notes with your fingerprint instead of typing the passphrase. Diary can ask for the same fingerprint or passphrase before it shows anything, so someone using your open laptop or phone can't read it.</p>
+  <div class="why" style="margin-top:14px">
+    <div><h4>What changes</h4><ul>
+      <li><b>Fingerprint first.</b> The Unlock card leads with "Unlock with fingerprint". Touch ID on a Mac, fingerprint or face on a phone. The passphrase is always one tap away.</li>
+      <li><b>Your fingerprint stays on your device.</b> Gawi never sees it. The device keeps a secret that only opens after your fingerprint, and that secret unlocks the notes, the same way the passphrase does.</li>
+      <li><b>Set up per device.</b> In Settings you add the fingerprint on each device you use, and can remove any of them. The passphrase and recovery phrase keep working everywhere.</li>
+      <li><b>Lock Diary too.</b> One switch in Settings. When it's on, Diary asks first and locks again with your locked notes: same timer, same "Lock now".</li>
+      <li><b>Search respects it.</b> While Diary is locked, search shows only the date of a matching day, not its words.</li>
+    </ul></div>
+    <div class="ln-call" style="border-color:var(--warn);background:var(--warn-bg)"><h4 style="color:var(--warn)">Good to know</h4><ul>
+      <li><b>Diary lock is a screen lock.</b> It keeps people at your device out. Entries are still stored normally, so Review moods, "On this day" and search keep working. Locked notes stay fully encrypted, as today.</li>
+      <li><b>Diary lock needs a passphrase.</b> If you haven't set up locked notes, turning on "Lock Diary too" walks you through that first, so you always have a way in without your fingerprint.</li>
+      <li><b>Gawi Mac app:</b> Touch ID needs a change to the app itself and a new download. I'll test it before promising it. Until then the Mac app shows the passphrase only; Chrome and Safari can use Touch ID.</li>
+      <li><b>Today's mood buttons</b> still work while Diary is locked. They only save a mood, they don't show what you wrote.</li>
+    </ul></div>
+  </div>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#unlock">Unlock</a><a href="#diary">Diary</a><a href="#settings">Settings</a><a href="#search">Search</a></nav>
+
+<section class="cmp" id="unlock">
+  <h3>Unlock with your fingerprint</h3>
+  <p class="lead">Things to try: press "Unlock with fingerprint", then switch to the other views to see a failed try and a device without a fingerprint reader.</p>
+  <div class="viewrow"><span class="lbl" id="u-vl">View</span><div role="tablist" aria-labelledby="u-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="fp-cur" data-cur><span class="fp-tag">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="fp-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The fingerprint is the quick way in, so it gets the big button. The passphrase is a text link under it, because you'll need it sometimes, not every time.</li>
+      <li>A failed or cancelled fingerprint never locks you out and never counts towards the "wait before trying again" limit. It just offers the passphrase.</li>
+      <li>On a device that can't do it, the card looks exactly like today.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Passkeys with the WebAuthn PRF extension, through Better Auth's passkey plugin, which passes extensions through. Enrolment checks <code>prf.enabled</code> and hides the option where the device can't.</li>
+      <li>The PRF output wraps the same notes key a third time, beside the passphrase and recovery phrase. A new table holds one wrapped key per device (credential id, name, created). That's a new database migration.</li>
+      <li><code>unlock-card.tsx</code> gets the fingerprint button; <code>lock-store.tsx</code> gets <code>unlockWithPasskey()</code> next to <code>unlock()</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="diary">
+  <h3>Diary asks first</h3>
+  <p class="lead">Things to try: unlock Diary, then use "Lock now" in the header. Check the view for someone who hasn't set up a passphrase yet.</p>
+  <div class="viewrow"><span class="lbl" id="d-vl">View</span><div role="tablist" aria-labelledby="d-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="fp-cur" data-cur><span class="fp-tag">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="fp-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Same card, same words and same timer as locked notes, so it's one lock to learn. Unlocking either opens both.</li>
+      <li>Nothing from the day shows behind the card: no mood, no first line, no calendar colours.</li>
+      <li>The small "Open · Lock now" pill in the header shows Diary is open and lets you close it before you hand over your phone.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>A <code>notesDiaryLock</code> preference. When on, <code>diary-view.tsx</code> renders the Unlock card until <code>useNoteLock().unlocked</code>, and doesn't fetch the day until then.</li>
+      <li>The diary queries are cleared from the cache when it locks, the same moment locked notes drop their key.</li>
+      <li>Turning it on without a passphrase opens the existing locked-notes set-up first.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="settings">
+  <h3>Settings: fingerprint devices and Lock Diary too</h3>
+  <p class="lead">Things to try: add this device's fingerprint, turn "Lock Diary too" on, remove a device.</p>
+  <div class="viewrow"><span class="lbl" id="s-vl">View</span><div role="tablist" aria-labelledby="s-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="fp-cur" data-cur><span class="fp-tag">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="fp-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>It stays in the same Locked notes card, renamed "Locked notes and Diary", so all the lock settings are in one place.</li>
+      <li>Each device is listed by name with when it was added, so an old phone is easy to spot and remove.</li>
+      <li>Adding a fingerprint asks for the passphrase once, to prove it's you before a new way in is added.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>features/settings/locked-notes.tsx</code> gets two rows: Fingerprint (list and Add) and Lock Diary too (switch).</li>
+      <li>Removing a device deletes its wrapped key on the server and the passkey from Better Auth.</li>
+      <li>"Reset locked notes" also removes every fingerprint, since the key they open is gone.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="search">
+  <h3>Search while Diary is locked</h3>
+  <p class="lead">Search still finds the day, so you know it's there, but shows only the date until you unlock.</p>
+  <div class="viewrow"><span class="lbl" id="q-vl">View</span><div role="tablist" aria-labelledby="q-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="fp-cur" data-cur><span class="fp-tag">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="fp-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Hiding the result completely would look like the entry was lost. A date with a lock says "it's here, unlock to read it".</li>
+      <li>Picking it opens Diary, which asks for the fingerprint first.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>search.tsx</code> drops the diary snippet and shows a lock icon when Diary lock is on and locked.</li>
+      <li>The search API is unchanged; this is a screen lock, so the words are hidden on screen, not encrypted.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell;
+  /* 7x7 pixel art, rows of 0/1 */
+  const ART = {
+    finger: ['0011100', '0100010', '1011101', '1010101', '1010101', '0010100', '0010100'],
+    lock: ['0011100', '0100010', '0100010', '1111111', '1110111', '1110111', '1111111'],
+    open: ['0011100', '0100010', '0000010', '1111111', '1110111', '1110111', '1111111'],
+  };
+  const px = (k, size = 'sm') => `<span class="px7 ${size}" aria-hidden="true">${ART[k].join('').split('').map(c => `<i class="${c === '1' ? 'on' : ''}"></i>`).join('')}</span>`;
+
+  const CUR = {
+    unlock: {
+      ready: ['fp-cur-d-unlock.jpg', 'fp-cur-p-unlock.jpg', 'Today the Unlock card takes only the passphrase, typed every time the notes lock again.'],
+      waiting: ['fp-cur-d-unlock.jpg', 'fp-cur-p-unlock.jpg', 'Today there is no fingerprint option.'],
+      failed: ['fp-cur-d-unlock.jpg', 'fp-cur-p-unlock.jpg', 'Today a wrong passphrase is the only failure, and three in a row make you wait.'],
+      none: ['fp-cur-d-unlock.jpg', 'fp-cur-p-unlock.jpg', 'A device without a fingerprint reader keeps this exact card.'],
+    },
+    diary: {
+      locked: ['fp-cur-d-diary.jpg', 'fp-cur-p-diary.jpg', 'Today Diary opens straight away for anyone using your signed-in device.'],
+      open: ['fp-cur-d-diary.jpg', 'fp-cur-p-diary.jpg', 'Diary today, open with no lock.'],
+      setup: ['fp-cur-d-diary.jpg', 'fp-cur-p-diary.jpg', 'Today there is no way to lock Diary at all.'],
+    },
+    settings: {
+      before: ['fp-cur-d-settings.jpg', 'fp-cur-p-settings.jpg', 'Settings › Security today: passphrase, auto-lock and recovery phrase. No fingerprint, nothing for Diary.'],
+      after: ['fp-cur-d-settings.jpg', 'fp-cur-p-settings.jpg', 'Same card today, before any fingerprint is added.'],
+    },
+  };
+  function setCur(sec, key, view) {
+    const fig = sec.querySelector('[data-cur]');
+    if (!CUR[key]) { fig.hidden = true; return; }
+    const [d, p, cap] = CUR[key][view];
+    fig.hidden = false;
+    const img = fig.querySelector('img');
+    img.src = 'shots/' + (PX.isPhone() ? p : d);
+    img.alt = 'Current: ' + cap.split('.')[0];
+    fig.querySelector('figcaption').innerHTML = `<b>Today</b>${cap}`;
+  }
+  function mount(frame, active, crumb, body) {
+    frame.innerHTML = GawiShell.html({ active, crumb, body });
+    frame.querySelector('main.page').classList.add('fp-bleed');
+    if (!frame.dataset.bound) { GawiShell.bind(frame); frame.dataset.bound = 1; }
+  }
+  const T = (frame, m) => PX.toast(m, frame);
+
+  /* the shared unlock card */
+  function card(state, { title, what, device = 'Mac' }) {
+    const art = `<span class="art">${px(state === 'open' ? 'open' : 'lock', 'lg')}</span>`;
+    const head = `${art}<h2>${title}</h2><p>${what}</p>`;
+    const pass = `<div class="pw"><input class="input" type="password" placeholder="Passphrase" aria-label="Passphrase"><button class="btn primary" data-a="pass">Unlock</button></div>`;
+    const foot = `<span class="meta">Locks again after 5 minutes without activity.</span>`;
+    if (state === 'none') return `<div class="uc">${head}${pass}<button class="link" data-a="forgot">Forgot passphrase?</button><span class="meta">Fingerprint isn't available on this device.</span>${foot}</div>`;
+    if (state === 'pass') return `<div class="uc">${head}${pass}<button class="link" data-a="finger">${px('finger')} Use fingerprint instead</button><button class="link" data-a="forgot">Forgot passphrase?</button>${foot}</div>`;
+    if (state === 'waiting') return `<div class="uc">${head}<div class="waiting"><span class="pulse" style="color:var(--ok)">${px('finger', 'md')}</span>Touch the sensor on your ${device}…</div><button class="link" data-a="cancel">Cancel</button>${foot}</div>`;
+    const err = state === 'failed' ? `<span class="err" role="alert">Fingerprint didn't work. Try again, or use your passphrase.</span>` : '';
+    return `<div class="uc">${head}${err}<div class="stack"><button class="btn primary big" data-a="finger">${px('finger', 'md')}${state === 'failed' ? 'Try fingerprint again' : 'Unlock with fingerprint'}</button></div><button class="link" data-a="usepass">Use passphrase instead</button>${foot}</div>`;
+  }
+
+  /* ---------- 1. unlock ---------- */
+  const secU = document.getElementById('unlock'), frameU = secU.querySelector('.frame');
+  const US = { state: 'ready' };
+  function drawU() {
+    const open = US.state === 'open';
+    const list = `<div class="fn-list"><h1>Notes</h1>
+      <button class="fn-it" aria-current="true"><b>Bank and email logins</b><span>${px('lock')} Locked · just now</span></button>
+      <button class="fn-it"><b>Ideas for 2027</b><span>today, 10:16 AM</span></button>
+      <button class="fn-it"><b>Books to read</b><span>Dec 22</span></button></div>`;
+    const main = open
+      ? `<div class="fn-main" style="place-items:start;padding:28px 40px"><div style="max-width:620px;width:100%;display:grid;gap:10px"><span class="lockpill">${px('open')} Open<button class="btn ghost sm" data-a="relock">Lock now</button></span><h2 style="margin:0;font-size:22px">Bank and email logins</h2><p style="margin:0;color:var(--fg-2);font-size:14px;line-height:1.7">Bank app PIN is in the safe. Email recovery codes are printed and in the blue folder.</p></div></div>`
+      : `<div class="fn-main">${card(US.state, { title: 'Bank and email logins', what: 'This note is locked. Use your fingerprint or passphrase to open it and your other locked notes.', device: PX.isPhone() ? 'phone' : 'Mac' })}</div>`;
+    mount(frameU, 'notes', 'Notes', `<div class="fn">${list}${main}</div>`);
+  }
+  frameU.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'finger') { US.state = 'waiting'; drawU(); clearTimeout(US.t); US.t = setTimeout(() => { if (US.state === 'waiting') { US.state = 'open'; drawU(); T(frameU, 'Unlocked with fingerprint'); } }, 1400); }
+    else if (a === 'cancel') { clearTimeout(US.t); US.state = 'ready'; drawU(); }
+    else if (a === 'usepass') { US.state = 'pass'; drawU(); frameU.querySelector('input')?.focus(); }
+    else if (a === 'pass') { US.state = 'open'; drawU(); T(frameU, 'Unlocked with passphrase'); }
+    else if (a === 'relock') { US.state = 'ready'; drawU(); T(frameU, 'Locked'); }
+    else if (a === 'forgot') T(frameU, 'Opens the recovery phrase steps, as today');
+  });
+  PX.viewRow(secU, [{ id: 'ready', label: 'Fingerprint ready' }, { id: 'waiting', label: 'Waiting for finger' }, { id: 'failed', label: "Didn't work" }, { id: 'none', label: 'No fingerprint reader' }], id => {
+    clearTimeout(US.t); US.state = id; setCur(secU, 'unlock', id); drawU();
+  });
+
+  /* ---------- 2. diary ---------- */
+  const secD = document.getElementById('diary'), frameD = secD.querySelector('.frame');
+  const DS = { state: 'locked', mood: 3 };
+  const MOODS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
+  function drawD() {
+    const head = (lockpill) => `<div class="fd-head"><button class="btn ghost icon sm" data-a="x" aria-label="Previous day">${L('chevron-left')}</button><div class="t"><b>Today</b><span>Monday, December 28, 2026</span></div>${lockpill}<button class="btn ghost icon sm" data-a="x" aria-label="Next day">${L('chevron-right')}</button></div>`;
+    let main, aside;
+    if (DS.state === 'open') {
+      main = `${head(`<span class="lockpill">${px('open')} Open<button class="btn ghost sm" data-a="relock">Lock now</button></span>`)}<div class="fd-body"><span style="font-size:12px;color:var(--mf)">How was the day?</span>
+        <div class="fd-moods">${MOODS.map((m, i) => `<button data-mood="${i}" aria-pressed="${DS.mood === i}">${m}</button>`).join('')}</div>
+        <div class="fd-text">Lola let me stir the adobo today. Wrapped the cousins' gifts after dinner and finally called Tita about February.</div>
+        <div class="fd-facts"><span>Water 1,750 ml</span><span>Calories 1,840 of 2,000 kcal</span><span>3 tasks done</span></div></div>`;
+      aside = `<div class="fd-aside"><b style="color:var(--fg);font-size:13px">December 2026</b><div class="fd-cal">${Array.from({ length: 28 }, (_, i) => `<i class="${[2, 5, 9, 12, 16, 20, 23, 27].includes(i) ? 'm' : ''}"></i>`).join('')}</div><span>Search your diary</span><input class="input" placeholder="Search entries" aria-label="Search entries"></div>`;
+    } else if (DS.state === 'setup') {
+      main = `${head('')}<div class="fd-locked"><div class="uc">${px('lock', 'lg')}<h2>Lock Diary with a passphrase</h2><p>Diary lock uses the same passphrase as locked notes, so you always have a way in even without your fingerprint. Set one up first.</p><div class="stack"><button class="btn primary big" data-a="setup">Choose a passphrase</button></div><button class="link" data-a="notnow">Not now</button></div></div>`;
+      aside = `<div class="fd-aside"><span>The calendar and search show once Diary is unlocked.</span></div>`;
+    } else {
+      main = `${head('')}<div class="fd-locked">${card('ready', { title: 'Diary is locked', what: 'Use your fingerprint or passphrase to open Diary. It also opens your locked notes.', device: PX.isPhone() ? 'phone' : 'Mac' })}</div>`;
+      aside = `<div class="fd-aside"><span>The calendar and search show once Diary is unlocked.</span></div>`;
+    }
+    mount(frameD, 'diary', 'Diary', `<div class="fd"><div class="fd-main">${main}</div>${aside}</div>`);
+  }
+  frameD.addEventListener('click', e => {
+    const m = e.target.closest('[data-mood]'); if (m) { DS.mood = +m.dataset.mood; drawD(); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'finger') { frameD.querySelector('.uc').outerHTML = card('waiting', { title: 'Diary is locked', what: 'Use your fingerprint or passphrase to open Diary. It also opens your locked notes.', device: PX.isPhone() ? 'phone' : 'Mac' }); setTimeout(() => { DS.state = 'open'; drawD(); T(frameD, 'Diary unlocked'); }, 1300); }
+    else if (a === 'usepass') { frameD.querySelector('.uc').outerHTML = card('pass', { title: 'Diary is locked', what: 'Enter your passphrase to open Diary and your locked notes.' }); }
+    else if (a === 'pass') { DS.state = 'open'; drawD(); T(frameD, 'Diary unlocked'); }
+    else if (a === 'cancel') drawD();
+    else if (a === 'relock') { DS.state = 'locked'; drawD(); T(frameD, 'Diary locked'); }
+    else if (a === 'setup') T(frameD, 'Opens the locked-notes set-up: passphrase, then recovery phrase');
+    else if (a === 'notnow') T(frameD, 'Diary stays open; the switch in Settings stays off');
+    else if (a === 'forgot') T(frameD, 'Opens the recovery phrase steps, as today');
+    else T(frameD, 'Works as today');
+  });
+  PX.viewRow(secD, [{ id: 'locked', label: 'Locked' }, { id: 'open', label: 'Unlocked' }, { id: 'setup', label: 'No passphrase yet' }], id => {
+    DS.state = id; setCur(secD, 'diary', id); drawD();
+  });
+
+  /* ---------- 3. settings ---------- */
+  const secS = document.getElementById('settings'), frameS = secS.querySelector('.frame');
+  const SS = { devices: [], diary: false };
+  function drawS() {
+    const devs = SS.devices.length
+      ? `<div class="fs-dev">${SS.devices.map((d, i) => `<div>${px('finger')}<b style="font-weight:500">${d.name}</b><span>Added ${d.when}</span><button class="btn ghost sm" data-rm="${i}">Remove</button></div>`).join('')}</div>`
+      : '';
+    const here = SS.devices.some(d => d.here);
+    const body = `<div class="fs"><h1>Security</h1><p>Your password, two-step sign-in, locked notes and the devices signed in to your account.</p>
+      <div class="fs-card">
+        <div class="fs-row"><div class="tx"><b>${px('lock')} Locked notes and Diary <span class="fs-on">On</span></b><span>1 note is locked in Personal. They are encrypted on your devices before they are saved.</span></div></div>
+        <div class="fs-row"><div class="tx"><b>Passphrase</b><span>Opens your locked notes and Diary. Different from your account password.</span></div><button class="btn sm" data-a="x">Change passphrase</button></div>
+        <div class="fs-row"><div class="tx"><b>Fingerprint <span class="new">New</span></b><span>${SS.devices.length ? 'Unlock with Touch ID or your phone\'s fingerprint on these devices.' : 'Unlock with Touch ID or your phone\'s fingerprint instead of typing the passphrase. Set it up on each device.'}</span>${devs}</div>${here ? '' : `<button class="btn sm" data-a="add">Add this ${PX.isPhone() ? 'phone' : 'Mac'}</button>`}</div>
+        <div class="fs-row"><div class="tx"><b>Lock Diary too <span class="new">New</span></b><span>Diary asks for your fingerprint or passphrase before it opens, and locks with your notes. Entries stay readable by search and Review; this keeps out people using your device.</span></div><input type="checkbox" class="switch" aria-label="Lock Diary too" data-a="diary" ${SS.diary ? 'checked' : ''}></div>
+        <div class="fs-row"><div class="tx"><b>Lock automatically</b><span>After this long without activity, and always in every tab at once.</span></div><button class="btn sm" data-a="x">After 5 minutes ${L('chevron-down', 'ic sm')}</button></div>
+        <div class="fs-row"><div class="tx"><b>Recovery phrase</b><span>Made Dec 28. Opens your notes and Diary if you forget the passphrase.</span></div><button class="btn sm" data-a="x">Make a new one</button></div>
+      </div></div>`;
+    mount(frameS, 'settings', 'Settings', body);
+  }
+  frameS.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) { const d = SS.devices.splice(+rm.dataset.rm, 1)[0]; drawS(); T(frameS, `${d.name} removed. It can't unlock with a fingerprint any more.`); return; }
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'add') { SS.devices.unshift({ name: PX.isPhone() ? 'This phone' : 'This Mac (Chrome)', when: 'just now', here: true }); drawS(); T(frameS, 'Asks for your passphrase once, then your fingerprint. Added.'); }
+    else if (a === 'diary') { SS.diary = b.checked; T(frameS, SS.diary ? 'Diary now asks first' : 'Diary opens without asking'); }
+    else T(frameS, 'Works as today');
+  });
+  PX.viewRow(secS, [{ id: 'before', label: 'Before a fingerprint' }, { id: 'after', label: 'Two devices added' }], id => {
+    SS.devices = id === 'after' ? [{ name: 'This Mac (Chrome)', when: 'Dec 28', here: true }, { name: 'Phone', when: 'Dec 20' }] : [];
+    SS.diary = id === 'after'; setCur(secS, 'settings', id); drawS();
+  });
+
+  /* ---------- 4. search ---------- */
+  const secQ = document.getElementById('search'), frameQ = secQ.querySelector('.frame');
+  const QS = { locked: true };
+  function drawQ() {
+    const diaryRows = QS.locked
+      ? `<button class="fq-r" data-a="open">${px('lock')}<b style="font-weight:500">Sunday, December 20</b><span class="sp"></span><span>Unlock to read</span></button><button class="fq-r" data-a="open">${px('lock')}<b style="font-weight:500">Thursday, December 10</b><span class="sp"></span><span>Unlock to read</span></button>`
+      : `<button class="fq-r" data-a="open">${L('book-open', 'ic sm')}<b style="font-weight:500">Sunday, December 20</b><span class="sp"></span><span>…Lola let me stir the adobo…</span></button><button class="fq-r" data-a="open">${L('book-open', 'ic sm')}<b style="font-weight:500">Thursday, December 10</b><span class="sp"></span><span>…adobo for the potluck…</span></button>`;
+    const body = `<div class="fq"><div class="fq-box"><div class="fq-in">${L('search', 'ic sm')}<span>adobo</span></div>
+      <div class="fq-g">Notes</div><button class="fq-r" data-a="note">${L('file-text', 'ic sm')}<b style="font-weight:500">Adobo (Lola's way)</b><span class="sp"></span><span>Dec 16</span></button>
+      <div class="fq-g">Diary</div>${diaryRows}<div class="fq-last"></div></div></div>`;
+    mount(frameQ, 'today', 'Search', body);
+  }
+  frameQ.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'open') T(frameQ, QS.locked ? 'Opens Diary on that day, which asks for your fingerprint first' : 'Opens Diary on that day');
+    else if (b.dataset.a === 'note') T(frameQ, 'Opens the note');
+    else T(frameQ, 'Works as today');
+  });
+  PX.viewRow(secQ, [{ id: 'locked', label: 'Diary locked' }, { id: 'open', label: 'Diary unlocked' }], id => {
+    QS.locked = id === 'locked'; setCur(secQ, 'search', id); drawQ();
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>
