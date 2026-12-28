@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Attachments } from "@/features/files/attachments";
 import { fmt } from "@/features/trackers/display";
-import { addDaysLocal } from "@/lib/format";
+import { addDaysLocal, num } from "@/lib/format";
 import { useShowXp } from "@/lib/preferences";
 import { useToday } from "@/lib/use-today";
 import { UrlQuery } from "@/lib/use-url-query";
@@ -228,7 +228,7 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
   const state: "saving" | "error" | "saved" | "empty" =
     save.isPending || dirty ? "saving" : save.isError ? "error" : savedAt ? "saved" : "empty";
   const facts = data.facts;
-  const hasFacts = facts.trackers.length > 0 || facts.tasksDone > 0;
+  const hasFacts = facts.trackers.length > 0 || facts.tasksDone > 0 || facts.calories !== null;
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-8 md:pt-6">
@@ -334,6 +334,12 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
                 {t.name} {fmt(t, t.value)}
               </Badge>
             ))}
+            {facts.calories && (
+              <Badge variant="secondary" className="font-normal text-muted-foreground">
+                Calories {num(facts.calories.kcal)}
+                {facts.calories.goal ? ` of ${num(facts.calories.goal)}` : ""} kcal
+              </Badge>
+            )}
             {facts.tasksDone > 0 && (
               <Badge variant="secondary" className="font-normal text-muted-foreground">
                 {facts.tasksDone} {facts.tasksDone === 1 ? "task" : "tasks"} done

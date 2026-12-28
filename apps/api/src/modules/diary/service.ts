@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, lt, lte, ne, schema, sql } from "@gawi/db";
+import { and, asc, count, desc, eq, gte, isNull, lt, lte, ne, schema, sql } from "@gawi/db";
 import type { DiaryEntryInput } from "@gawi/validation";
 import { HTTPException } from "hono/http-exception";
 import type { Ctx } from "../../lib/ctx.ts";
@@ -14,7 +14,7 @@ function assertNotFuture(ctx: Ctx, date: string) {
   if (date > ctx.today) throw new HTTPException(400, { message: "You can't write a diary entry for a future day" });
 }
 
-/** Quiet reminders of what happened that day: tracker totals and tasks finished. Computed, never stored. */
+/** Quiet reminders of what happened that day: tracker totals, calories eaten and tasks finished. Computed, never stored. */
 async function factsFor(ctx: Ctx, date: string) {
   const T = schema.trackerDefinitions;
   const E = schema.trackerEntries;
@@ -49,7 +49,21 @@ async function factsFor(ctx: Ctx, date: string) {
         sql`(${schema.tasks.completedAt} at time zone ${ctx.tz})::date = ${date}::date`,
       ),
     );
-  return { trackers, tasksDone: tasks?.n ?? 0 };
+  // Calories live in Food logs, not tracker entries: the day's total, null when nothing was logged.
+  const FL = schema.foodLogs;
+  const [eaten] = await ctx.db
+    .select({ n: count(), kcal: sql<number>`coalesce(sum(${FL.kcal}), 0)`.mapWith(Number) })
+    .from(FL)
+    .where(and(eq(FL.workspaceId, ctx.workspaceId), eq(FL.localDate, date), isNull(FL.deletedAt)));
+  let calories: { kcal: number; goal: number | null } | null = null;
+  if (eaten && eaten.n > 0) {
+    const [settings] = await ctx.db
+      .select({ goal: schema.foodSettings.calorieGoal })
+      .from(schema.foodSettings)
+      .where(eq(schema.foodSettings.workspaceId, ctx.workspaceId));
+    calories = { kcal: Math.round(eaten.kcal), goal: settings?.goal ?? null };
+  }
+  return { trackers, tasksDone: tasks?.n ?? 0, calories };
 }
 
 const entryCols = {

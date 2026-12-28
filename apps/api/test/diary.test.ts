@@ -9,7 +9,11 @@ const today = todayIn("Asia/Manila");
 
 type Day = {
   entry: { mood: number | null; words: number; tags: string[]; prompt: string | null } | null;
-  facts: { trackers: { name: string; value: number }[]; tasksDone: number };
+  facts: {
+    trackers: { name: string; value: number }[];
+    tasksDone: number;
+    calories: { kcal: number; goal: number | null } | null;
+  };
 };
 type Save = { entry: Day["entry"]; xp: number };
 
@@ -66,7 +70,19 @@ describe("diary", () => {
     await req(app, "PATCH", `${w}/tasks/${t.id}`, u.headers, { status: "done" });
     const day = (await (await req(app, "GET", `${w}/diary/${today}`, u.headers)).json()) as Day;
     expect(day.entry).toBeNull();
-    expect(day.facts).toEqual({ trackers: [{ name: "Water", type: "number", unit: "ml", value: 750 }], tasksDone: 1 });
+    expect(day.facts).toEqual({
+      trackers: [{ name: "Water", type: "number", unit: "ml", value: 750 }],
+      tasksDone: 1,
+      calories: null,
+    });
+    // Calories come from Food, not from a tracker: the day's total, with the goal when one is set.
+    const food = `${w}/food`;
+    const bowl = (await (
+      await req(app, "POST", `${food}/foods`, u.headers, { name: "Test bowl", servingLabel: "1 bowl", kcal: 450 })
+    ).json()) as { id: string };
+    await req(app, "POST", `${food}/logs`, u.headers, { date: today, meal: "lunch", foodId: bowl.id, quantity: 2 });
+    const fed = (await (await req(app, "GET", `${w}/diary/${today}`, u.headers)).json()) as Day;
+    expect(fed.facts.calories).toEqual({ kcal: 900, goal: null });
 
     await req(app, "PUT", `${w}/diary/${today}`, u.headers, { mood: 5, content: para("Lola let me stir the adobo") });
     const lastYear = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;

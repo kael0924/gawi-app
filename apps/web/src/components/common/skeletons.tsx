@@ -556,7 +556,7 @@ export function SettingsCard({ rows = 3, avatar }: { rows?: number; avatar?: boo
 export function NoteSkeleton() {
   return (
     <div
-      className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-8.5rem)] md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:rounded-xl md:border md:bg-card"
+      className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-8.5rem)] lg:h-[calc(100svh-9rem)] md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:rounded-xl md:border md:bg-card"
       aria-busy="true"
     >
       <span className="sr-only">Loading</span>
