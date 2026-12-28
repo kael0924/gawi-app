@@ -1,31 +1,54 @@
 "use client";
-// Settings → Security → Locked notes (design: locked-notes.html, lockedCard()). Before set-up it offers set-up; after,
-// it changes the passphrase, sets the auto-lock, makes a new recovery phrase (or a first one, if set-up skipped it),
-// locks now while open, and resets as the last resort. Everything about the passphrase runs in this browser.
+// Settings → Security → Locked notes and Diary (design: locked-notes.html, lockedCard(); fingerprint-lock.html,
+// drawS()). Before set-up it offers set-up; after, it changes the passphrase, adds and removes fingerprint devices,
+// turns the Diary lock on and off, sets the auto-lock, makes a new recovery phrase (or a first one, if set-up skipped
+// it), locks now while open, and resets as the last resort. Everything about the passphrase runs in this browser.
 import { changePassphrase, passphraseLongEnough, UnsupportedKdfError, WrongPassphraseError } from "@gawi/notes-core";
 import { useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { useNotes } from "@/features/notes/api";
 import { mmss, useLockNow } from "@/features/notes/locked/lock-bar";
 import { useLockCountdown, useNoteLock } from "@/features/notes/locked/lock-store";
 import { NewRecoveryPhrase } from "@/features/notes/locked/new-phrase";
 import { btn } from "@/features/notes/locked/parts";
+import {
+  enrolPasskey,
+  PasskeyCancelledError,
+  prfSupported,
+  rememberCredentialId,
+  rememberedCredentialId,
+} from "@/features/notes/locked/passkey";
 import { FieldMessage, PassphraseInput } from "@/features/notes/locked/passphrase-input";
 import { PassphraseMeter } from "@/features/notes/locked/passphrase-meter";
+import { PixelFinger } from "@/features/notes/locked/pixel-finger";
 import { PixelLock } from "@/features/notes/locked/pixel-lock";
 import { ResetLockedNotes } from "@/features/notes/locked/reset-dialog";
 import { LockedNotesSetup } from "@/features/notes/locked/setup-dialog";
-import { fetchVault, toVaultBlob, usePatchVault, useVault, VAULT_KEY } from "@/features/notes/locked/vault-api";
+import { UnlockCard } from "@/features/notes/locked/unlock-card";
+import {
+  fetchVault,
+  toVaultBlob,
+  usablePasskeys,
+  useAddPasskey,
+  usePatchVault,
+  useRemovePasskey,
+  useVault,
+  VAULT_KEY,
+  type Vault,
+  type VaultPasskey,
+} from "@/features/notes/locked/vault-api";
 import { clearWrongTries, recordWrongTry, waitEndsAt } from "@/features/notes/locked/wrong-tries";
-import { ApiError, type Preferences } from "@/lib/api";
+import { ApiError, type Preferences, useMe } from "@/lib/api";
 import { usePreferences, useSavePreferences } from "@/lib/preferences";
 import { Row, Section } from "./parts";
 
@@ -47,15 +70,47 @@ function Heading({ on }: { on: boolean }) {
   return (
     <span className="flex items-center gap-2">
       <PixelLock />
-      Locked notes
+      Locked notes and Diary
       {on && <span className="rounded-md bg-ok-bg px-1.5 py-0.5 font-medium text-ok text-xs">On</span>}
+    </span>
+  );
+}
+
+/** A row label with the small "New" tag the design gives the fingerprint and Diary rows. */
+function NewLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {children}
+      <span className="rounded-[5px] border border-ok/40 px-1 font-semibold text-[10.5px] text-ok leading-4">New</span>
     </span>
   );
 }
 
 export function LockedNotesCard() {
   const vault = useVault();
+  const savePrefs = useSavePreferences();
   const [setup, setSetup] = useState(false);
+  // Set-up opened by "Lock Diary too": the Diary lock goes on only once set-up has finished.
+  const diaryAfterSetup = useRef(false);
+
+  // One set-up dialog for both cards: finishing it swaps the Off card for the On card, and it must stay open.
+  const setupDialog = (
+    <LockedNotesSetup
+      open={setup}
+      onOpenChange={(o) => {
+        setSetup(o);
+        if (!o) diaryAfterSetup.current = false;
+      }}
+      onDone={() => {
+        if (diaryAfterSetup.current) savePrefs.mutate({ diaryLock: true });
+        diaryAfterSetup.current = false;
+      }}
+    />
+  );
+  const startSetup = (forDiary: boolean) => {
+    diaryAfterSetup.current = forDiary;
+    setSetup(true);
+  };
 
   if (vault.isPending) return <Skeleton className="h-56 rounded-xl" />;
   if (vault.isError)
@@ -75,19 +130,26 @@ export function LockedNotesCard() {
             label="Off"
             hint="Locked notes work in your Personal space."
             control={
-              <Button size="sm" className={rowBtn} onClick={() => setSetup(true)}>
+              <Button size="sm" className={rowBtn} onClick={() => startSetup(false)}>
                 Set up locked notes
               </Button>
             }
           />
+          <DiaryLockRow hasVault={false} onSetUp={() => startSetup(true)} />
         </Section>
-        <LockedNotesSetup open={setup} onOpenChange={setSetup} />
+        {setupDialog}
       </>
     );
-  return <OnCard hasRecovery={vault.data.hasRecovery} recoveryCreatedAt={vault.data.recoveryCreatedAt} />;
+  return (
+    <>
+      <OnCard vault={vault.data} />
+      {setupDialog}
+    </>
+  );
 }
 
-function OnCard({ hasRecovery, recoveryCreatedAt }: { hasRecovery: boolean; recoveryCreatedAt: string | null }) {
+function OnCard({ vault }: { vault: Vault }) {
+  const { hasRecovery, recoveryCreatedAt } = vault;
   const { workspaces } = useWorkspace();
   const personal = workspaces.find((w) => w.kind === "personal");
   const notes = useNotes(personal?.id, { sort: "updated" });
@@ -110,13 +172,15 @@ function OnCard({ hasRecovery, recoveryCreatedAt }: { hasRecovery: boolean; reco
       <Section title={<Heading on />} description={summary}>
         <Row
           label="Passphrase"
-          hint="Opens all your locked notes. Different from your account password."
+          hint="Opens your locked notes and Diary. Different from your account password."
           control={
             <Button variant="outline" size="sm" className={rowBtn} onClick={() => setDialog("pass")}>
               Change passphrase
             </Button>
           }
         />
+        <FingerprintRow vault={vault} />
+        <DiaryLockRow hasVault />
         <Row
           label="Lock automatically"
           htmlFor={autoId}
@@ -144,7 +208,7 @@ function OnCard({ hasRecovery, recoveryCreatedAt }: { hasRecovery: boolean; reco
         {hasRecovery ? (
           <Row
             label="Recovery phrase"
-            hint={`${recoveryCreatedAt ? `Made ${day(recoveryCreatedAt)}. ` : ""}Opens your notes if you forget the passphrase.`}
+            hint={`${recoveryCreatedAt ? `Made ${day(recoveryCreatedAt)}. ` : ""}Opens your notes and Diary if you forget the passphrase.`}
             control={
               <Button variant="outline" size="sm" className={rowBtn} onClick={() => setDialog("phrase")}>
                 Make a new one
@@ -186,6 +250,269 @@ function OnCard({ hasRecovery, recoveryCreatedAt }: { hasRecovery: boolean; reco
       <ChangePassphrase open={dialog === "pass"} onOpenChange={close} hasRecovery={hasRecovery} />
       <NewRecoveryPhrase open={dialog === "phrase"} onOpenChange={close} hadRecovery={hasRecovery} />
       <ResetLockedNotes open={dialog === "reset"} onOpenChange={close} />
+    </>
+  );
+}
+
+/**
+ * Fingerprint devices: each with when it was added and Remove, and "Add this Mac" / "Add this phone" unless this
+ * browser has no fingerprint unlock or its device is already listed.
+ */
+function FingerprintRow({ vault }: { vault: Vault }) {
+  const remove = useRemovePasskey();
+  // Browser-only facts, read after mount (localStorage isn't reactive, so add and remove update `remembered`).
+  const [prf, setPrf] = useState(false);
+  const [remembered, setRemembered] = useState<string | null>(null);
+  const [device, setDevice] = useState<"Mac" | "phone">("Mac");
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<VaultPasskey | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void prfSupported().then((ok) => alive && setPrf(ok));
+    setRemembered(rememberedCredentialId());
+    setDevice(window.matchMedia("(pointer: coarse)").matches ? "phone" : "Mac");
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const rows = vault.passkeys ?? [];
+  const here = remembered !== null && rows.some((r) => r.credentialId === remembered);
+
+  function confirmRemove(row: VaultPasskey) {
+    remove.mutate(row.id, {
+      onSuccess: () => {
+        if (row.credentialId === rememberedCredentialId()) {
+          rememberCredentialId(null);
+          setRemembered(null);
+        }
+        toast(`${row.name} removed. It can't unlock with a fingerprint any more.`);
+      },
+      onError: (e) => toast.error(e.message),
+    });
+  }
+
+  return (
+    <>
+      <Row
+        label={<NewLabel>Fingerprint</NewLabel>}
+        hint={
+          rows.length
+            ? "Unlock with Touch ID or your phone's fingerprint on these devices."
+            : "Unlock with Touch ID or your phone's fingerprint instead of typing the passphrase. Set it up on each device."
+        }
+        control={
+          prf && !here ? (
+            <Button variant="outline" size="sm" className={rowBtn} onClick={() => setAdding(true)}>
+              Add this {device}
+            </Button>
+          ) : null
+        }
+      >
+        {rows.length > 0 && (
+          <ul className="mt-2 grid gap-1.5">
+            {rows.map((r) => (
+              <li
+                key={r.id}
+                data-testid="fingerprint-device"
+                className="flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[13px]"
+              >
+                <PixelFinger className="text-muted-foreground" />
+                <span className="min-w-0 truncate font-medium">{r.name}</span>
+                <span className="flex-1 whitespace-nowrap text-muted-foreground text-xs">Added {day(r.createdAt)}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs max-sm:h-11"
+                  aria-label={`Remove ${r.name}`}
+                  disabled={remove.isPending}
+                  onClick={() => setRemoving(r)}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Row>
+      <AddFingerprint
+        open={adding}
+        onOpenChange={setAdding}
+        vault={vault}
+        device={device}
+        onAdded={(id) => setRemembered(id)}
+      />
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(o) => !o && setRemoving(null)}
+        title={`Remove ${removing?.name ?? "this device"}?`}
+        description="It won't be able to unlock with a fingerprint any more."
+        confirmLabel="Remove"
+        onConfirm={() => removing && confirmRemove(removing)}
+      />
+    </>
+  );
+}
+
+/**
+ * Adds this device: the passphrase once (checked here, before any prompt), then the browser's fingerprint prompt.
+ * A cancelled prompt says nothing and leaves the dialog open. Never touches the wrong-tries wait.
+ */
+function AddFingerprint({
+  open,
+  onOpenChange,
+  vault,
+  device,
+  onAdded,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  vault: Vault;
+  device: "Mac" | "phone";
+  onAdded: (credentialId: string) => void;
+}) {
+  const qc = useQueryClient();
+  const me = useMe();
+  const add = useAddPasskey();
+  const [pass, setPass] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (open) return;
+    setPass("");
+    setBusy(false);
+    setError("");
+  }, [open]);
+
+  async function save() {
+    const user = me.data?.user;
+    if (!pass || busy || !user) return;
+    setBusy(true);
+    setError("");
+    try {
+      // Check the passphrase against the vault as it is now (it may have changed on another device).
+      const v = (await qc.fetchQuery({ queryKey: VAULT_KEY, queryFn: fetchVault, staleTime: 0 })) ?? vault;
+      const enrolled = await enrolPasskey({
+        vault: toVaultBlob(v),
+        passphrase: pass,
+        userId: user.id,
+        userName: user.email,
+        existing: usablePasskeys(v),
+      });
+      await add.mutateAsync(enrolled);
+      rememberCredentialId(enrolled.credentialId);
+      onAdded(enrolled.credentialId);
+      toast("Fingerprint added");
+      onOpenChange(false);
+    } catch (e) {
+      if (e instanceof PasskeyCancelledError) return;
+      setError(
+        e instanceof WrongPassphraseError
+          ? "That passphrase didn't open your notes. Check for typos, spaces and caps lock."
+          : e instanceof UnsupportedKdfError
+            ? "This browser can't open locked notes. Try another browser."
+            : e instanceof Error
+              ? e.message
+              : "Couldn't add it. Try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o && busy) return;
+        onOpenChange(o);
+      }}
+      title="Add fingerprint"
+      description={`Enter your passphrase once, then touch the sensor on your ${device}.`}
+      footer={
+        <>
+          <Button variant="outline" className={btn} onClick={() => onOpenChange(false)} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="submit" form="ln-add-fp" className={btn} disabled={!pass || busy}>
+            {busy ? "Adding…" : "Continue"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="ln-add-fp"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+        className="grid gap-1.5"
+      >
+        <Label htmlFor="ln-add-pass">Passphrase</Label>
+        <PassphraseInput
+          id="ln-add-pass"
+          autoComplete="current-password"
+          value={pass}
+          onChange={(e) => {
+            setPass(e.target.value);
+            setError("");
+          }}
+          aria-invalid={!!error}
+          aria-describedby="ln-add-msg"
+          autoFocus
+        />
+        <FieldMessage id="ln-add-msg">{error}</FieldMessage>
+      </form>
+    </ResponsiveDialog>
+  );
+}
+
+/**
+ * "Lock Diary too". With no vault, turning it on opens set-up (`onSetUp`) and it goes on only when set-up finishes.
+ * Turning it off while locked shows the unlock card first, and goes off only once that has unlocked.
+ */
+function DiaryLockRow({ hasVault, onSetUp }: { hasVault: boolean; onSetUp?: () => void }) {
+  const prefs = usePreferences();
+  const save = useSavePreferences();
+  const { unlocked } = useNoteLock();
+  const id = useId();
+  const [asking, setAsking] = useState(false);
+  const on = hasVault && prefs.diaryLock;
+
+  useEffect(() => {
+    if (!asking || !unlocked) return;
+    setAsking(false);
+    save.mutate({ diaryLock: false });
+  }, [asking, unlocked, save]);
+
+  function change(next: boolean) {
+    if (!hasVault) return next && onSetUp?.();
+    if (!next && !unlocked) return setAsking(true);
+    // Failures are toasted by useSavePreferences, which also puts the old value back.
+    save.mutate({ diaryLock: next });
+  }
+
+  return (
+    <>
+      <Row
+        label={<NewLabel>Lock Diary too</NewLabel>}
+        htmlFor={id}
+        hint="Diary asks for your fingerprint or passphrase before it opens, and locks with your notes. Entries stay readable by search and Review; this keeps out people using your device."
+        control={
+          <Switch id={id} aria-label="Lock Diary too" checked={on} disabled={save.isPending} onCheckedChange={change} />
+        }
+      />
+      <ResponsiveDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="Unlock first"
+        description="Turning this off opens Diary without asking, so unlock with your fingerprint or passphrase first."
+      >
+        <UnlockCard noteTitle="Diary is locked" />
+      </ResponsiveDialog>
     </>
   );
 }

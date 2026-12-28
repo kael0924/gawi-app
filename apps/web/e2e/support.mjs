@@ -220,6 +220,18 @@ export async function start(name, { clock = false, expect409 = false } = {}) {
 export async function setUpWithNote(p, title) {
   await p.getByRole("button", { name: "More ways to start a note" }).filter({ visible: true }).click();
   await p.getByRole("menuitem", { name: "New locked note" }).click();
+  const phrase = await setUpWizard(p);
+  await p.waitForURL(/\/notes\/[0-9a-f-]{36}$/);
+  await body(p).waitFor();
+  await p.getByLabel("Title").filter({ visible: true }).fill(title);
+  return phrase;
+}
+
+/**
+ * The open set-up dialog, from its first step to Done: passphrase PASS, recovery phrase saved, three words back.
+ * Returns the 12-word recovery phrase.
+ */
+export async function setUpWizard(p) {
   await p.getByRole("button", { name: "Choose a passphrase" }).click();
   await p.fill("#ln-p1", PASS);
   await p.fill("#ln-p2", PASS);
@@ -233,8 +245,5 @@ export async function setUpWithNote(p, title) {
   await p.getByRole("button", { name: "Finish set-up" }).click();
   await p.getByText("Locked notes are ready").waitFor({ timeout: 30_000 });
   await p.getByRole("button", { name: "Done" }).click();
-  await p.waitForURL(/\/notes\/[0-9a-f-]{36}$/);
-  await body(p).waitFor();
-  await p.getByLabel("Title").filter({ visible: true }).fill(title);
   return words.join(" ");
 }

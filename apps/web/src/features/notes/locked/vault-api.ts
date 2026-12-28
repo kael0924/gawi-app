@@ -65,8 +65,8 @@ export function useCreateVault() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (json: VaultBlob) => call(vaultRoute.$post({ json })),
-    // Errors are left to the caller: the set-up dialog shows them inline.
-    onSuccess: (vault) => qc.setQueryData(VAULT_KEY, vault),
+    // Errors are left to the caller: the set-up dialog shows them inline. A new vault has no devices yet.
+    onSuccess: (vault) => qc.setQueryData<Vault | null>(VAULT_KEY, { ...vault, passkeys: [] }),
   });
 }
 
@@ -79,7 +79,9 @@ export function usePatchVault() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (json: VaultPatch) => call(vaultRoute.$patch({ json })),
-    onSuccess: (vault) => qc.setQueryData(VAULT_KEY, vault),
+    // The answer carries no device list; a patch never changes it (nor the notes key), so keep the one we have.
+    onSuccess: (vault) =>
+      qc.setQueryData<Vault | null>(VAULT_KEY, (old) => ({ ...vault, passkeys: old?.passkeys ?? [] })),
     onError: (e) => {
       if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: VAULT_KEY });
     },
@@ -96,6 +98,8 @@ export function useResetVault() {
     mutationFn: () => call(vaultRoute.$delete()),
     onSuccess: () => {
       qc.setQueryData(VAULT_KEY, null);
+      // The server also turned the Diary lock off.
+      qc.invalidateQueries({ queryKey: ["me"] });
       qc.removeQueries({ queryKey: ["note-plain"] });
       qc.invalidateQueries({ queryKey: ["notes"] });
       qc.invalidateQueries({ queryKey: ["note"] });

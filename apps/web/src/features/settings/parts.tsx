@@ -43,19 +43,24 @@ export function Section({
   );
 }
 
-/** A label, one line on what it does, and its control on the right (below on narrow screens). */
+/**
+ * A label, one line on what it does, and its control on the right (below on narrow screens). `children` go under
+ * the hint, in the label's column (a list of devices, say).
+ */
 export function Row({
   label,
   hint,
   control,
   htmlFor,
   muted,
+  children,
 }: {
-  label: string;
+  label: ReactNode;
   hint?: ReactNode;
   control: ReactNode;
   htmlFor?: string;
   muted?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <div
@@ -68,6 +73,7 @@ export function Row({
           {label}
         </label>
         {hint && <p className="text-muted-foreground text-sm">{hint}</p>}
+        {children}
       </div>
       <div className="ml-auto flex items-center gap-2">{control}</div>
     </div>
