@@ -22,6 +22,7 @@
     "@better-auth/drizzle-adapter": "^1.7.32",
     "@date-fns/tz": "^1.5.0",
     "@gawi/db": "workspace:*",
+    "@gawi/notes-core": "workspace:*",
     "@gawi/validation": "workspace:*",
     "@hono/node-server": "^2.2.0",
     "@hono/zod-validator": "^0.9.2",

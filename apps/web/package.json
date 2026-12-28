@@ -14,6 +14,7 @@
     "@dnd-kit/helpers": "^0.5.4",
     "@dnd-kit/react": "^0.5.4",
     "@gawi/api": "workspace:*",
+    "@gawi/notes-core": "workspace:*",
     "@gawi/validation": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "@tiptap/extension-list": "^3.35.3",

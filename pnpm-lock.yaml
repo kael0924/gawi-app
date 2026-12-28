@@ -32,6 +32,9 @@ importers:
       '@gawi/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@gawi/notes-core':
+        specifier: workspace:*
+        version: link:../../packages/notes-core
       '@gawi/validation':
         specifier: workspace:*
         version: link:../../packages/validation
@@ -126,6 +129,9 @@ importers:
       '@gawi/api':
         specifier: workspace:*
         version: link:../api
+      '@gawi/notes-core':
+        specifier: workspace:*
+        version: link:../../packages/notes-core
       '@gawi/validation':
         specifier: workspace:*
         version: link:../../packages/validation

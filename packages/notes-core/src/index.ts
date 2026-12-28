@@ -19,3 +19,4 @@ export {
   WrongRecoveryPhraseError,
   wasmAvailable,
 } from "./crypto.ts";
+export { docMarkdown } from "./markdown.ts";
