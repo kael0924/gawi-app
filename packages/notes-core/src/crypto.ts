@@ -127,10 +127,30 @@ async function recoveryKek(phrase: string, salt: Uint8Array<ArrayBuffer>) {
   }
 }
 
+/** Default KDF params for new wraps; never derived from server-supplied vault data. */
+function defaultKdfParams(kdf: "argon2id" | "pbkdf2-sha256"): KdfParams {
+  return kdf === "argon2id" ? { ...ARGON2ID_DEFAULTS } : { ...PBKDF2_DEFAULTS };
+}
+
+/**
+ * The vault comes from the server, so its KDF params are untrusted: accept only the exact known parameter sets.
+ * Anything else (weaker, huge, non-integer, mismatched tag) could downgrade the passphrase KEK or hang the tab.
+ */
 function checkKdf(vault: VaultBlob): KdfParams {
   const { kdf, kdfParams } = vault;
-  if ((kdf !== "argon2id" && kdf !== "pbkdf2-sha256") || kdfParams?.kdf !== kdf) throw new UnsupportedKdfError();
-  return kdfParams;
+  const params = kdfParams as Record<string, unknown> | null | undefined;
+  if (kdf === "argon2id" && params?.kdf === "argon2id") {
+    const { m, t, p } = ARGON2ID_DEFAULTS;
+    if (params.m === m && params.t === t && params.p === p && Object.keys(params).length === 4) {
+      return defaultKdfParams("argon2id");
+    }
+  }
+  if (kdf === "pbkdf2-sha256" && params?.kdf === "pbkdf2-sha256") {
+    if (params.iterations === PBKDF2_DEFAULTS.iterations && Object.keys(params).length === 2) {
+      return defaultKdfParams("pbkdf2-sha256");
+    }
+  }
+  throw new UnsupportedKdfError();
 }
 
 // ---- wrap / unwrap -------------------------------------------------------
@@ -181,7 +201,7 @@ export async function createVault(
   opts: { recovery?: boolean; kdf?: "argon2id" | "pbkdf2-sha256" } = {},
 ): Promise<{ vault: VaultBlob; key: CryptoKey; recoveryPhrase: string | null }> {
   const kdf = opts.kdf ?? (wasmAvailable() ? "argon2id" : "pbkdf2-sha256");
-  const kdfParams: KdfParams = kdf === "argon2id" ? { ...ARGON2ID_DEFAULTS } : { ...PBKDF2_DEFAULTS };
+  const kdfParams = defaultKdfParams(kdf);
   const salt = randomBytes(SALT_BYTES);
 
   // Short-lived extractable key: needed only to wrap, then replaced by a non-extractable copy.
@@ -222,14 +242,16 @@ export async function changePassphrase(
   proof: { passphrase: string } | { recoveryPhrase: string },
   next: string,
 ): Promise<VaultBlob> {
-  const kdfParams = checkKdf(vault);
   const notesKey =
     "passphrase" in proof
       ? await unwrapWithPassphrase(vault, proof.passphrase, true)
       : await unwrapWithRecovery(vault, proof.recoveryPhrase, true);
+  // Re-wrap with fresh local defaults, never the vault's (server-supplied) params.
+  const kdf = wasmAvailable() ? "argon2id" : "pbkdf2-sha256";
+  const kdfParams = defaultKdfParams(kdf);
   const salt = randomBytes(SALT_BYTES);
   const wrappedByPassphrase = await wrap(notesKey, await passphraseKek(kdfParams, salt, next));
-  return { ...vault, kdfParams: { ...kdfParams }, salt: bytesToBase64(salt), wrappedByPassphrase };
+  return { ...vault, kdf, kdfParams, salt: bytesToBase64(salt), wrappedByPassphrase };
 }
 
 export async function makeNewRecoveryPhrase(

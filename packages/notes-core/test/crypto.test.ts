@@ -172,4 +172,43 @@ describe("notes-core crypto", () => {
     const bad = { ...vault, kdf: "scrypt", kdfParams: { kdf: "scrypt" } } as unknown as VaultBlob;
     await expect(unlockWithPassphrase(bad, PASS)).rejects.toBeInstanceOf(UnsupportedKdfError);
   });
+
+  it("rejects tampered KDF params with UnsupportedKdfError", async () => {
+    const { vault } = await createVault(PASS, pbkdf2);
+    const tampered = (kdf: string, kdfParams: unknown) => ({ ...vault, kdf, kdfParams }) as unknown as VaultBlob;
+    const hostile = [
+      tampered("pbkdf2-sha256", { kdf: "pbkdf2-sha256", iterations: 1 }), // below floor
+      tampered("pbkdf2-sha256", { kdf: "pbkdf2-sha256", iterations: 1e12 }), // absurd
+      tampered("pbkdf2-sha256", { kdf: "pbkdf2-sha256", iterations: 600_000.5 }), // non-integer
+      tampered("pbkdf2-sha256", { kdf: "pbkdf2-sha256", iterations: Number.NaN }),
+      tampered("pbkdf2-sha256", { kdf: "pbkdf2-sha256", iterations: "600000" }),
+      tampered("argon2id", { kdf: "argon2id", m: 8, t: 1, p: 1 }), // below floor
+      tampered("argon2id", { kdf: "argon2id", m: 4_194_304, t: 1000, p: 1 }), // absurd
+      tampered("argon2id", { kdf: "argon2id", m: 19456.5, t: 2, p: 1 }), // non-integer
+      tampered("argon2id", { kdf: "pbkdf2-sha256", iterations: 600_000 }), // tag mismatch
+      tampered("pbkdf2-sha256", { kdf: "argon2id", m: 19456, t: 2, p: 1 }), // tag mismatch
+      tampered("pbkdf2-sha256", null),
+    ];
+    for (const bad of hostile) {
+      await expect(unlockWithPassphrase(bad, PASS)).rejects.toBeInstanceOf(UnsupportedKdfError);
+      await expect(changePassphrase(bad, { passphrase: PASS }, "orchid tunnel seven harbour")).rejects.toBeInstanceOf(
+        UnsupportedKdfError,
+      );
+      await expect(makeNewRecoveryPhrase(bad, PASS)).rejects.toBeInstanceOf(UnsupportedKdfError);
+    }
+  });
+
+  it("recovery-proof changePassphrase ignores server KDF params", async () => {
+    const { vault, key, recoveryPhrase } = await createVault(PASS, pbkdf2);
+    const downgraded = {
+      ...vault,
+      kdf: "pbkdf2-sha256",
+      kdfParams: { kdf: "pbkdf2-sha256", iterations: 1 },
+    } as VaultBlob;
+    const next = "orchid tunnel seven harbour";
+    const changed = await changePassphrase(downgraded, { recoveryPhrase: recoveryPhrase! }, next);
+    expect(changed.kdf).toBe("argon2id");
+    expect(changed.kdfParams).toEqual({ kdf: "argon2id", m: 19456, t: 2, p: 1 });
+    await expectSameKey(key, await unlockWithPassphrase(changed, next));
+  });
 });
