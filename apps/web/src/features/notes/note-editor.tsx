@@ -38,7 +38,7 @@ import {
 } from "./api";
 import { editedText } from "./display";
 import { ConflictBar } from "./locked/conflict-bar";
-import { CopyLineButton, FloatingCopy, useClipboardLeft, useCopyLine } from "./locked/copy-line";
+import { CopyLineButton, copyAndClear, FloatingCopy, useClipboardLeft, useCopyLine } from "./locked/copy-line";
 import { ExportSheet, UnlockToExport } from "./locked/export-sheet";
 import { LockBar } from "./locked/lock-bar";
 import { LockFlow, RemoveLockSheet, UnlockFirst } from "./locked/lock-sheet";
@@ -547,7 +547,15 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           <div className={seeded ? undefined : "hidden"}>
             <EditorContent editor={editor} />
           </div>
-          <LinkCard editor={editor} hit={links.hit} onClose={() => links.setHit(null)} canEdit={canEdit && seeded} />
+          <LinkCard
+            editor={editor}
+            hit={links.hit}
+            onClose={() => links.setHit(null)}
+            canEdit={canEdit && seeded}
+            // In a locked note a copied address is cleared from the clipboard again, like Copy line.
+            copyText={locked ? copyAndClear : undefined}
+            copiedMessage={locked ? "Link copied. Gawi will clear it in 30 seconds while Gawi is open." : "Link copied"}
+          />
           {locked && seeded && <FloatingCopy line={line} container={scroll} />}
           {locked && tooLong && (
             <Warn>

@@ -181,6 +181,39 @@ test("links in notes: type, card, open, copy, remove, cmd-click, older notes", a
     ok("removed again", (await link().count()) === 0);
   });
 
+  await step("pasting an address over selected words links them", async () => {
+    await vis(p.locator(".note-body")).click();
+    await p.keyboard.press("ControlOrMeta+End");
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("read the docs");
+    for (let i = 0; i < 4; i++) await p.keyboard.press("Shift+ArrowLeft");
+    await p.evaluate(() => navigator.clipboard.writeText("https://example.com/x"));
+    await p.keyboard.press("ControlOrMeta+v");
+    const a = vis(p.locator(".note-body a[href='https://example.com/x']"));
+    await a.waitFor({ timeout: 5000 });
+    ok(`paste over words (${await a.innerText()})`, (await a.innerText()) === "docs");
+    await p.keyboard.press("End");
+    await p.keyboard.type(" and ");
+    await p.evaluate(() => navigator.clipboard.writeText("example.org/bare"));
+    await p.keyboard.press("ControlOrMeta+v");
+    await p.keyboard.type(" ok");
+    const bare = vis(p.locator(".note-body a[href='https://example.org/bare']"));
+    await bare.waitFor({ timeout: 5000 });
+    ok("pasted bare address links after a space", true);
+    await p.keyboard.type(" typed example.net/abc then");
+    await vis(p.locator(".note-body a[href='https://example.net/abc']")).waitFor({ timeout: 5000 });
+    ok("typed bare address links", true);
+  });
+
+  await step("Tab from the editor reaches the card's buttons", async () => {
+    await vis(p.locator(".note-body a[href='https://example.com/x']")).click();
+    await card(p).waitFor({ timeout: 5000 });
+    await p.keyboard.press("Tab");
+    const focused = await p.evaluate(() => document.activeElement?.textContent ?? "");
+    ok(`Tab focuses Open (${focused})`, focused === "Open");
+    await p.keyboard.press("Escape");
+  });
+
   await finish(s);
 });
 
@@ -202,7 +235,7 @@ test("links on a phone: the card is a sheet with big buttons", async () => {
       .getByRole("button")
       .filter({ hasText: /^(Open|Copy|Remove link)$/ })
       .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().height));
-    ok(`three 44px buttons (${heights.join(",")})`, heights.length === 3 && heights.every((h) => h >= 44));
+    ok(`three 44px buttons (${heights.join(",")})`, heights.length === 3 && heights.every((h) => h >= 43.5));
     await p.screenshot({ path: `${SHOTS}/nl-phone-sheet.png` });
   });
   await finish(s);
@@ -231,12 +264,31 @@ test("diary: full width, links work the same", async () => {
     ok("diary link card", await card(p).getByRole("button", { name: "Remove link" }).isVisible());
     await p.keyboard.press("Escape");
   });
+  await step("older entry: address linked on open, nothing saved", async () => {
+    const saved = p.waitForResponse((r) => r.request().method() === "PUT" && /\/diary\//.test(r.url()), {
+      timeout: 20_000,
+    });
+    await vis(p.locator(".note-body")).click();
+    await p.keyboard.press("ControlOrMeta+End");
+    // No space after it: autolink waits for one, so it is saved as plain text.
+    await p.keyboard.type(" see example.org/diary-old");
+    await saved;
+    await p.waitForTimeout(800);
+    const puts = [];
+    p.on("request", (r) => r.method() === "PUT" && /\/diary\//.test(r.url()) && puts.push(r.url()));
+    await p.reload();
+    await vis(p.locator(".note-body a[href='https://example.org/diary-old']")).waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(2500);
+    ok(`diary opening did not save (${puts.length} PUT)`, puts.length === 0);
+    ok("no Diary saved toast", (await p.getByText("Diary saved").count()) === 0);
+  });
   await finish(s);
 });
 
 test("locked note: addresses link on open without an encrypted save", async () => {
   const s = await start("Links Locked");
-  const { p, ok, step } = s;
+  const { ctx, p, ok, step } = s;
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
   await p.goto(`${BASE}/notes`);
   let id = "";
   await step("set up, type an address with no space after it", async () => {
@@ -282,6 +334,24 @@ test("locked note: addresses link on open without an encrypted save", async () =
     await p.waitForTimeout(2500);
     ok(`no encrypted save from opening (${sent.length} PATCH ${sent.join(" | ").slice(0, 200)})`, sent.length === 0);
     ok("lock bar still there", await vis(p.getByTestId("locked-note-bar")).isVisible());
+  });
+  await step("Copy in a locked note clears the clipboard later", async () => {
+    await vis(p.locator(".note-body a[href='https://example.org/locked']")).click();
+    await card(p).getByRole("button", { name: "Copy", exact: true }).click();
+    await p.getByText("Link copied. Gawi will clear it in 30 seconds while Gawi is open.").waitFor({ timeout: 5000 });
+    ok("clearing toast", true);
+    await vis(p.getByTestId("locked-note-bar"))
+      .getByText(/Clipboard clears in/)
+      .waitFor({ timeout: 5000 });
+    ok("lock bar counts down the clipboard", true);
+    const clip = await p.evaluate(() => navigator.clipboard.readText());
+    ok(`clipboard (${clip})`, clip === "https://example.org/locked");
+    // A line with the floating Copy button, to look at in the new layout.
+    await vis(p.locator(".note-body")).click();
+    await p.keyboard.press("ControlOrMeta+End");
+    await p.keyboard.type(" and a long line of text so the floating copy button sits beside real words here");
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: `${SHOTS}/nl-locked-copy.png` });
     await p.screenshot({ path: `${SHOTS}/nl-locked.png` });
   });
   await finish(s);

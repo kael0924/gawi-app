@@ -18,7 +18,9 @@ export const LINK_OPTIONS = {
   autolink: true,
   linkOnPaste: true,
   defaultProtocol: "https",
-  isAllowedUri: (url: string) => isSafeHref(url),
+  // Tiptap also asks this about the typed text before it adds https ("gawi.app/x"), so an address with no scheme
+  // passes when it looks like a host; anything naming a scheme must be http, https or mailto.
+  isAllowedUri: (url: string) => isSafeHref(url) || /^[a-z0-9][^\s:/?#]*\.[^\s:/?#]+(?:[/?#]|$)/i.test(url),
   // Tiptap's own rule (a dot in the host, not a bare IP), and an address that names a scheme must be a safe one.
   shouldAutoLink: (value: string) => {
     const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(value)?.[1]?.toLowerCase();
@@ -173,11 +175,16 @@ export function LinkCard({
   hit,
   onClose,
   canEdit,
+  copyText,
+  copiedMessage = "Link copied",
 }: {
   editor: Editor | null;
   hit: LinkHit | null;
   onClose: () => void;
   canEdit: boolean;
+  /** How Copy writes the clipboard (a locked note clears it again after a while). True when it worked. */
+  copyText?: (text: string) => Promise<boolean>;
+  copiedMessage?: string;
 }) {
   const mobile = useIsMobile();
   const card = useRef<HTMLDivElement>(null);
@@ -231,9 +238,17 @@ export function LinkCard({
     close();
   };
   const copy = () => {
-    navigator.clipboard.writeText(href).then(
-      () => toast("Link copied"),
-      () => toast.error("This browser didn't allow copying. Select the address and copy it instead."),
+    const write =
+      copyText ??
+      ((t: string) =>
+        navigator.clipboard.writeText(t).then(
+          () => true,
+          () => false,
+        ));
+    void write(href).then((done) =>
+      done
+        ? toast(copiedMessage)
+        : toast.error("This browser didn't allow copying. Select the address and copy it instead."),
     );
     close();
   };
