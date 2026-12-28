@@ -41,12 +41,20 @@ function conflict(updatedAt: Date) {
 const sameUpdatedAt = (expected: string) =>
   sql<boolean>`date_trunc('milliseconds', ${N.updatedAt}) = date_trunc('milliseconds', ${expected}::timestamptz)`;
 
-async function hasVault(db: Db, userId: string) {
+/** The vault's key version, or null when locked notes aren't set up. */
+async function vaultKeyVersion(db: Db, userId: string) {
   const [v] = await db
-    .select({ userId: schema.noteVaults.userId })
+    .select({ keyVersion: schema.noteVaults.keyVersion })
     .from(schema.noteVaults)
     .where(eq(schema.noteVaults.userId, userId));
-  return Boolean(v);
+  return v ? v.keyVersion : null;
+}
+
+/** 409 when there's no vault; 400 when the body was sealed with a key the vault doesn't hold. */
+async function checkVault(db: Db, userId: string, keyVersion: number) {
+  const current = await vaultKeyVersion(db, userId);
+  if (current === null) throw new HTTPException(409, { message: NO_VAULT });
+  if (current !== keyVersion) throw new HTTPException(400, { message: "This note was sealed with an old key." });
 }
 
 /** Prefix full-text query from user input: letters and digits only, so nothing reaches tsquery syntax. */
@@ -179,7 +187,7 @@ export async function createNote(ctx: Ctx, input: NoteInput) {
 async function createLockedNote(ctx: Ctx, input: NoteInput) {
   const id = await ctx.db.transaction(async (tx) => {
     const db = tx as unknown as Db;
-    if (!(await hasVault(db, ctx.userId))) throw new HTTPException(409, { message: NO_VAULT });
+    await checkVault(db, ctx.userId, input.keyVersion!);
     const [row] = await tx
       .insert(N)
       .values({
@@ -255,13 +263,14 @@ export async function lockNote(ctx: Ctx, id: string, sealed: LockInput) {
   const ok = await ctx.db.transaction(async (tx) => {
     const db = tx as unknown as Db;
     const where = and(eq(N.id, id), eq(N.workspaceId, ctx.workspaceId));
-    if (!(await hasVault(db, ctx.userId))) throw new HTTPException(409, { message: NO_VAULT });
     const [cur] = await tx
       .select({ locked: N.locked, updatedAt: N.updatedAt, fresh: sameUpdatedAt(sealed.expectedUpdatedAt) })
       .from(N)
       .where(where)
       .for("update");
+    // A missing note is a 404 before anything about the vault, so a probe learns nothing more.
     if (!cur) return false;
+    await checkVault(db, ctx.userId, sealed.keyVersion);
     if (cur.locked) throw new HTTPException(409, { message: "This note is already locked." });
     if (!cur.fresh) throw conflict(cur.updatedAt);
     const F = schema.files;

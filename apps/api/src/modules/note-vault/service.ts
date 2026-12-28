@@ -1,9 +1,9 @@
 import type { Db } from "@gawi/db";
-import { and, eq, schema, sql } from "@gawi/db";
+import { and, eq, inArray, schema, sql } from "@gawi/db";
 import type { vaultInput, vaultPatch } from "@gawi/validation";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
-import { dropAttachments } from "../files/service.ts";
+import { removeFiles } from "../../lib/files.ts";
 
 const V = schema.noteVaults;
 
@@ -79,19 +79,27 @@ export async function resetVault(db: Db, userId: string) {
     .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
     .where(and(eq(schema.member.userId, userId), eq(schema.organization.kind, "personal")))
     .limit(1);
-  await db.transaction(async (tx) => {
+  const F = schema.files;
+  // Rows go in one transaction; stored files are removed only after it commits, so a rollback never leaves a
+  // file row pointing at a deleted blob.
+  const pathnames = await db.transaction(async (tx) => {
+    let paths: string[] = [];
     if (personal) {
       const gone = await tx
         .delete(N)
         .where(and(eq(N.locked, true), eq(N.createdBy, userId), eq(N.workspaceId, personal.id)))
         .returning({ id: N.id });
-      await dropAttachments(
-        tx as unknown as Db,
-        personal.id,
-        "note",
-        gone.map((g) => g.id),
-      );
+      const ids = gone.map((g) => g.id);
+      if (ids.length) {
+        const rows = await tx
+          .delete(F)
+          .where(and(eq(F.workspaceId, personal.id), eq(F.targetType, "note"), inArray(F.targetId, ids)))
+          .returning({ pathname: F.pathname });
+        paths = rows.map((r) => r.pathname);
+      }
     }
     await tx.delete(V).where(eq(V.userId, userId));
+    return paths;
   });
+  await removeFiles(pathnames);
 }

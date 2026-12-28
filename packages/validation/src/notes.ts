@@ -114,6 +114,9 @@ export const vaultInput = vaultBase
 export const vaultPatch = vaultBase
   .partial()
   .extend({ expectedUpdatedAt: z.iso.datetime() })
+  .refine((v) => Object.keys(v).some((k) => k !== "expectedUpdatedAt" && v[k as keyof typeof v] !== undefined), {
+    message: "Nothing to change",
+  })
   .refine(kdfMatches, { path: ["kdfParams"], message: "kdfParams must match kdf" })
   .refine(recoveryPaired, { path: ["recoverySalt"], message: "recoverySalt and wrappedByRecovery go together" });
 
