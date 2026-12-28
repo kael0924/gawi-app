@@ -27,6 +27,7 @@ window.PX_CONFIG = {
     { id: 'calendar', file: 'calendar.html', title: 'Calendar', group: 's' },
     { id: 'money', file: 'money.html', title: 'Money', group: 's' },
     { id: 'notes', file: 'notes.html', title: 'Notes', group: 's' },
+    { id: 'locked', file: 'locked-notes.html', title: 'Locked notes (new)', group: 's' },
     { id: 'diary', file: 'diary.html', title: 'Diary', group: 's' },
     { id: 'settings', file: 'settings.html', title: 'Settings', group: 's' },
   ],

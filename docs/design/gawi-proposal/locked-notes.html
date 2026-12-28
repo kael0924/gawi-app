@@ -1,0 +1,938 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked notes · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi locked notes proposal: end-to-end encrypted notes with one passphrase, set-up wizard with recovery phrase, locked rows in the notes list, unlock, wrong passphrase, cooldown, forgot passphrase, unlocked editor with copy-line helper and auto-lock, locking an existing note, photos blocked, search by title only, settings, export. Light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  /* ---------- page-level: intro, diagram, shots ---------- */
+  .ln-dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0 0}
+  .ln-dec>div{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px}
+  .ln-dec h4{margin:0 0 6px;font-size:14px}
+  .ln-dec ul{margin:0;padding-left:18px;color:var(--fg-2);font-size:13.5px}
+  .ln-dec li{margin:4px 0}
+  .ln-call{border-color:var(--warn)!important;background:var(--warn-bg)!important}
+  .ln-call h4{color:var(--warn)}
+  .ln-flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;margin:16px 0 4px}
+  .ln-step{flex:1 1 150px;min-width:150px;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;font-size:13px;color:var(--fg-2)}
+  .ln-step b{display:flex;align-items:center;gap:7px;color:var(--fg);font-size:13.5px;font-weight:600;margin-bottom:4px}
+  .ln-step.srv{background:var(--muted)}
+  .ln-arrow{flex:none;width:28px;display:grid;place-items:center;color:var(--faint)}
+  body[data-device=phone] .ln-flow{flex-direction:column}
+  body[data-device=phone] .ln-arrow{width:auto;height:22px;transform:rotate(90deg)}
+  .ln-zone{font-size:12px;color:var(--mf);display:flex;justify-content:space-between;gap:10px;margin-top:6px;flex-wrap:wrap}
+  .ln-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+  .ln-shots figure{margin:0;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden}
+  .ln-shots img{display:block;width:100%;height:150px;object-fit:cover;object-position:top left;border-bottom:1px solid var(--border)}
+  .ln-shots figcaption{padding:9px 12px;font-size:12.5px;color:var(--fg-2)}
+  .ln-shots figcaption b{display:block;color:var(--fg);font-size:13px;margin-bottom:2px}
+  .ln-demo{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--fg-2)}
+  .ln-demo code{font-family:var(--mono);font-size:12.5px;background:var(--muted);border:1px solid var(--border);border-radius:6px;padding:2px 7px;color:var(--fg)}
+
+  /* ---------- pixel lock (habit-grid squares) ---------- */
+  .px7{display:inline-grid;grid-template-columns:repeat(7,var(--c,2px));gap:var(--g,0px);vertical-align:middle;flex:none}
+  .px7 i{width:var(--c,2px);height:var(--c,2px);border-radius:var(--rr,0);background:transparent}
+  .px7 i.on{background:currentColor}
+  .px7.grid i{background:var(--cell-0)}
+  .px7.grid i.on{background:var(--lk,var(--fg))}
+  .px7.big{--c:9px;--g:2px;--rr:2px}
+  .px7.hero{--c:12px;--g:3px;--rr:3px}
+  .px7.open{--lk:var(--cell-2)}
+  .px7.pop i.on{animation:lnpop .42s cubic-bezier(.2,.9,.3,1.4) both;animation-delay:calc(var(--d) * 28ms)}
+  @keyframes lnpop{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
+  :root[data-motion=off] .px7.pop i.on{animation:none}
+  :root{--cell-0:#ebedf0;--cell-1:#9be9a8;--cell-2:#40c463;--cell-3:#216e39}
+  :root[data-theme=dark]{--cell-0:#1f1f23;--cell-1:#0e4429;--cell-2:#26a641;--cell-3:#39d353}
+
+  /* ---------- notes screen (matches the live app) ---------- */
+  .ln-h{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .ln-h h1{font-size:20px;letter-spacing:-.02em;margin:0;flex:1}
+  .ln-split{display:inline-flex}
+  .ln-split .btn:first-child{border-radius:var(--r) 0 0 var(--r)}
+  .ln-split .btn:last-child{border-radius:0 var(--r) var(--r) 0;border-left:1px solid color-mix(in oklab,var(--on-primary) 25%,var(--primary));width:30px;padding:0}
+  .ln-pane{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--card);height:650px;overflow:hidden;box-shadow:var(--sh)}
+  body[data-device=phone] .ln-pane{display:block;height:auto;border:0;background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+  .ln-list{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--border)}
+  body[data-device=phone] .ln-list{border:0}
+  .ln-lh{padding:12px;display:grid;gap:8px;border-bottom:1px solid var(--border)}
+  body[data-device=phone] .ln-lh{padding:0 0 10px;border:0}
+  .ln-lh .input{height:34px}
+  body[data-device=phone] .ln-lh .input{height:42px}
+  .ln-row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .ln-chip{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--border);background:var(--bg);font-size:12.5px;font-weight:500;color:var(--fg-2);display:inline-flex;align-items:center;gap:6px}
+  .ln-chip:hover{background:var(--hover)}
+  .ln-chip[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+  body[data-device=phone] .ln-chip{height:36px}
+  .ln-open{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r);background:var(--ok-bg);color:var(--ok);font-size:12.5px;font-weight:500}
+  .ln-open .t{flex:1;min-width:0}
+  .ln-open .btn{height:26px;font-size:12px;padding:0 8px;color:var(--fg)}
+  .ln-items{overflow:auto;flex:1;min-height:0}
+  body[data-device=phone] .ln-items{overflow:visible;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--card)}
+  .ln-grp{padding:10px 14px 4px;font-size:12px;font-weight:500;color:var(--mf)}
+  .ln-it{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--border);background:transparent;padding:10px 14px;color:var(--fg);min-height:44px}
+  .ln-grp+.ln-it{border-top:0}
+  .ln-it:hover{background:var(--hover)}
+  .ln-it[aria-current=true]{background:var(--muted)}
+  .ln-it b{display:flex;align-items:center;gap:7px;font-weight:500;font-size:13.5px}
+  .ln-it b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .ln-it .pv{display:block;margin-top:2px;font-size:12.5px;color:var(--mf);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ln-it .pv.lk{font-style:normal;color:var(--faint)}
+  .ln-it .mt{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px;color:var(--mf);flex-wrap:wrap}
+  .ln-tag{height:20px;padding:0 7px;border-radius:999px;background:var(--muted);color:var(--fg-2);font-size:11.5px;font-weight:500;display:inline-flex;align-items:center}
+  .ln-it .lkic{color:var(--fg-2)}
+  .ln-it .lkic.open{color:var(--ok)}
+  mark{background:var(--warn-bg);color:var(--warn);border-radius:3px;padding:0 1px}
+
+  .ln-ed{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg);position:relative}
+  body[data-device=phone] .ln-ed{background:transparent}
+  .ln-top{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);min-height:48px}
+  body[data-device=phone] .ln-top{padding:0 0 8px}
+  .ln-top .grow{flex:1;min-width:0}
+  .ln-tb{display:flex;gap:2px;align-items:center;overflow-x:auto;scrollbar-width:none;min-width:0;flex:0 1 auto}
+  .ln-tb button{height:30px;min-width:30px;padding:0 7px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;font-size:12.5px;font-weight:500}
+  body[data-device=phone] .ln-tb button{height:40px;min-width:40px}
+  .ln-tb button:hover{background:var(--hover)}
+  .ln-tb button[disabled]{opacity:.4;pointer-events:none}
+  .ln-tb .sep{width:1px;height:18px;background:var(--border);margin:0 4px;flex:none}
+  .ln-scroll{flex:1;min-height:0;overflow:auto;padding:22px 28px 20px;position:relative}
+  body[data-device=phone] .ln-scroll{overflow:visible;padding:8px 0 20px}
+  .ln-title{border:0;outline:0;background:transparent;font-size:24px;font-weight:600;letter-spacing:-.03em;width:100%;padding:0;color:var(--fg);line-height:1.25}
+  body[data-device=phone] .ln-title{font-size:21px}
+  .ln-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 14px}
+  .ln-addtag{height:22px;border:0;background:transparent;font-size:12px;color:var(--faint);padding:0 4px}
+  .ln-lockbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);font-size:12.5px;color:var(--fg-2);background:var(--card)}
+  .ln-lockbar .lkic{color:var(--ok)}
+  .ln-lockbar .t{flex:1;min-width:180px}
+  .ln-lockbar .btn{height:28px;font-size:12.5px}
+  .ln-body{outline:0;font-size:15px;line-height:1.7;max-width:68ch;min-height:180px}
+  .ln-body p{margin:0 0 6px;padding:1px 4px;margin-left:-4px;border-radius:5px}
+  .ln-body p.cur{background:var(--muted)}
+  .ln-body p.copied{background:var(--ok-bg)}
+  .ln-body h2{font-size:16px;margin:16px 0 6px}
+  .ln-body code{font-family:var(--mono);font-size:13px;background:var(--muted);padding:1px 5px;border-radius:4px}
+  .ln-copy{position:absolute;right:20px;height:28px;padding:0 9px;border-radius:7px;border:1px solid var(--input);background:var(--bg);box-shadow:var(--sh-pop);display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--fg);z-index:3}
+  body[data-device=phone] .ln-copy{right:0;height:36px}
+  .ln-files{margin-top:20px;max-width:68ch}
+  .ln-files .hd{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--mf);margin-bottom:8px}
+  .ln-drop{display:flex;align-items:center;gap:10px;border:1px dashed var(--input);border-radius:var(--r);padding:12px 14px;font-size:13px;color:var(--mf)}
+  .ln-drop.off{border-style:solid;background:var(--muted);color:var(--fg-2)}
+  .ln-thumbs{display:flex;gap:8px;flex-wrap:wrap}
+  .ln-thumb{width:84px;height:64px;border-radius:8px;border:1px solid var(--border);background:repeating-linear-gradient(135deg,var(--muted) 0 8px,var(--card) 8px 16px);display:grid;place-items:end start;padding:4px 6px;font-size:10.5px;color:var(--mf)}
+  .ln-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 18px;border-top:1px solid var(--border);font-size:12px;color:var(--mf);flex-wrap:wrap}
+  body[data-device=phone] .ln-foot{padding:10px 0}
+  .ln-foot .enc{display:inline-flex;align-items:center;gap:6px;color:var(--ok)}
+  .ln-empty{display:grid;place-items:center;text-align:center;height:100%;padding:24px;color:var(--mf);font-size:13px}
+  .ln-empty b{display:block;color:var(--fg);font-size:14px;font-weight:500;margin-bottom:2px}
+
+  /* unlock card */
+  .ln-un{display:grid;place-items:center;flex:1;padding:28px 20px;min-height:0}
+  body[data-device=phone] .ln-un{padding:18px 0}
+  .ln-uc{width:min(380px,100%);text-align:center;display:grid;gap:12px;justify-items:center}
+  .ln-uc h3{margin:6px 0 0;font-size:17px;letter-spacing:-.01em}
+  .ln-uc p{margin:0;color:var(--mf);font-size:13.5px}
+  .ln-uc form{width:100%;display:grid;gap:8px;text-align:left}
+  .ln-uc .input{height:40px}
+  .ln-uc .btn.primary{height:40px;width:100%}
+  .ln-uc .msg{font-size:12.5px;display:flex;gap:6px;align-items:flex-start}
+  .ln-uc .msg.err{color:var(--danger)}
+  .ln-uc .msg.wait{color:var(--warn)}
+  .ln-uc .meta{font-size:12px;color:var(--faint)}
+  .ln-uc .tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .ln-link{border:0;background:none;padding:0;color:var(--fg);text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:500}
+  .ln-shake{animation:lnshake .32s}
+  @keyframes lnshake{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+  :root[data-motion=off] .ln-shake{animation:none}
+
+  /* dialogs: setup, recovery, strength */
+  .ln-steps{display:flex;gap:4px;margin:0 0 14px}
+  .ln-steps i{flex:1;height:4px;border-radius:2px;background:var(--muted)}
+  .ln-steps i.on{background:var(--fg)}
+  .ln-points{display:grid;gap:10px;margin:0 0 6px}
+  .ln-points div{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--fg-2)}
+  .ln-points b{color:var(--fg);font-weight:500}
+  .ln-points .ic{flex:none;margin-top:2px;color:var(--mf)}
+  .ln-warn{display:flex;gap:10px;align-items:flex-start;border-radius:var(--r);padding:10px 12px;background:var(--warn-bg);color:var(--warn);font-size:13px;margin:10px 0 0}
+  .ln-warn.dng{background:var(--danger-bg);color:var(--danger)}
+  .ln-warn .ic{flex:none;margin-top:1px}
+  .ln-meter{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mf);margin-top:6px}
+  .ln-meter span.cells{display:inline-flex;gap:3px}
+  .ln-meter span.cells i{width:14px;height:14px;border-radius:3px;background:var(--cell-0)}
+  .ln-meter[data-s="1"] span.cells i:nth-child(-n+1){background:var(--danger)}
+  .ln-meter[data-s="2"] span.cells i:nth-child(-n+2){background:var(--warn)}
+  .ln-meter[data-s="3"] span.cells i:nth-child(-n+3){background:var(--cell-1)}
+  .ln-meter[data-s="4"] span.cells i:nth-child(-n+4){background:var(--cell-2)}
+  .ln-meter[data-s="5"] span.cells i{background:var(--cell-3)}
+  .ln-words{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;counter-reset:w;margin:4px 0 10px}
+  body[data-device=phone] .ln-words{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ln-words span{counter-increment:w;display:flex;gap:8px;align-items:center;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-family:var(--mono);font-size:13px}
+  .ln-words span::before{content:counter(w);color:var(--faint);font-size:11.5px;width:16px}
+  .ln-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .ln-confirm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  body[data-device=phone] .ln-confirm{grid-template-columns:minmax(0,1fr)}
+  .ln-confirm label{font-size:12.5px;font-weight:500;display:grid;gap:5px}
+  .ln-ok{display:grid;justify-items:center;text-align:center;gap:10px;padding:8px 0 4px}
+  .ln-ok p{margin:0;color:var(--fg-2);font-size:13.5px;max-width:40ch}
+  .ln-list-del{margin:8px 0 0;padding:0;list-style:none;border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+  .ln-list-del li{display:flex;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--border);font-size:13px}
+  .ln-list-del li:first-child{border-top:0}
+  .btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+  :root[data-theme=dark] .btn.danger{color:#1a0505}
+  .btn[disabled]{opacity:.45;pointer-events:none}
+  .ln-tabs{display:flex;margin:0 0 14px}
+
+  /* toast-like auto-lock warning */
+  .ln-al{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;border-radius:var(--r);background:var(--fg);color:var(--bg);font-size:13px;box-shadow:var(--sh-pop);white-space:nowrap}
+  .ln-al .btn{height:28px;font-size:12.5px;background:var(--bg);color:var(--fg);border-color:var(--bg)}
+  body[data-device=phone] .ln-al{bottom:76px;white-space:normal;width:calc(100% - 24px)}
+
+  /* search palette */
+  .ln-pal{width:min(560px,100%);background:var(--bg);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-pop);overflow:hidden;align-self:flex-start;margin-top:60px}
+  body[data-device=phone] .ln-pal{margin-top:0;border-radius:0;height:100%;border:0}
+  .ln-pal .q{display:flex;align-items:center;gap:8px;padding:0 12px;height:48px;border-bottom:1px solid var(--border)}
+  .ln-pal .q input{flex:1;border:0;outline:0;background:transparent;font-size:15px;color:var(--fg);min-width:0}
+  .ln-pal .g{padding:8px 12px 2px;font-size:12px;color:var(--mf);font-weight:500}
+  .ln-pal .r{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 12px;color:var(--fg);font-size:13.5px}
+  .ln-pal .r:hover,.ln-pal .r.on{background:var(--muted)}
+  .ln-pal .r small{display:block;color:var(--mf);font-size:12px}
+  .ln-pal .r .grow{flex:1;min-width:0}
+  .ln-pal .r .d{font-size:12px;color:var(--mf)}
+  .ln-pal .hint{display:flex;gap:8px;align-items:flex-start;margin:6px 12px 10px;padding:8px 10px;border-radius:8px;background:var(--muted);font-size:12.5px;color:var(--fg-2)}
+  .ln-pal .ft{display:flex;gap:14px;padding:8px 12px;border-top:1px solid var(--border);font-size:11.5px;color:var(--mf)}
+  .ln-palbg{position:absolute;inset:0;z-index:25;background:rgba(9,9,11,.35);display:flex;justify-content:center;padding:0 16px}
+  body[data-device=phone] .ln-palbg{padding:0}
+
+  /* settings */
+  .ln-set{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;max-width:960px}
+  body[data-device=phone] .ln-set{display:block}
+  .ln-snav{display:grid;gap:2px;align-content:start}
+  body[data-device=phone] .ln-snav{display:none}
+  .ln-snav .g{font-size:12px;color:var(--mf);padding:8px 8px 4px}
+  .ln-snav button{display:flex;align-items:center;gap:8px;border:0;background:none;text-align:left;padding:6px 8px;border-radius:6px;font-size:13.5px;color:var(--fg-2)}
+  .ln-snav button:hover{background:var(--hover)}
+  .ln-snav button[aria-current=page]{background:var(--muted);color:var(--fg);font-weight:500}
+  .ln-sh h2{margin:0;font-size:20px;letter-spacing:-.02em}
+  .ln-sh p{margin:4px 0 16px;color:var(--mf);font-size:13.5px}
+  .ln-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);margin-bottom:14px;overflow:hidden}
+  .ln-card .hd{padding:14px 16px 6px}
+  .ln-card .hd h3{margin:0;font-size:14.5px;display:flex;align-items:center;gap:8px}
+  .ln-card .hd p{margin:3px 0 0;color:var(--mf);font-size:13px}
+  .ln-sr{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+  .ln-card .hd+.ln-sr{border-top:0}
+  .ln-sr .t{flex:1;min-width:200px}
+  .ln-sr .t b{display:block;font-weight:500;font-size:13.5px}
+  .ln-sr .t small{color:var(--mf);font-size:12.5px}
+  .ln-sr select.input{width:auto;min-width:170px}
+  .ln-sr .btn.dangertxt{color:var(--danger)}
+  .ln-back{display:none;border:0;background:none;padding:0;margin:0 0 6px;font-size:13px;color:var(--mf);align-items:center;gap:4px}
+  body[data-device=phone] .ln-back{display:inline-flex}
+</style>
+</head>
+<body data-page="locked" data-notype="1">
+
+<section class="px-intro">
+  <h2>Locked notes</h2>
+  <p>A lock you can put on any note in your Personal space. A locked note is scrambled on your own device with a passphrase only you know, before it is saved, so Gawi's servers only ever hold unreadable text. One passphrase opens all your locked notes, and they lock again by themselves when you step away. Everything else about Notes stays the same: same list, same editor, same tags.</p>
+  <p class="ln-demo">To try the mockups, the sample passphrase is <code>mango bridge quiet lantern</code>. Type anything else to see the wrong-passphrase states. The sample recovery phrase is <code>orbit canvas ladder pepper hollow cable tidy maple sunset ginger rally violin</code>.</p>
+
+  <div class="ln-flow" aria-label="How a locked note is saved">
+    <div class="ln-step"><b><span class="px7" style="--c:2px">${0}</span>Your passphrase</b>Typed on your device. Never sent to Gawi, never stored anywhere.</div>
+    <div class="ln-arrow" aria-hidden="true">→</div>
+    <div class="ln-step"><b>Key to your notes</b>Your passphrase opens a random key that is kept only in this tab's memory while notes are open.</div>
+    <div class="ln-arrow" aria-hidden="true">→</div>
+    <div class="ln-step"><b>Scrambled on your device</b>Each save of the note is encrypted in the browser before it leaves.</div>
+    <div class="ln-arrow" aria-hidden="true">→</div>
+    <div class="ln-step srv"><b>Gawi stores</b>The title, tags and scrambled text. Nobody at Gawi, and nobody who got into the database, can read the text.</div>
+  </div>
+  <div class="ln-zone"><span>Your device</span><span>Gawi's servers</span></div>
+
+  <div class="ln-dec">
+    <div>
+      <h4>Decisions in this proposal</h4>
+      <ul>
+        <li><b>A lock on a normal note</b>, not a separate vault. Same editor, same list. Lines like "Wi-Fi password: …" get a one-tap copy button.</li>
+        <li><b>Personal space only.</b> Shared Household notes can't be locked, because everyone in the space would need the passphrase.</li>
+        <li><b>Title and tags stay readable</b> so the list, tag filter and search keep working. Only the body is scrambled. The lock sheet says this plainly.</li>
+        <li><b>One unlock opens all locked notes</b>, and they lock again after 5 minutes without activity, when you press Lock now, or in every open tab at once.</li>
+        <li><b>A 12-word recovery phrase</b> is made at set-up. Without the passphrase or that phrase, Gawi cannot open locked notes for anyone, including you.</li>
+        <li><b>Photos and PDFs can't be attached to locked notes</b> yet, because files are not encrypted. A note with photos asks you to remove them before locking.</li>
+      </ul>
+    </div>
+    <div class="ln-call">
+      <h4>Needs your call</h4>
+      <ul>
+        <li><b>Shape:</b> I picked "lock on a normal note" over a password-vault screen. Say if you wanted the vault.</li>
+        <li><b>Titles readable?</b> Recommended yes (search and list work). The stricter option hides titles too, and the list shows "Locked note".</li>
+        <li><b>Recovery phrase required?</b> Recommended yes, with a "Skip, I accept the risk" link only after a second warning.</li>
+        <li><b>Auto-lock default:</b> 5 minutes recommended. Options: 1, 5, 15 minutes, or when you leave the tab.</li>
+        <li><b>Privacy notice:</b> add one paragraph saying locked note text is end-to-end encrypted and Gawi cannot recover it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin:22px 0 2px;font-size:15px">Notes in the live app today</h3>
+  <p class="muted" style="margin:0;font-size:13px">Captured from the running app (sample account). Every control here keeps a home in the proposal.</p>
+  <div class="ln-shots">
+    <figure><img src="shots/ln-cur-d-notes.jpg" alt="Notes list today" width="1200" height="750" loading="lazy"><figcaption><b>List</b>Preview line comes from the server copy of the body. Locked rows replace it with "Locked".</figcaption></figure>
+    <figure><img src="shots/ln-cur-d-note-menu.jpg" alt="Note menu today" width="1200" height="750" loading="lazy"><figcaption><b>Note menu</b>Unpin, Export Markdown, Delete. Lock this note joins it. Export runs on the device for locked notes.</figcaption></figure>
+    <figure><img src="shots/ln-cur-d-search.jpg" alt="Search palette today" width="1200" height="750" loading="lazy"><figcaption><b>Search</b>Searches titles and bodies on the server. Locked notes match by title only.</figcaption></figure>
+    <figure><img src="shots/ln-cur-d-settings-security.jpg" alt="Security settings today" width="1200" height="750" loading="lazy"><figcaption><b>Security settings</b>Password, two-step sign-in, sessions. A Locked notes card joins them.</figcaption></figure>
+    <figure><img src="shots/ln-cur-d-settings-data.jpg" alt="Data settings today" width="1200" height="750" loading="lazy"><figcaption><b>Data &amp; account</b>The JSON download will carry locked notes still scrambled, and says so.</figcaption></figure>
+  </div>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#setup">Set up</a><a href="#list">Notes list</a><a href="#unlock">Unlock</a><a href="#editor">Unlocked note</a><a href="#lock">Lock a note</a><a href="#search">Search</a><a href="#settings">Settings</a><a href="#export">Export</a></nav>
+
+<section class="cmp" id="setup">
+  <h3>Set up locked notes</h3>
+  <p class="lead">The first time you lock a note, Gawi walks you through choosing a passphrase and saving a recovery phrase. Things to try: press <b>Suggest one</b>, watch the strength squares fill, download the recovery kit, and type words 3, 7 and 11 to finish.</p>
+  <div class="viewrow"><span class="lbl" id="setup-vl">View</span><div role="tablist" aria-labelledby="setup-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The first step says the three things people get wrong: what is scrambled (the text), what is not (title and tags), and that Gawi cannot reset a forgotten passphrase.</li>
+      <li>Length matters more than symbols, so the rule is at least 15 characters with no "one capital, one number" rules. The strength meter uses the same squares as the habit grid.</li>
+      <li>The recovery phrase is shown once. Asking for three of the words back proves it was written down, not just scrolled past.</li>
+      <li>On a phone every step is a bottom sheet with large fields, and the 12 words sit in two columns.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Web Crypto in the browser: a random 256-bit <b>notes key</b>, wrapped twice with AES-KW. Once by a key from the passphrase (Argon2id through <code>hash-wasm</code>, MIT, about 11 kB gzipped; PBKDF2-SHA256 at 600,000 rounds as fallback), once by a key from the recovery phrase.</li>
+      <li>Recovery phrase: 12 words from the BIP39 English list via <code>@scure/bip39</code> (MIT), 128 bits. Strength: <code>@zxcvbn-ts/core</code> (MIT), loaded only on this dialog.</li>
+      <li>New table <code>note_vaults</code> (userId, kdf, kdfParams, salt, wrappedKeyByPassphrase, wrappedKeyByRecovery, createdAt). <code>PUT /api/me/note-vault</code> stores only wrapped keys. shadcn <code>Dialog</code> / <code>Drawer</code>, <code>Input</code>, <code>Checkbox</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="list">
+  <h3>Notes list with locked notes</h3>
+  <p class="lead">Locked notes sit in the list like any other note, with a small pixel lock and no preview. Things to try: switch to <b>Locked</b>, open a locked note, unlock it and watch the green bar appear, then press <b>Lock now</b>. The <b>New</b> menu has "New locked note".</p>
+  <div class="viewrow"><span class="lbl" id="list-vl">View</span><div role="tablist" aria-labelledby="list-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The preview line would leak the first words of the note, so locked rows show "Locked" there instead. Title, tags and date stay, so you can still find the note.</li>
+      <li>While locked notes are open, one green bar at the top of the list says so and counts down to the next auto-lock. Lock now is always one tap away.</li>
+      <li>In Household the lock option is not offered, and the menu says why, instead of hiding it without explanation.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>notes</code> gains <code>locked boolean</code>, <code>cipher text</code> (base64 AES-GCM), <code>iv</code>, <code>keyVersion</code>. For locked rows the server keeps <code>content</code> empty and <code>bodyText</code> empty, so the preview and search index stay empty.</li>
+      <li><code>GET /api/w/:ws/notes</code> returns <code>locked</code>; the list renders <code>&lt;LockedRow&gt;</code> with <code>GawiIcon name="lock"</code>. Filter chip "Locked" is a query param, <code>?locked=1</code>.</li>
+      <li>Unlock state lives in a client store (Zustand or a React context), memory only, never localStorage. A <code>BroadcastChannel('gawi-lock')</code> message locks every tab together.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="unlock">
+  <h3>Unlock, wrong passphrase and forgot passphrase</h3>
+  <p class="lead">Opening a locked note shows a short unlock card in place of the text. Things to try: type a wrong passphrase three times to see the wait, use <b>Forgot passphrase?</b> with the sample recovery phrase, or try the reset path.</p>
+  <div class="viewrow"><span class="lbl" id="unlock-vl">View</span><div role="tablist" aria-labelledby="unlock-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The big lock is drawn with the habit-grid squares. On unlock the squares turn green and the shackle opens, so it feels like Gawi, not a bank.</li>
+      <li>A wrong passphrase says so plainly and keeps what you typed so you can fix a typo. After three tries there is a short wait that grows, to slow down guessing on a shared computer.</li>
+      <li>Forgot passphrase offers the recovery phrase first. Reset is the last resort and spells out which notes will be deleted before you type to confirm.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Unlock = derive key from passphrase, <code>unwrapKey</code> the notes key, re-import it as non-extractable, then decrypt. A failed unwrap is the "wrong passphrase" signal; nothing is sent to the server.</li>
+      <li>The wait is client-side (30 s, then 1 min, 5 min), stored per user in <code>sessionStorage</code>. The slow key derivation itself is the real protection.</li>
+      <li>Recovery: derive from the phrase, unwrap, then wrap again with the new passphrase and a fresh phrase (<code>PUT /api/me/note-vault</code>). Reset: <code>DELETE /api/me/note-vault</code> deletes locked notes in one transaction.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="editor">
+  <h3>The unlocked note</h3>
+  <p class="lead">Once open, a locked note is the normal editor with three additions: an "open" bar with Lock now, a copy button for the line you are on, and the photo area turned off. Things to try: click a line and press <b>Copy</b>, edit text and watch it save encrypted, open the <b>…</b> menu, or jump to the 30-second warning.</p>
+  <div class="viewrow"><span class="lbl" id="editor-vl">View</span><div role="tablist" aria-labelledby="editor-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal. The sample passwords are fake.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Logins are usually one line each, so copying a whole line is the fastest way to paste a password somewhere else without selecting text by hand. The copied line flashes green.</li>
+      <li>The clipboard clear is honest: browsers only allow it while Gawi still has focus, so the toast says "while Gawi is open" instead of promising it always works.</li>
+      <li>The footer says "Encrypted on this device" where other notes say "Saved", so you can always tell which kind of note you are in. The word count is worked out on the device.</li>
+      <li>Thirty seconds before auto-lock a small bar offers Keep open. When it locks, the text is saved first, then cleared from the screen.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Same Tiptap editor. On change (800 ms debounce, plus on lock and page hide) encrypt <code>JSON.stringify(doc)</code> with AES-256-GCM, a new 12-byte IV per save, additional data <code>userId|noteId|keyVersion</code>, then <code>PATCH /notes/:id</code> with <code>{ cipher, iv }</code>. Plain text is never sent.</li>
+      <li>The 300 KB limit applies to the cipher text, which is about 1.37 times the JSON, so locked notes can hold a little less. The editor warns near the limit.</li>
+      <li>Copy line: Tiptap <code>editor.state.selection.$from.parent.textContent</code> to <code>navigator.clipboard.writeText</code>; after 30 s write an empty string if the document still has focus. On lock: destroy the editor, clear the TanStack Query cache for the note.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="lock">
+  <h3>Lock an existing note, or remove a lock</h3>
+  <p class="lead">Any Personal note can be locked from its menu. Things to try: lock "Wi-Fi and router", try to lock "Baguio trip, February" (it has photos), and remove the lock from a locked note. Locking before set-up starts the set-up steps first.</p>
+  <div class="viewrow"><span class="lbl" id="lock-vl">View</span><div role="tablist" aria-labelledby="lock-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The confirm sheet does not overpromise. Locking deletes the readable copy from Gawi's database, but copies in backups made before today stay until those backups expire, and it says so.</li>
+      <li>Photos are listed by name so you know exactly what to remove. Nothing is deleted for you.</li>
+      <li>Removing a lock asks for a confirm, because the text goes back to being readable on the server.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>POST /notes/:id/lock</code> with <code>{ cipher, iv }</code>: one transaction sets <code>locked = true</code>, stores the cipher text, empties <code>content</code> and <code>bodyText</code>, and writes a <code>note_versions</code> purge if versions exist. Rejects with 409 if the note has attachments or is not in the Personal workspace.</li>
+      <li><code>POST /notes/:id/unlock</code> with the decrypted <code>content</code> reverses it, and the server recomputes <code>bodyText</code>.</li>
+      <li>Attachment routes reject uploads for locked notes (<code>files/service.ts</code> check on <code>noteId</code>).</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="search">
+  <h3>Search</h3>
+  <p class="lead">Locked notes can be found by title. Words inside them are only searched while they are open, and only on your device. Things to try: type <b>bank</b> or <b>router</b> in the search box, then switch to the unlocked view and search for <b>GCash</b>.</p>
+  <div class="viewrow"><span class="lbl" id="search-vl">View</span><div role="tablist" aria-labelledby="search-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>A short line under the results explains why a note might be missing, so search never quietly feels broken.</li>
+      <li>While notes are open, matches inside them appear with "Searched on this device" so you know the words never went to the server.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Server search already uses <code>title || bodyText</code>; locked rows have empty <code>bodyText</code>, so only the title matches. No server change beyond that.</li>
+      <li>When unlocked, the palette also runs a client-side filter over the decrypted docs held in memory and merges results under the Notes group.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="settings">
+  <h3>Settings: Security → Locked notes</h3>
+  <p class="lead">A new card on the Security page. Things to try: change the auto-lock time, change the passphrase, make a new recovery phrase, or reset. The Off view shows the card before set-up.</p>
+  <div class="viewrow"><span class="lbl" id="settings-vl">View</span><div role="tablist" aria-labelledby="settings-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>It sits under Two-step sign-in because people look for it next to the account password, and it uses the same row pattern as the rest of Security.</li>
+      <li>Changing the passphrase is instant and does not touch your notes. A new recovery phrase is a separate action, because it makes the old one stop working.</li>
+      <li>Reset is red, at the bottom, and needs a typed confirm, the same as Delete account.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>New <code>features/settings/locked-notes.tsx</code> rendered in <code>security.tsx</code>. Auto-lock is a shadcn <code>Select</code> saved to user preferences (<code>notesAutoLock: '1m'|'5m'|'15m'|'blur'</code>).</li>
+      <li>Change passphrase: unwrap with the current one, wrap with the new one, <code>PUT /api/me/note-vault</code>. Notes themselves are not re-encrypted.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="export">
+  <h3>Export</h3>
+  <p class="lead">Exporting a locked note happens on your device, and only while it is open. The account download keeps locked notes scrambled. Things to try: export from an open locked note, try the same while locked, and read the new line on Data &amp; account.</p>
+  <div class="viewrow"><span class="lbl" id="export-vl">View</span><div role="tablist" aria-labelledby="export-vl"></div></div>
+  <div class="cmp-grid"><div class="cmp-col pro"><div class="frame resp"></div></div></div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>A Markdown file is not encrypted, so the export sheet says that before it saves the file.</li>
+      <li>The account download still includes locked notes, scrambled, so a backup is never silently missing them. You can only read them again in Gawi with your passphrase.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Today Export Markdown is a server route (<code>/api/w/:ws/notes/:id/export</code>). For locked notes, run the same converter in the browser (move <code>tiptap.ts</code> markdown code into <code>packages/</code>) and save a Blob.</li>
+      <li><code>account/service.ts exportData</code> adds <code>locked</code>, <code>cipher</code>, <code>iv</code> and the wrapped keys, plus a README line in the JSON explaining they need the passphrase.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell, G = GawiShell.state;
+  const PASS = 'mango bridge quiet lantern';
+  const PHRASE = 'orbit canvas ladder pepper hollow cable tidy maple sunset ginger rally violin'.split(' ');
+  const WORDS = ['mango','bridge','quiet','lantern','harbor','pebble','cedar','window','tamarind','ribbon','meadow','copper','jeepney','island','sampaguita','kettle','sunrise','parol','violet','anchor'];
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+  /* pixel shapes, same 7x7 grid as the app's GawiIcon */
+  const SHAPE = {
+    lock: ['..XXX..', '.X...X.', '.X...X.', 'XXXXXXX', 'XXX.XXX', 'XXX.XXX', 'XXXXXXX'],
+    open: ['..XXX..', '.X...X.', '.X.....', 'XXXXXXX', 'XXX.XXX', 'XXX.XXX', 'XXXXXXX'],
+  };
+  const px = (name, cls = '', c = 2) => `<span class="px7 ${cls}" style="--c:${c}px" aria-hidden="true">${SHAPE[name].join('').split('').map((ch, i) => `<i class="${ch === 'X' ? 'on' : ''}" style="--d:${i}"></i>`).join('')}</span>`;
+  const bigLock = (open, pop) => `<span class="px7 grid big ${open ? 'open' : ''} ${pop ? 'pop' : ''}" aria-hidden="true">${SHAPE[open ? 'open' : 'lock'].join('').split('').map((ch, i) => `<i class="${ch === 'X' ? 'on' : ''}" style="--d:${i}"></i>`).join('')}</span>`;
+  document.querySelector('.ln-step b span').outerHTML = px('lock', '', 2);
+
+  const SEED = () => [
+    { id: 1, title: 'Ideas for 2027', pin: 1, tags: ['planning'], when: 'today, 10:16 AM', body: ['Learn to make proper sinigang from Mama.', 'Try a 10K in March.', 'Weekend market stall with Paolo?'] },
+    { id: 7, title: 'Bank and e-wallet logins', pin: 1, tags: ['accounts'], when: 'today, 9:02 AM', locked: 1, body: ['BPI online: mika.santos.demo', 'Password: sample-only-Kq7v-ridge', 'GCash MPIN hint: Lola\'s street number', 'Maya: mika.demo@example.com', 'Card ending 4417 PIN: changed Dec 2026, in Mama\'s notebook'] },
+    { id: 8, title: 'Wi-Fi and router', pin: 0, tags: ['home'], when: 'yesterday, 8:40 PM', locked: 0, body: ['Network: SantosHome-5G', 'Wi-Fi password: sample-sunflower-0927', 'Router admin: 192.168.1.1', 'Admin password: sample-router-pass'] },
+    { id: 9, title: 'Passport and IDs', pin: 0, tags: ['accounts'], when: 'Dec 20', locked: 1, body: ['Passport no. P0000000S (sample), expires Oct 2027', 'PhilSys PCN: 0000-0000-0000-0000 (sample)', 'SSS: 00-0000000-0 (sample)'] },
+    { id: 2, title: 'Books to read', pin: 0, tags: ['reading'], when: 'today, 10:16 AM', body: ['Atomic Habits', 'Noli Me Tangere (again)', 'The Psychology of Money'] },
+    { id: 3, title: 'Team sync, Dec 22', pin: 0, tags: ['work'], when: 'Dec 22', body: ['Attendees', 'Agenda', 'Decisions', 'Action items'] },
+    { id: 4, title: 'Baguio trip, February', pin: 0, tags: ['travel'], when: 'Dec 18', photos: ['session-road.jpg', 'strawberry-farm.jpg'], body: ['Dates and budget', 'Bookings', 'Flights', 'Hotel', 'Itinerary'] },
+    { id: 5, title: 'Adobo (Lola\'s way)', pin: 0, tags: ['recipes'], when: 'Dec 16', body: ['Ingredients', 'Steps', 'Notes'] },
+  ];
+  const AUTO = { '1m': 60, '5m': 300, '15m': 900, blur: 300 };
+  const AUTO_L = { '1m': '1 minute', '5m': '5 minutes', '15m': '15 minutes', blur: 'When I leave the tab' };
+  const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const strength = v => { const n = v.length, w = v.trim().split(/\s+/).filter(Boolean).length; if (!n) return 0; if (n < 8) return 1; if (n < 15) return 2; if (w >= 4 || n >= 24) return 5; if (w >= 3 || n >= 18) return 4; return 3; };
+  const SLBL = ['', 'Too short', 'Too short', 'Okay', 'Strong', 'Very strong'];
+
+  function makeApp(sec) {
+    const frame = sec.querySelector('.frame');
+    let S;
+    const reset = (o = {}) => { S = Object.assign({ notes: SEED(), setup: true, unlocked: false, sel: 7, open: true, filter: 'all', q: '', tries: 0, wait: 0, err: '', page: 'notes', spage: 'security', auto: '5m', left: 300, cur: -1, clip: 0, pop: false, saved: 'Encrypted on this device', after: null, screen: 'notes' }, o); };
+    reset();
+    const personal = () => GawiShell.isPersonal();
+    const list = () => S.notes;
+    const cur = () => S.notes.find(n => n.id === S.sel);
+    const lockedN = () => S.notes.filter(n => n.locked).length;
+    const vis = () => S.notes.filter(n => (S.filter === 'all' || n.locked) && (!S.q || n.title.toLowerCase().includes(S.q.toLowerCase()) || ((!n.locked || S.unlocked) && n.body.join(' ').toLowerCase().includes(S.q.toLowerCase()))));
+    const hl = s => S.q ? esc(s).replace(new RegExp('(' + S.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>') : esc(s);
+    const T = (m, a) => PX.toast(m, frame, a);
+    const touch = () => { if (S.unlocked) { S.left = AUTO[S.auto]; const al = frame.querySelector('.ln-al'); if (al) al.remove(); } };
+
+    /* ---------- notes list ---------- */
+    function row(n) {
+      const lk = n.locked ? `<span class="lkic ${S.unlocked ? 'open' : ''}" title="${S.unlocked ? 'Locked note, open now' : 'Locked note'}">${px(S.unlocked ? 'open' : 'lock', '', 2)}</span>` : '';
+      const pv = n.locked ? `<span class="pv lk">${S.unlocked ? 'Open on this device' : 'Locked'}</span>` : `<span class="pv">${hl(n.body.join(' '))}</span>`;
+      return `<button class="ln-it" data-open="${n.id}" ${n.id === S.sel && !PX.isPhone() ? 'aria-current="true"' : ''}><b>${lk}<span>${hl(n.title)}</span></b>${pv}
+        <span class="mt"><span>${n.when}</span>${n.tags.map(t => `<span class="ln-tag">${t}</span>`).join('')}${n.photos ? `<span>${L('image', 'ic sm')}</span>` : ''}</span></button>`;
+    }
+    function items() {
+      const v = vis();
+      if (!v.length) return S.filter === 'locked'
+        ? `<div class="ln-empty"><div>${bigLock(false)}<b style="margin-top:10px">No locked notes yet</b>Open a note and choose Lock this note from its menu.</div></div>`
+        : `<div class="ln-empty"><div><b>No notes match "${esc(S.q)}"</b>${lockedN() && !S.unlocked ? 'Words inside locked notes are only searched while they are open.' : 'Try another word.'}</div></div>`;
+      const pins = v.filter(n => n.pin), rest = v.filter(n => !n.pin);
+      return (pins.length ? `<div class="ln-grp">Pinned</div>${pins.map(row).join('')}` : '') + (rest.length ? `<div class="ln-grp">Notes</div>${rest.map(row).join('')}` : '');
+    }
+    function listPane() {
+      const ln = lockedN();
+      return `<div class="ln-list"><div class="ln-lh">
+        <label class="input">${L('search', 'ic sm')}<input data-q type="search" placeholder="Search notes" aria-label="Search notes" value="${esc(S.q)}"></label>
+        <div class="ln-row2">
+          <button class="ln-chip" data-filter="all" aria-pressed="${S.filter === 'all'}">All</button>
+          ${personal() ? `<button class="ln-chip" data-filter="locked" aria-pressed="${S.filter === 'locked'}">${px('lock', '', 2)}Locked <span class="num">${ln}</span></button>` : ''}
+          <span style="flex:1"></span><button class="btn ghost sm" data-sh="sort">${L('arrow-up-down', 'ic sm')}Last edited</button>
+        </div>
+        ${S.unlocked && personal() ? `<div class="ln-open" role="status">${px('open', '', 2)}<span class="t">${ln} locked note${ln === 1 ? '' : 's'} open · locks in <span class="num" data-left>${mmss(S.left)}</span></span><button class="btn sm" data-lock>Lock now</button></div>` : ''}
+      </div><div class="ln-items">${items()}</div></div>`;
+    }
+
+    /* ---------- editor side ---------- */
+    function unlockCard(n) {
+      const waiting = S.wait > 0;
+      return `<div class="ln-un"><div class="ln-uc ${S.err === 'shake' ? 'ln-shake' : ''}">
+        ${bigLock(false)}
+        <h3>${esc(n.title)}</h3>
+        <div class="tags">${n.tags.map(t => `<span class="ln-tag">${t}</span>`).join('')}</div>
+        ${S.idle ? `<div class="msg" style="color:var(--fg-2);background:var(--muted);border-radius:8px;padding:8px 10px;font-size:12.5px;display:flex;gap:6px">${L('clock', 'ic sm')}<span>Locked after ${AUTO_L[S.auto].toLowerCase()} without activity. Your last changes were encrypted and saved first.</span></div>` : ''}<p>This note is locked. Enter your passphrase to open it and your other locked notes.</p>
+        <form data-unlock novalidate>
+          <label class="sr" for="pw-${sec.id}" style="font-size:13px;font-weight:500">Passphrase</label>
+          <span class="input"><input id="pw-${sec.id}" data-pw type="password" autocomplete="current-password" ${waiting ? 'disabled' : ''} value="${esc(S.typed || '')}" aria-invalid="${!!S.err}" aria-describedby="pwm-${sec.id}"><button class="btn ghost icon sm" type="button" data-eye aria-label="Show passphrase">${L('eye', 'ic sm')}</button></span>
+          <div id="pwm-${sec.id}" aria-live="polite">${waiting ? `<div class="msg wait">${L('clock', 'ic sm')}<span>Too many tries. Try again in <b class="num" data-wait>${S.wait}</b> seconds.</span></div>`
+            : S.err ? `<div class="msg err">${L('circle-alert', 'ic sm')}<span>That passphrase didn't open your notes. Check for typos, spaces and caps lock.${S.tries >= 2 ? ' One more wrong try adds a short wait.' : ''}</span></div>` : ''}</div>
+          <button class="btn primary" type="submit" ${waiting ? 'disabled' : ''}>Unlock</button>
+        </form>
+        <button class="ln-link" data-forgot type="button">Forgot passphrase?</button>
+        <span class="meta">Locks again after ${AUTO_L[S.auto].toLowerCase()} without activity.</span>
+      </div></div>`;
+    }
+    function editor(n) {
+      const lk = n.locked;
+      const words = n.body.join(' ').split(/\s+/).filter(Boolean).length;
+      return `<div class="ln-top">
+          <button class="btn ghost icon sm only-phone" data-back aria-label="Back to notes">${L('arrow-left')}</button>
+          <div class="ln-tb" role="toolbar" aria-label="Formatting">${['bold', 'italic', 'code', 'heading', 'list', 'list-checks', 'link'].map(i => `<button type="button" data-fmt="${i}" aria-label="${i}">${L(i, 'ic sm')}</button>`).join('')}
+            ${lk ? `<span class="sep"></span><button type="button" data-copyline ${S.cur < 0 ? 'disabled' : ''} title="Copy the line you are on">${L('copy', 'ic sm')}<span class="only-desktop">Copy line</span></button>` : ''}</div>
+          <span class="grow"></span>
+          <button class="btn ghost icon sm" data-nmenu aria-label="Note actions" aria-haspopup="menu" aria-expanded="false">${L('ellipsis')}</button>
+        </div>
+        <div class="ln-scroll" data-scroll>
+          <input class="ln-title" data-title aria-label="Title" value="${esc(n.title)}">
+          <div class="ln-tags">${n.tags.map(t => `<span class="badge">${t}</span>`).join('')}<button class="ln-addtag" data-sh="tag">Add tag</button></div>
+          ${lk ? `<div class="ln-lockbar">${px('open', 'lkic', 2)}<span class="t">Locked note, open on this device. Locks in <b class="num" data-left>${mmss(S.left)}</b>.${S.clip ? ` Clipboard clears in <b class="num" data-clip>${S.clip}</b>s.` : ''}</span><button class="btn sm" data-lock>${L('lock', 'ic sm')}Lock now</button></div>` : ''}
+          <div class="ln-body" data-body contenteditable="true" aria-label="Note" spellcheck="false">${n.body.map((t, i) => `<p data-i="${i}" class="${i === S.cur ? 'cur' : ''}">${esc(t)}</p>`).join('')}</div>
+          ${lk && S.cur >= 0 ? `<button class="ln-copy" data-copyline style="top:0">${L('copy', 'ic sm')}Copy</button>` : ''}
+          <div class="ln-files"><div class="hd"><span>Photos and files</span>${lk ? '' : `<button class="btn ghost sm" data-sh="addfile">${L('image', 'ic sm')}Add</button>`}</div>
+            ${lk ? `<div class="ln-drop off">${L('lock', 'ic sm')}<span>Photos and files can't be added to locked notes yet. Gawi can't encrypt files, and an unencrypted photo would give away what the note is about.</span></div>`
+              : n.photos ? `<div class="ln-thumbs">${n.photos.map(p => `<span class="ln-thumb">${p}</span>`).join('')}</div>` : `<div class="ln-drop">${L('image', 'ic sm')}Drop a photo or PDF here, or choose one. Up to 4 MB each.</div>`}</div>
+        </div>
+        <div class="ln-foot">${lk ? `<span class="enc" data-saved>${px('lock', '', 2)}${S.saved}</span>` : `<span data-saved>Edited ${n.when}</span>`}<span class="num">${words} words${lk ? ' · counted on this device' : ''}</span></div>`;
+    }
+    function edPane() {
+      const n = cur();
+      if (!n) return `<div class="ln-ed"><div class="ln-empty"><div><b>Pick a note</b>Or start a new one. Changes save as you type.</div></div></div>`;
+      if (n.locked && !S.unlocked) return `<div class="ln-ed"><div class="ln-top"><button class="btn ghost icon sm only-phone" data-back aria-label="Back to notes">${L('arrow-left')}</button><span class="grow"></span><button class="btn ghost icon sm" data-nmenu aria-label="Note actions" aria-haspopup="menu" aria-expanded="false">${L('ellipsis')}</button></div>${unlockCard(n)}</div>`;
+      return `<div class="ln-ed">${editor(n)}</div>`;
+    }
+    function notesPage() {
+      const ph = PX.isPhone();
+      const head = `<div class="ln-h"><h1>Notes</h1><button class="btn ghost icon sm" data-sh="tags" aria-label="Manage tags">${L('tag')}</button><span class="ln-split"><button class="btn primary sm" data-newnote>${L('plus', 'ic sm')}New</button><button class="btn primary sm" data-newmenu aria-label="More ways to start a note" aria-haspopup="menu" aria-expanded="false">${L('chevron-down', 'ic sm')}</button></span></div>`;
+      if (ph) return S.open && cur() ? `<div class="ln-pane">${edPane()}</div>` : head + `<div class="ln-pane">${listPane()}</div>`;
+      return head + `<div class="ln-pane">${listPane()}${edPane()}</div>`;
+    }
+
+    /* ---------- settings ---------- */
+    function settingsPage() {
+      const nav = [['You', [['profile', 'Profile', 'user'], ['appearance', 'Appearance', 'sun-moon'], ['game', 'Game & celebrations', 'trophy'], ['notif', 'Notifications', 'bell'], ['ql', 'Quick log', 'zap']]], ['Account', [['ws', 'Workspaces', 'users'], ['security', 'Security', 'shield'], ['data', 'Data & account', 'archive']]]];
+      const snav = `<nav class="ln-snav" aria-label="Settings">${nav.map(([g, it]) => `<div class="g">${g}</div>${it.map(([id, l, ic]) => `<button data-spage="${id}" ${S.spage === id ? 'aria-current="page"' : ''}>${L(ic, 'ic sm')}${l}</button>`).join('')}`).join('')}</nav>`;
+      let body;
+      if (S.spage === 'data') body = `<div class="ln-sh"><button class="ln-back" data-sh="sback">${L('chevron-left', 'ic sm')}Settings</button><h2>Data &amp; account</h2><p>Your data is yours. Take a copy any time.</p></div>
+        <div class="ln-card"><div class="hd"><h3>Your data</h3></div>
+          <div class="ln-sr"><span class="t"><b>Download your data</b><small>A JSON file with everything in Personal, what you added in shared workspaces, and your settings. Passwords and sign-in details are never included.</small></span><button class="btn sm" data-dl>${L('download', 'ic sm')}Download</button></div>
+          ${S.setup ? `<div class="ln-sr"><span class="t"><b style="display:flex;gap:7px;align-items:center">${px('lock', '', 2)}Locked notes stay scrambled</b><small>Your ${lockedN()} locked notes are in the file as encrypted text, with their titles and tags. Only Gawi with your passphrase can open them. For readable copies, open a locked note and use Export Markdown.</small></span></div>` : ''}
+        </div>
+        <div class="ln-card"><div class="hd"><h3>Danger zone</h3></div><div class="ln-sr"><span class="t"><b>Delete account</b><small>Removes your account and your personal workspace for good. This can't be undone.</small></span><button class="btn sm dangertxt" data-sh="delacct">Delete account</button></div></div>`;
+      else if (S.spage === 'security') body = `<div class="ln-sh"><button class="ln-back" data-sh="sback">${L('chevron-left', 'ic sm')}Settings</button><h2>Security</h2><p>Your password, two-step sign-in, locked notes and the devices signed in to your account.</p></div>
+        <div class="ln-card"><div class="hd"><h3>Password</h3><p>Changing it signs you out everywhere else. It does not change your locked-notes passphrase.</p></div><div class="ln-sr"><span class="t"><b>Account password</b><small>Last changed Dec 2</small></span><button class="btn sm" data-sh="pw">Change password</button></div></div>
+        <div class="ln-card"><div class="hd"><h3>Two-step sign-in</h3><p>Ask for a code from your phone as well as your password.</p></div><div class="ln-sr"><span class="t"><b>Authenticator app</b><small>Off. Turn it on so a stolen password alone can't get into your account.</small></span><button class="btn sm primary" data-sh="2fa">Turn on</button></div></div>
+        ${lockedCard()}
+        <div class="ln-card"><div class="hd"><h3>Where you're signed in</h3><p>Sessions last 14 days unless you sign out.</p></div><div class="ln-sr"><span class="t"><b>Chrome on macOS</b><small>This device · active now</small></span></div></div>`;
+      else body = `<div class="ln-sh"><h2>${nav.flatMap(g => g[1]).find(x => x[0] === S.spage)[1]}</h2><p>Unchanged by this proposal. Locked notes live under Security.</p></div><button class="btn" data-spage="security">${L('shield', 'ic sm')}Go to Security</button>`;
+      return `<div class="ln-set">${snav}<div>${body}</div></div>`;
+    }
+    function lockedCard() {
+      if (!S.setup) return `<div class="ln-card"><div class="hd"><h3>${px('lock', '', 2)}Locked notes</h3><p>Lock notes with a passphrase only you know. Gawi can't read them, and can't reset the passphrase if you forget it.</p></div>
+        <div class="ln-sr"><span class="t"><b>Off</b><small>Locked notes work in your Personal space.</small></span><button class="btn sm primary" data-setup>Set up locked notes</button></div></div>`;
+      return `<div class="ln-card"><div class="hd"><h3>${px('lock', '', 2)}Locked notes <span class="badge ok">On</span></h3><p>${lockedN()} notes are locked in Personal. They are encrypted on your devices before they are saved.</p></div>
+        <div class="ln-sr"><span class="t"><b>Passphrase</b><small>Opens all your locked notes. Different from your account password.</small></span><button class="btn sm" data-chpass>Change passphrase</button></div>
+        <div class="ln-sr"><span class="t"><b>Lock automatically</b><small>After this long without activity, and always in every tab at once.</small></span><select class="input" data-auto aria-label="Lock automatically">${Object.keys(AUTO_L).map(k => `<option value="${k}" ${S.auto === k ? 'selected' : ''}>${k === 'blur' ? AUTO_L[k] : 'After ' + AUTO_L[k]}</option>`).join('')}</select></div>
+        <div class="ln-sr"><span class="t"><b>Recovery phrase</b><small>Made Dec 28. Opens your notes if you forget the passphrase.</small></span><button class="btn sm" data-newphrase>Make a new one</button></div>
+        ${S.unlocked ? `<div class="ln-sr"><span class="t"><b>Locked notes are open</b><small>Locks in <span class="num" data-left>${mmss(S.left)}</span>.</small></span><button class="btn sm" data-lock>${L('lock', 'ic sm')}Lock now</button></div>` : ''}
+        <div class="ln-sr"><span class="t"><b>Reset locked notes</b><small>Deletes every locked note and the passphrase. Use this only if you lost both the passphrase and the recovery phrase.</small></span><button class="btn sm dangertxt" data-reset>Reset</button></div></div>`;
+    }
+
+    function draw() {
+      const body = S.screen === 'settings' ? settingsPage() : notesPage();
+      frame.innerHTML = GawiShell.html({ active: S.screen === 'settings' ? 'settings' : 'notes', crumb: S.screen === 'settings' ? 'Settings' : 'Notes', body });
+      GawiShell.bind(frame, { rerender: draw });
+      S.err = S.err === 'shake' ? 'wrong' : S.err;
+      S.pop = false;
+    }
+
+    /* ---------- dialogs ---------- */
+    const meter = v => { const s = strength(v); return `<div class="ln-meter" data-s="${s}" data-meter><span class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>${v ? SLBL[s] : 'At least 15 characters. A few unrelated words work well.'}</span></div>`; };
+    const words12 = w => `<div class="ln-words">${w.map(x => `<span>${x}</span>`).join('')}</div>`;
+    const steps = (k, n = 4) => `<div class="ln-steps" aria-label="Step ${k} of ${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < k ? 'on' : ''}"></i>`).join('')}</div>`;
+    let W = {};
+    function setup(step = 1, after) {
+      if (after !== undefined) W = { after, p1: '', p2: '', saved: false };
+      W.step = step;
+      if (step === 1) GawiShell.dialog(frame, { title: 'Lock notes with a passphrase', body: `${steps(1)}<div class="ln-points">
+          <div>${L('lock', 'ic')}<span><b>The text is scrambled on your device</b> before it is saved. Gawi only ever stores unreadable text.</span></div>
+          <div>${L('eye', 'ic')}<span><b>The title and tags stay readable</b>, so you can still find the note in the list and in search. Keep secrets out of titles.</span></div>
+          <div>${L('key-round', 'ic')}<span><b>One passphrase opens all locked notes.</b> They lock again after 5 minutes without activity.</span></div>
+        </div><div class="ln-warn">${L('triangle-alert', 'ic sm')}<span><b>Gawi can't reset this passphrase.</b> If you forget it and lose your recovery phrase, your locked notes can't be opened by anyone.</span></div>`,
+        footer: `<button class="btn" data-x="close">Not now</button><button class="btn primary" data-step="2">Choose a passphrase</button>` });
+      if (step === 2) {
+        GawiShell.dialog(frame, { title: 'Choose a passphrase', desc: 'Use something you will remember but nobody could guess. It is separate from your account password.', body: `${steps(2)}
+          <div class="field"><label for="np1-${sec.id}">Passphrase</label><span class="input"><input id="np1-${sec.id}" data-p1 type="password" autocomplete="new-password" value="${esc(W.p1)}"><button class="btn ghost icon sm" type="button" data-eye aria-label="Show passphrase">${L('eye', 'ic sm')}</button></span>${meter(W.p1)}</div>
+          <div class="field"><label for="np2-${sec.id}">Type it again</label><span class="input"><input id="np2-${sec.id}" data-p2 type="password" autocomplete="new-password" value="${esc(W.p2)}"></span><span class="err" data-mm>${W.p2 && W.p2 !== W.p1 ? "These don't match yet." : ''}</span></div>
+          <button class="btn sm" type="button" data-suggest>${L('shuffle', 'ic sm')}Suggest one</button> <span class="muted" style="font-size:12.5px" data-sugg></span>`,
+          footer: `<button class="btn" data-step="1">Back</button><button class="btn primary" data-step="3" data-p-next ${W.p1.length >= 15 && W.p1 === W.p2 ? '' : 'disabled'}>Continue</button>` });
+      }
+      if (step === 3) GawiShell.dialog(frame, { title: 'Save your recovery phrase', desc: 'If you forget your passphrase, these 12 words are the only other way into your locked notes. This is the only time Gawi shows them.', body: `${steps(3)}${words12(PHRASE)}
+          <div class="ln-acts"><button class="btn sm" data-kit>${L('download', 'ic sm')}Download recovery kit (PDF)</button><button class="btn sm" data-copyphrase>${L('copy', 'ic sm')}Copy words</button><button class="btn sm" data-sh="print">${L('file-text', 'ic sm')}Print</button></div>
+          <label style="display:flex;gap:9px;align-items:flex-start;margin-top:14px;font-size:13.5px"><input type="checkbox" class="check" data-savedchk ${W.saved ? 'checked' : ''} style="margin-top:3px">I wrote these words down or saved the kit somewhere safe, not in Gawi.</label>`,
+        footer: `<button class="btn" data-step="2">Back</button><button class="btn primary" data-step="4" data-saved-next ${W.saved ? '' : 'disabled'}>Continue</button>` });
+      if (step === 4) GawiShell.dialog(frame, { title: 'Check your recovery phrase', desc: 'Type three of the words to make sure you have them.', body: `${steps(4)}<div class="ln-confirm">${[3, 7, 11].map(k => `<label>Word ${k}<input class="input" data-word="${k}" autocomplete="off" spellcheck="false"></label>`).join('')}</div><span class="err" data-werr style="display:block;margin-top:8px;font-size:12.5px;color:var(--danger)"></span>`,
+        footer: `<button class="btn" data-step="3">Back</button><button class="btn primary" data-wcheck>Finish set-up</button>` });
+      if (step === 5) GawiShell.dialog(frame, { title: 'Locked notes are ready', body: `<div class="ln-ok">${bigLock(true, true)}<p>${W.after ? `<b>"${esc(W.after.title)}" is locked.</b> ` : ''}Your notes stay open for now and lock again after 5 minutes without activity.</p></div>`, footer: `<button class="btn primary" data-x="close">Done</button>` });
+    }
+    function lockDialog(n) {
+      if (!personal()) return T('Locked notes are only for your Personal space. Move the note to Personal first.');
+      if (!S.setup) { setup(1, n); return; }
+      if (n.photos) return GawiShell.dialog(frame, { title: 'Remove photos to lock this note', desc: `"${n.title}" has ${n.photos.length} photos. Gawi can't encrypt files yet, so a locked note can't keep them.`, body: `<ul class="ln-list-del">${n.photos.map(p => `<li>${L('image', 'ic sm')}${p}</li>`).join('')}</ul><p class="muted" style="font-size:13px;margin:10px 0 0">Download or move the photos first if you want to keep them, then remove them from the note.</p>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="close" data-sh="photosopen">Show photos in the note</button>` });
+      if (!S.unlocked) return GawiShell.dialog(frame, { title: 'Unlock first', desc: 'Enter your passphrase so Gawi can lock this note with the same key as your other locked notes.', body: `<span class="input"><input data-pw2 type="password" aria-label="Passphrase" autocomplete="current-password"></span><span class="err" data-pw2err style="display:block;margin-top:6px;font-size:12.5px;color:var(--danger)"></span>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-pw2go="${n.id}">Unlock and lock note</button>` });
+      GawiShell.dialog(frame, { title: `Lock "${n.title}"?`, body: `<div class="ln-points">
+          <div>${L('lock', 'ic')}<span><b>The text is encrypted on this device</b> and the readable copy is deleted from Gawi's database.</span></div>
+          <div>${L('eye', 'ic')}<span><b>The title "${esc(n.title)}" and its tags stay readable.</b> Rename it now if the title gives something away.</span></div>
+          <div>${L('history', 'ic')}<span><b>Older copies:</b> backups made before today still hold the readable text until those backups expire on their own.</span></div>
+        </div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-dolock="${n.id}">${L('lock', 'ic sm')}Lock note</button>` });
+    }
+    function forgot(tab = 'phrase', step = 1) {
+      const seg = `<div class="ln-tabs"><div class="seg" role="group" aria-label="How to recover"><button aria-pressed="${tab === 'phrase'}" data-ftab="phrase">Use recovery phrase</button><button aria-pressed="${tab === 'reset'}" data-ftab="reset">Reset locked notes</button></div></div>`;
+      if (tab === 'phrase' && step === 1) GawiShell.dialog(frame, { title: 'Forgot your passphrase?', body: `${seg}<div class="field"><label for="rp-${sec.id}">Your 12-word recovery phrase</label><textarea id="rp-${sec.id}" class="input" data-rp rows="3" style="height:auto;padding:8px 10px;font-family:var(--mono);font-size:13px" placeholder="word word word ..." spellcheck="false" autocomplete="off"></textarea><span class="help">Words in order, separated by spaces. Capitals don't matter.</span><span class="err" data-rperr></span></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-rpgo>Continue</button>` });
+      if (tab === 'phrase' && step === 2) { W = { p1: '', p2: '', rec: true }; GawiShell.dialog(frame, { title: 'Choose a new passphrase', desc: 'Your recovery phrase worked. Choose a new passphrase for your locked notes.', body: `<div class="field"><label for="np1-${sec.id}">New passphrase</label><span class="input"><input id="np1-${sec.id}" data-p1 type="password" autocomplete="new-password"></span>${meter('')}</div><div class="field"><label for="np2-${sec.id}">Type it again</label><span class="input"><input id="np2-${sec.id}" data-p2 type="password" autocomplete="new-password"></span><span class="err" data-mm></span></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-p-next data-recdone disabled>Save and open notes</button>` }); }
+      if (tab === 'reset') GawiShell.dialog(frame, { title: 'Reset locked notes', body: `${seg}<div class="ln-warn dng">${L('triangle-alert', 'ic sm')}<span><b>This deletes ${lockedN()} locked notes for good.</b> Nobody, including Gawi, can bring them back. Your other notes are not touched.</span></div>
+          <ul class="ln-list-del">${S.notes.filter(n => n.locked).map(n => `<li>${px('lock', '', 2)}${esc(n.title)}</li>`).join('')}</ul>
+          <div class="field" style="margin-top:12px"><label for="rc-${sec.id}">Type <b>delete</b> to confirm</label><input id="rc-${sec.id}" class="input" data-rc autocomplete="off"></div>`,
+        footer: `<button class="btn" data-x="close">Cancel</button><button class="btn danger" data-doreset disabled>Delete locked notes</button>` });
+    }
+    function chpass() {
+      W = { p1: '', p2: '', ch: true };
+      GawiShell.dialog(frame, { title: 'Change passphrase', desc: 'Your notes are not re-encrypted, so this is instant. Your recovery phrase keeps working.', body: `<div class="field"><label for="cp0-${sec.id}">Current passphrase</label><span class="input"><input id="cp0-${sec.id}" data-p0 type="password" autocomplete="current-password"></span><span class="err" data-p0err></span></div>
+        <div class="field"><label for="np1-${sec.id}">New passphrase</label><span class="input"><input id="np1-${sec.id}" data-p1 type="password" autocomplete="new-password"></span>${meter('')}</div>
+        <div class="field"><label for="np2-${sec.id}">Type it again</label><span class="input"><input id="np2-${sec.id}" data-p2 type="password" autocomplete="new-password"></span><span class="err" data-mm></span></div>`,
+        footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-p-next data-chdone disabled>Change passphrase</button>` });
+    }
+    function newPhrase(confirmed) {
+      if (!confirmed) return GawiShell.dialog(frame, { title: 'Make a new recovery phrase?', desc: 'Your current 12 words will stop working. Do this if you lost them or think someone saw them.', footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-np2>Make a new phrase</button>` });
+      const w = ['lemon', 'harbor', 'cactus', 'window', 'pilot', 'velvet', 'meadow', 'crystal', 'tunnel', 'echo', 'saddle', 'orbit'];
+      W = { saved: false };
+      GawiShell.dialog(frame, { title: 'Your new recovery phrase', desc: 'Save these 12 words now. The old phrase no longer works.', body: `${words12(w)}<div class="ln-acts"><button class="btn sm" data-kit>${L('download', 'ic sm')}Download recovery kit (PDF)</button><button class="btn sm" data-copyphrase>${L('copy', 'ic sm')}Copy words</button></div><label style="display:flex;gap:9px;align-items:flex-start;margin-top:14px;font-size:13.5px"><input type="checkbox" class="check" data-savedchk style="margin-top:3px">I saved the new words somewhere safe.</label>`, footer: `<button class="btn primary" data-x="close" data-saved-next disabled data-npdone>Done</button>` });
+    }
+    function exportDialog(n) {
+      if (n.locked && !S.unlocked) return GawiShell.dialog(frame, { title: 'Unlock to export', desc: 'A locked note can only be turned into a Markdown file on your device, while it is open.', footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-x="close" data-focuspw>Unlock</button>` });
+      if (!n.locked) return T(`Exported ${n.title.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '').toLowerCase()}.md`);
+      GawiShell.dialog(frame, { title: 'Export a readable copy?', desc: `"${n.title}" will be saved as a Markdown file on this device. The file is not encrypted, so anyone who opens it can read it.`, body: `<div class="ln-points"><div>${L('monitor', 'ic')}<span><b>Made on this device.</b> The readable text never goes to Gawi's servers.</span></div><div>${L('triangle-alert', 'ic')}<span><b>Keep the file somewhere safe</b>, and delete it from Downloads when you're done.</span></div></div>`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-doexport>${L('download', 'ic sm')}Save .md file</button>` });
+    }
+    function noteMenu(btn) {
+      const n = cur(); if (!n) return;
+      const p = personal();
+      const lockItem = !p ? `<div class="lbl" style="display:flex;gap:8px;align-items:center">${L('lock', 'ic sm')}Lock is only for Personal notes</div>`
+        : n.locked ? `<button class="mi" data-nm="unlockperm">${L('lock', 'ic sm')}Remove lock</button>` : `<button class="mi" data-nm="lock">${L('lock', 'ic sm')}Lock this note</button>`;
+      GawiShell.menu(frame, btn, `<button class="mi" data-nm="pin">${L('pin', 'ic sm')}${n.pin ? 'Unpin' : 'Pin'}</button>${lockItem}
+        <button class="mi" data-nm="export">${L('download', 'ic sm')}Export Markdown${n.locked ? `<small class="muted" style="margin-left:auto">${S.unlocked ? 'on this device' : 'unlock first'}</small>` : ''}</button><hr>
+        <button class="mi danger" data-nm="del">${L('trash-2', 'ic sm')}Delete</button>`, 250);
+    }
+    function palette(q = '') {
+      const bg = document.createElement('div'); bg.className = 'ln-palbg'; bg.dataset.ov = '1';
+      bg.innerHTML = `<div class="ln-pal" role="dialog" aria-label="Search"><div class="q">${L('search', 'ic sm')}<input data-pq value="${esc(q)}" placeholder="Search Gawi" aria-label="Search Gawi" autocomplete="off"><button class="btn ghost sm" data-x="close">${PX.isPhone() ? 'Cancel' : 'Esc'}</button></div><div data-pres></div><div class="ft only-desktop"><span>↑ ↓ Move</span><span>↵ Open</span><span>esc Close</span></div></div>`;
+      frame.append(bg); const inp = bg.querySelector('input'); inp.focus(); inp.setSelectionRange(q.length, q.length); palRes(q);
+    }
+    function palRes(q) {
+      const box = frame.querySelector('[data-pres]'); if (!box) return;
+      const ql = q.trim().toLowerCase();
+      const tasks = [['Pay Meralco bill', 'Dec 28'], ['Return the borrowed tripod', 'Dec 26'], ['Renew passport appointment', 'Jan 6']].filter(t => ql && t[0].toLowerCase().includes(ql));
+      const notes = S.notes.filter(n => ql && (n.title.toLowerCase().includes(ql) || ((!n.locked || S.unlocked) && n.body.join(' ').toLowerCase().includes(ql))));
+      const hq = s => esc(s).replace(new RegExp('(' + ql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>');
+      const nrow = n => {
+        const inBody = !n.title.toLowerCase().includes(ql);
+        const sub = n.locked ? (S.unlocked ? (inBody ? `${hq(n.body.find(b => b.toLowerCase().includes(ql)) || '')} · <span style="color:var(--ok)">Searched on this device</span>` : 'Locked note, open') : 'Locked note · title match') : hq(n.body.join(' ').slice(0, 70));
+        return `<button class="r" data-popen="${n.id}">${n.locked ? px(S.unlocked ? 'open' : 'lock', '', 2) : L('sticky-note', 'ic sm')}<span class="grow">${hq(n.title)}<small>${sub}</small></span><span class="d">${n.when.split(',')[0]}</span></button>`;
+      };
+      box.innerHTML = !ql ? `<div class="g">Try</div><button class="r" data-pfill="bank">${L('search', 'ic sm')}<span class="grow">bank</span></button><button class="r" data-pfill="router">${L('search', 'ic sm')}<span class="grow">router</span></button><button class="r" data-pfill="gcash">${L('search', 'ic sm')}<span class="grow">gcash</span></button>`
+        : (tasks.length ? `<div class="g">Tasks</div>${tasks.map(t => `<button class="r" data-sh="task">${L('list-todo', 'ic sm')}<span class="grow">${hq(t[0])}</span><span class="d">${t[1]}</span></button>`).join('')}` : '')
+        + (notes.length ? `<div class="g">Notes</div>${notes.map(nrow).join('')}` : '')
+        + (!tasks.length && !notes.length ? `<div class="g">No results for "${esc(q)}"</div>` : '')
+        + (lockedN() ? `<div class="hint">${px(S.unlocked ? 'open' : 'lock', '', 2)}<span>${S.unlocked ? `Your ${lockedN()} locked notes are open, so their words are searched too, on this device only.` : `Words inside your ${lockedN()} locked notes aren't searched, only their titles. <button class="ln-link" data-punlock style="font-size:12.5px">Unlock to search inside them</button>`}</span></div>` : '')
+        + `<button class="r" data-sh="newq">${L('plus', 'ic sm')}<span class="grow">New note "${esc(q)}"</span></button>`;
+    }
+
+    /* ---------- actions ---------- */
+    function doUnlock(v) {
+      if (norm(v) === PASS) { S.unlocked = true; S.idle = false; S.tries = 0; S.err = ''; S.typed = ''; S.left = AUTO[S.auto]; S.pop = true; draw(); T('Locked notes are open on this device'); return true; }
+      S.tries++; S.typed = v; S.err = 'shake';
+      if (S.tries >= 3) { S.wait = S.tries === 3 ? 30 : 60; S.err = ''; }
+      draw(); const i = frame.querySelector('[data-pw]'); if (i && !i.disabled) { i.focus(); i.select(); }
+      return false;
+    }
+    function lockNow(reason) {
+      S.unlocked = false; S.idle = reason === 'idle'; S.cur = -1; S.clip = 0; GawiShell.close(frame); draw();
+      T(reason === 'idle' ? `Locked after ${AUTO_L[S.auto].toLowerCase()} without activity. Your changes were saved first.` : 'Locked. Your changes were saved first.');
+    }
+    function savedFlash() { const s = frame.querySelector('[data-saved]'); if (!s) return; const n = cur(); if (!n || !n.locked) { s.textContent = 'Saving…'; setTimeout(() => { s.textContent = 'Edited just now'; }, 600); return; } S.saved = 'Encrypting…'; s.lastChild.textContent = S.saved; clearTimeout(savedFlash.t); savedFlash.t = setTimeout(() => { S.saved = 'Encrypted on this device · saved'; const x = frame.querySelector('[data-saved]'); if (x) x.lastChild.textContent = S.saved; }, 700); }
+    function copyLine() {
+      const n = cur(); if (!n || S.cur < 0) return T('Click a line first, then copy it');
+      const t = n.body[S.cur]; const val = t.includes(':') ? t : t;
+      try { navigator.clipboard && navigator.clipboard.writeText(val).catch(() => { }); } catch (_) { }
+      const p = frame.querySelector(`.ln-body p[data-i="${S.cur}"]`); if (p) { p.classList.add('copied'); setTimeout(() => p.classList.remove('copied'), 900); }
+      S.clip = 30; drawLockbar();
+      T(`Copied "${t.split(':')[0].slice(0, 28)}" line. Gawi clears the clipboard in 30 seconds while it is open.`);
+    }
+    function drawLockbar() { const b = frame.querySelector('.ln-lockbar .t'); if (!b) return; b.innerHTML = `Locked note, open on this device. Locks in <b class="num" data-left>${mmss(S.left)}</b>.${S.clip ? ` Clipboard clears in <b class="num" data-clip>${S.clip}</b>s.` : ''}`; }
+    function placeCopy() {
+      const btn = frame.querySelector('.ln-copy'), p = frame.querySelector(`.ln-body p[data-i="${S.cur}"]`), sc = frame.querySelector('[data-scroll]');
+      if (!btn || !p || !sc) return; btn.style.top = (p.offsetTop + p.offsetHeight / 2 - btn.offsetHeight / 2) + 'px';
+    }
+    function warn() {
+      if (frame.querySelector('.ln-al') || !S.unlocked) return;
+      const d = document.createElement('div'); d.className = 'ln-al'; d.setAttribute('role', 'status');
+      d.innerHTML = `${px('open', '', 2)}<span>Locking in <b class="num" data-left>${mmss(S.left)}</b></span><button class="btn sm" data-keep>Keep open</button><button class="btn sm" data-lock>Lock now</button>`;
+      frame.append(d);
+    }
+    setInterval(() => {
+      if (!frame.isConnected) return;
+      if (S.wait > 0) { S.wait--; const w = frame.querySelector('[data-wait]'); if (w) w.textContent = S.wait; if (S.wait === 0) draw(); }
+      if (S.clip > 0) { S.clip--; const c = frame.querySelector('[data-clip]'); if (c) c.textContent = S.clip; if (S.clip === 0) { drawLockbar(); T('Clipboard cleared'); } }
+      if (S.unlocked) { S.left--; frame.querySelectorAll('[data-left]').forEach(x => x.textContent = mmss(Math.max(0, S.left))); if (S.left === 30) warn(); if (S.left <= 0) lockNow('idle'); }
+    }, 1000);
+
+    function upd() { // live validation inside dialogs
+      const d = frame.querySelector('[data-ov]'); if (!d) return;
+      const p1 = d.querySelector('[data-p1]'), p2 = d.querySelector('[data-p2]');
+      if (p1) { W.p1 = p1.value; const m = d.querySelector('[data-meter]'); if (m) m.outerHTML = meter(W.p1); }
+      if (p2) { W.p2 = p2.value; const mm = d.querySelector('[data-mm]'); if (mm) mm.textContent = W.p2 && W.p2 !== W.p1 ? "These don't match yet." : ''; }
+      const nx = d.querySelector('[data-p-next]'); if (nx) nx.disabled = !(W.p1.length >= 15 && W.p1 === W.p2);
+      const rc = d.querySelector('[data-rc]'); if (rc) d.querySelector('[data-doreset]').disabled = norm(rc.value) !== 'delete';
+    }
+
+    frame.addEventListener('click', e => {
+      const q = s => e.target.closest(s); let b;
+      touch();
+      if ((b = q('[data-open]'))) { S.sel = +b.dataset.open; S.open = true; S.cur = -1; S.err = ''; S.typed = ''; draw(); return; }
+      if (q('[data-back]')) { S.open = false; draw(); return; }
+      if ((b = q('[data-filter]'))) { S.filter = b.dataset.filter; draw(); return; }
+      if (q('[data-lock]')) { lockNow(); return; }
+      if (q('[data-keep]')) { S.left = AUTO[S.auto]; q('.ln-al').remove(); T('Kept open'); return; }
+      if ((b = q('[data-eye]'))) { const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-label', show ? 'Hide passphrase' : 'Show passphrase'); b.innerHTML = L(show ? 'eye-off' : 'eye', 'ic sm'); return; }
+      if (q('[data-forgot]')) { forgot('phrase', 1); return; }
+      if ((b = q('[data-ftab]'))) { forgot(b.dataset.ftab, 1); return; }
+      if (q('[data-rpgo]')) { const v = norm(frame.querySelector('[data-rp]').value); if (v === PHRASE.join(' ')) forgot('phrase', 2); else { frame.querySelector('[data-rperr]').textContent = v.split(' ').filter(Boolean).length !== 12 ? `That is ${v ? v.split(' ').length : 0} words. The phrase has 12.` : "Those words don't match your recovery phrase. Check the order and spelling."; } return; }
+      if (q('[data-recdone]')) { S.unlocked = true; S.left = AUTO[S.auto]; S.tries = 0; S.wait = 0; S.err = ''; GawiShell.close(frame); draw(); newPhrase(true); T('New passphrase saved. Save your new recovery phrase too.'); return; }
+      if (q('[data-doreset]')) { const n = lockedN(); S.notes = S.notes.filter(x => !x.locked); S.setup = false; S.unlocked = false; S.sel = S.notes[0].id; S.tries = 0; S.wait = 0; S.err = ''; GawiShell.close(frame); draw(); T(`Deleted ${n} locked notes. Locked notes are off.`); return; }
+      if ((b = q('[data-step]'))) { setup(+b.dataset.step); return; }
+      if (q('[data-suggest]')) { const w = Array.from({ length: 4 }, () => WORDS[Math.floor(Math.random() * WORDS.length)]).join(' '); W.p1 = W.p2 = w; setup(2); const s = frame.querySelector('[data-sugg]'); if (s) s.innerHTML = `Suggested: <b style="font-family:var(--mono);color:var(--fg)">${w}</b>`; frame.querySelectorAll('[data-p1],[data-p2]').forEach(i => i.type = 'text'); return; }
+      if (q('[data-kit]')) { T('Saved gawi-recovery-kit.pdf. Print it or keep it offline.'); return; }
+      if (q('[data-copyphrase]')) { T('Copied the 12 words. Paste them somewhere safe, then clear your clipboard.'); return; }
+      if (q('[data-wcheck]')) {
+        const ok = [3, 7, 11].every(k => norm(frame.querySelector(`[data-word="${k}"]`).value) === PHRASE[k - 1]);
+        if (!ok) { frame.querySelector('[data-werr]').textContent = "One or more words don't match. Look at your saved phrase again."; return; }
+        S.setup = true; S.unlocked = true; S.left = AUTO[S.auto];
+        if (W.after) { const n = S.notes.find(x => x.id === W.after.id); if (n) n.locked = 1; S.sel = W.after.id; }
+        draw(); setup(5); return;
+      }
+      if (q('[data-setup]')) { setup(1, null); return; }
+      if (q('[data-nmenu]')) { e.stopPropagation(); noteMenu(q('[data-nmenu]')); return; }
+      if ((b = q('[data-nm]'))) {
+        const n = cur(), k = b.dataset.nm; GawiShell.close(frame);
+        if (k === 'pin') { n.pin = n.pin ? 0 : 1; draw(); T(n.pin ? 'Pinned' : 'Unpinned'); }
+        if (k === 'lock') lockDialog(n);
+        if (k === 'unlockperm') { if (!S.unlocked) return GawiShell.dialog(frame, { title: 'Unlock first', desc: 'Open your locked notes with your passphrase, then remove the lock.', footer: `<button class="btn primary" data-x="close">OK</button>` }); GawiShell.dialog(frame, { title: 'Remove the lock?', desc: `"${n.title}" will be stored as readable text again, like your other notes, and will show up in search.`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn primary" data-dounlock>Remove lock</button>` }); }
+        if (k === 'export') exportDialog(n);
+        if (k === 'del') GawiShell.dialog(frame, { title: 'Delete this note?', desc: `"${n.title}" will be deleted.${n.locked ? ' Locked notes are deleted for good.' : ''}`, footer: `<button class="btn" data-x="close">Cancel</button><button class="btn danger" data-dodel>Delete note</button>` });
+        return;
+      }
+      if ((b = q('[data-dolock]'))) { const n = S.notes.find(x => x.id === +b.dataset.dolock); n.locked = 1; S.cur = -1; GawiShell.close(frame); draw(); T(`"${n.title}" is locked. Only your passphrase opens it now.`); return; }
+      if ((b = q('[data-pw2go]'))) { if (norm(frame.querySelector('[data-pw2]').value) !== PASS) { frame.querySelector('[data-pw2err]').textContent = "That passphrase didn't work."; return; } S.unlocked = true; S.left = AUTO[S.auto]; lockDialog(S.notes.find(x => x.id === +b.dataset.pw2go)); draw(); lockDialog(S.notes.find(x => x.id === +b.dataset.pw2go)); return; }
+      if (q('[data-dounlock]')) { const n = cur(); n.locked = 0; GawiShell.close(frame); draw(); T('Lock removed'); return; }
+      if (q('[data-dodel]')) { const n = cur(); S.notes = S.notes.filter(x => x !== n); S.sel = S.notes[0] ? S.notes[0].id : 0; S.open = false; GawiShell.close(frame); draw(); T('Note deleted'); return; }
+      if (q('[data-doexport]')) { const n = cur(); GawiShell.close(frame); T(`Saved ${n.title.replace(/[^a-z0-9]+/gi, '-').replace(/-$/, '').toLowerCase()}.md to this device`); return; }
+      if (q('[data-focuspw]')) { setTimeout(() => { const i = frame.querySelector('[data-pw]'); if (i) i.focus(); }, 0); return; }
+      if (q('[data-copyline]')) { copyLine(); return; }
+      if (q('[data-newnote]')) { const id = Date.now(); S.notes.unshift({ id, title: 'Untitled note', pin: 0, tags: [], when: 'just now', body: [''] }); S.sel = id; S.open = true; draw(); T('New note created'); return; }
+      if ((b = q('[data-newmenu]'))) { e.stopPropagation(); GawiShell.menu(frame, b, `<button class="mi" data-newnote>${L('sticky-note', 'ic sm')}New note</button>${personal() ? `<button class="mi" data-newlocked>${L('lock', 'ic sm')}New locked note</button>` : ''}<button class="mi" data-sh="tpl">${L('layers', 'ic sm')}From a template</button>`, 220); return; }
+      if (q('[data-newlocked]')) { GawiShell.close(frame); const id = Date.now(); const n = { id, title: 'Untitled locked note', pin: 0, tags: [], when: 'just now', body: [''] }; S.notes.unshift(n); S.sel = id; S.open = true; if (!S.setup) { draw(); setup(1, n); return; } if (!S.unlocked) { n.locked = 1; draw(); T('Unlock to start writing in your new locked note'); return; } n.locked = 1; draw(); T('New locked note. It saves encrypted as you type.'); return; }
+      if ((b = q('[data-spage]'))) { S.spage = b.dataset.spage; draw(); return; }
+      if (q('[data-chpass]')) { chpass(); return; }
+      if (q('[data-chdone]')) { if (norm(frame.querySelector('[data-p0]').value) !== PASS) { frame.querySelector('[data-p0err]').textContent = "Your current passphrase isn't right."; return; } GawiShell.close(frame); T('Passphrase changed. Use the new one next time.'); return; }
+      if (q('[data-newphrase]')) { newPhrase(false); return; }
+      if (q('[data-np2]')) { newPhrase(true); return; }
+      if (q('[data-npdone]')) { T('New recovery phrase saved. The old one no longer works.'); return; }
+      if (q('[data-reset]')) { forgot('reset'); return; }
+      if (q('[data-dl]')) { T(`Saved gawi-data.json${S.setup ? `. ${lockedN()} locked notes are inside, still encrypted.` : ''}`); return; }
+      if ((b = q('[data-popen]'))) { S.sel = +b.dataset.popen; S.open = true; S.screen = 'notes'; GawiShell.close(frame); draw(); return; }
+      if ((b = q('[data-pfill]'))) { const i = frame.querySelector('[data-pq]'); i.value = b.dataset.pfill; palRes(i.value); i.focus(); return; }
+      if (q('[data-punlock]')) { GawiShell.close(frame); S.sel = S.notes.find(n => n.locked).id; S.open = true; draw(); setTimeout(() => { const i = frame.querySelector('[data-pw]'); if (i) i.focus(); }, 0); return; }
+      if (q('[data-sh=search]') || q('.top .search') || q('[data-sh=searchbtn]')) { e.stopPropagation(); }
+      if ((b = q('.ln-body p'))) { S.cur = +b.dataset.i; frame.querySelectorAll('.ln-body p').forEach(p => p.classList.toggle('cur', p === b)); const n = cur(); if (n && n.locked) { const tb = frame.querySelector('.ln-tb [data-copyline]'); if (tb) tb.disabled = false; if (!frame.querySelector('.ln-copy')) frame.querySelector('[data-body]').insertAdjacentHTML('afterend', `<button class="ln-copy" data-copyline>${L('copy', 'ic sm')}Copy</button>`); placeCopy(); } return; }
+      if ((b = q('[data-sh]')) && ['sort', 'tags', 'tag', 'addfile', 'print', 'photosopen', 'tpl', 'task', 'newq', 'pw', '2fa', 'delacct', 'sback'].includes(b.dataset.sh)) {
+        const m = { sort: 'Sort: Last edited or Title A to Z (unchanged)', tags: 'Tag manager opens (unchanged)', tag: 'Add a tag (unchanged). Tags on locked notes stay readable.', addfile: 'Choose a photo or PDF (unchanged)', print: 'Print dialog opens with the 12 words only', photosopen: 'The note opens with its photos so you can remove them', tpl: 'Template picker opens (unchanged)', task: 'Task opens (unchanged)', newq: 'New note created from the search words', pw: 'Change password (unchanged)', '2fa': 'Two-step set-up (unchanged)', delacct: 'Delete account (unchanged)', sback: 'Back to the settings list' };
+        e.stopPropagation(); T(m[b.dataset.sh]); return;
+      }
+    }, true);
+    // search buttons in the shell open our palette instead
+    frame.addEventListener('click', e => { const s = e.target.closest('[data-sh="search"]'); if (s) { e.stopImmediatePropagation(); e.preventDefault(); palette(''); } }, true);
+    frame.addEventListener('submit', e => { if (e.target.matches('[data-unlock]')) { e.preventDefault(); doUnlock(frame.querySelector('[data-pw]').value); } });
+    frame.addEventListener('input', e => {
+      touch();
+      if (e.target.matches('[data-q]')) { S.q = e.target.value; frame.querySelector('.ln-items').innerHTML = items(); return; }
+      if (e.target.matches('[data-pq]')) { palRes(e.target.value); return; }
+      if (e.target.matches('[data-body]')) { const n = cur(); n.body = [...e.target.querySelectorAll('p')].map(p => p.textContent); if (!n.body.length) n.body = [e.target.textContent]; savedFlash(); const wc = frame.querySelector('.ln-foot .num'); if (wc) wc.textContent = `${n.body.join(' ').split(/\s+/).filter(Boolean).length} words${n.locked ? ' · counted on this device' : ''}`; return; }
+      if (e.target.matches('[data-title]')) { cur().title = e.target.value || 'Untitled note'; savedFlash(); return; }
+      if (e.target.matches('[data-pw]')) { S.typed = e.target.value; return; }
+      upd();
+    });
+    frame.addEventListener('change', e => {
+      if (e.target.matches('[data-savedchk]')) { W.saved = e.target.checked; const n = frame.querySelector('[data-saved-next]'); if (n) n.disabled = !W.saved; }
+      if (e.target.matches('[data-auto]')) { S.auto = e.target.value; S.left = AUTO[S.auto]; frame.querySelectorAll('[data-left]').forEach(x => x.textContent = mmss(S.left)); T(`Locked notes now lock ${S.auto === 'blur' ? 'when you leave the tab' : 'after ' + AUTO_L[S.auto] + ' without activity'}`); }
+    });
+    frame.addEventListener('keydown', e => { if (e.target.matches('[data-pw2]') && e.key === 'Enter') frame.querySelector('[data-pw2go]').click(); if (e.target.matches('[data-pq]') && e.key === 'Escape') GawiShell.close(frame); });
+
+    return { get S() { return S; }, reset, draw, setup, lockDialog, forgot, palette, chpass, newPhrase, exportDialog, warn, frame, cur, unlock: () => { S.unlocked = true; S.left = AUTO[S.auto]; } };
+  }
+
+  const app = id => makeApp(document.getElementById(id));
+  const P = () => { G.ws = 'personal'; };
+
+  /* 1. set up */
+  const A1 = app('setup');
+  PX.viewRow(document.getElementById('setup'), [{ id: 'intro', label: 'What locking means' }, { id: 'pass', label: 'Choose passphrase' }, { id: 'phrase', label: 'Recovery phrase' }, { id: 'check', label: 'Check three words' }, { id: 'done', label: 'Ready' }], id => {
+    P(); A1.reset({ setup: false, sel: 8, notes: SEED().map(n => Object.assign(n, { locked: 0 })) }); A1.draw();
+    const n = A1.cur();
+    const st = { intro: 1, pass: 2, phrase: 3, check: 4, done: 5 }[id];
+    A1.setup(1, n); if (st > 1) A1.setup(st);
+  });
+
+  /* 2. list */
+  const A2 = app('list');
+  PX.viewRow(document.getElementById('list'), [{ id: 'locked', label: 'Locked rows' }, { id: 'open', label: 'Open (green bar)' }, { id: 'filter', label: 'Locked filter' }, { id: 'none', label: 'No locked notes' }, { id: 'hh', label: 'Household (no lock)' }], id => {
+    if (id === 'hh') { G.ws = 'household'; A2.reset({ notes: SEED().filter(n => !n.locked).slice(0, 4).map(n => Object.assign(n, { photos: null })), sel: 1 }); A2.draw(); return; }
+    P();
+    if (id === 'locked') A2.reset({ sel: 1, open: false });
+    if (id === 'open') { A2.reset({ sel: 7, open: false }); A2.unlock(); }
+    if (id === 'filter') A2.reset({ filter: 'locked', sel: 7, open: false });
+    if (id === 'none') A2.reset({ filter: 'locked', notes: SEED().map(n => Object.assign(n, { locked: 0 })), sel: 1, open: false });
+    A2.draw();
+  });
+
+  /* 3. unlock */
+  const A3 = app('unlock');
+  PX.viewRow(document.getElementById('unlock'), [{ id: 'card', label: 'Locked note' }, { id: 'wrong', label: 'Wrong passphrase' }, { id: 'wait', label: 'Too many tries' }, { id: 'forgot', label: 'Forgot: recovery phrase' }, { id: 'reset', label: 'Forgot: reset' }, { id: 'after', label: 'Auto-locked' }], id => {
+    P(); A3.reset({ sel: 7 });
+    if (id === 'wrong') A3.reset({ sel: 7, tries: 1, err: 'wrong', typed: 'mango bridge quite lantern' });
+    if (id === 'wait') A3.reset({ sel: 7, tries: 3, wait: 30 });
+    if (id === 'after') A3.reset({ sel: 7, idle: true });
+    A3.draw();
+    if (id === 'forgot') A3.forgot('phrase', 1);
+    if (id === 'reset') A3.forgot('reset');
+  });
+
+  /* 4. editor */
+  const A4 = app('editor');
+  PX.viewRow(document.getElementById('editor'), [{ id: 'edit', label: 'Open locked note' }, { id: 'copy', label: 'Copy a line' }, { id: 'warn', label: '30 seconds left' }, { id: 'menu', label: 'Note menu' }, { id: 'plain', label: 'Normal note (compare)' }], id => {
+    P(); A4.reset({ sel: 7, cur: id === 'copy' ? 1 : -1, clip: id === 'copy' ? 30 : 0 }); A4.unlock();
+    if (id === 'warn') A4.S.left = 29;
+    if (id === 'plain') A4.reset({ sel: 4 });
+    A4.draw();
+    if (id === 'copy') { const p = A4.frame.querySelector('.ln-body p[data-i="1"]'); if (p) p.click(); }
+    if (id === 'warn') A4.warn();
+    if (id === 'menu') A4.frame.querySelector('[data-nmenu]').click();
+  });
+
+  /* 5. lock a note */
+  const A5 = app('lock');
+  PX.viewRow(document.getElementById('lock'), [{ id: 'confirm', label: 'Lock confirm' }, { id: 'photos', label: 'Note has photos' }, { id: 'first', label: 'First time (set-up)' }, { id: 'remove', label: 'Remove a lock' }], id => {
+    P();
+    if (id === 'confirm') { A5.reset({ sel: 8 }); A5.unlock(); A5.draw(); A5.lockDialog(A5.cur()); }
+    if (id === 'photos') { A5.reset({ sel: 4 }); A5.unlock(); A5.draw(); A5.lockDialog(A5.cur()); }
+    if (id === 'first') { A5.reset({ setup: false, sel: 8, notes: SEED().map(n => Object.assign(n, { locked: 0 })) }); A5.draw(); A5.lockDialog(A5.cur()); }
+    if (id === 'remove') { A5.reset({ sel: 9 }); A5.unlock(); A5.draw(); const b = A5.frame.querySelector('[data-nmenu]'); b.click(); setTimeout(() => { const r = A5.frame.querySelector('[data-nm="unlockperm"]'); if (r) r.click(); }, 0); }
+  });
+
+  /* 6. search */
+  const A6 = app('search');
+  PX.viewRow(document.getElementById('search'), [{ id: 'locked', label: 'Locked: title only' }, { id: 'open', label: 'Open: searched on device' }, { id: 'list', label: 'Notes list search' }], id => {
+    P();
+    if (id === 'locked') { A6.reset({ sel: 1 }); A6.draw(); A6.palette('bank'); }
+    if (id === 'open') { A6.reset({ sel: 1 }); A6.unlock(); A6.draw(); A6.palette('gcash'); }
+    if (id === 'list') { A6.reset({ sel: 1, q: 'router', open: false }); A6.draw(); }
+  });
+
+  /* 7. settings */
+  const A7 = app('settings');
+  PX.viewRow(document.getElementById('settings'), [{ id: 'on', label: 'Locked notes card' }, { id: 'off', label: 'Before set-up' }, { id: 'change', label: 'Change passphrase' }, { id: 'phrase', label: 'New recovery phrase' }, { id: 'reset', label: 'Reset' }], id => {
+    P(); A7.reset({ screen: 'settings', spage: 'security', setup: id !== 'off' }); A7.draw();
+    if (id === 'change') A7.chpass();
+    if (id === 'phrase') A7.newPhrase(false);
+    if (id === 'reset') A7.forgot('reset');
+  });
+
+  /* 8. export */
+  const A8 = app('export');
+  PX.viewRow(document.getElementById('export'), [{ id: 'open', label: 'Export open note' }, { id: 'locked', label: 'Export while locked' }, { id: 'account', label: 'Account download' }], id => {
+    P();
+    if (id === 'open') { A8.reset({ sel: 7 }); A8.unlock(); A8.draw(); A8.exportDialog(A8.cur()); }
+    if (id === 'locked') { A8.reset({ sel: 7 }); A8.draw(); A8.exportDialog(A8.cur()); }
+    if (id === 'account') { A8.reset({ screen: 'settings', spage: 'data' }); A8.draw(); }
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>
