@@ -9,11 +9,22 @@ export function relockPhrase(mode: AutoLock): string {
   return mode === "blur" ? "when you leave the tab" : `after ${SPAN[mode]} without activity`;
 }
 
+type Outcome = "saved" | "kept-copy" | "unsaved";
+
+/** What happened to the last changes before an automatic lock. */
+export function lockOutcomeLine(outcome: Outcome): string {
+  return outcome === "saved"
+    ? "Your last changes were encrypted and saved first."
+    : outcome === "kept-copy"
+      ? "Your last changes were kept as a new note, because this one changed somewhere else."
+      : "Some changes couldn't be saved before locking.";
+}
+
 /** The note shown on the unlock card after an automatic lock. */
-export function autoLockedMessage(mode: AutoLock, reason: "idle" | "blur"): string {
+export function autoLockedMessage(mode: AutoLock, reason: "idle" | "blur", outcome: Outcome = "saved"): string {
   const first =
     reason === "blur" || mode === "blur"
       ? "Locked when you left the tab."
       : `Locked after ${SPAN[mode]} without activity.`;
-  return `${first} Your last changes were encrypted and saved first.`;
+  return `${first} ${lockOutcomeLine(outcome)}`;
 }

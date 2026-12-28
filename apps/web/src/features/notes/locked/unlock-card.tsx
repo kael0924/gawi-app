@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { usePreferences } from "@/lib/preferences";
-import { autoLockedMessage, relockPhrase } from "./copy";
+import { autoLockedMessage, lockOutcomeLine, relockPhrase } from "./copy";
 import { ForgotPassphrase } from "./forgot-dialog";
 import { LockedError, useNoteLock } from "./lock-store";
 import { PassphraseInput } from "./passphrase-input";
@@ -23,7 +23,7 @@ const waitText = (ms: number) => {
  * Shown in place of a locked note's text while locked notes are locked (design: locked-notes.html, unlockCard()).
  * One passphrase opens every locked note. A wrong passphrase keeps what was typed so a typo can be fixed; every
  * third wrong try adds a wait (30 s, 1 min, then 5 min), kept in memory only. After an automatic lock it says why
- * and that the last changes were saved first.
+ * and whether the last changes were saved first (or kept as a new note, or not saved).
  */
 export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: string[] }) {
   const lock = useNoteLock();
@@ -105,6 +105,11 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
   }
 
   const autoLocked = !lock.unlocked && (lock.lastReason === "idle" || lock.lastReason === "blur");
+  // Locked from another tab or by signing out: only worth a line when something wasn't saved onto the note.
+  const missed =
+    !lock.unlocked && !autoLocked && lock.lastOutcome !== null && lock.lastOutcome !== "saved"
+      ? lock.lastOutcome
+      : null;
   const nearWait = tries % 3 === 2;
 
   return (
@@ -125,7 +130,13 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
         {autoLocked && (
           <div className="flex w-full items-start gap-1.5 rounded-lg bg-muted px-2.5 py-2 text-left text-[13px] text-muted-foreground">
             <Clock className="mt-px size-4 shrink-0" aria-hidden />
-            <span>{autoLockedMessage(mode, lock.lastReason as "idle" | "blur")}</span>
+            <span>{autoLockedMessage(mode, lock.lastReason as "idle" | "blur", lock.lastOutcome ?? "saved")}</span>
+          </div>
+        )}
+        {missed && (
+          <div className="flex w-full items-start gap-1.5 rounded-lg bg-muted px-2.5 py-2 text-left text-[13px] text-muted-foreground">
+            <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
+            <span>{lockOutcomeLine(missed)}</span>
           </div>
         )}
 

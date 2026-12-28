@@ -144,8 +144,9 @@ type Step = "photos" | "setup" | "unlock" | "confirm";
 
 /**
  * Lock this note. `prepare` stops the note's pending plain save and returns the editor's current doc (never the
- * cached copy, which is from when the note was opened); `onFailed` gives the edits back to autosave if locking
- * didn't happen.
+ * cached copy, which is from when the note was opened) with the updatedAt this device last saw; a stale one makes
+ * the server refuse the lock (409). `onFailed` gets the error: the editor shows the conflict bar for a 409, or
+ * gives the edits back to autosave.
  */
 export function LockFlow({
   ws,
@@ -161,8 +162,8 @@ export function LockFlow({
   title: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  prepare: () => Promise<TiptapDoc | null>;
-  onFailed: () => void;
+  prepare: () => Promise<{ doc: TiptapDoc; expectedUpdatedAt: string } | null>;
+  onFailed: (error: unknown) => void;
 }) {
   const { unlocked, seal } = useNoteLock();
   const vault = useVault();
@@ -198,14 +199,14 @@ export function LockFlow({
     if (busy) return false;
     setBusy(true);
     try {
-      const doc = await prepare();
-      if (!doc) throw new Error("The note isn't ready yet. Try again.");
-      const sealed = await seal(doc, note.id);
-      await lockNote.mutateAsync({ id: note.id, ...sealed });
+      const ready = await prepare();
+      if (!ready) throw new Error("The note isn't ready yet. Try again.");
+      const sealed = await seal(ready.doc, note.id);
+      await lockNote.mutateAsync({ id: note.id, ...sealed, expectedUpdatedAt: ready.expectedUpdatedAt });
       toast(`"${name}" is locked. Only your passphrase opens it now.`);
       return true;
     } catch (e) {
-      onFailed();
+      onFailed(e);
       if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: ["files", ws, "note", note.id] });
       toast.error(errorText(e, "Couldn't lock this note. Try again."));
       return false;

@@ -56,6 +56,9 @@ export function LockedNotesSetup({
   const [error, setError] = useState("");
   // Once the vault is on the server it is never posted again (double click, or unlock failing afterwards).
   const posted = useRef(false);
+  // The same fact for rendering: once the vault is saved, only "Try again" (open the notes) is offered, so Back,
+  // Skip or the word check can't make a different vault from the one Gawi holds.
+  const [saved, setSaved] = useState(false);
   const doneCalled = useRef(false);
 
   // Wipe everything, including the passphrase and phrase, whenever the dialog closes.
@@ -72,6 +75,7 @@ export function LockedNotesSetup({
     setBusy(false);
     setError("");
     posted.current = false;
+    setSaved(false);
     doneCalled.current = false;
   }, [open]);
 
@@ -114,6 +118,7 @@ export function LockedNotesSetup({
           : { ...made.vault, recoverySalt: null, wrappedByRecovery: null };
         await save.mutateAsync(vault);
         posted.current = true;
+        setSaved(true);
       }
       await unlock(made.pass);
       setMade((m) => (m ? { ...m, phrase: "" } : m)); // the phrase isn't needed any more
@@ -144,6 +149,22 @@ export function LockedNotesSetup({
   }
 
   const view: { title: string; description?: string; body: ReactNode; footer: ReactNode } = (() => {
+    if (saved && step < 5)
+      return {
+        title: "Locked notes are set up",
+        description: "Your passphrase is saved, but your notes didn't open on this device yet.",
+        body: (
+          <div className="grid gap-2">
+            <p className="text-muted-foreground text-sm">Try opening them again. Nothing needs to be set up twice.</p>
+            <FieldMessage>{error}</FieldMessage>
+          </div>
+        ),
+        footer: (
+          <Button className={btn} onClick={() => void finish(true)} disabled={busy}>
+            {busy ? "Opening…" : "Try again"}
+          </Button>
+        ),
+      };
     switch (step) {
       case 1:
         return {
@@ -424,7 +445,7 @@ export function LockedNotesSetup({
       description={view.description}
       footer={view.footer}
       // Steps 2–4 hold a passphrase or an unsaved phrase: closing asks first.
-      dirty={step > 1 && step < 5 && (p1 !== "" || made !== null)}
+      dirty={!saved && step > 1 && step < 5 && (p1 !== "" || made !== null)}
       discardLabel="Stop setting up locked notes?"
     >
       {view.body}

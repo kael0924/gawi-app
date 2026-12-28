@@ -141,7 +141,10 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
     }
   }
 
-  /** Last step: open the notes with the new passphrase (also proves the new wrap works), then close. */
+  /**
+   * Last step: open the notes with the new passphrase (also proves the new wrap works), then close. The new
+   * passphrase is already saved, so the dialog closes even when opening fails: the unlock card behind it takes it.
+   */
   async function openNotes(say = true) {
     if (busy) return;
     setBusy(true);
@@ -149,11 +152,11 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
     try {
       await unlock(p1);
       if (say) toast("New passphrase saved. Your locked notes are open.");
+    } catch {
+      toast.error("Your new passphrase is saved, but your notes didn't open. Unlock them with the new passphrase.");
+    } finally {
       setBusy(false);
       onOpenChange(false);
-    } catch (e) {
-      setBusy(false);
-      setError(e instanceof Error ? e.message : "Couldn't open your notes. Try again.");
     }
   }
 

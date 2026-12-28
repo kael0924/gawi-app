@@ -221,11 +221,22 @@ export function useLockNote(ws: string) {
   const qc = useQueryClient();
   const apply = useApplyNote(ws);
   return useMutation({
-    mutationFn: ({ id, cipher, iv }: { id: string; cipher: string; iv: string }) =>
+    /** `expectedUpdatedAt`: the updatedAt the sealed doc was read at. A stale one is refused with a 409. */
+    mutationFn: ({
+      id,
+      cipher,
+      iv,
+      expectedUpdatedAt,
+    }: {
+      id: string;
+      cipher: string;
+      iv: string;
+      expectedUpdatedAt: string;
+    }) =>
       call(
         w.notes[":id"].lock.$post({
           param: { workspaceId: ws, id },
-          json: { cipher, iv, keyVersion: keyVersionOf(qc) },
+          json: { cipher, iv, keyVersion: keyVersionOf(qc), expectedUpdatedAt },
         }),
       ),
     onSuccess: (note, { id }) => {
@@ -240,11 +251,11 @@ export function useUnlockNote(ws: string) {
   const qc = useQueryClient();
   const apply = useApplyNote(ws);
   return useMutation({
-    mutationFn: ({ id, content }: { id: string; content: TiptapDoc }) =>
+    mutationFn: ({ id, content, expectedUpdatedAt }: { id: string; content: TiptapDoc; expectedUpdatedAt: string }) =>
       call(
         w.notes[":id"].unlock.$post({
           param: { workspaceId: ws, id },
-          json: { content: content as NoteUpdate["content"] & object },
+          json: { content: content as NoteUpdate["content"] & object, expectedUpdatedAt },
         }),
       ),
     onSuccess: (note, { id }) => {

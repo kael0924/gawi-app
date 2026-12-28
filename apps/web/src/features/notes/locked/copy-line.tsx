@@ -141,7 +141,7 @@ export function CopyLineButton({ line }: { line: CopyLine }) {
       type="button"
       variant="ghost"
       size="sm"
-      className="h-11 shrink-0 gap-1.5 px-2 transition-transform sm:h-9 active:scale-95 motion-reduce:transition-none"
+      className="h-11 shrink-0 gap-1.5 px-2 transition-transform max-md:min-w-11 sm:h-9 active:scale-95 motion-reduce:transition-none"
       disabled={!line.block?.text.trim()}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => void line.copy()}

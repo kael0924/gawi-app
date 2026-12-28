@@ -31,6 +31,7 @@ import {
   type Note,
   patchNote,
   useCreateLockedNote,
+  useCreateNote,
   useDeleteNote,
   usePlainNote,
   useUnlockNote,
@@ -122,6 +123,9 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const createLocked = useCreateLockedNote(ws);
   const createLockedRef = useRef(createLocked.mutateAsync);
   createLockedRef.current = createLocked.mutateAsync;
+  const createPlain = useCreateNote(ws);
+  const createPlainRef = useRef(createPlain.mutateAsync);
+  createPlainRef.current = createPlain.mutateAsync;
   const titleRef = useRef(note.title);
   const plain = usePlainNote(ws, note);
   const locked = note.locked;
@@ -152,10 +156,14 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const links = useLinkCard(scroll);
   const editorRef = useRef<Editor | null>(null);
 
-  // The updatedAt this device last saw; sent with every locked-note PATCH so a stale one is refused, not merged.
-  // Moved only by this device's own saves (took), Load the newer version, and the note becoming locked; never by
-  // a refetch, which would hide a change made somewhere else.
+  // The updatedAt this device last saw; sent with every locked-note PATCH, and with Lock and Remove lock, so a stale
+  // one is refused, not merged. Moved only by this device's own saves (took, savePlain), Load the newer version,
+  // Remove lock and the note becoming locked; never by a refetch, which would hide a change made somewhere else.
   const base = useRef(note.updatedAt);
+  /** Plain saves can answer out of order: the base only ever moves forward (ISO strings sort by time). */
+  const bump = useCallback((at: string) => {
+    if (at > base.current) base.current = at;
+  }, []);
   const lockedNow = note.locked;
   const latestUpdatedAt = useRef(note.updatedAt);
   latestUpdatedAt.current = note.updatedAt;
@@ -173,7 +181,10 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   }, []);
+  /** Every plain PATCH this editor sends; Lock waits for all of them so it carries the newest updatedAt. */
   const plainInFlight = useRef<Promise<unknown>>(Promise.resolve());
+  /** What Lock took out of `pending`, given back if the lock doesn't happen. */
+  const lockSnap = useRef<Pending>({});
   // Locked saves run one at a time, so each one carries the updatedAt the previous one returned.
   const chain = useRef<Promise<unknown>>(Promise.resolve());
   const enqueue = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
@@ -290,27 +301,60 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     [enqueue, seal, took, ws, note.id, clearTimer, rescueAsCopy],
   );
 
-  const flushPlain = useCallback(() => {
-    clearTimer();
-    const patch = pending.current;
-    pending.current = {};
-    if (patch.title === undefined && !patch.content) return;
-    const json: NoteUpdate = {};
-    if (patch.title !== undefined) json.title = patch.title;
-    if (patch.content) json.content = editorRef.current?.getJSON() as NoteUpdate["content"];
-    const p = update.mutateAsync({ id: note.id, ...json }).finally(() => {
-      const left = pending.current;
-      setDirty(left.title !== undefined || !!left.content);
-    });
-    plainInFlight.current = p.catch(() => {});
-  }, [note.id, update, clearTimer]);
+  /** One plain PATCH (text, title, pin, tags). Its answer moves the base, and Lock waits for it. */
+  const savePlain = useCallback(
+    (json: NoteUpdate) => {
+      const p = update.mutateAsync({ id: note.id, ...json }).then((saved) => {
+        bump(saved.updatedAt);
+        return saved;
+      });
+      plainInFlight.current = Promise.allSettled([plainInFlight.current, p]);
+      return p;
+    },
+    [note.id, update, bump],
+  );
+
+  /**
+   * While the conflict bar shows (a Lock was refused because the note changed somewhere else), plain saves pause
+   * too: they would write this screen's older text over the newer one. Leaving the note then keeps the edits as a
+   * new note instead, so nothing typed here is lost.
+   */
+  const flushPlain = useCallback(
+    (leaving = false) => {
+      clearTimer();
+      const patch = pending.current;
+      if (patch.title === undefined && !patch.content) return;
+      if (conflictRef.current) {
+        if (!leaving) return;
+        pending.current = {};
+        const doc = editorRef.current?.getJSON();
+        const name = `${(titleRef.current || "Untitled").slice(0, 170)} (copy from this device)`;
+        void createPlainRef
+          .current({ title: name, content: doc as NoteUpdate["content"] })
+          .then(() => toast(`Your changes were kept as a new note, "${name}".`))
+          .catch(() => {});
+        return;
+      }
+      pending.current = {};
+      const json: NoteUpdate = {};
+      if (patch.title !== undefined) json.title = patch.title;
+      if (patch.content) json.content = editorRef.current?.getJSON() as NoteUpdate["content"];
+      savePlain(json)
+        .catch(() => {})
+        .finally(() => {
+          const left = pending.current;
+          setDirty(left.title !== undefined || !!left.content);
+        });
+    },
+    [clearTimer, savePlain],
+  );
 
   const flush = useCallback(
     (keepalive = false, leaving = false): Promise<boolean> =>
       lockedRef.current
         ? flushLocked(keepalive, leaving)
         : Promise.resolve().then(() => {
-            flushPlain();
+            flushPlain(leaving);
             return true;
           }),
     [flushLocked, flushPlain],
@@ -348,6 +392,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   useEffect(
     () =>
       registerFlush(async () => {
+        // Locking doesn't touch a plain note, so its edits keep their ordinary autosave.
+        if (!lockedRef.current) return;
         keptCopy.current = false;
         if (!(await flushRef.current(false, true))) throw new Error("Some changes weren't saved");
         if (keptCopy.current) throw new KeptAsCopyError();
@@ -400,14 +446,34 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const line = useCopyLine(editor, scroll);
   const clipLeft = useClipboardLeft();
 
-  /** Lock this note: drop the pending plain save (the text is sealed instead), wait for any save in flight. */
-  const prepareLock = async (): Promise<TiptapDoc | null> => {
+  /**
+   * Lock this note: drop the pending plain save (the text is sealed instead), save a pending title, wait for every
+   * plain save in flight, then hand over the doc and the updatedAt this device last saw. A failed title save stops
+   * the lock (the error is shown and the edits go back to pending).
+   */
+  const prepareLock = async (): Promise<{ doc: TiptapDoc; expectedUpdatedAt: string } | null> => {
     clearTimer();
-    const t = pending.current.title;
+    const snap = pending.current;
+    lockSnap.current = snap;
     pending.current = {};
-    if (t !== undefined) await update.mutateAsync({ id: note.id, title: t }).catch(() => {});
+    if (snap.title !== undefined) await savePlain({ title: snap.title });
     await plainInFlight.current;
-    return editorRef.current?.getJSON() ?? null;
+    const doc = editorRef.current?.getJSON();
+    return doc ? { doc, expectedUpdatedAt: base.current } : null;
+  };
+
+  /** The lock didn't happen: a 409 shows the conflict bar; otherwise the edits go back to autosave. */
+  const lockFailed = (e: unknown) => {
+    const snap = lockSnap.current;
+    lockSnap.current = {};
+    pending.current = { ...snap, ...pending.current };
+    const at = conflictAt(e);
+    if (at) {
+      setConflict(at);
+      conflictRef.current = at;
+    }
+    const p = pending.current;
+    if (p.title !== undefined || p.content) queue({});
   };
 
   /** Remove lock: save what's pending (encrypted), then send the current text back as a plain note. */
@@ -426,7 +492,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
       }
       const doc = editorRef.current?.getJSON();
       if (!doc || !seededRef.current) throw new Error("The note isn't open yet. Try again.");
-      await unlockNote.mutateAsync({ id: note.id, content: doc });
+      const saved = await unlockNote.mutateAsync({ id: note.id, content: doc, expectedUpdatedAt: base.current });
+      base.current = saved.updatedAt;
     });
   };
 
@@ -462,7 +529,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     pending.current = { ...pending.current, title, content: true };
     setConflict(null);
     conflictRef.current = null;
-    void flushLocked();
+    // flush, not flushLocked: the bar also shows on a plain note whose Lock was refused.
+    void flush();
   }
 
   const pinned = note.pinned;
@@ -487,7 +555,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           canEdit={canEdit}
           personal={personal}
           onPin={() =>
-            locked ? void sendLocked({ pinned: !pinned }) : update.mutate({ id: note.id, pinned: !pinned })
+            locked ? void sendLocked({ pinned: !pinned }) : void savePlain({ pinned: !pinned }).catch(() => {})
           }
           onLock={() => setLockOpen(true)}
           onRemoveLock={() => setRemoveOpen(true)}
@@ -518,7 +586,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
             <TagInput
               tags={note.tags.map((t) => t.name)}
               disabled={!canEdit}
-              onChange={(tags) => (locked ? void sendLocked({ tags }) : update.mutate({ id: note.id, tags }))}
+              onChange={(tags) => (locked ? void sendLocked({ tags }) : void savePlain({ tags }).catch(() => {}))}
             />
           </div>
           {(conflict || locked) && (
@@ -592,7 +660,11 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           </span>
         ) : (
           <span aria-live="polite">
-            {saving ? "Saving…" : editedText(note.updatedAt, shared ? note.lastEditedByName : null)}
+            {conflict && dirty
+              ? "Not saved yet"
+              : saving
+                ? "Saving…"
+                : editedText(note.updatedAt, shared ? note.lastEditedByName : null)}
             {!canEdit && " · View only"}
           </span>
         )}
@@ -609,7 +681,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
         open={lockOpen}
         onOpenChange={setLockOpen}
         prepare={prepareLock}
-        onFailed={() => queue({ content: true })}
+        onFailed={lockFailed}
       />
       <RemoveLockSheet open={removeOpen} onOpenChange={setRemoveOpen} title={title} onConfirm={removeLock} />
       <ExportSheet

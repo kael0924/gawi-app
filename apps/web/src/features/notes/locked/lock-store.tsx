@@ -12,6 +12,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { JSONContent } from "@tiptap/react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { api, type Me, type Preferences } from "@/lib/api";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 import { FLUSH_CAP_MS, LOCK_CHANNEL, type LockMessage, setSignOutLock, settleWithin } from "./lock-channel";
@@ -30,6 +31,11 @@ type NoteLock = {
   /** Until auto-lock; null when locked or the mode is blur. */
   msLeft: number | null;
   lastReason: LockReason | null;
+  /**
+   * How the pending saves went before the last automatic lock (idle, blur, another tab, sign-out); null after a
+   * manual lock (the lock bar reports that one) and after unlocking. The unlock card says when something was missed.
+   */
+  lastOutcome: LockOutcome | null;
   /** Throws WrongPassphraseError, or UnsupportedKdfError when this browser can't run the vault's KDF. */
   unlock(passphrase: string): Promise<void>;
   /** Throws WrongRecoveryPhraseError, or UnsupportedKdfError. */
@@ -102,6 +108,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
 
   const [unlocked, setUnlocked] = useState(false);
   const [lastReason, setLastReason] = useState<LockReason | null>(null);
+  const [lastOutcome, setLastOutcome] = useState<LockOutcome | null>(null);
   const [deadline, setDeadlineState] = useState<number | null>(null);
   // Mirrors `deadline` so event handlers and seal/open can check expiry without waiting for a render or a tick.
   const deadlineRef = useRef<number | null>(null);
@@ -144,6 +151,13 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       setDeadline(null);
       qc.removeQueries({ queryKey: NOTE_PLAIN_KEY });
       if (wasUnlocked || reason !== "other-tab") setLastReason(reason);
+      // Nobody pressed Lock, so nothing else would say a save was missed: tell them here and on the unlock card.
+      // Edits kept as a new note were already announced by the editor, so that one only gets the card line.
+      if (reason === "manual") setLastOutcome(null);
+      else if (wasUnlocked) {
+        setLastOutcome(outcome);
+        if (outcome === "unsaved") toast.error("Locked. Some changes couldn't be saved first.");
+      }
       if (reason !== "other-tab") {
         try {
           channel.current?.postMessage({ type: "lock" } satisfies LockMessage);
@@ -181,6 +195,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       const notesKey = await unwrap(blob);
       if (epoch.current !== started) throw new LockedError(); // locked (here or in another tab) while unlocking
       key.current = { key: notesKey, userId: account.user.id, keyVersion: blob.keyVersion };
+      setLastOutcome(null);
       lastActivity.current = Date.now();
       setNow(Date.now());
       setUnlocked(true);
@@ -348,6 +363,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       unlocked,
       msLeft,
       lastReason,
+      lastOutcome,
       unlock,
       unlockWithRecovery: unlockRecovery,
       lockAll,
@@ -356,7 +372,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       seal,
       open,
     }),
-    [unlocked, msLeft, lastReason, unlock, unlockRecovery, lockAll, registerFlush, keepOpen, seal, open],
+    [unlocked, msLeft, lastReason, lastOutcome, unlock, unlockRecovery, lockAll, registerFlush, keepOpen, seal, open],
   );
 
   return <NoteLockContext.Provider value={value}>{children}</NoteLockContext.Provider>;
