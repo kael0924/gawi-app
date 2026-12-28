@@ -24,6 +24,8 @@ const plural = (n: number) => `${n} locked note${n === 1 ? "" : "s"}`;
 export function useResetForm({ active, onDone }: { active: boolean; onDone: () => void }): {
   body: ReactNode;
   footer: (cancel: ReactNode) => ReactNode;
+  /** True while the reset is being sent: the dialog around it mustn't close. */
+  pending: boolean;
 } {
   const { workspaces } = useWorkspace();
   const personal = workspaces.find((w) => w.kind === "personal");
@@ -114,7 +116,7 @@ export function useResetForm({ active, onDone }: { active: boolean; onDone: () =
     </>
   );
 
-  return { body, footer };
+  return { body, footer, pending: reset.isPending };
 }
 
 /** Forgot both the passphrase and the recovery phrase: delete every locked note and turn locked notes off. */
@@ -123,10 +125,13 @@ export function ResetLockedNotes({ open, onOpenChange }: { open: boolean; onOpen
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(o) => {
+        if (!o && form.pending) return; // the reset is being sent: wait for its answer
+        onOpenChange(o);
+      }}
       title="Reset locked notes"
       footer={form.footer(
-        <Button variant="outline" className={btn} onClick={() => onOpenChange(false)}>
+        <Button variant="outline" className={btn} onClick={() => onOpenChange(false)} disabled={form.pending}>
           Cancel
         </Button>,
       )}

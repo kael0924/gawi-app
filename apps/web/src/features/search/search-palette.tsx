@@ -34,7 +34,8 @@ export type SearchHit = {
 };
 
 /** Locked notes in the space being searched: why words inside them may be missing, and the way to search them. */
-export type LockedHint = { count: number; open: boolean; onUnlock: () => void };
+/** `searched`: how many locked notes could be opened for this search (fewer than `count` past the cap or on errors). */
+export type LockedHint = { count: number; searched: number; open: boolean; onUnlock: () => void };
 
 export type SearchGroup = { kind: SearchKind; hits: SearchHit[]; total: number };
 
@@ -149,7 +150,9 @@ function LockedNotesHint({ hint }: { hint: LockedHint }) {
       </span>
       <p>
         {hint.open ? (
-          one ? (
+          hint.searched < hint.count ? (
+            `${hint.searched} of your ${hint.count} locked notes are searched, on this device only. The others are matched by title.`
+          ) : one ? (
             "Your locked note is open, so its words are searched too, on this device only."
           ) : (
             `Your ${hint.count} locked notes are open, so their words are searched too, on this device only.`

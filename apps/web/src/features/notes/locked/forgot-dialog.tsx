@@ -161,7 +161,7 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
   }
 
   const cancel = (
-    <Button variant="outline" className={btn} onClick={() => onOpenChange(false)} disabled={busy}>
+    <Button variant="outline" className={btn} onClick={() => onOpenChange(false)} disabled={busy || reset.pending}>
       Cancel
     </Button>
   );
@@ -347,7 +347,7 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
     <ResponsiveDialog
       open={open}
       onOpenChange={(o) => {
-        if (!o && (busy || fresh.busy)) return;
+        if (!o && (busy || fresh.busy || reset.pending)) return;
         // The new passphrase is saved by now: closing opens the notes rather than dropping them.
         if (!o && step >= 3) return void openNotes();
         onOpenChange(o);
@@ -356,7 +356,7 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
       description={description}
       footer={footer}
       dirty={step === 4 ? fresh.dirty : step < 3 && tab === "phrase" && (phrase !== "" || p1 !== "")}
-      discardLabel="Stop recovering?"
+      discardLabel={step === 4 ? "Close without saving the new words?" : "Stop recovering?"}
     >
       {body}
     </ResponsiveDialog>

@@ -18,7 +18,8 @@ function forgetRecentSearches() {
 }
 
 /**
- * Other open tabs are told to lock their locked notes (this tab locks itself in lockBeforeSignOut).
+ * Other open tabs are told to lock their locked notes, once (this tab locks itself in lockBeforeSignOut, which
+ * doesn't post for a sign-out).
  */
 function lockOtherTabs() {
   try {

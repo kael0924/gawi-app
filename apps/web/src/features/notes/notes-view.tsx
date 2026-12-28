@@ -66,6 +66,9 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
   const [setupOpen, setSetupOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const notes = useNotes(ws, { q: q.trim() || undefined, tag: tag === "all" ? undefined : tag, sort });
+  // The Locked chip counts every locked note, not just the ones a search or tag shows. Without a filter this is the
+  // same query as `notes` (same key), so it costs nothing; with one it's usually already cached.
+  const everyNote = useNotes(personal ? ws : undefined, { q: undefined, tag: undefined, sort });
   const tags = useNoteTags(ws);
   const note = useNote(ws, selectedId);
   const create = useCreateNote(ws ?? "");
@@ -110,7 +113,7 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
   const all = notes.data ?? [];
   const showLocked = personal && filter === "locked";
   const list = showLocked ? all.filter((n) => n.locked) : all;
-  const lockedCount = all.filter((n) => n.locked).length;
+  const lockedCount = (everyNote.data ?? all).filter((n) => n.locked).length;
   const pinned = list.filter((n) => n.pinned);
   const rest = list.filter((n) => !n.pinned);
   const filtering = !!q.trim() || tag !== "all";

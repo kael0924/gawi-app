@@ -64,7 +64,10 @@ export function useClipboardLeft(): number {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [at]);
-  return at ? Math.max(0, Math.ceil((at - now) / 1000)) : 0;
+  if (!at) return 0;
+  // Before the clock is read, show the full wait rather than flashing 0 (or a huge number) for a frame.
+  if (!now) return CLEAR_AFTER_MS / 1000;
+  return Math.min(CLEAR_AFTER_MS / 1000, Math.max(0, Math.ceil((at - now) / 1000)));
 }
 
 type Block = { text: string; el: HTMLElement };

@@ -28,8 +28,6 @@ export const NOTE_PLAIN_KEY = ["note-plain"] as const;
 
 type NoteLock = {
   unlocked: boolean;
-  /** Until auto-lock; null when locked or the mode is blur. */
-  msLeft: number | null;
   lastReason: LockReason | null;
   /**
    * How the pending saves went before the last automatic lock (idle, blur, another tab, sign-out); null after a
@@ -55,6 +53,11 @@ type NoteLock = {
 };
 
 const NoteLockContext = createContext<NoteLock | null>(null);
+/**
+ * Milliseconds until auto-lock; null when locked or the mode is blur. Its own context because it changes every
+ * second: only the countdowns read it, so the rest of the app doesn't re-render with each tick.
+ */
+const MsLeftContext = createContext<number | null>(null);
 
 const IDLE_MS: Record<Exclude<Preferences["notesAutoLock"], "blur">, number> = {
   "1m": 60_000,
@@ -158,7 +161,8 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
         setLastOutcome(outcome);
         if (outcome === "unsaved") toast.error("Locked. Some changes couldn't be saved first.");
       }
-      if (reason !== "other-tab") {
+      // Sign-out tells the other tabs itself (lib/sign-out.ts), once, even when this provider isn't mounted.
+      if (reason !== "other-tab" && reason !== "signout") {
         try {
           channel.current?.postMessage({ type: "lock" } satisfies LockMessage);
         } catch {}
@@ -361,7 +365,6 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
   const value = useMemo<NoteLock>(
     () => ({
       unlocked,
-      msLeft,
       lastReason,
       lastOutcome,
       unlock,
@@ -372,10 +375,19 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       seal,
       open,
     }),
-    [unlocked, msLeft, lastReason, lastOutcome, unlock, unlockRecovery, lockAll, registerFlush, keepOpen, seal, open],
+    [unlocked, lastReason, lastOutcome, unlock, unlockRecovery, lockAll, registerFlush, keepOpen, seal, open],
   );
 
-  return <NoteLockContext.Provider value={value}>{children}</NoteLockContext.Provider>;
+  return (
+    <NoteLockContext.Provider value={value}>
+      <MsLeftContext.Provider value={msLeft}>{children}</MsLeftContext.Provider>
+    </NoteLockContext.Provider>
+  );
+}
+
+/** Milliseconds until auto-lock, or null when locked or the mode is blur. Re-renders the caller every second. */
+export function useLockCountdown(): number | null {
+  return useContext(MsLeftContext);
 }
 
 export function useNoteLock(): NoteLock {

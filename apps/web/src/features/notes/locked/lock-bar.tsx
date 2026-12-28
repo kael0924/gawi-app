@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
-import { useNoteLock } from "./lock-store";
+import { useLockCountdown, useNoteLock } from "./lock-store";
 import { PixelLock } from "./pixel-lock";
 
 /** Auto-lock warning shows this long before the lock. */
@@ -43,7 +43,7 @@ const barBtn =
 
 /** Top of the notes list while locked notes are open (Personal only). */
 export function OpenBar({ count }: { count: number }) {
-  const { msLeft } = useNoteLock();
+  const msLeft = useLockCountdown();
   const { lockNow, busy } = useLockNow();
   return (
     <div
@@ -71,7 +71,7 @@ export function OpenBar({ count }: { count: number }) {
 
 /** Inside an open locked note: says it is open, counts down to the auto-lock, and offers Lock now. */
 export function LockBar({ clipLeft }: { clipLeft: number }) {
-  const { msLeft } = useNoteLock();
+  const msLeft = useLockCountdown();
   const mode = usePreferences().notesAutoLock;
   const { lockNow, busy } = useLockNow();
   return (
@@ -109,7 +109,8 @@ export function LockBar({ clipLeft }: { clipLeft: number }) {
 
 /** Thirty seconds before the auto-lock: Keep open or Lock now, floating at the bottom of the screen. */
 function LockWarning() {
-  const { msLeft, keepOpen } = useNoteLock();
+  const msLeft = useLockCountdown();
+  const { keepOpen } = useNoteLock();
   const { lockNow, busy } = useLockNow();
   if (msLeft === null || msLeft > WARN_MS || msLeft <= 0) return null;
   return (

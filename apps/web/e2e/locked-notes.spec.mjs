@@ -10,8 +10,11 @@ test.describe.configure({ mode: "parallel" });
 const PASS = "orbit lantern quiet mango bridge";
 const NEW_PASS = "harbor velvet tunnel saddle echo";
 
-/** Browser, a signed-up account in /notes, and the PASS/FAIL helpers the other specs use. */
-async function start(name, { clock = false } = {}) {
+/**
+ * Browser, a signed-up account in /notes, and the PASS/FAIL helpers the other specs use. `expect409`: the test
+ * causes 409s on purpose (conflicts, a refused photo), so those console errors don't fail it.
+ */
+async function start(name, { clock = false, expect409 = false } = {}) {
   const b = await launch();
   const errs = [],
     results = [];
@@ -30,7 +33,7 @@ async function start(name, { clock = false } = {}) {
       const url = m.location().url ?? "";
       // Expected answers: no vault yet (404), and the 409s the conflict and photo tests cause on purpose.
       if (/status of 404/.test(m.text()) && url.includes("/api/me/note-vault")) return;
-      if (/status of 409/.test(m.text()) && /\/api\/w\/[^/]+\/(notes\/|files\?)/.test(url)) return;
+      if (expect409 && /status of 409/.test(m.text()) && /\/api\/w\/[^/]+\/(notes\/|files\?)/.test(url)) return;
       errs.push(m.text().split("\n")[0].slice(0, 200));
     });
     p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
@@ -212,6 +215,7 @@ test("forgot with recovery phrase sets a new passphrase", async () => {
   const s = await start("Locked Five");
   const { p, ok, step } = s;
   let phrase = "";
+  let fresh = "";
   await step("set up and lock", async () => {
     phrase = await setUpWithNote(p, "Passport scan notes");
     await typeAndSave(p, "recover me");
@@ -232,7 +236,7 @@ test("forgot with recovery phrase sets a new passphrase", async () => {
     await p.getByRole("button", { name: "Make a new recovery phrase" }).click();
     const list = p.locator('ol[aria-label="Recovery phrase"] li');
     await list.first().waitFor({ timeout: 30_000 });
-    const fresh = (await list.evaluateAll((lis) => lis.map((li) => li.lastChild.textContent.trim()))).join(" ");
+    fresh = (await list.evaluateAll((lis) => lis.map((li) => li.lastChild.textContent.trim()))).join(" ");
     ok("new words differ", fresh !== phrase && fresh.split(" ").length === 12);
     await p.getByRole("checkbox").click();
     await p.getByRole("button", { name: "Done" }).click();
@@ -244,6 +248,24 @@ test("forgot with recovery phrase sets a new passphrase", async () => {
     await lockNow(p);
     await unlock(p, NEW_PASS);
     ok("new passphrase works", true);
+  });
+  await step("the old recovery phrase is refused, the new one works", async () => {
+    await lockNow(p);
+    await p.getByRole("button", { name: "Forgot passphrase?" }).filter({ visible: true }).click();
+    await p.fill("#ln-rp", phrase);
+    await p.getByRole("button", { name: "Continue", exact: true }).click();
+    await p.getByText("Those words don't match your recovery phrase").waitFor({ timeout: 30_000 });
+    ok("old phrase refused", (await p.locator("#ln-np1").count()) === 0);
+    await p.fill("#ln-rp", fresh);
+    await p.getByRole("button", { name: "Continue", exact: true }).click();
+    await p.locator("#ln-np1").waitFor({ timeout: 30_000 });
+    ok("new phrase accepted", true);
+    await p.fill("#ln-np1", PASS);
+    await p.fill("#ln-np2", PASS);
+    await p.getByRole("button", { name: "Save and open notes" }).click();
+    await p.getByRole("button", { name: "Open my notes" }).click({ timeout: 30_000 });
+    await body(p).getByText("recover me").waitFor({ timeout: 30_000 });
+    ok("new phrase opens the notes", true);
   });
   await finish(s);
 });
@@ -269,7 +291,7 @@ test("wrong passphrase three times shows the wait", async () => {
 });
 
 test("locked note can't take photos", async () => {
-  const s = await start("Locked Seven");
+  const s = await start("Locked Seven", { expect409: true });
   const { p, ok, step } = s;
   await step("files panel is off", async () => {
     await setUpWithNote(p, "Receipts");
@@ -340,7 +362,7 @@ test("search finds locked note by title only", async () => {
 });
 
 test("conflict while locking keeps a copy", async () => {
-  const s = await start("Locked Nine");
+  const s = await start("Locked Nine", { expect409: true });
   const { p, ok, step } = s;
   const toasts = [];
   await step("change the note from outside, type, lock", async () => {
@@ -403,7 +425,7 @@ test("conflict while locking keeps a copy", async () => {
 });
 
 test("locking an old copy shows the conflict bar instead of overwriting", async () => {
-  const s = await start("Locked Ten");
+  const s = await start("Locked Ten", { expect409: true });
   const { p, ok, step } = s;
   const api = (path, init) =>
     p.evaluate(
@@ -476,7 +498,7 @@ test("locking an old copy shows the conflict bar instead of overwriting", async 
 });
 
 test("leaving a conflicted plain note that another device locked never sends the new words", async () => {
-  const s = await start("Locked Eleven");
+  const s = await start("Locked Eleven", { expect409: true });
   const { p, ok, step } = s;
   const api = (path, init) =>
     p.evaluate(

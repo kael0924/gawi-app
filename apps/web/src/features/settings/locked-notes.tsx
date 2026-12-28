@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNotes } from "@/features/notes/api";
 import { mmss, useLockNow } from "@/features/notes/locked/lock-bar";
-import { useNoteLock } from "@/features/notes/locked/lock-store";
+import { useLockCountdown, useNoteLock } from "@/features/notes/locked/lock-store";
 import { NewRecoveryPhrase } from "@/features/notes/locked/new-phrase";
 import { btn } from "@/features/notes/locked/parts";
 import { FieldMessage, PassphraseInput } from "@/features/notes/locked/passphrase-input";
@@ -124,6 +124,8 @@ function OnCard({ hasRecovery, recoveryCreatedAt }: { hasRecovery: boolean; reco
           control={
             <Select
               value={prefs.notesAutoLock}
+              // Failures are toasted by useSavePreferences, which also puts the old choice back.
+              disabled={savePrefs.isPending}
               onValueChange={(v) => savePrefs.mutate({ notesAutoLock: v as AutoLock })}
             >
               <SelectTrigger id={autoId} className="w-48 max-sm:data-[size=default]:h-11">
@@ -190,7 +192,7 @@ function OnCard({ hasRecovery, recoveryCreatedAt }: { hasRecovery: boolean; reco
 
 /** While locked notes are open here: when they lock, and Lock now. Ticks every second, so it stays a leaf. */
 function OpenRow() {
-  const { msLeft } = useNoteLock();
+  const msLeft = useLockCountdown();
   const { lockNow, busy } = useLockNow();
   return (
     <Row

@@ -241,7 +241,13 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
   }, [found.data, today, q, lock.unlocked, onDevice]);
   const lockedHint: LockedHint | undefined =
     personal && lockedNotes.length > 0
-      ? { count: lockedNotes.length, open: lock.unlocked, onUnlock: () => setUnlockOpen(true) }
+      ? {
+          count: lockedNotes.length,
+          // Only once every fetch has settled: then a note past the cap or a failed fetch shows as "N of M".
+          searched: lockedDocs.every((d) => d.settled) ? lockedDocs.filter((d) => d.doc).length : lockedNotes.length,
+          open: lock.unlocked,
+          onUnlock: () => setUnlockOpen(true),
+        }
       : undefined;
   const state: PaletteState = !query.trim()
     ? "idle"

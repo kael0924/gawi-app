@@ -93,8 +93,9 @@ export function LockedNotesSetup({
     setError("");
     try {
       const { vault, recoveryPhrase } = await createVault(p1);
+      if (!recoveryPhrase) throw new Error("Couldn't make a recovery phrase in this browser. Try again.");
       // A new passphrase means a new phrase: whatever was ticked or typed for the old one no longer counts.
-      setMade({ pass: p1, vault, phrase: recoveryPhrase ?? "" });
+      setMade({ pass: p1, vault, phrase: recoveryPhrase });
       setSavedChk(false);
       setWords({});
       setSkip(0);

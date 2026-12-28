@@ -1,7 +1,6 @@
 "use client";
 import type { VaultBlob } from "@gawi/notes-core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { call, client, type InferRequestType, type InferResponseType } from "@/lib/client";
 import { useQuery } from "@/lib/query";
@@ -46,8 +45,8 @@ export function useCreateVault() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (json: VaultBlob) => call(vaultRoute.$post({ json })),
+    // Errors are left to the caller: the set-up dialog shows them inline.
     onSuccess: (vault) => qc.setQueryData(VAULT_KEY, vault),
-    onError: (e) => toast.error(e.message),
   });
 }
 
@@ -81,6 +80,6 @@ export function useResetVault() {
       qc.invalidateQueries({ queryKey: ["notes"] });
       qc.invalidateQueries({ queryKey: ["note"] });
     },
-    onError: (e) => toast.error(e.message),
+    // Errors are left to the caller: the reset form shows them inline.
   });
 }

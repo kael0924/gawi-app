@@ -128,7 +128,12 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const createPlainRef = useRef(createPlain.mutateAsync);
   createPlainRef.current = createPlain.mutateAsync;
   const titleRef = useRef(note.title);
-  const plain = usePlainNote(ws, note);
+  // A locked note's editor only becomes editable once its text is decrypted, so an empty doc is never saved over it.
+  const [seeded, setSeeded] = useState(!note.locked);
+  const seededRef = useRef(seeded);
+  seededRef.current = seeded;
+  // Decrypted once to seed the editor; after that the editor holds the newest text, so saves don't decrypt again.
+  const plain = usePlainNote(ws, note, !seeded);
   const locked = note.locked;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
@@ -140,10 +145,6 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [tooLong, setTooLong] = useState(false);
   const [words, setWords] = useState(0);
-  // A locked note's editor only becomes editable once its text is decrypted, so an empty doc is never saved over it.
-  const [seeded, setSeeded] = useState(!note.locked);
-  const seededRef = useRef(seeded);
-  seededRef.current = seeded;
   /** The server's updatedAt after a conflicting save; saving pauses while the conflict bar shows. */
   const [conflict, setConflict] = useState<string | null>(null);
   const conflictRef = useRef(conflict);
@@ -216,8 +217,10 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           took(await patchNote(ws, note.id, { ...json, expectedUpdatedAt: base.current }));
         } catch (e) {
           const at = conflictAt(e);
-          if (at) setConflict(at);
-          else toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+          if (at) {
+            setConflict(at);
+            conflictRef.current = at;
+          } else toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
         }
       }),
     [enqueue, took, ws, note.id],
@@ -309,7 +312,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
    * notes always were, and the base stays put, so a later Lock is still refused instead of sealing the old text.
    */
   const savePlain = useCallback(
-    (json: NoteUpdate) => {
+    /** `quiet`: the caller shows its own message on failure (Lock does). */
+    (json: NoteUpdate, quiet = false) => {
       const run = async (): Promise<Note> => {
         if (json.content !== undefined) {
           const saved = await update.mutateAsync({ id: note.id, ...json });
@@ -322,7 +326,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           return saved;
         } catch (e) {
           if (!conflictAt(e)) {
-            toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+            if (!quiet) toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
             throw e;
           }
           return update.mutateAsync({ id: note.id, ...json });
@@ -446,6 +450,17 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
   }, []);
+  // Edits typed while the conflict bar shows aren't saved until a version is chosen: ask before the tab goes.
+  const unsavedDuringConflict = Boolean(conflict) && dirty;
+  useEffect(() => {
+    if (!unsavedDuringConflict) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [unsavedDuringConflict]);
   // The lock store runs this before it drops the key: whatever is pending is sealed and saved first.
   // It throws when something pending couldn't be saved, so the lock doesn't claim "saved first".
   useEffect(
@@ -518,7 +533,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     const snap = pending.current;
     lockSnap.current = snap;
     pending.current = {};
-    if (snap.title !== undefined) await savePlain({ title: snap.title });
+    // Quiet: a failed title save stops the lock, and the lock flow shows the one message.
+    if (snap.title !== undefined) await savePlain({ title: snap.title }, true);
     await plainInFlight.current;
     const doc = editorRef.current?.getJSON();
     return doc ? { doc, expectedUpdatedAt: base.current } : null;
