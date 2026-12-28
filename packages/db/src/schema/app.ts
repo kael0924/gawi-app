@@ -823,6 +823,8 @@ export const userPreferences = pgTable("user_preferences", {
   aiAssistOn: timestamp({ withTimezone: true }),
   /** When locked notes lock again: 1m | 5m | 15m of idle time, or blur (as soon as the tab is hidden). */
   notesAutoLock: text().notNull().default("5m"),
+  /** The Diary asks for a fingerprint (or the vault passphrase) each time it is opened. Off by default. */
+  diaryLock: boolean().notNull().default(false),
   updatedAt: timestamp({ withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())
@@ -879,6 +881,36 @@ export const noteVaults = pgTable("note_vaults", {
     .$onUpdate(() => new Date())
     .notNull(),
 });
+
+/**
+ * One row per device that can unlock the vault with a fingerprint or face (a WebAuthn passkey with the PRF
+ * extension). The notes key is wrapped, in the browser, by a key the authenticator derives from `prfSalt`; the
+ * server stores only that wrapped copy and can't open it. Removing a row removes that device's unlock.
+ */
+export const noteVaultPasskeys = pgTable(
+  "note_vault_passkeys",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid()
+      .notNull()
+      .references(() => noteVaults.userId, { onDelete: "cascade" }),
+    /** The WebAuthn credential id, base64url. Unique across all people. */
+    credentialId: text().notNull().unique(),
+    /** What the person calls this device, e.g. "Pixel 8". */
+    name: text().notNull(),
+    /** Base64 of the 32-byte salt fed to the PRF extension for this credential. */
+    prfSalt: text().notNull(),
+    /** The notes key wrapped by the PRF-derived key (base64). */
+    wrappedByPasskey: text().notNull(),
+    keyVersion: integer().notNull(),
+    /** usb | nfc | ble | internal | hybrid | smart-card, as reported when the passkey was created. */
+    transports: text().array().notNull().default([]),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    /** Null until it has unlocked the vault at least once. */
+    lastUsedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [index("note_vault_passkeys_user_idx").on(t.userId)],
+);
 
 /* ---------- Files (photos and PDFs on notes, diary and tasks; avatars; workspace images) ---------- */
 /**

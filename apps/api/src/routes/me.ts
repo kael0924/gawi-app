@@ -29,6 +29,7 @@ async function preferences(db: Db, userId: string) {
     celebrations: p?.celebrations ?? DEFAULTS.celebrations,
     /** When locked notes close themselves again. */
     notesAutoLock: (p?.notesAutoLock ?? DEFAULTS.notesAutoLock) as typeof DEFAULTS.notesAutoLock,
+    diaryLock: p?.diaryLock ?? false,
     hiddenModules: (p?.hiddenModules ?? []) as HideableModule[],
     /** True while this person has their own Gemini key connected (they accepted Google's terms to do so). */
     aiAssist: p?.aiAssist ?? false,

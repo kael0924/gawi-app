@@ -12,6 +12,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   showXp: true,
   celebrations: true,
   notesAutoLock: "5m",
+  diaryLock: false,
   aiAssist: false,
   hiddenModules: [],
   onboarded: true,

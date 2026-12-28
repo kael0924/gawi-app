@@ -17,6 +17,8 @@ export const preferencesInput = z
     celebrations: z.boolean(),
     hiddenModules: z.array(z.enum(HIDEABLE_MODULES)).max(HIDEABLE_MODULES.length),
     notesAutoLock: z.enum(AUTO_LOCK),
+    /** Ask for a fingerprint (or the vault passphrase) each time the Diary opens. */
+    diaryLock: z.boolean(),
     /** true marks onboarding done (finished or skipped); it can't be undone from the client. */
     onboarded: z.literal(true),
   })

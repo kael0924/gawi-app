@@ -35,6 +35,8 @@ export type Preferences = {
   celebrations: boolean;
   /** When locked notes lock themselves again. */
   notesAutoLock: "1m" | "5m" | "15m" | "blur";
+  /** The Diary asks for a fingerprint (or the vault passphrase) each time it opens. */
+  diaryLock: boolean;
   /** True while this person has their own Gemini key connected for the Quick log helper. */
   aiAssist: boolean;
   /** Modules left out of the sidebar. */
