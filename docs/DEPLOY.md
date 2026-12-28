@@ -81,7 +81,7 @@ password-reset run through the browser (email, link, new password works, old one
   `SMOKE_BYPASS`). It signs up `delivered+smoke-…@resend.dev` (Resend's test inbox) and deletes the account.
   Password-reset requests are limited to 3 per 5 minutes per IP, so back-to-back runs fail that one check with 429.
 - Schedules need Vercel CLI 65+ (`npx vercel@latest schedules list | inspect reminders | executions list reminders`).
-- Migrations: run from this machine against Neon's unpooled URL before merging a schema change.
+- Migrations: run from this machine against Neon's unpooled URL before merging a schema change. Production is at 0035 (locked notes), applied 2026-12-28.
 - Previews share the production database until a Neon branch per preview is set up.
 
 ## Production env vars
