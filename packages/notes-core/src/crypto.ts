@@ -49,8 +49,11 @@ const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const KEY_VERSION = 1;
 const RECOVERY_INFO = "gawi-note-recovery-v1";
-const KEK_USAGES: KeyUsage[] = ["wrapKey", "unwrapKey"];
-const NOTES_KEY_USAGES: KeyUsage[] = ["encrypt", "decrypt"];
+// Local usage unions so consumers need no DOM lib.
+type KekUsage = "wrapKey" | "unwrapKey";
+type NotesKeyUsage = "encrypt" | "decrypt";
+const KEK_USAGES: KekUsage[] = ["wrapKey", "unwrapKey"];
+const NOTES_KEY_USAGES: NotesKeyUsage[] = ["encrypt", "decrypt"];
 
 const subtle = () => globalThis.crypto.subtle;
 const randomBytes = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -68,7 +71,8 @@ export function normalizeRecoveryPhrase(p: string): string {
 }
 
 export function wasmAvailable(): boolean {
-  return typeof WebAssembly === "object" && typeof WebAssembly.instantiate === "function";
+  const wasm = (globalThis as { WebAssembly?: { instantiate?: unknown } }).WebAssembly;
+  return typeof wasm === "object" && typeof wasm.instantiate === "function";
 }
 
 // ---- key-encryption keys -------------------------------------------------
