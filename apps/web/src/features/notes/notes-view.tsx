@@ -315,15 +315,22 @@ export function NotesView({ selectedId }: { selectedId?: string }) {
   return (
     <>
       <UrlQuery onQuery={setQ} />
+      {/* Fills the page (data-bleed drops the shell's padding): the list against the sidebar, the note beside it. */}
       <div
+        data-bleed
         className={cn(
-          "mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-8.5rem)] md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:rounded-xl md:border md:bg-card",
+          "grid w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-3.5rem)] md:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]",
           // On a phone the open note is its own full screen, over the tab bar, so the keyboard gets the space.
           selectedId && "max-md:fixed max-md:inset-0 max-md:z-30 max-md:bg-background",
         )}
       >
-        <div className={cn("grid min-h-0 min-w-0", selectedId && "max-md:hidden")}>{listPane}</div>
-        <div className={cn("grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)]", !selectedId && "max-md:hidden")}>
+        <div className={cn("grid min-h-0 min-w-0", selectedId && "max-md:hidden")} data-testid="notes-list">
+          {listPane}
+        </div>
+        <div
+          className={cn("grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)]", !selectedId && "max-md:hidden")}
+          data-testid="note-pane"
+        >
           {editorPane}
         </div>
       </div>

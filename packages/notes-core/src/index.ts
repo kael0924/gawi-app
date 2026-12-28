@@ -20,4 +20,5 @@ export {
   WrongRecoveryPhraseError,
   wasmAvailable,
 } from "./crypto.ts";
+export { type FoundLink, findLinks, isSafeHref } from "./links.ts";
 export { docMarkdown } from "./markdown.ts";

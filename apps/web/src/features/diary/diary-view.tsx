@@ -22,11 +22,11 @@ import { toast } from "sonner";
 import { PersonalOnly } from "@/components/common/personal-only";
 import { DiarySkeleton, Lines } from "@/components/common/skeletons";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
+import { LINK_OPTIONS, LinkCard, linkifyPlainAddresses, useLinkCard } from "@/components/editor/links";
 import { TagInput } from "@/components/editor/tag-input";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Attachments } from "@/features/files/attachments";
@@ -59,9 +59,17 @@ export function DiaryView({ date }: { date?: string }) {
       </div>
     );
   return (
-    <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+    // Fills the page (data-bleed drops the shell's padding). On a wide screen the day and the side column scroll
+    // on their own; narrower, the side column follows the entry.
+    <div
+      data-bleed
+      className="grid w-full grid-cols-[minmax(0,1fr)] lg:h-[calc(100svh-3.5rem)] lg:grid-cols-[minmax(0,1fr)_300px]"
+    >
       <DayPage key={day} ws={ws} day={day} today={today} />
-      <aside className="grid gap-4">
+      <aside
+        aria-label="Diary tools"
+        className="grid content-start border-t bg-sidebar lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
+      >
         <MonthPanel ws={ws} day={day} today={today} />
         <SearchPanel ws={ws} today={today} />
         <OnThisDay ws={ws} day={day} today={today} />
@@ -75,8 +83,8 @@ function DayPage({ ws, day, today }: { ws: string; day: string; today: string })
   const q = useDiaryDay(ws, day);
   const isToday = day === today;
   return (
-    <Card className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-0 p-0">
-      <div className="flex items-center gap-2 border-b px-4 py-3 md:px-6">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] lg:min-h-0" data-testid="diary-day">
+      <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
         <Button
           variant="ghost"
           size="icon"
@@ -99,17 +107,21 @@ function DayPage({ ws, day, today }: { ws: string; day: string; today: string })
           <ChevronRight />
         </Button>
       </div>
-      {q.isPending ? (
-        <div className="grid gap-5 p-6">
-          <Lines n={2} />
-          <Lines n={5} className="min-h-40" />
+      <div className="px-4 lg:min-h-0 lg:overflow-y-auto md:px-8">
+        <div className="mx-auto w-full max-w-[68ch]">
+          {q.isPending ? (
+            <div className="grid gap-5 py-6">
+              <Lines n={2} />
+              <Lines n={5} className="min-h-40" />
+            </div>
+          ) : q.data ? (
+            <Entry ws={ws} data={q.data} today={today} />
+          ) : (
+            <p className="py-6 text-muted-foreground text-sm">Couldn't load this day.</p>
+          )}
         </div>
-      ) : q.data ? (
-        <Entry ws={ws} data={q.data} today={today} />
-      ) : (
-        <p className="p-6 text-muted-foreground text-sm">Couldn't load this day.</p>
-      )}
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -190,18 +202,20 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
     return () => window.removeEventListener("pagehide", onHide);
   }, []);
 
+  const writing = useRef<HTMLDivElement>(null);
+  const links = useLinkCard(writing);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        link: { openOnClick: false, autolink: true, protocols: ["http", "https", "mailto"] },
-      }),
+      StarterKit.configure({ heading: { levels: [2, 3] }, link: LINK_OPTIONS }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "Write as much or as little as you like…" }),
+      links.extension,
     ],
     content: (entry?.content as JSONContent | undefined) ?? "",
+    // Addresses written before links were detected become links; that is not an edit, so nothing saves.
+    onCreate: ({ editor: e }) => linkifyPlainAddresses(e),
     editorProps: { attributes: { class: "note-body min-h-[30svh]", "aria-label": "Diary entry" } },
     onUpdate: ({ editor: e }) => {
       pending.current = { content: e.getJSON() };
@@ -217,7 +231,7 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
   const hasFacts = facts.trackers.length > 0 || facts.tasksDone > 0;
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 px-4 py-5 md:px-8">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 pt-5 pb-8 md:pt-6">
       <SaveStatus state={state} savedAt={savedAt} onSave={saveNow} />
       <div className="grid gap-2">
         <span className="font-medium text-muted-foreground text-xs" id="mood-label">
@@ -285,7 +299,10 @@ function Entry({ ws, data, today }: { ws: string; data: DiaryDay; today: string 
             <EditorToolbar editor={editor} />
           </div>
         )}
-        <EditorContent editor={editor} />
+        <div ref={writing} className="relative">
+          <EditorContent editor={editor} />
+          <LinkCard editor={editor} hit={links.hit} onClose={() => links.setHit(null)} canEdit />
+        </div>
       </div>
 
       <TagInput
@@ -400,12 +417,12 @@ function MonthPanel({ ws, day, today }: { ws: string; day: string; today: string
   const counts = MOODS.map((_, i) => (q.data?.days ?? []).filter((d) => d.mood === i + 1).length);
   const total = counts.reduce((a, b) => a + b, 0);
   return (
-    <Card className="grid gap-3 p-4">
-      <div className="flex items-center justify-between">
+    <section className="grid gap-3 border-b p-4">
+      <div className="flex items-center gap-1">
+        <h2 className="flex-1 font-medium text-sm">{monthLabel(month)}</h2>
         <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => setMonth(shiftMonth(month, -1))}>
           <ChevronLeft />
         </Button>
-        <h2 className="font-medium text-sm">{monthLabel(month)}</h2>
         <Button
           variant="ghost"
           size="icon"
@@ -474,7 +491,7 @@ function MonthPanel({ ws, day, today }: { ws: string; day: string; today: string
           ))
         )}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -482,14 +499,15 @@ function SearchPanel({ ws, today }: { ws: string; today: string }) {
   const [q, setQ] = useState("");
   const r = useDiarySearch(ws, q.trim());
   return (
-    <Card className="grid gap-2 p-4">
+    <section className="grid gap-2 border-b p-4">
       <UrlQuery onQuery={setQ} />
+      <h2 className="font-medium text-sm">Search your diary</h2>
       <div className="relative">
         <Search className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2.5 size-4 text-muted-foreground" />
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search your diary"
+          placeholder="Search entries"
           aria-label="Search your diary"
           className="pl-8"
         />
@@ -506,7 +524,7 @@ function SearchPanel({ ws, today }: { ws: string; today: string }) {
             ))}
           </ul>
         ))}
-    </Card>
+    </section>
   );
 }
 
@@ -514,7 +532,7 @@ function OnThisDay({ ws, day, today }: { ws: string; day: string; today: string 
   const q = useOnThisDay(ws, day);
   if (!q.data?.length) return null;
   return (
-    <Card className="grid gap-2 p-4">
+    <section className="grid gap-2 border-b p-4">
       <h2 className="flex items-center gap-1.5 font-medium text-sm">
         <History className="size-4 text-muted-foreground" />
         On this day
@@ -526,7 +544,7 @@ function OnThisDay({ ws, day, today }: { ws: string; day: string; today: string 
           </li>
         ))}
       </ul>
-    </Card>
+    </section>
   );
 }
 

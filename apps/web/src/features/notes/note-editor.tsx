@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
+import { LINK_OPTIONS, LinkCard, linkifyPlainAddresses, useLinkCard } from "@/components/editor/links";
 import { TagInput } from "@/components/editor/tag-input";
 import { Button } from "@/components/ui/button";
 import {
@@ -146,7 +147,9 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const [lockOpen, setLockOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  /** The writing column: the copy-line button, its flash and the link card are placed inside it. */
   const scroll = useRef<HTMLDivElement>(null);
+  const links = useLinkCard(scroll);
   const editorRef = useRef<Editor | null>(null);
 
   // The updatedAt this device last saw; sent with every locked-note PATCH so a stale one is refused, not merged.
@@ -358,15 +361,20 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
-        link: { openOnClick: false, autolink: true, protocols: ["http", "https", "mailto"] },
+        link: LINK_OPTIONS,
       }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "Start writing…" }),
+      links.extension,
     ],
     content: note.locked ? EMPTY_DOC : (note.content as JSONContent),
     editorProps: { attributes: { class: "note-body", "aria-label": "Note" } },
-    onCreate: ({ editor }) => setWords(countWords(editor.getText())),
+    onCreate: ({ editor }) => {
+      // A locked note starts empty; its text is linked once it has been decrypted (below).
+      if (!note.locked) linkifyPlainAddresses(editor);
+      setWords(countWords(editor.getText()));
+    },
     onUpdate: ({ editor }) => {
       if (!seededRef.current) return;
       setWords(countWords(editor.getText()));
@@ -380,11 +388,13 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   useEffect(() => {
     if (seeded || !editor || !plain.data) return;
     editor.commands.setContent(plain.data, { emitUpdate: false });
+    linkifyPlainAddresses(editor);
     setWords(countWords(editor.getText()));
     setSeeded(true);
   }, [seeded, editor, plain.data]);
   useEffect(() => {
-    editor?.setEditable(canEdit && seeded);
+    // No update event: becoming editable is not an edit, and would otherwise save the note just for opening it.
+    editor?.setEditable(canEdit && seeded, false);
   }, [editor, canEdit, seeded]);
 
   const line = useCopyLine(editor, scroll);
@@ -433,6 +443,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
           ? await open({ cipher: fresh.cipher, iv: fresh.iv }, fresh.id, fresh.keyVersion ?? 1)
           : (fresh.content as JSONContent);
       editorRef.current?.commands.setContent(doc, { emitUpdate: false });
+      linkifyPlainAddresses(editorRef.current);
       if (editorRef.current) setWords(countWords(editorRef.current.getText()));
       setTitle(fresh.title);
       base.current = fresh.updatedAt;
@@ -459,7 +470,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const decryptFailed = locked && !seeded && plain.isError && !(plain.error instanceof LockedError);
 
   return (
-    <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr_auto]">
+    <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto]">
       <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
         <BackButton />
         {canEdit && editor ? <EditorToolbar editor={editor} /> : <div className="flex-1" />}
@@ -488,77 +499,84 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
         />
       </div>
 
-      <div className="grid gap-2 px-4 pt-5 md:px-10">
-        <input
-          value={title}
-          readOnly={!canEdit}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            queue({ title: e.target.value });
-          }}
-          placeholder="Untitled"
-          aria-label="Title"
-          maxLength={200}
-          className="w-full bg-transparent font-semibold text-2xl tracking-tight outline-none placeholder:text-muted-foreground/60"
-        />
-        <TagInput
-          tags={note.tags.map((t) => t.name)}
-          disabled={!canEdit}
-          onChange={(tags) => (locked ? void sendLocked({ tags }) : update.mutate({ id: note.id, tags }))}
-        />
-      </div>
-
-      <div ref={scroll} className="relative min-h-0 overflow-y-auto px-4 py-4 md:px-10">
-        {conflict && <ConflictBar busy={resolving} onLoadNewer={() => void loadNewer()} onKeepMine={keepMine} />}
-        {locked && <LockBar clipLeft={clipLeft} />}
-        {decryptFailed ? (
-          <Warn tone="danger">
-            <span>
-              <b className="font-medium">This note couldn't be opened on this device.</b> Its encrypted text may be
-              damaged. Nothing was changed.
-            </span>
-          </Warn>
-        ) : (
-          !seeded && (
-            <div className="grid gap-2">
-              <span className="sr-only">Opening note…</span>
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-4 w-2/3" />
+      {/* The whole width scrolls (the scrollbar sits at the window edge); the writing stays at a readable 70ch. */}
+      <div className="min-h-0 overflow-y-auto px-4 md:px-8">
+        <div ref={scroll} className="relative mx-auto grid w-full max-w-[70ch] gap-4 pt-5 pb-10 text-[15px] md:pt-8">
+          <div className="grid gap-2">
+            <input
+              value={title}
+              readOnly={!canEdit}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                queue({ title: e.target.value });
+              }}
+              placeholder="Untitled"
+              aria-label="Title"
+              maxLength={200}
+              className="w-full bg-transparent font-semibold text-2xl tracking-tight outline-none placeholder:text-muted-foreground/60"
+            />
+            <TagInput
+              tags={note.tags.map((t) => t.name)}
+              disabled={!canEdit}
+              onChange={(tags) => (locked ? void sendLocked({ tags }) : update.mutate({ id: note.id, tags }))}
+            />
+          </div>
+          {(conflict || locked) && (
+            <div className="grid">
+              {conflict && <ConflictBar busy={resolving} onLoadNewer={() => void loadNewer()} onKeepMine={keepMine} />}
+              {locked && <LockBar clipLeft={clipLeft} />}
             </div>
-          )
-        )}
-        <div className={seeded ? undefined : "hidden"}>
-          <EditorContent editor={editor} />
-        </div>
-        {locked && seeded && <FloatingCopy line={line} container={scroll} />}
-        {locked && tooLong && (
-          <Warn>
-            <span>This locked note is getting long. Split it before it reaches the limit.</span>
-          </Warn>
-        )}
-        <div id="note-files" className="mt-10">
-          {locked ? (
-            <section className="grid gap-2">
-              <h3 className="font-medium text-sm">Photos and files</h3>
-              <div
-                className="flex items-start gap-2.5 rounded-lg border bg-muted px-3.5 py-3 text-[13px] text-muted-foreground"
-                data-testid="locked-files-off"
-              >
-                <Lock className="mt-px size-4 shrink-0" aria-hidden />
-                <span>
-                  Photos and files can't be added to locked notes yet. Gawi can't encrypt files, and an unencrypted
-                  photo would give away what the note is about.
-                </span>
-              </div>
-            </section>
-          ) : (
-            <Attachments ws={ws} target="note" id={note.id} canEdit={canEdit} />
           )}
+          {decryptFailed ? (
+            <Warn tone="danger">
+              <span>
+                <b className="font-medium">This note couldn't be opened on this device.</b> Its encrypted text may be
+                damaged. Nothing was changed.
+              </span>
+            </Warn>
+          ) : (
+            !seeded && (
+              <div className="grid gap-2">
+                <span className="sr-only">Opening note…</span>
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-2/3" />
+              </div>
+            )
+          )}
+          <div className={seeded ? undefined : "hidden"}>
+            <EditorContent editor={editor} />
+          </div>
+          <LinkCard editor={editor} hit={links.hit} onClose={() => links.setHit(null)} canEdit={canEdit && seeded} />
+          {locked && seeded && <FloatingCopy line={line} container={scroll} />}
+          {locked && tooLong && (
+            <Warn>
+              <span>This locked note is getting long. Split it before it reaches the limit.</span>
+            </Warn>
+          )}
+          <div id="note-files" className="mt-6">
+            {locked ? (
+              <section className="grid gap-2">
+                <h3 className="font-medium text-sm">Photos and files</h3>
+                <div
+                  className="flex items-start gap-2.5 rounded-lg border bg-muted px-3.5 py-3 text-[13px] text-muted-foreground"
+                  data-testid="locked-files-off"
+                >
+                  <Lock className="mt-px size-4 shrink-0" aria-hidden />
+                  <span>
+                    Photos and files can't be added to locked notes yet. Gawi can't encrypt files, and an unencrypted
+                    photo would give away what the note is about.
+                  </span>
+                </div>
+              </section>
+            ) : (
+              <Attachments ws={ws} target="note" id={note.id} canEdit={canEdit} />
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-4 py-2 text-muted-foreground text-xs md:px-10">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-4 py-2 text-muted-foreground text-xs">
         {locked ? (
           <span aria-live="polite" className="inline-flex items-center gap-1.5 text-ok" data-testid="locked-footer">
             <PixelLock />

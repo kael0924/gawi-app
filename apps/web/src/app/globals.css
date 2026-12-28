@@ -284,8 +284,20 @@
   .note-body pre code {
     @apply bg-transparent p-0;
   }
+  /* Links are Gawi green and underlined, so they read as clickable in light and dark. Click shows the link card. */
   .note-body a {
-    @apply text-foreground underline decoration-muted-foreground/50 underline-offset-2;
+    @apply cursor-pointer rounded-[3px] text-ok underline decoration-1 underline-offset-[3px] transition-[background-color,text-decoration-color] duration-150 motion-reduce:transition-none;
+    text-decoration-color: color-mix(in oklab, currentColor 50%, transparent);
+    overflow-wrap: anywhere;
+  }
+  .note-body a:hover {
+    text-decoration-color: currentColor;
+    background-color: color-mix(in oklab, var(--ok) 10%, transparent);
+  }
+  /* The link whose card is open. */
+  .note-body .link-open,
+  .note-body .link-open a {
+    background-color: color-mix(in oklab, var(--ok) 14%, transparent);
   }
   .note-body hr {
     @apply my-6 border-border;

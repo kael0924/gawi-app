@@ -68,7 +68,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AppSidebar user={me.data?.user} />
           <SidebarInset>
             <AppHeader />
-            <main className="flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8">
+            {/* A page that marks itself data-bleed (Notes, Diary) fills the area edge to edge; on a phone it keeps
+                the room under it for the tab bar. */}
+            <main className="flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] has-[[data-bleed]]:px-0 has-[[data-bleed]]:pt-0 md:px-8 md:py-6 md:pb-8 md:has-[[data-bleed]]:p-0">
               <PageEnter>{children}</PageEnter>
             </main>
             <TabBar />
