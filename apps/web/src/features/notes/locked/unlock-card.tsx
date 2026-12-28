@@ -228,7 +228,7 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
                 <span>Fingerprint didn't work. Try again, or use your passphrase.</span>
               </p>
             )}
-            {error && shown === "ready" && (
+            {error && (
               <p role="alert" className="flex items-start gap-1.5 text-[13px] text-destructive-text">
                 <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
                 <span>{error}</span>
