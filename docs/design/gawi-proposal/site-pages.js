@@ -29,6 +29,7 @@ window.PX_CONFIG = {
     { id: 'notes', file: 'notes.html', title: 'Notes', group: 's' },
     { id: 'locked', file: 'locked-notes.html', title: 'Locked notes (new)', group: 's' },
     { id: 'diary', file: 'diary.html', title: 'Diary', group: 's' },
+    { id: 'writing', file: 'writing.html', title: 'Notes & Diary full width (new)', group: 's' },
     { id: 'settings', file: 'settings.html', title: 'Settings', group: 's' },
   ],
 

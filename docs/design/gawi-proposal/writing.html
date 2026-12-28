@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes and Diary full width · Gawi design proposal</title>
+<meta name="claude:search" content="Gawi proposal: Notes and Diary fill the page instead of a centred card; readable writing column; clickable links in notes with a link card (open, copy, remove), Cmd or Ctrl click to open, web addresses detected in older notes. Current vs proposed, light and dark, desktop and phone.">
+<link rel="stylesheet" href="lib/mx.css">
+<link rel="stylesheet" href="chrome.css">
+<link rel="stylesheet" href="clean.css">
+<style>
+  /* ---------- page: current shot above the proposed frame ---------- */
+  .wl-cur{margin:0 0 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden}
+  .wl-cur img{display:block;width:100%;height:auto;max-height:560px;object-fit:cover;object-position:top left;border-bottom:1px solid var(--border)}
+  body[data-device=phone] .wl-cur img{width:300px;max-width:100%;margin:0 auto;max-height:620px}
+  .wl-cur figcaption{padding:10px 14px;font-size:13px;color:var(--fg-2)}
+  .wl-cur figcaption b{color:var(--fg);margin-right:6px}
+  .wl-tag{display:inline-block;font-size:11.5px;font-weight:600;color:var(--mf);margin:0 0 6px}
+  .wl-tag.pro{color:var(--ok)}
+
+  /* the page area loses its padding and max width: the screen fills the window */
+  .frame .page.wl-bleed{padding:0!important;max-width:none!important;margin:0!important;display:flex;flex-direction:column;min-height:666px}
+
+  /* ---------- notes ---------- */
+  .wl-n{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);flex:1;min-height:0}
+  .wl-list{border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+  .wl-lh{padding:14px 14px 10px;display:grid;gap:8px;border-bottom:1px solid var(--border)}
+  .wl-lh .t{display:flex;align-items:center;gap:6px}
+  .wl-lh h1{font-size:18px;letter-spacing:-.02em;margin:0;flex:1}
+  .wl-split{display:inline-flex}
+  .wl-split .btn:first-child{border-radius:var(--r) 0 0 var(--r)}
+  .wl-split .btn:last-child{border-radius:0 var(--r) var(--r) 0;border-left:1px solid color-mix(in oklab,var(--on-primary) 25%,var(--primary));width:30px;padding:0}
+  .wl-row{display:flex;gap:6px}
+  .wl-row .btn{flex:1}
+  .wl-items{overflow:auto;padding:6px 6px 12px;flex:1}
+  .wl-grp{font-size:12px;font-weight:500;color:var(--mf);padding:8px 10px 4px}
+  .wl-it{display:grid;gap:2px;width:100%;text-align:left;background:transparent;border:0;border-radius:8px;padding:8px 10px;color:var(--fg);transition:background .12s}
+  .wl-it:hover{background:var(--hover)}
+  .wl-it:active{transform:scale(.995)}
+  .wl-it[aria-current=true]{background:var(--muted)}
+  .wl-it b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wl-it .pv{font-size:12.5px;color:var(--mf);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wl-it .mt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mf);margin-top:2px}
+  .wl-chip{font-size:11px;border:1px solid var(--border);border-radius:999px;padding:0 7px;color:var(--fg-2)}
+  .wl-ed{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .wl-eh{display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--border)}
+  .wl-eh .grow{flex:1}
+  .wl-eh .st{font-size:12px;color:var(--mf);display:inline-flex;align-items:center;gap:5px}
+  .wl-tb{display:flex;gap:2px;padding:6px 14px;border-bottom:1px solid var(--border);overflow-x:auto}
+  .wl-tb .btn{flex:none}
+  .wl-scroll{flex:1;overflow:auto;min-height:0}
+  .wl-doc{max-width:70ch;margin:0 auto;padding:30px 32px 56px;font-size:15.5px;line-height:1.65;color:var(--fg)}
+  .wl-doc h2.tt{font-size:26px;line-height:1.2;letter-spacing:-.02em;margin:0 0 6px}
+  .wl-doc .meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--mf);margin-bottom:18px}
+  .wl-doc p{margin:0 0 10px}
+  .wl-doc h3{font-size:17px;margin:18px 0 6px}
+  .wl-doc ul{margin:0 0 10px;padding-left:20px}
+  .wl-empty{flex:1;display:grid;place-items:center;text-align:center;padding:24px}
+  .wl-empty b{display:block;font-size:15px;margin-bottom:4px}
+  .wl-empty span{font-size:13.5px;color:var(--mf)}
+  .wl-foot{border-top:1px solid var(--border);padding:7px 14px;font-size:12px;color:var(--mf);display:flex;gap:12px}
+  .wl-open{display:flex;align-items:center;gap:8px;margin:0;padding:7px 14px;background:var(--ok-bg);color:var(--ok);font-size:12.5px;font-weight:500;border-bottom:1px solid color-mix(in oklab,var(--ok) 25%,transparent)}
+  .wl-open .grow{flex:1}
+  body[data-device=phone] .wl-n{display:block}
+  body[data-device=phone] .wl-list{border:0}
+  body[data-device=phone] .wl-doc{padding:20px 18px 40px;font-size:16px}
+  body[data-device=phone] .wl-doc h2.tt{font-size:22px}
+
+  .wl-gl{font-weight:600;font-size:13px;width:16px;display:inline-block;text-align:center}
+  .wl-addtag{border:0;background:transparent;color:var(--faint);font-size:13.5px;padding:0}
+  .wl-addtag:hover{color:var(--fg-2)}
+  .wl-files{margin-top:28px;display:grid;gap:8px}
+  .wl-files>div{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--mf)}
+  .wl-files p{margin:0;border:1px dashed var(--border);border-radius:10px;padding:12px 14px;font-size:13.5px;color:var(--mf)}
+  .wl-sp{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--fg-2);justify-self:start}
+  .wl-moodsum{display:grid;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+  .wl-moodsum div{display:grid;grid-template-columns:44px 1fr 48px;align-items:center;gap:8px;font-size:12px;color:var(--fg-2)}
+  .wl-moodsum i{display:block;height:5px;border-radius:9px;background:var(--muted);position:relative;overflow:hidden}
+  .wl-moodsum i b{position:absolute;inset:0 auto 0 0;border-radius:9px}
+  .wl-moodsum span:last-child{text-align:right;color:var(--mf)}
+  /* ---------- links ---------- */
+  .wl-doc a.lnk{color:var(--ok);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:color-mix(in oklab,var(--ok) 55%,transparent);text-underline-offset:3px;cursor:pointer;border-radius:3px;transition:background .12s,text-decoration-color .12s;overflow-wrap:anywhere}
+  .wl-doc a.lnk:hover{text-decoration-color:var(--ok);background:color-mix(in oklab,var(--ok) 10%,transparent)}
+  .wl-doc a.lnk[aria-expanded=true]{background:color-mix(in oklab,var(--ok) 14%,transparent)}
+  .wl-doc a.lnk:focus-visible{outline:2px solid var(--ring,var(--ok));outline-offset:2px}
+  .wl-plain{color:var(--fg)}
+  .wl-caret{display:inline-block;width:1.5px;height:1.1em;background:var(--fg);vertical-align:-2px;animation:wlblink 1s steps(1) infinite}
+  @keyframes wlblink{50%{opacity:0}}
+  :root[data-motion=off] .wl-caret{animation:none}
+  .wl-card{position:absolute;z-index:40;width:340px;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--sh-pop);padding:6px;transform-origin:top left;animation:wlpop .14s ease-out}
+  @keyframes wlpop{from{opacity:0;transform:scale(.96) translateY(-2px)}to{opacity:1;transform:none}}
+  :root[data-motion=off] .wl-card{animation:none}
+  .wl-card .u{display:flex;align-items:center;gap:8px;padding:6px 8px 8px;font-size:13px;color:var(--fg-2);border-bottom:1px solid var(--border);margin-bottom:4px;min-width:0}
+  .wl-card .u span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .wl-card .a{display:flex;gap:2px}
+  .wl-card .a .btn{flex:1;justify-content:center}
+  .wl-card .h{font-size:11.5px;color:var(--mf);padding:6px 8px 2px}
+  .wl-card kbd{font-family:inherit;font-size:11px;border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--fg-2)}
+  body[data-device=phone] .wl-card{left:8px!important;right:8px;top:auto!important;bottom:84px;width:auto;max-width:none;border-radius:16px;padding:10px;transform-origin:bottom center}
+  body[data-device=phone] .wl-card .a{flex-direction:column;gap:4px}
+  body[data-device=phone] .wl-card .a .btn{justify-content:flex-start;height:44px}
+  body[data-device=phone] .wl-card .h{display:none}
+  .wl-hint{display:flex;gap:8px;align-items:flex-start;margin:14px 0 0;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;font-size:12.5px;color:var(--mf)}
+
+  /* ---------- diary ---------- */
+  .wl-d{display:grid;grid-template-columns:minmax(0,1fr) 300px;flex:1;min-height:0}
+  .wl-day{display:flex;flex-direction:column;min-width:0}
+  .wl-dh{display:flex;align-items:center;gap:6px;padding:8px 14px;border-bottom:1px solid var(--border)}
+  .wl-dh .c{flex:1;text-align:center;min-width:0}
+  .wl-dh h1{font-size:15px;margin:0;letter-spacing:-.01em}
+  .wl-dh small{font-size:12px;color:var(--mf)}
+  .wl-entry{max-width:68ch;width:100%;margin:0 auto;padding:24px 32px 40px;display:grid;gap:18px}
+  .wl-lbl{font-size:12px;font-weight:500;color:var(--mf);margin-bottom:6px;display:block}
+  .wl-mood{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:var(--muted);border-radius:10px;padding:3px}
+  .wl-mood button{border:0;background:transparent;border-radius:7px;padding:7px 4px;font-size:13.5px;font-weight:500;color:var(--mf);transition:background .12s,color .12s}
+  .wl-mood button:hover{color:var(--fg)}
+  .wl-mood button[aria-pressed=true]{background:var(--bg);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+  .wl-prompt{display:flex;align-items:center;gap:8px;background:color-mix(in oklab,var(--muted) 70%,transparent);border-radius:8px;padding:8px 12px}
+  .wl-prompt div{flex:1;min-width:0}
+  .wl-prompt small{display:block;font-size:12px;color:var(--mf)}
+  .wl-prompt p{margin:0;font-size:14px}
+  .wl-write{font-size:15.5px;line-height:1.7;min-height:180px;outline:none}
+  .wl-write p{margin:0 0 10px}
+  .wl-write:focus-visible{outline:2px solid var(--ring,var(--ok));outline-offset:6px;border-radius:4px}
+  .wl-badges{display:flex;flex-wrap:wrap;gap:6px}
+  .wl-badges span{font-size:12px;background:var(--muted);color:var(--mf);border-radius:999px;padding:2px 9px}
+  .wl-df{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;border-top:1px solid var(--border);padding-top:10px;font-size:12px;color:var(--mf)}
+  .wl-aside{border-left:1px solid var(--border);background:var(--side);display:flex;flex-direction:column;min-width:0}
+  .wl-as{padding:14px 16px;border-bottom:1px solid var(--border)}
+  .wl-as h4{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:6px}
+  .wl-as h4 .grow{flex:1}
+  .wl-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .wl-cal .dn{font-size:10.5px;color:var(--mf);text-align:center}
+  .wl-cal button{aspect-ratio:1;border:1px dashed var(--border);border-radius:6px;background:transparent;font-size:11px;color:var(--fg-2);padding:0;transition:transform .1s,background .12s}
+  .wl-cal button:hover{background:var(--hover)}
+  .wl-cal button:active{transform:scale(.95)}
+  .wl-cal button[class*=mo-]{border:0;background:var(--muted);box-shadow:inset 0 -2px 0 var(--mc)}
+  .mo-Great{--mc:var(--ok)}.mo-Good{--mc:color-mix(in oklab,var(--ok) 55%,var(--bg))}.mo-Okay{--mc:var(--mf)}.mo-Low{--mc:var(--warn)}.mo-Rough{--mc:var(--danger)}
+  .wl-cal button[aria-current=date]{outline:2px solid var(--fg);outline-offset:1px}
+  .wl-cal button:disabled{opacity:.35;transform:none}
+  .wl-cal span.gap{aspect-ratio:1}
+  .wl-otd{font-size:13px;color:var(--fg-2)}
+  .wl-otd button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:8px;padding:6px 8px;margin:0 -8px;color:inherit}
+  .wl-otd button:hover{background:var(--hover)}
+  .wl-otd b{display:block;font-size:12px;color:var(--mf);font-weight:500}
+  :root{--cell-0:#ebedf0;--cell-1:#9be9a8;--cell-2:#40c463;--cell-3:#216e39}
+  :root[data-theme=dark]{--cell-0:#1f1f23;--cell-1:#0e4429;--cell-2:#26a641;--cell-3:#39d353}
+  body[data-device=phone] .wl-d{display:block}
+  body[data-device=phone] .wl-entry{padding:18px 18px 28px}
+  body[data-device=phone] .wl-aside{border-left:0;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<section class="px-intro">
+  <h2>Notes and Diary, full width</h2>
+  <p>Notes and Diary are places you work in, so they should fill the window instead of sitting in a centred box with empty space on both sides. The text itself stays at a comfortable reading width. Links you type in a note become real links you can open, copy or remove.</p>
+  <div class="why" style="margin-top:14px">
+    <div><h4>What changes</h4><ul>
+      <li><b>No floating card.</b> The notes list sits against the sidebar and runs the full height. The editor takes the rest of the window.</li>
+      <li><b>Diary does the same.</b> The day fills the page. The month, search and On this day panel becomes a column on the right, divided by one line.</li>
+      <li><b>Readable lines.</b> Writing stops at about 70 characters wide and sits centred, so long notes stay easy to read on a big screen.</li>
+      <li><b>Links work.</b> Links are green and underlined. Click one for a small card: Open, Copy, Remove link. <kbd>⌘</kbd>-click (Ctrl-click on Windows) opens it straight away.</li>
+      <li><b>Older notes too.</b> Web addresses already sitting in a note as plain text turn into links when the note opens.</li>
+    </ul></div>
+    <div class="ln-call" style="border-color:var(--warn);background:var(--warn-bg)"><h4 style="color:var(--warn)">Needs your call</h4><ul>
+      <li><b>Click behaviour:</b> I picked "click shows the link card, ⌘-click opens". The other option is "click opens straight away", which makes it hard to put the cursor inside a link to edit it.</li>
+      <li><b>Diary side panel on phone:</b> I put it under the entry. The other option is a Calendar button in the header that opens it as a sheet.</li>
+      <li>Nothing is removed. Every button and panel on both pages today has a place here.</li>
+    </ul></div>
+  </div>
+</section>
+<nav class="subnav" aria-label="Sections on this page"><a href="#notes">Notes</a><a href="#diary">Diary</a><a href="#links">Links in notes</a></nav>
+
+<section class="cmp" id="notes">
+  <h3>Notes fills the page</h3>
+  <p class="lead">Things to try: pick another note in the list, open the note menu, pin a note. Switch Screen to phone in the top bar to see the phone layout.</p>
+  <div class="viewrow"><span class="lbl" id="notes-vl">View</span><div role="tablist" aria-labelledby="notes-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="wl-cur" data-cur><span class="wl-tag" style="padding:10px 14px 0;display:block">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="wl-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The card with margins wasted about a third of a laptop screen and made the "Pick a note" area mostly empty space.</li>
+      <li>A thin line between list and editor is enough to separate them. Nothing else needs a border.</li>
+      <li>Capping the writing at 70 characters keeps lines readable even when the editor is 1,100 pixels wide.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>notes-view.tsx:233</code>: drop <code>mx-auto max-w-5xl md:rounded-xl md:border md:bg-card</code>; the wrapper becomes <code>h-[calc(100svh-3.5rem)] w-full</code> with the list column keeping <code>border-r</code>.</li>
+      <li>The app shell's page padding is removed for this route only (a <code>bleed</code> flag on the page container), so other pages keep their margins.</li>
+      <li><code>note-editor.tsx</code>: the Tiptap body (<code>.note-body</code>) gets <code>max-w-[70ch] mx-auto</code>; the toolbar row stays full width.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="diary">
+  <h3>Diary fills the page</h3>
+  <p class="lead">Things to try: change the mood, step to the previous day, click a day in the month grid, open an On this day entry.</p>
+  <div class="viewrow"><span class="lbl" id="diary-vl">View</span><div role="tablist" aria-labelledby="diary-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="wl-cur" data-cur><span class="wl-tag" style="padding:10px 14px 0;display:block">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="wl-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>The day page reads like a sheet of paper without needing a box around it. The side column has its own background, which is enough to tell the two apart.</li>
+      <li>The side panels were separate cards. Here they are sections of one column, divided by lines, which is calmer.</li>
+      <li>On a phone the entry runs edge to edge, and the month grid, search and On this day follow underneath.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li><code>diary-view.tsx:62</code>: drop <code>mx-auto max-w-5xl gap-6</code>; use <code>lg:grid-cols-[minmax(0,1fr)_300px]</code> at full width and height.</li>
+      <li><code>DayPage</code> (<code>diary-view.tsx:78</code>): replace <code>&lt;Card&gt;</code> with a plain <code>div</code>; the entry gets <code>max-w-[68ch] mx-auto</code>.</li>
+      <li>The aside gets <code>border-l bg-sidebar</code>; <code>MonthPanel</code>, <code>SearchPanel</code> and <code>OnThisDay</code> drop their cards and become sections with <code>border-b</code>.</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="cmp" id="links">
+  <h3>Links in notes</h3>
+  <p class="lead">Things to try: click a green link to see its card, then Open, Copy or Remove it. Hold <kbd>⌘</kbd> (or Ctrl) and click to open straight away. Switch views to see typing a link, an older note, and a locked note.</p>
+  <div class="viewrow"><span class="lbl" id="links-vl">View</span><div role="tablist" aria-labelledby="links-vl"></div></div>
+  <div class="cmp-grid">
+    <figure class="wl-cur" data-cur><span class="wl-tag" style="padding:10px 14px 0;display:block">Current</span><img alt=""><figcaption></figcaption></figure>
+    <div class="cmp-col pro"><span class="wl-tag pro">Proposed</span><div class="frame resp"></div></div>
+  </div>
+  <p class="sample">All sample data is invented for this proposal.</p>
+  <div class="why">
+    <div><h4>Why it looks like this</h4><ul>
+      <li>Today a link looks like body text with a faint underline, and clicking it only moves the cursor, so it feels like plain text.</li>
+      <li>Green with an underline is the one colour Gawi already uses for "go" and "done", so links read as clickable in light and dark.</li>
+      <li>A card on click keeps editing easy: you can still put the cursor inside a link. ⌘-click is there for people who want speed.</li>
+      <li>On a phone the card rises from the bottom with large buttons, because a small popover is hard to hit with a thumb.</li>
+    </ul></div>
+    <div><h4>How to build it</h4><ul>
+      <li>Tiptap's link extension is already in <code>StarterKit</code> with <code>autolink: true</code> (<code>note-editor.tsx:80</code>). Keep <code>openOnClick: false</code> and <code>linkOnPaste</code>; add a click handler that opens the link card, and opens directly when <code>metaKey</code> or <code>ctrlKey</code> is held.</li>
+      <li>Link card: Tiptap <code>BubbleMenu</code> shown when the selection is inside a link (<code>editor.isActive('link')</code>), with <code>window.open(href, '_blank', 'noopener')</code>, <code>navigator.clipboard.writeText</code> and <code>unsetLink()</code>. Phone: the same actions in <code>ResponsiveDialog</code>'s drawer.</li>
+      <li>Older notes: on load, find web addresses with <code>linkifyjs</code> (already installed with Tiptap) and add the link mark in one transaction that does not count as an edit, so opening a note doesn't save it.</li>
+      <li>Style: <code>.note-body a</code> in <code>globals.css:287</code> becomes <code>text-ok underline decoration-ok/50 underline-offset-[3px]</code>. The server's link check (<code>http</code>, <code>https</code>, <code>mailto</code> only) stays as it is.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="site-pages.js"></script>
+<script src="icons-lucide.js"></script>
+<script src="common.js"></script>
+<script src="cshell.js"></script>
+<script>
+{
+  const { L } = GawiShell, G = GawiShell.state;
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const URL_RE = /\b((?:https?:\/\/|www\.)[^\s<]+[^\s<.,;:!?)\]'"])|\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|ph|org|net|io|dev|app)(?:\/[^\s<]*[^\s<.,;:!?)\]'"])?)/gi;
+  const linkify = s => esc(s).replace(URL_RE, m => `<a class="lnk" href="#" data-href="${/^https?:/i.test(m) ? m : 'https://' + m}">${m}</a>`);
+
+  /* ---------- current screenshots, chosen by view and device ---------- */
+  const CUR = {
+    notes: {
+      open: ['wl-cur-d-note.jpg', 'wl-cur-p-note.jpg', 'A note open today. The list and editor sit in a box with wide margins (notes-view.tsx:233), and the text runs the full width of the editor.'],
+      empty: ['ln-cur-d-notes.jpg', 'wl-cur-p-notes.jpg', 'No note picked. About a third of the screen is empty margin, and "Pick a note" floats in a large empty pane.'],
+    },
+    diary: {
+      today: ['wl-cur-d-diary.jpg', 'wl-cur-p-diary.jpg', 'Today\'s page sits in a card inside a 1,024-pixel column (diary-view.tsx:62, 78), and each side panel is its own card.'],
+      past: ['wl-cur-d-diary.jpg', 'wl-cur-p-diary.jpg', 'Same layout for past days. On wide screens the margins grow while the page stays the same size.'],
+    },
+    links: {
+      card: ['wl-cur-d-link.jpg', 'wl-cur-p-link.jpg', 'A link today: body-coloured with a faint underline (globals.css:287). Clicking it only places the cursor, because openOnClick is off (note-editor.tsx:80).'],
+      type: ['wl-cur-d-link.jpg', 'wl-cur-p-link.jpg', 'Typed links become links after a space, but nothing shows that it worked.'],
+      old: ['wl-cur-d-link.jpg', 'wl-cur-p-link.jpg', 'Addresses typed before links were detected stay plain text for good.'],
+      locked: ['wl-cur-d-link.jpg', 'wl-cur-p-link.jpg', 'Locked notes use the same editor, so they have the same problem.'],
+    },
+  };
+  function setCur(sec, key, view) {
+    const fig = sec.querySelector('[data-cur]'), [d, p, cap] = CUR[key][view];
+    const img = fig.querySelector('img');
+    img.src = 'shots/' + (PX.isPhone() ? p : d);
+    img.alt = 'Current: ' + cap.split('.')[0];
+    fig.querySelector('figcaption').innerHTML = `<b>Today</b>${esc(cap)}`;
+  }
+  function mount(frame, active, body) {
+    frame.innerHTML = GawiShell.html({ active, body });
+    frame.querySelector('main.page').classList.add('wl-bleed');
+    if (!frame.dataset.bound) { GawiShell.bind(frame); frame.dataset.bound = 1; }
+  }
+
+  /* ---------- sample notes ---------- */
+  const NOTES = () => [
+    { id: 1, title: 'Personal projects', pin: 1, tags: ['projects'], when: 'today, 3:08 PM', body: [
+      ['p', 'Things I\'m building on the side, with where each one lives.'],
+      ['h', 'Live'], ['li', 'Gawi app: https://gawi.example.com'], ['li', 'Recipe site: https://recipes.example.com'],
+      ['h', 'Reading'], ['li', 'Tiptap docs: tiptap.dev'], ['li', 'Design notes from the course: https://www.example.org/design-notes'],
+      ['p', 'Ask Paolo about the domain renewal before February.']] },
+    { id: 2, title: 'Ideas for 2027', pin: 1, tags: ['planning'], when: 'today, 10:16 AM', body: [['p', 'Learn to make proper sinigang from Mama.'], ['p', 'Try a 10K in March. Training plan: https://runplan.example.com/10k'], ['p', 'Weekend market stall with Paolo?']] },
+    { id: 3, title: 'Books to read', pin: 0, tags: ['reading'], when: 'today, 10:16 AM', body: [['li', 'Atomic Habits'], ['li', 'Noli Me Tangere (again)'], ['li', 'The Psychology of Money']] },
+    { id: 4, title: 'Team sync, Dec 22', pin: 0, tags: ['work'], when: 'Dec 22', body: [['h', 'Decisions'], ['p', 'Ship the January plan by the 8th.'], ['h', 'Action items'], ['li', 'Ana: send the hiring brief']] },
+    { id: 5, title: 'Baguio trip, February', pin: 0, tags: ['travel'], when: 'Dec 18', body: [['p', 'Hotel booking: https://stay.example.ph/baguio'], ['p', 'Session Road for dinner, strawberry farm in the morning.']] },
+    { id: 6, title: 'Adobo (Lola\'s way)', pin: 0, tags: ['recipes'], when: 'Dec 16', body: [['p', 'Soy sauce, vinegar, garlic, bay leaf. Don\'t stir until it boils.']] },
+  ];
+  const preview = n => n.body.map(b => b[1]).join(' ');
+  const docHtml = (n, { links = true } = {}) => {
+    const out = []; let ul = false;
+    n.body.forEach(([t, s]) => {
+      const text = links ? linkify(s) : `<span class="wl-plain">${esc(s)}</span>`;
+      if (t === 'li') { if (!ul) { out.push('<ul>'); ul = true; } out.push(`<li>${text}</li>`); return; }
+      if (ul) { out.push('</ul>'); ul = false; }
+      out.push(t === 'h' ? `<h3>${esc(s)}</h3>` : `<p>${text}</p>`);
+    });
+    if (ul) out.push('</ul>');
+    return out.join('');
+  };
+
+  function notesApp(sec, key) {
+    const frame = sec.querySelector('.frame');
+    const S = { notes: NOTES(), sel: 1, phoneOpen: true, view: 'open', mode: 'normal' };
+    const T = (m, a) => PX.toast(m, frame, a);
+    const cur = () => S.notes.find(n => n.id === S.sel);
+
+    function listPane() {
+      const v = S.notes, pins = v.filter(n => n.pin), rest = v.filter(n => !n.pin);
+      const row = n => `<button class="wl-it" data-open="${n.id}" ${n.id === S.sel && S.view !== 'empty' && !PX.isPhone() ? 'aria-current="true"' : ''}><b>${S.mode === 'locked' && n.id === 1 ? L('lock', 'ic sm') + ' ' : ''}${esc(n.title)}</b><span class="pv">${S.mode === 'locked' && n.id === 1 ? 'Open on this device' : esc(preview(n))}</span><span class="mt"><span>${n.when}</span>${n.tags.map(t => `<span class="wl-chip">${t}</span>`).join('')}</span></button>`;
+      return `<div class="wl-list">
+        ${S.mode === 'locked' ? `<div class="wl-open">${L('lock', 'ic sm')}<span class="grow">Locked notes open · locks in 4:12</span><button class="btn ghost sm" data-a="locknow">Lock now</button></div>` : ''}
+        <div class="wl-lh"><div class="t"><h1>Notes</h1><button class="btn ghost icon sm" data-a="tags" aria-label="Manage tags">${L('tag')}</button><span class="wl-split"><button class="btn primary sm" data-a="new">${L('plus', 'ic sm')}New</button><button class="btn primary sm" data-a="newmenu" aria-label="More new options">${L('chevron-down', 'ic sm')}</button></span></div>
+          <label class="input">${L('search', 'ic sm')}<input type="search" placeholder="Search notes" aria-label="Search notes" data-q></label>
+          <div class="wl-row"><button class="btn sm" data-a="tagfilter">All tags${L('chevron-down', 'ic sm')}</button><button class="btn sm" data-a="sort">${L('arrow-up-down', 'ic sm')}Last edited</button></div></div>
+        <div class="wl-items">${pins.length ? `<div class="wl-grp">Pinned</div>${pins.map(row).join('')}` : ''}<div class="wl-grp">Notes</div>${rest.map(row).join('')}</div></div>`;
+    }
+    function editor() {
+      if (S.view === 'empty') return `<div class="wl-ed"><div class="wl-empty"><div><b>Pick a note</b><span>Or start a new one. Changes save as you type.</span></div></div></div>`;
+      const n = cur();
+      let body;
+      if (S.view === 'type') body = `<p>Things I'm building on the side, with where each one lives.</p><h3>Live</h3><ul><li><a class="lnk" href="#" data-href="https://gawi.example.com">https://gawi.example.com</a></li><li>Recipe site: <span class="wl-plain">https://recipes.example.com</span><span class="wl-caret"></span></li></ul>
+          <div class="wl-hint">${L('link', 'ic sm')}<span>Typing a web address makes it a link as soon as you press space or Enter. Pasting an address over selected words links those words.</span></div>`;
+      else if (S.view === 'old') body = docHtml(n) + `<div class="wl-hint">${L('check', 'ic sm')}<span>This note was written before links were detected. The addresses above were plain text; they became links when the note opened. Opening the note did not count as an edit.</span></div>`;
+      else body = docHtml(n);
+      const tb = [['bold','Bold'],['italic','Italic'],['~S','Strikethrough'],['code','Code'],['heading','Heading'],['list','Bulleted list'],['~1.','Numbered list'],['list-checks','Checklist'],['~\u201C','Quote']];
+      const ic = i => i[0] === '~' ? `<span class="wl-gl"${i === '~S' ? ' style="text-decoration:line-through"' : ''}>${i.slice(1)}</span>` : L(i);
+      return `<div class="wl-ed">
+        ${S.mode === 'locked' ? `<div class="wl-open">${L('lock', 'ic sm')}<span class="grow">Encrypted on this device</span></div>` : ''}
+        <div class="wl-tb" role="toolbar" aria-label="Formatting">${PX.isPhone() ? `<button class="btn ghost icon sm" data-a="back" aria-label="Back to notes">${L('arrow-left')}</button>` : ''}
+          ${tb.map(([i, l]) => `<button class="btn ghost icon sm" data-a="fmt" aria-label="${l}">${ic(i)}</button>`).join('')}
+          <button class="btn ghost icon sm" data-a="addlink" aria-label="Add link">${L('link')}</button><span style="flex:1"></span>
+          <button class="btn ghost icon sm" data-a="pin" aria-pressed="${!!n.pin}" aria-label="${n.pin ? 'Unpin' : 'Pin'}">${L('pin')}</button>
+          <button class="btn ghost icon sm" data-a="menu" aria-label="Note menu" aria-haspopup="menu">${L('ellipsis')}</button></div>
+        <div class="wl-scroll"><div class="wl-doc"><h2 class="tt">${esc(n.title)}</h2><div class="meta">${n.tags.map(t => `<span class="wl-chip">${t}</span>`).join('')}<button class="wl-addtag" data-a="tag">Add a tag</button></div>${body}
+          <div class="wl-files"><div><span>Photos and files</span>${S.mode === 'locked' ? '' : `<button class="btn ghost sm" data-a="files">${L('image', 'ic sm')}Add</button>`}</div><p>${S.mode === 'locked' ? "Photos and files can't be added to locked notes yet." : 'Drop a photo or PDF here, or choose one. Up to 4 MB each.'}</p></div></div></div>
+        <div class="wl-foot"><span>${S.mode === 'locked' ? 'Encrypted on this device' : 'Edited ' + n.when}</span><span style="margin-left:auto">${n.body.map(b => b[1]).join(' ').split(/\s+/).length} words</span></div></div>`;
+    }
+    function draw() {
+      const ph = PX.isPhone();
+      const inner = ph ? (S.phoneOpen && S.view !== 'empty' ? editor() : listPane()) : listPane() + editor();
+      mount(frame, 'notes', `<div class="wl-n">${inner}</div>`);
+      if (S.card) openCard(S.card.idx);
+    }
+
+    /* link card */
+    function closeCard() { frame.querySelectorAll('.wl-card').forEach(c => c.remove()); frame.querySelectorAll('a.lnk[aria-expanded]').forEach(a => a.removeAttribute('aria-expanded')); S.card = null; }
+    function openCard(idx) {
+      closeCard();
+      const a = frame.querySelectorAll('.wl-doc a.lnk')[idx]; if (!a) return;
+      S.card = { idx };
+      a.setAttribute('aria-expanded', 'true');
+      const href = a.dataset.href, r = a.getBoundingClientRect(), fr = frame.getBoundingClientRect();
+      const c = document.createElement('div');
+      c.className = 'wl-card'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Link');
+      c.innerHTML = `<div class="u">${L('link', 'ic sm')}<span title="${esc(href)}">${esc(href.replace(/^https?:\/\//, ''))}</span></div>
+        <div class="a"><button class="btn ghost sm" data-c="open">${L('external-link', 'ic sm')}Open</button><button class="btn ghost sm" data-c="copy">${L('copy', 'ic sm')}Copy</button><button class="btn ghost sm" data-c="remove">${L('x', 'ic sm')}Remove link</button></div>
+        <div class="h"><kbd>⌘</kbd> click opens a link straight away</div>`;
+      c.style.left = Math.max(8, Math.min(r.left - fr.left, fr.width - 348)) + 'px';
+      c.style.top = (r.bottom - fr.top + frame.scrollTop + 6) + 'px';
+      frame.append(c);
+      c.querySelector('button').focus();
+    }
+    const go = href => T(`Opened ${href.replace(/^https?:\/\//, '')} in a new tab`);
+
+    frame.addEventListener('click', e => {
+      const lnk = e.target.closest('.wl-doc a.lnk');
+      if (lnk) {
+        e.preventDefault();
+        if (e.metaKey || e.ctrlKey) { closeCard(); go(lnk.dataset.href); return; }
+        const idx = [...frame.querySelectorAll('.wl-doc a.lnk')].indexOf(lnk);
+        if (S.card && S.card.idx === idx) closeCard(); else openCard(idx);
+        return;
+      }
+      const cb = e.target.closest('[data-c]');
+      if (cb) {
+        const a = frame.querySelectorAll('.wl-doc a.lnk')[S.card.idx], href = a.dataset.href;
+        if (cb.dataset.c === 'open') { go(href); closeCard(); }
+        if (cb.dataset.c === 'copy') { (navigator.clipboard ? navigator.clipboard.writeText(href) : Promise.resolve()).catch(() => {}); T('Link copied'); closeCard(); }
+        if (cb.dataset.c === 'remove') {
+          const html = a.outerHTML, span = document.createElement('span'); span.className = 'wl-plain'; span.textContent = a.textContent;
+          a.replaceWith(span); closeCard();
+          T('Link removed. The text stays.', { label: 'Undo', onClick: () => { span.outerHTML = html; } });
+        }
+        return;
+      }
+      if (!e.target.closest('.wl-card')) closeCard();
+      const b = e.target.closest('[data-open],[data-a]');
+      if (!b) return;
+      if (b.dataset.open) { S.sel = +b.dataset.open; S.view = S.view === 'empty' ? 'open' : (S.view === 'old' || S.view === 'type' ? 'open' : S.view); S.phoneOpen = true; draw(); return; }
+      const k = b.dataset.a;
+      if (k === 'back') { S.phoneOpen = false; draw(); }
+      else if (k === 'pin') { const n = cur(); n.pin = n.pin ? 0 : 1; draw(); T(n.pin ? 'Pinned' : 'Unpinned'); }
+      else if (k === 'menu') GawiShell.menu(frame, b, `<button role="menuitem" data-a="mx">${L('pin', 'ic sm')}${cur().pin ? 'Unpin' : 'Pin'}</button><button role="menuitem" data-a="mx">${L('lock', 'ic sm')}Lock this note</button><button role="menuitem" data-a="mx">${L('external-link', 'ic sm')}Export Markdown</button><button role="menuitem" data-a="mx" style="color:var(--danger)">${L('x', 'ic sm')}Delete</button>`, 210);
+      else if (k === 'mx') { GawiShell.close(frame); T('Unchanged by this proposal'); }
+      else if (k === 'newmenu') GawiShell.menu(frame, b, `<button role="menuitem" data-a="new">${L('plus', 'ic sm')}Blank note</button><button role="menuitem" data-a="mx">From a template</button><button role="menuitem" data-a="mx">${L('lock', 'ic sm')}New locked note</button>`, 200);
+      else if (k === 'new') { GawiShell.close(frame); T('New note opens in the editor'); }
+      else if (k === 'addlink') T('Select words first, then add a link. Or paste an address over them.');
+      else if (k === 'locknow') T('Locked notes locked in every tab');
+      else T({ tags: 'Manage tags: rename and merge', tagfilter: 'Filter by tag', sort: 'Sort: last edited, created, title', fmt: 'Formatting works as today' }[k] || 'Works as today');
+    });
+    frame.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+    frame.addEventListener('input', e => { if (e.target.matches('[data-q]')) { const q = e.target.value.toLowerCase(); frame.querySelectorAll('.wl-it').forEach(it => it.hidden = q && !it.textContent.toLowerCase().includes(q)); } });
+    return { S, draw, openCard };
+  }
+
+  /* ---------- section 1: notes ---------- */
+  const secN = document.getElementById('notes'), n1 = notesApp(secN);
+  PX.viewRow(secN, [{ id: 'open', label: 'A note open' }, { id: 'empty', label: 'No note picked' }], id => {
+    n1.S.view = id; n1.S.mode = 'normal'; n1.S.card = null; n1.S.phoneOpen = id === 'open'; setCur(secN, 'notes', id); n1.draw();
+  });
+
+  /* ---------- section 3: links ---------- */
+  const secL = document.getElementById('links'), n3 = notesApp(secL);
+  PX.viewRow(secL, [{ id: 'card', label: 'Click a link' }, { id: 'type', label: 'Typing a link' }, { id: 'old', label: 'Older note' }, { id: 'locked', label: 'Locked note' }], id => {
+    n3.S.view = id === 'card' || id === 'locked' ? 'open' : id; n3.S.mode = id === 'locked' ? 'locked' : 'normal';
+    n3.S.sel = id === 'old' ? 5 : 1; n3.S.phoneOpen = true; n3.S.card = null; setCur(secL, 'links', id);
+    n3.draw();
+    if (id === 'card') n3.openCard(0);
+  });
+
+  /* ---------- section 2: diary ---------- */
+  const MOODS = ['Rough', 'Low', 'Okay', 'Good', 'Great'];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const TODAY = 28; /* Dec 28, 2026 is a Monday; Dec 1 is a Tuesday */
+  const dname = d => `${DAYS[(d + 1) % 7]}, December ${d}`;
+  const E = {
+    20: ['Great', ['Baked ube cookies with Paolo and gave them to the neighbours.', 'Burnt the first batch, but the second was good. Paolo\'s trick was to lower the oven by 20 degrees.', 'Grateful for a day with nothing on the calendar.'], ['Home', 'Gratitude']],
+    24: ['Great', ['Simbang Gabi with Mama, then noodles at midnight.'], ['Family']],
+    25: ['Good', ['Noche Buena at Tita Rose\'s. Too much food, no regrets.'], ['Family']],
+    26: ['Okay', ['Slow day. Cleaned the kitchen and finally returned the library books.'], []],
+    27: ['Good', ['Long walk around the village with Paolo. Planned the Baguio trip.'], ['Home']],
+    12: ['Great', ['Payday and a clean inbox. Booked the dentist.'], ['Money']], 5: ['Great', ['Passed the audit review.'], []], 16: ['Rough', ['Missed the deadline and felt it all day.'], []],
+    7: ['Low', ['Woke up tired and stayed that way.'], []], 2: ['Good', ['Paolo cooked sinigang for dinner.'], ['Home']], 19: ['Good', ['Office Christmas party.'], []], 10: ['Good', ['Finished the Q3 deck early.'], []],
+  };
+  const lvl = m => m ? 'mo-' + m : '';
+  const secD = document.getElementById('diary'), frameD = secD.querySelector('.frame');
+  const D = { day: TODAY, mood: 'Good', text: ['Woke up early and did the stretching routine I keep skipping.', 'Afternoon at the market with Mama. She bargained for everything, as always.'] };
+  const TD = (m, a) => PX.toast(m, frameD, a);
+  function drawDiary() {
+    const e = D.day === TODAY ? [D.mood, D.text, ['Family']] : E[D.day];
+    const isToday = D.day === TODAY;
+    const cal = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span class="dn">${x}</span>`).join('') + '<span class="gap"></span>'
+      + Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<button class="${d === TODAY ? lvl(D.mood) : lvl((E[d] || [])[0])}" data-day="${d}" ${d === D.day ? 'aria-current="date"' : ''} ${d > TODAY ? 'disabled' : ''} aria-label="December ${d}">${d}</button>`).join('');
+    const tb = ['bold', 'italic', '~S', 'code', 'heading', 'list', '~1.', 'list-checks', '~\u201C', 'link'].map(i => `<button class="btn ghost icon sm" data-d="fmt" aria-label="Formatting">${i[0] === '~' ? `<span class="wl-gl"${i === '~S' ? ' style="text-decoration:line-through"' : ''}>${i.slice(1)}</span>` : L(i)}</button>`).join('');
+    const entry = e
+      ? `<span class="wl-sp">${L('check', 'ic sm')}Saved ${isToday ? '10:16 AM' : 'Dec ' + D.day}</span>
+         <div><span class="wl-lbl">How was the day?</span><div class="wl-mood" role="group" aria-label="Mood">${MOODS.map(m => `<button data-mood="${m}" aria-pressed="${m === e[0]}">${m}</button>`).join('')}</div></div>
+         <div><div class="wl-tb" role="toolbar" aria-label="Formatting" style="padding:0 0 6px;margin-bottom:10px">${tb}</div>
+           <div class="wl-write" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Diary entry">${e[1].map(t => `<p>${esc(t)}</p>`).join('')}</div></div>
+         <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${e[2].map(t => `<span class="wl-chip">${t.toLowerCase()}</span>`).join('')}<button class="wl-addtag" data-d="tag">Add tag</button></div>
+         <div class="wl-files" style="margin-top:0"><div><span>Photos and files</span><button class="btn ghost sm" data-d="files">${L('image', 'ic sm')}Add</button></div><p>Drop a photo or PDF here, or choose one. Up to 4 MB each.</p></div>
+         <div><span class="wl-lbl">From your day</span><div class="wl-badges"><span>Sleep 7h 39m</span><span>Water 1,752 ml</span><span>Weight 66.8 kg</span></div></div>
+         <div class="wl-df"><span>${isToday ? "Today's entry earns +10 XP" : 'Past days can be edited any time'}</span><span>${e[1].join(' ').split(/\s+/).length} words</span></div>`
+      : `<div class="wl-empty" style="padding:40px 0"><div><b>Nothing written on ${dname(D.day)}</b><span>You can still add an entry for this day.</span><div style="margin-top:12px"><button class="btn sm" data-d="write">${L('plus', 'ic sm')}Write about this day</button></div></div></div>`;
+    const counts = MOODS.map(m => Object.values(E).filter(x => x[0] === m).length + (m === D.mood ? 1 : 0));
+    const MC = { Great: 'var(--ok)', Good: 'color-mix(in oklab,var(--ok) 55%,var(--bg))', Okay: 'var(--mf)', Low: 'var(--warn)', Rough: 'var(--danger)' };
+    const sum = `<div class="wl-moodsum">${[...MOODS].reverse().map(m => { const c = counts[MOODS.indexOf(m)]; return `<div><span>${m}</span><i><b style="width:${c * 12}%;background:${MC[m]}"></b></i><span>${c} day${c === 1 ? '' : 's'}</span></div>`; }).join('')}</div>`;
+    const day = `<div class="wl-day"><div class="wl-dh"><button class="btn ghost icon sm" data-d="prev" aria-label="Previous day">${L('chevron-left')}</button><div class="c"><h1>${isToday ? 'Today' : dname(D.day)}</h1>${isToday ? `<small>${dname(D.day)}</small>` : ''}</div><button class="btn ghost icon sm" data-d="next" aria-label="Next day" ${isToday ? 'disabled' : ''}>${L('chevron-right')}</button></div><div class="wl-scroll"><div class="wl-entry">${entry}</div></div></div>`;
+    const aside = `<aside class="wl-aside" aria-label="Diary tools">
+      <div class="wl-as"><h4><span class="grow">December 2026</span><button class="btn ghost icon sm" data-d="mprev" aria-label="Previous month">${L('chevron-left', 'ic sm')}</button><button class="btn ghost icon sm" data-d="mnext" aria-label="Next month" disabled>${L('chevron-right', 'ic sm')}</button></h4><div class="wl-cal">${cal}</div>${sum}</div>
+      <div class="wl-as"><h4>Search your diary</h4><label class="input">${L('search', 'ic sm')}<input type="search" placeholder="Search entries" aria-label="Search entries" data-dq></label></div>
+      <div class="wl-as wl-otd"><h4>On this day</h4><button data-d="otd"><b>December ${D.day}, 2025</b>Long lunch with Ana after the year-end review.</button></div>
+    </aside>`;
+    mount(frameD, 'diary', `<div class="wl-d">${day}${aside}</div>`);
+  }
+  frameD.addEventListener('click', e => {
+    const b = e.target.closest('[data-d],[data-day],[data-mood]'); if (!b) return;
+    if (b.dataset.mood) { if (D.day === TODAY) D.mood = b.dataset.mood; else E[D.day][0] = b.dataset.mood; drawDiary(); TD('Mood saved'); return; }
+    if (b.dataset.day) { D.day = +b.dataset.day; drawDiary(); return; }
+    const k = b.dataset.d;
+    if (k === 'prev') { D.day = Math.max(1, D.day - 1); drawDiary(); }
+    else if (k === 'next') { D.day = Math.min(TODAY, D.day + 1); drawDiary(); }
+    else if (k === 'otd') TD('Opens December ' + D.day + ', 2025');
+    else if (k === 'write') { E[D.day] = ['Okay', [''], []]; drawDiary(); frameD.querySelector('.wl-write').focus(); }
+    else TD({ mprev: 'November 2026', tag: 'Add a tag, as today', files: 'Add a photo or PDF, as today', fmt: 'Formatting works as today' }[k] || 'Works as today');
+  });
+  frameD.addEventListener('keydown', e => { if (e.target.matches('[data-dq]') && e.key === 'Enter') TD('Search results replace the month grid, as today'); });
+  PX.viewRow(secD, [{ id: 'today', label: 'Writing today' }, { id: 'past', label: 'Past entry' }], id => {
+    D.day = id === 'today' ? TODAY : 20; setCur(secD, 'diary', id); drawDiary();
+  });
+}
+</script>
+<script src="lib/mx.js"></script>
+</body>
+</html>
