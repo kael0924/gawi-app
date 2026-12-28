@@ -726,3 +726,144 @@ describe("auto-lock preference", () => {
     expect(await get()).toBe("15m");
   });
 });
+
+describe("passkeys", () => {
+  const { app } = setupApp();
+  const email = (n: string) => `${n}-${crypto.randomUUID()}@example.com`;
+  const url = "/api/me/note-vault";
+  const cred = () => crypto.randomUUID().replaceAll("-", "") + "abcd";
+  const salt = `${"A".repeat(43)}=`;
+  const passkey = (over: Record<string, unknown> = {}) => ({
+    credentialId: cred(),
+    name: "Pixel 8",
+    prfSalt: salt,
+    wrappedByPasskey: b64(80),
+    keyVersion: 1,
+    transports: ["internal"],
+    ...over,
+  });
+  type Listed = { id: string; credentialId: string }[];
+  const list = async (u: Awaited<ReturnType<typeof signUp>>) =>
+    ((await (await req(app, "GET", url, u.headers)).json()) as { passkeys: Listed }).passkeys;
+  const withVault = async (n: string) => {
+    const u = await signUp(app, email(n));
+    expect((await req(app, "POST", url, u.headers, vault)).status).toBe(201);
+    return u;
+  };
+
+  it("adds, lists, marks used and deletes a passkey", async () => {
+    const u = await withVault("pk-crud");
+    const body = passkey();
+    const added = await req(app, "POST", `${url}/passkeys`, u.headers, body);
+    expect(added.status).toBe(201);
+    const row = (await added.json()) as { id: string };
+    const listed = await list(u);
+    expect(listed).toHaveLength(1);
+    expect(Object.keys(listed[0]!).sort()).toEqual(
+      [
+        "createdAt",
+        "credentialId",
+        "id",
+        "keyVersion",
+        "lastUsedAt",
+        "name",
+        "prfSalt",
+        "transports",
+        "wrappedByPasskey",
+      ].sort(),
+    );
+    expect(listed[0]).toMatchObject({ ...body, id: row.id, lastUsedAt: null });
+    expect((await req(app, "POST", `${url}/passkeys/${row.id}/used`, u.headers)).status).toBe(204);
+    const used = (await list(u)) as unknown as { lastUsedAt: string | null }[];
+    expect(used[0]!.lastUsedAt).not.toBeNull();
+    expect((await req(app, "DELETE", `${url}/passkeys/${row.id}`, u.headers)).status).toBe(204);
+    expect(await list(u)).toEqual([]);
+  });
+
+  it("is 404 without a vault", async () => {
+    const u = await signUp(app, email("pk-novault"));
+    expect((await req(app, "POST", `${url}/passkeys`, u.headers, passkey())).status).toBe(404);
+  });
+
+  it("refuses a wrong keyVersion with 400", async () => {
+    const u = await withVault("pk-version");
+    const res = await req(app, "POST", `${url}/passkeys`, u.headers, passkey({ keyVersion: 2 }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("This key is out of date.");
+  });
+
+  it("refuses a 31-byte salt with 400", async () => {
+    const u = await withVault("pk-salt");
+    const res = await req(app, "POST", `${url}/passkeys`, u.headers, passkey({ prfSalt: `${"A".repeat(41)}=` }));
+    expect(res.status).toBe(400);
+  });
+
+  it("caps at 10 devices", async () => {
+    const u = await withVault("pk-cap");
+    for (let i = 0; i < 10; i++)
+      expect((await req(app, "POST", `${url}/passkeys`, u.headers, passkey())).status).toBe(201);
+    const res = await req(app, "POST", `${url}/passkeys`, u.headers, passkey());
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("You can add up to 10 devices.");
+  });
+
+  it("refuses a duplicate credentialId with 409", async () => {
+    const u = await withVault("pk-dup");
+    const body = passkey();
+    expect((await req(app, "POST", `${url}/passkeys`, u.headers, body)).status).toBe(201);
+    const res = await req(app, "POST", `${url}/passkeys`, u.headers, body);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("This device is already added.");
+  });
+
+  it("keeps a credential unique across people", async () => {
+    const a = await withVault("pk-dup-a");
+    const b = await withVault("pk-dup-b");
+    const body = passkey();
+    expect((await req(app, "POST", `${url}/passkeys`, a.headers, body)).status).toBe(201);
+    expect((await req(app, "POST", `${url}/passkeys`, b.headers, body)).status).toBe(409);
+  });
+
+  it("another user's delete or used is 404 and the row stays", async () => {
+    const owner = await withVault("pk-owner");
+    const other = await withVault("pk-other");
+    const row = (await (await req(app, "POST", `${url}/passkeys`, owner.headers, passkey())).json()) as { id: string };
+    expect((await req(app, "DELETE", `${url}/passkeys/${row.id}`, other.headers)).status).toBe(404);
+    expect((await req(app, "POST", `${url}/passkeys/${row.id}/used`, other.headers)).status).toBe(404);
+    expect((await list(owner)).map((p) => p.id)).toEqual([row.id]);
+  });
+
+  it("survives a passphrase change", async () => {
+    const u = await withVault("pk-patch");
+    await req(app, "POST", `${url}/passkeys`, u.headers, passkey());
+    const current = (await (await req(app, "GET", url, u.headers)).json()) as { updatedAt: string };
+    const res = await req(app, "PATCH", url, u.headers, {
+      wrappedByPassphrase: b64(84),
+      expectedUpdatedAt: current.updatedAt,
+    });
+    expect(res.status).toBe(200);
+    expect(await list(u)).toHaveLength(1);
+  });
+
+  it("reset removes passkeys and turns the diary lock off", async () => {
+    const u = await withVault("pk-reset");
+    await req(app, "POST", `${url}/passkeys`, u.headers, passkey());
+    expect((await req(app, "PATCH", "/api/me/preferences", u.headers, { diaryLock: true })).status).toBe(200);
+    const lock = async () =>
+      ((await (await req(app, "GET", "/api/me", u.headers)).json()) as { preferences: { diaryLock: boolean } })
+        .preferences.diaryLock;
+    expect(await lock()).toBe(true);
+    expect((await req(app, "DELETE", url, u.headers)).status).toBe(204);
+    expect(await lock()).toBe(false);
+    expect((await req(app, "POST", url, u.headers, vault)).status).toBe(201);
+    expect(await list(u)).toEqual([]);
+  });
+
+  it("saves the diaryLock preference", async () => {
+    const u = await signUp(app, email("pk-pref"));
+    const r = await req(app, "PATCH", "/api/me/preferences", u.headers, { diaryLock: true });
+    expect(((await r.json()) as { diaryLock: boolean }).diaryLock).toBe(true);
+    const me = (await (await req(app, "GET", "/api/me", u.headers)).json()) as { preferences: { diaryLock: boolean } };
+    expect(me.preferences.diaryLock).toBe(true);
+  });
+});

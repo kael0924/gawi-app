@@ -120,8 +120,6 @@ export const vaultPatch = vaultBase
   .refine(kdfMatches, { path: ["kdfParams"], message: "kdfParams must match kdf" })
   .refine(recoveryPaired, { path: ["recoverySalt"], message: "recoverySalt and wrappedByRecovery go together" });
 
-const base64Of32Bytes = z.string().length(44, "Invalid encrypted data").regex(base64, "Invalid encrypted data");
-
 /** One device's fingerprint unlock: the PRF salt and the notes key wrapped by the PRF-derived key. */
 export const passkeyInput = z
   .object({
@@ -131,7 +129,7 @@ export const passkeyInput = z
       .max(1024)
       .regex(/^[A-Za-z0-9_-]+$/, "Invalid credential"),
     name: z.string().trim().min(1, "Name this device").max(60, "Up to 60 characters"),
-    prfSalt: base64Of32Bytes,
+    prfSalt: z.string().regex(/^[A-Za-z0-9+/]{43}=$/, "Invalid encrypted data"),
     wrappedByPasskey: b64Blob(200),
     keyVersion: keyVersionField,
     transports: z.array(z.enum(["usb", "nfc", "ble", "internal", "hybrid", "smart-card"])).max(6),
