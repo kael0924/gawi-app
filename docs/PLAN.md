@@ -97,6 +97,10 @@ Staged: in-app calendar (1b) → push to a dedicated Google calendar (late 1b/1c
 ### Tasks, notes, diary
 Tasks: lists/projects, due dates, priorities, Today view, recurring. Notes: Tiptap rich text, tags, search. Diary: one entry per day + mood, personal only.
 - **Diary backfill** (decided 2026-12-25): entries can be written or edited for past days. Only writing today's entry earns XP.
+- **Locked notes** (decided 2026-12-28): end-to-end encrypted notes; one passphrase, 12-word recovery phrase. Spec `docs/superpowers/specs/2026-12-28-locked-notes-design.md`.
+- **Fingerprint unlock** (2026-12-28): Touch ID / Windows Hello / phone fingerprint unlocks locked notes through WebAuthn PRF. Devices are added with the passphrase and removed in Settings (max 10). The server keeps only wrapped keys (`note_vault_passkeys`). The passphrase always still works.
+- **Lock Diary too** (2026-12-28): optional preference (`diaryLock`), a screen lock on the Diary pages and the Diary rows in Cmd-K (live and recent). Entries stay normal on the server (not encrypted). Review moods, Today's On this day, mood buttons and exports are not gated. Locks with notes (same timer, Lock now).
+- Limits: the Gawi Mac app (Electron) shows the passphrase only until the Electron Touch ID test. "Reset locked notes" turns the Diary lock off without the passphrase (owner to decide).
 
 ### Year goals (added 2026-12-25)
 - User-created goals for a year (or a custom end date), each with a **checklist of steps** (milestones). Examples: "Reach 85 kg" (100 → 95 → 90 → 85 kg), "Save ₱100,000", "Read 24 books", "Learn React" (course, side project, deploy).
