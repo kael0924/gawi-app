@@ -10,11 +10,13 @@ const httpsOnly = !dev && process.env.LOCAL_HTTP_BUILD !== "1";
 
 // Content Security Policy. Scripts and connections stay on our own origin; no framing, plugins or
 // cross-origin form posts. 'unsafe-inline' for scripts is needed by Next's inline bootstrap without
-// nonces (nonces would make every page dynamic and switch off prerendering). dev adds eval + websockets.
+// nonces (nonces would make every page dynamic and switch off prerendering). 'wasm-unsafe-eval' lets the page
+// compile WebAssembly only (locked notes derive their key with Argon2id from hash-wasm); it does not allow eval()
+// or new Function(). dev adds eval + websockets.
 // TODO(1c): add the AI/STT provider and Vercel Blob origins to connect-src/img-src when they're wired up.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   // Open Food Facts serves product photos for packaged foods (CC BY-SA, credited where shown).
   "img-src 'self' data: blob: https://images.openfoodfacts.org",
