@@ -555,10 +555,8 @@ export function SettingsCard({ rows = 3, avatar }: { rows?: number; avatar?: boo
 
 export function NoteSkeleton() {
   return (
-    // Same frame as NotesView (data-bleed fills the page), so nothing jumps when the note arrives.
     <div
-      data-bleed
-      className="grid w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-3.5rem)] md:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]"
+      className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] overflow-hidden md:h-[calc(100svh-8.5rem)] md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:rounded-xl md:border md:bg-card"
       aria-busy="true"
     >
       <span className="sr-only">Loading</span>

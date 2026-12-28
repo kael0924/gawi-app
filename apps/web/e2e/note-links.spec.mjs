@@ -213,7 +213,10 @@ test("links in notes: type, card, open, copy, remove, cmd-click, older notes", a
     await p.keyboard.type("Note: ");
     await p.getByRole("button", { name: "Undo" }).dispatchEvent("click");
     await link().waitFor({ timeout: 5000 });
-    ok(`Undo after typing re-links the same words (${await link().innerText()})`, (await link().innerText()) === "https://example.com/docs");
+    ok(
+      `Undo after typing re-links the same words (${await link().innerText()})`,
+      (await link().innerText()) === "https://example.com/docs",
+    );
     await link().click();
     await card(p).getByRole("button", { name: "Remove link", exact: true }).click();
     await p.waitForTimeout(1500);
