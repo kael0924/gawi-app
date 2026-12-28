@@ -25,16 +25,19 @@ const CHECK = [3, 7, 11] as const;
  * words 3, 7 and 11 back → ready. The vault is made in the browser when the passphrase step is done, but only sent
  * to Gawi at Finish (or Skip), so leaving half way leaves nothing behind. After it is saved, the notes are unlocked
  * with the new passphrase and `onDone` is called once, while the Ready step shows. `onOpenChange(false)` follows
- * when the person closes the Ready step (Done, Esc or the close button).
+ * when the person closes the Ready step (Done, Esc or the close button). `noteTitle`, once given, adds
+ * '"<title>" is locked.' to the Ready step (set-up started from Lock this note).
  */
 export function LockedNotesSetup({
   open,
   onOpenChange,
   onDone,
+  noteTitle,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDone?: () => void;
+  noteTitle?: string;
 }) {
   const { unlock } = useNoteLock();
   const save = useCreateVault();
@@ -394,6 +397,9 @@ export function LockedNotesSetup({
             <div className="grid justify-items-center gap-3 py-2 text-center">
               <PixelLock size="lg" open />
               <p className="max-w-[40ch] text-muted-foreground text-sm">
+                {noteTitle !== undefined && (
+                  <b className="font-medium text-foreground">"{noteTitle || "Untitled"}" is locked. </b>
+                )}
                 Your notes stay open for now and lock again {relockPhrase(mode)}.
               </p>
             </div>

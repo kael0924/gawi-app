@@ -4,6 +4,8 @@ import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-q
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useQuery } from "@/lib/query";
+import { NOTE_PLAIN_KEY, type TiptapDoc, useNoteLock } from "./locked/lock-store";
+import { VAULT_KEY, type Vault } from "./locked/vault-api";
 
 const w = client.api.w[":workspaceId"];
 export type NoteSummary = InferResponseType<typeof w.notes.$get, 200>[number];
@@ -82,6 +84,7 @@ export function useDeleteNote(ws: string) {
     onSuccess: (_r, id) => {
       // Drop it from every cached list now, so the list never shows the deleted note while it refetches.
       qc.setQueriesData<NoteSummary[]>({ queryKey: ["notes", ws] }, (list) => list?.filter((n) => n.id !== id));
+      qc.removeQueries({ queryKey: [...NOTE_PLAIN_KEY, id] });
       refresh();
     },
     onError: (e) => toast.error(e.message),
@@ -113,3 +116,110 @@ export function useTagActions(ws: string) {
 }
 
 export const exportUrl = (ws: string, id: string) => `/api/w/${ws}/notes/${id}/export`;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Locked notes. The readable body of a locked note never goes to the server (except on an explicit "Remove lock"),
+// and lives in the query cache only under NOTE_PLAIN_KEY, which the lock store clears on every lock.
+
+/**
+ * The vault's key version, read when sealing (not from a render): it is bound into the ciphertext, and right after
+ * first-time set-up the vault is in the cache before any component has re-rendered with it.
+ */
+const keyVersionOf = (qc: ReturnType<typeof useQueryClient>) =>
+  qc.getQueryData<Vault | null>(VAULT_KEY)?.keyVersion ?? 1;
+
+/** An empty Tiptap doc: the body of a new locked note. */
+const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] };
+
+/** The body of a locked note, decrypted on this device. Only runs while locked notes are unlocked. */
+export function usePlainNote(_ws: string | undefined, note: Note) {
+  const { unlocked, open } = useNoteLock();
+  return useQuery({
+    queryKey: [...NOTE_PLAIN_KEY, note.id, note.updatedAt],
+    queryFn: () => open({ cipher: note.cipher!, iv: note.iv! }, note.id, note.keyVersion ?? 1),
+    // Gated on `unlocked`: a lock clears this cache, and nothing may start filling it again until the next unlock.
+    enabled: unlocked && note.locked && !!note.cipher && !!note.iv,
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Puts a note the server sent back into the open-note cache and refreshes the list. */
+export function useApplyNote(ws: string) {
+  const qc = useQueryClient();
+  const refresh = useRefresh(ws);
+  return (note: Note) => {
+    qc.setQueryData<Note>(["note", ws, note.id], note);
+    refresh();
+  };
+}
+
+/**
+ * One PATCH, with no toast: the locked editor handles errors itself (a 409 shows the conflict bar). `keepalive`
+ * lets a save started on page hide finish; browsers cap keepalive bodies at about 64 KB, so callers pass it only
+ * for small ones.
+ */
+export const patchNote = (ws: string, id: string, json: NoteUpdate, keepalive = false) =>
+  call(
+    w.notes[":id"].$patch({ param: { workspaceId: ws, id }, json }, keepalive ? { init: { keepalive } } : undefined),
+  );
+
+/** New locked note: sealed in the browser under an id picked here (the id is bound into the ciphertext). */
+export function useCreateLockedNote(ws: string) {
+  const { seal } = useNoteLock();
+  const qc = useQueryClient();
+  const refresh = useRefresh(ws);
+  return useMutation({
+    mutationFn: async () => {
+      const id = crypto.randomUUID();
+      const sealed = await seal(EMPTY_DOC, id);
+      const keyVersion = keyVersionOf(qc);
+      return call(
+        w.notes.$post({ param: { workspaceId: ws }, json: { id, title: "", locked: true, keyVersion, ...sealed } }),
+      );
+    },
+    onSuccess: refresh,
+  });
+}
+
+/**
+ * Locks a note: the caller seals the current doc first, so if sealing fails nothing is sent and the note stays as
+ * it was. The server keeps the ciphertext and deletes the readable copy in one step.
+ */
+export function useLockNote(ws: string) {
+  const qc = useQueryClient();
+  const apply = useApplyNote(ws);
+  return useMutation({
+    mutationFn: ({ id, cipher, iv }: { id: string; cipher: string; iv: string }) =>
+      call(
+        w.notes[":id"].lock.$post({
+          param: { workspaceId: ws, id },
+          json: { cipher, iv, keyVersion: keyVersionOf(qc) },
+        }),
+      ),
+    onSuccess: (note, { id }) => {
+      qc.removeQueries({ queryKey: [...NOTE_PLAIN_KEY, id] });
+      apply(note);
+    },
+  });
+}
+
+/** Removes a lock for good: the decrypted doc goes back to the server as ordinary note text. */
+export function useUnlockNote(ws: string) {
+  const qc = useQueryClient();
+  const apply = useApplyNote(ws);
+  return useMutation({
+    mutationFn: ({ id, content }: { id: string; content: TiptapDoc }) =>
+      call(
+        w.notes[":id"].unlock.$post({
+          param: { workspaceId: ws, id },
+          json: { content: content as NoteUpdate["content"] & object },
+        }),
+      ),
+    onSuccess: (note, { id }) => {
+      qc.removeQueries({ queryKey: [...NOTE_PLAIN_KEY, id] });
+      apply(note);
+    },
+  });
+}

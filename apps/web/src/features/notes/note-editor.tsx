@@ -1,12 +1,15 @@
 "use client";
+import type { NoteUpdate } from "@gawi/validation";
+import { useQueryClient } from "@tanstack/react-query";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
-import { EditorContent, type JSONContent, useEditor } from "@tiptap/react";
+import { type Editor, EditorContent, type JSONContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { ArrowLeft, Download, MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Lock, LockOpen, MoreHorizontal, Pin, PinOff, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EditorToolbar } from "@/components/editor/editor-toolbar";
 import { TagInput } from "@/components/editor/tag-input";
@@ -15,65 +18,267 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Attachments } from "@/features/files/attachments";
-import { exportUrl, type Note, useDeleteNote, useUpdateNote } from "./api";
+import { ApiError } from "@/lib/api";
+import { exportUrl, type Note, patchNote, useDeleteNote, usePlainNote, useUnlockNote, useUpdateNote } from "./api";
 import { editedText } from "./display";
+import { ConflictBar } from "./locked/conflict-bar";
+import { CopyLineButton, FloatingCopy, useClipboardLeft, useCopyLine } from "./locked/copy-line";
+import { ExportSheet, UnlockToExport } from "./locked/export-sheet";
+import { LockBar } from "./locked/lock-bar";
+import { LockFlow, RemoveLockSheet, UnlockFirst } from "./locked/lock-sheet";
+import { LockedError, type TiptapDoc, useNoteLock } from "./locked/lock-store";
+import { Warn } from "./locked/parts";
+import { PixelLock } from "./locked/pixel-lock";
+import { UnlockCard } from "./locked/unlock-card";
 
 const SAVE_DELAY = 800;
+/** Sealed size (base64 characters) past which the locked editor warns; the server refuses past 450,000. */
+const LONG_CIPHER = 400_000;
+/** Browsers cap keepalive request bodies at 64 KB; bigger page-hide saves go without it. */
+const KEEPALIVE_MAX = 60_000;
+const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
-export function NoteEditor({
-  ws,
-  note,
-  canEdit,
-  shared,
-}: {
-  ws: string;
-  note: Note;
-  canEdit: boolean;
-  shared: boolean;
-}) {
-  const router = useRouter();
+const countWords = (text: string) => (text.match(/\S+/g) ?? []).length;
+
+type Props = { ws: string; note: Note; canEdit: boolean; shared: boolean; personal: boolean };
+
+/**
+ * A note. A locked note shows the unlock card while locked notes are locked; once they're open it is the normal
+ * editor, saving encrypted. The two are separate components, so locking destroys the editor and its text.
+ */
+export function NoteEditor(props: Props) {
+  const { unlocked } = useNoteLock();
+  if (props.note.locked && !unlocked) return <LockedCover {...props} />;
+  return <EditorView {...props} />;
+}
+
+/** A locked note while locked: its title and tags, the unlock card, and a menu that explains what needs unlocking. */
+function LockedCover({ ws, note, canEdit, personal }: Props) {
   const update = useUpdateNote(ws);
-  const del = useDeleteNote(ws);
-  const [title, setTitle] = useState(note.title);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  return (
+    <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
+      <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
+        <BackButton />
+        <div className="flex-1" />
+        <NoteMenu
+          ws={ws}
+          note={note}
+          title={note.title}
+          canEdit={canEdit}
+          personal={personal}
+          onPin={() => update.mutate({ id: note.id, pinned: !note.pinned })}
+          onRemoveLock={() => setRemoveOpen(true)}
+          onExport={() => setExportOpen(true)}
+        />
+      </div>
+      <div className="grid min-h-0 overflow-y-auto">
+        <UnlockCard noteTitle={note.title} tags={note.tags.map((t) => t.name)} />
+      </div>
+      <UnlockToExport open={exportOpen} onOpenChange={setExportOpen} />
+      <UnlockFirst open={removeOpen} onOpenChange={setRemoveOpen} />
+    </div>
+  );
+}
 
-  // Pending changes are flushed after a pause, when the note changes, and when leaving the page.
-  const pending = useRef<{ title?: string; content?: Note["content"] }>({});
+function BackButton() {
+  return (
+    <Button variant="ghost" size="icon" className="md:hidden" asChild>
+      <Link href="/notes" aria-label="Back to notes">
+        <ArrowLeft />
+      </Link>
+    </Button>
+  );
+}
+
+type Pending = { title?: string; content?: true };
+
+function EditorView({ ws, note, canEdit, shared, personal }: Props) {
+  const qc = useQueryClient();
+  const { seal, open, registerFlush } = useNoteLock();
+  const update = useUpdateNote(ws);
+  const unlockNote = useUnlockNote(ws);
+  const plain = usePlainNote(ws, note);
+  const locked = note.locked;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+
+  const [title, setTitle] = useState(note.title);
+  const [dirty, setDirty] = useState(false);
+  const [sealing, setSealing] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [tooLong, setTooLong] = useState(false);
+  const [words, setWords] = useState(0);
+  // A locked note's editor only becomes editable once its text is decrypted, so an empty doc is never saved over it.
+  const [seeded, setSeeded] = useState(!note.locked);
+  const seededRef = useRef(seeded);
+  seededRef.current = seeded;
+  /** The server's updatedAt after a conflicting save; saving pauses while the conflict bar shows. */
+  const [conflict, setConflict] = useState<string | null>(null);
+  const conflictRef = useRef(conflict);
+  conflictRef.current = conflict;
+  const [resolving, setResolving] = useState(false);
+  const [lockOpen, setLockOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const scroll = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<Editor | null>(null);
+
+  // The updatedAt this device last saw; sent with every encrypted save so a stale one is refused, not merged.
+  const base = useRef(note.updatedAt);
+  useEffect(() => {
+    base.current = note.updatedAt;
+  }, [note.updatedAt]);
+
+  // Pending changes are flushed after a pause, when the note changes, when locking and when leaving the page.
+  // For a locked note `content` is only a flag: the doc is read from the editor and sealed at flush time.
+  const pending = useRef<Pending>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flush = useCallback(() => {
+  const clearTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+  }, []);
+  const plainInFlight = useRef<Promise<unknown>>(Promise.resolve());
+  // Locked saves run one at a time, so each one carries the updatedAt the previous one returned.
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const enqueue = useCallback((job: () => Promise<void>) => {
+    const next = chain.current.then(job, job);
+    chain.current = next.catch(() => {});
+    return next;
+  }, []);
+
+  /** Saves the server's answer to a locked-note PATCH without touching the editor. */
+  const took = useCallback(
+    (saved: Note) => {
+      base.current = saved.updatedAt;
+      qc.setQueryData<Note>(["note", ws, saved.id], (old) => (old ? { ...saved, content: old.content } : saved));
+      qc.invalidateQueries({ queryKey: ["notes", ws] });
+      qc.invalidateQueries({ queryKey: ["note-tags", ws] });
+    },
+    [qc, ws],
+  );
+
+  /** One PATCH for a locked note, in the queue: title, pin and tags change updatedAt too. */
+  const sendLocked = useCallback(
+    (json: NoteUpdate) =>
+      enqueue(async () => {
+        try {
+          took(await patchNote(ws, note.id, json));
+        } catch (e) {
+          toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+        }
+      }),
+    [enqueue, took, ws, note.id],
+  );
+
+  const flushLocked = useCallback(
+    (keepalive = false) =>
+      enqueue(async () => {
+        if (conflictRef.current) return;
+        const snap = pending.current;
+        if (snap.title === undefined && !snap.content) return;
+        clearTimer();
+        const json: NoteUpdate = {};
+        if (snap.title !== undefined) json.title = snap.title;
+        setSealing(true);
+        try {
+          if (snap.content) {
+            const doc = editorRef.current?.getJSON();
+            if (!doc || !seededRef.current) return;
+            // Sealing can throw LockedError (the auto-lock is due): pending stays, and the lock's flush saves it.
+            const sealed = await seal(doc, note.id);
+            setTooLong(sealed.cipher.length > LONG_CIPHER);
+            Object.assign(json, sealed, { expectedUpdatedAt: base.current });
+          }
+          // Cleared only once sealed; edits typed meanwhile made a new pending object and stay queued.
+          if (pending.current === snap) pending.current = {};
+          try {
+            const size = (json.cipher?.length ?? 0) + (json.title?.length ?? 0);
+            took(await patchNote(ws, note.id, json, keepalive && size < KEEPALIVE_MAX));
+            setSaveFailed(false);
+          } catch (e) {
+            pending.current = { ...snap, ...pending.current };
+            const at = e instanceof ApiError && e.status === 409 ? e.body.updatedAt : undefined;
+            if (at) setConflict(String(at));
+            else {
+              setSaveFailed(true);
+              toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+            }
+          }
+        } catch (e) {
+          if (!(e instanceof LockedError)) {
+            setSaveFailed(true);
+            toast.error("Couldn't encrypt your changes. They are still on this screen.");
+          }
+        } finally {
+          setSealing(false);
+          const p = pending.current;
+          setDirty(p.title !== undefined || !!p.content);
+        }
+      }),
+    [enqueue, seal, took, ws, note.id, clearTimer],
+  );
+
+  const flushPlain = useCallback(() => {
+    clearTimer();
     const patch = pending.current;
     pending.current = {};
-    if (Object.keys(patch).length === 0) return;
-    update.mutate({ id: note.id, ...patch }, { onSettled: () => setDirty(Object.keys(pending.current).length > 0) });
-  }, [note.id, update]);
-  const queue = useCallback(
-    (patch: { title?: string; content?: Note["content"] }) => {
-      pending.current = { ...pending.current, ...patch };
-      setDirty(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(flush, SAVE_DELAY);
-    },
-    [flush],
+    if (patch.title === undefined && !patch.content) return;
+    const json: NoteUpdate = {};
+    if (patch.title !== undefined) json.title = patch.title;
+    if (patch.content) json.content = editorRef.current?.getJSON() as NoteUpdate["content"];
+    const p = update.mutateAsync({ id: note.id, ...json }).finally(() => {
+      const left = pending.current;
+      setDirty(left.title !== undefined || !!left.content);
+    });
+    plainInFlight.current = p.catch(() => {});
+  }, [note.id, update, clearTimer]);
+
+  const flush = useCallback(
+    (keepalive = false) => (lockedRef.current ? flushLocked(keepalive) : Promise.resolve(flushPlain())),
+    [flushLocked, flushPlain],
   );
   const flushRef = useRef(flush);
   flushRef.current = flush;
-  useEffect(() => () => flushRef.current(), []);
+
+  const queue = useCallback(
+    (patch: Pending) => {
+      pending.current = { ...pending.current, ...patch };
+      setDirty(true);
+      clearTimer();
+      timer.current = setTimeout(() => void flushRef.current(), SAVE_DELAY);
+    },
+    [clearTimer],
+  );
+
+  // On unmount (another note, or locked notes locking) and on page hide. A lock has already flushed through the
+  // lock store, so a LockedError here just means there's nothing left that may be saved.
+  useEffect(
+    () => () => {
+      flushRef.current().catch(() => {});
+    },
+    [],
+  );
   useEffect(() => {
-    const onHide = () => flushRef.current();
+    const onHide = () => {
+      flushRef.current(true).catch(() => {});
+    };
     window.addEventListener("pagehide", onHide);
     return () => window.removeEventListener("pagehide", onHide);
   }, []);
+  // The lock store runs this before it drops the key: whatever is pending is sealed and saved first.
+  useEffect(() => registerFlush(() => flushRef.current()), [registerFlush]);
 
   const editor = useEditor({
     immediatelyRender: false,
-    editable: canEdit,
+    editable: canEdit && seeded,
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
@@ -83,53 +288,119 @@ export function NoteEditor({
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "Start writing…" }),
     ],
-    content: note.content as JSONContent,
+    content: note.locked ? EMPTY_DOC : (note.content as JSONContent),
     editorProps: { attributes: { class: "note-body", "aria-label": "Note" } },
-    onUpdate: ({ editor }) => queue({ content: editor.getJSON() as Note["content"] }),
+    onCreate: ({ editor }) => setWords(countWords(editor.getText())),
+    onUpdate: ({ editor }) => {
+      if (!seededRef.current) return;
+      setWords(countWords(editor.getText()));
+      queue({ content: true });
+    },
   });
+  editorRef.current = editor;
+
+  // Seed a locked note's editor once with its decrypted text. Later decrypts (the key changes with every save)
+  // are ignored: the editor already holds the newest text.
+  useEffect(() => {
+    if (seeded || !editor || !plain.data) return;
+    editor.commands.setContent(plain.data, { emitUpdate: false });
+    setWords(countWords(editor.getText()));
+    setSeeded(true);
+  }, [seeded, editor, plain.data]);
+  useEffect(() => {
+    editor?.setEditable(canEdit && seeded);
+  }, [editor, canEdit, seeded]);
+
+  const line = useCopyLine(editor, scroll);
+  const clipLeft = useClipboardLeft();
+
+  /** Lock this note: drop the pending plain save (the text is sealed instead), wait for any save in flight. */
+  const prepareLock = async (): Promise<TiptapDoc | null> => {
+    clearTimer();
+    const t = pending.current.title;
+    pending.current = {};
+    if (t !== undefined) await update.mutateAsync({ id: note.id, title: t }).catch(() => {});
+    await plainInFlight.current;
+    return editorRef.current?.getJSON() ?? null;
+  };
+
+  /** Remove lock: save what's pending (encrypted), then send the current text back as a plain note. */
+  const removeLock = async () => {
+    await flushLocked();
+    if (conflictRef.current) throw new Error("This note changed somewhere else. Choose a version first.");
+    const doc = editorRef.current?.getJSON();
+    if (!doc || !seededRef.current) throw new Error("The note isn't open yet. Try again.");
+    await enqueue(async () => {
+      await unlockNote.mutateAsync({ id: note.id, content: doc });
+    });
+  };
+
+  async function loadNewer() {
+    setResolving(true);
+    try {
+      clearTimer();
+      pending.current = {};
+      await qc.refetchQueries({ queryKey: ["note", ws, note.id], exact: true });
+      const fresh = qc.getQueryData<Note>(["note", ws, note.id]);
+      if (!fresh) throw new Error("This note was deleted.");
+      const doc =
+        fresh.locked && fresh.cipher && fresh.iv
+          ? await open({ cipher: fresh.cipher, iv: fresh.iv }, fresh.id, fresh.keyVersion ?? 1)
+          : (fresh.content as JSONContent);
+      editorRef.current?.commands.setContent(doc, { emitUpdate: false });
+      if (editorRef.current) setWords(countWords(editorRef.current.getText()));
+      setTitle(fresh.title);
+      base.current = fresh.updatedAt;
+      setConflict(null);
+      setDirty(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't load the newer version.");
+    } finally {
+      setResolving(false);
+    }
+  }
+
+  function keepMine() {
+    if (!conflict) return;
+    base.current = conflict;
+    pending.current = { ...pending.current, title, content: true };
+    setConflict(null);
+    conflictRef.current = null;
+    void flushLocked();
+  }
 
   const pinned = note.pinned;
-  const saving = update.isPending || dirty;
+  const saving = sealing || update.isPending || dirty;
+  const decryptFailed = locked && !seeded && plain.isError && !(plain.error instanceof LockedError);
 
   return (
     <div className="grid min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr_auto]">
       <div className="flex items-center gap-2 border-b px-3 py-2 md:px-5">
-        <Button variant="ghost" size="icon" className="md:hidden" asChild>
-          <Link href="/notes" aria-label="Back to notes">
-            <ArrowLeft />
-          </Link>
-        </Button>
+        <BackButton />
         {canEdit && editor ? <EditorToolbar editor={editor} /> : <div className="flex-1" />}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Note actions">
-              <MoreHorizontal />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {canEdit && (
-              <DropdownMenuItem onSelect={() => update.mutate({ id: note.id, pinned: !pinned })}>
-                {pinned ? <PinOff /> : <Pin />}
-                {pinned ? "Unpin" : "Pin to top"}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem asChild>
-              <a href={exportUrl(ws, note.id)} download>
-                <Download />
-                Export Markdown
-              </a>
-            </DropdownMenuItem>
-            {canEdit && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-                  <Trash2 />
-                  Delete
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {locked && seeded && (
+          <>
+            <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
+            <CopyLineButton line={line} />
+          </>
+        )}
+        <NoteMenu
+          ws={ws}
+          note={note}
+          title={title}
+          canEdit={canEdit}
+          personal={personal}
+          onPin={() =>
+            locked ? void sendLocked({ pinned: !pinned }) : update.mutate({ id: note.id, pinned: !pinned })
+          }
+          onLock={() => setLockOpen(true)}
+          onRemoveLock={() => setRemoveOpen(true)}
+          onExport={() => setExportOpen(true)}
+          onBeforeDelete={() => {
+            clearTimer();
+            pending.current = {};
+          }}
+        />
       </div>
 
       <div className="grid gap-2 px-4 pt-5 md:px-10">
@@ -148,25 +419,190 @@ export function NoteEditor({
         <TagInput
           tags={note.tags.map((t) => t.name)}
           disabled={!canEdit}
-          onChange={(tags) => update.mutate({ id: note.id, tags })}
+          onChange={(tags) => (locked ? void sendLocked({ tags }) : update.mutate({ id: note.id, tags }))}
         />
       </div>
 
-      <div className="min-h-0 overflow-y-auto px-4 py-4 md:px-10">
-        <EditorContent editor={editor} />
-        <Attachments ws={ws} target="note" id={note.id} canEdit={canEdit} className="mt-10" />
+      <div ref={scroll} className="relative min-h-0 overflow-y-auto px-4 py-4 md:px-10">
+        {conflict && <ConflictBar busy={resolving} onLoadNewer={() => void loadNewer()} onKeepMine={keepMine} />}
+        {locked && <LockBar clipLeft={clipLeft} />}
+        {decryptFailed ? (
+          <Warn tone="danger">
+            <span>
+              <b className="font-medium">This note couldn't be opened on this device.</b> Its encrypted text may be
+              damaged. Nothing was changed.
+            </span>
+          </Warn>
+        ) : (
+          !seeded && (
+            <div className="grid gap-2">
+              <span className="sr-only">Opening note…</span>
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          )
+        )}
+        <div className={seeded ? undefined : "hidden"}>
+          <EditorContent editor={editor} />
+        </div>
+        {locked && seeded && <FloatingCopy line={line} container={scroll} />}
+        {locked && tooLong && (
+          <Warn>
+            <span>This locked note is getting long. Split it before it reaches the limit.</span>
+          </Warn>
+        )}
+        <div id="note-files" className="mt-10">
+          {locked ? (
+            <section className="grid gap-2">
+              <h3 className="font-medium text-sm">Photos and files</h3>
+              <div
+                className="flex items-start gap-2.5 rounded-lg border bg-muted px-3.5 py-3 text-[13px] text-muted-foreground"
+                data-testid="locked-files-off"
+              >
+                <Lock className="mt-px size-4 shrink-0" aria-hidden />
+                <span>
+                  Photos and files can't be added to locked notes yet. Gawi can't encrypt files, and an unencrypted
+                  photo would give away what the note is about.
+                </span>
+              </div>
+            </section>
+          ) : (
+            <Attachments ws={ws} target="note" id={note.id} canEdit={canEdit} />
+          )}
+        </div>
       </div>
 
-      <div className="flex items-center justify-between border-t px-4 py-2 text-muted-foreground text-xs md:px-10">
-        <span aria-live="polite">
-          {saving ? "Saving…" : editedText(note.updatedAt, shared ? note.lastEditedByName : null)}
-          {!canEdit && " · View only"}
-        </span>
-        <span>
-          {note.words} {note.words === 1 ? "word" : "words"}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-4 py-2 text-muted-foreground text-xs md:px-10">
+        {locked ? (
+          <span aria-live="polite" className="inline-flex items-center gap-1.5 text-ok" data-testid="locked-footer">
+            <PixelLock />
+            {sealing ? "Encrypting…" : saveFailed ? "Not saved yet" : "Encrypted on this device"}
+          </span>
+        ) : (
+          <span aria-live="polite">
+            {saving ? "Saving…" : editedText(note.updatedAt, shared ? note.lastEditedByName : null)}
+            {!canEdit && " · View only"}
+          </span>
+        )}
+        <span className="tabular-nums">
+          {locked ? words : note.words} {(locked ? words : note.words) === 1 ? "word" : "words"}
+          {locked && " · counted on this device"}
         </span>
       </div>
 
+      <LockFlow
+        ws={ws}
+        note={note}
+        title={title}
+        open={lockOpen}
+        onOpenChange={setLockOpen}
+        prepare={prepareLock}
+        onFailed={() => queue({ content: true })}
+      />
+      <RemoveLockSheet open={removeOpen} onOpenChange={setRemoveOpen} title={title} onConfirm={removeLock} />
+      <ExportSheet
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        title={title}
+        getDoc={() => (seededRef.current ? (editorRef.current?.getJSON() ?? null) : null)}
+      />
+    </div>
+  );
+}
+
+/** The note's ⋯ menu, shared by the editor and the locked cover. Owns the delete confirm. */
+function NoteMenu({
+  ws,
+  note,
+  title,
+  canEdit,
+  personal,
+  onPin,
+  onLock,
+  onRemoveLock,
+  onExport,
+  onBeforeDelete,
+}: {
+  ws: string;
+  note: Note;
+  title: string;
+  canEdit: boolean;
+  personal: boolean;
+  onPin: () => void;
+  onLock?: () => void;
+  onRemoveLock: () => void;
+  onExport: () => void;
+  onBeforeDelete?: () => void;
+}) {
+  const router = useRouter();
+  const { unlocked } = useNoteLock();
+  const del = useDeleteNote(ws);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const pinned = note.pinned;
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label="Note actions">
+            <MoreHorizontal />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          {canEdit && (
+            <DropdownMenuItem onSelect={onPin}>
+              {pinned ? <PinOff /> : <Pin />}
+              {pinned ? "Unpin" : "Pin to top"}
+            </DropdownMenuItem>
+          )}
+          {canEdit &&
+            (!personal ? (
+              // Not offered outside Personal, and the menu says why instead of hiding it without a word.
+              <DropdownMenuLabel className="flex items-center gap-2 font-normal text-muted-foreground">
+                <Lock className="size-4" aria-hidden />
+                Lock is only for Personal notes
+              </DropdownMenuLabel>
+            ) : note.locked ? (
+              <DropdownMenuItem onSelect={onRemoveLock}>
+                <LockOpen />
+                Remove lock
+              </DropdownMenuItem>
+            ) : (
+              onLock && (
+                <DropdownMenuItem onSelect={onLock}>
+                  <Lock />
+                  Lock this note
+                </DropdownMenuItem>
+              )
+            ))}
+          {note.locked ? (
+            // The server can't read a locked note: the file is made on this device, while the note is open.
+            <DropdownMenuItem onSelect={onExport}>
+              <Download />
+              Export Markdown
+              <span className="ml-auto text-muted-foreground text-xs">
+                {unlocked ? "on this device" : "unlock first"}
+              </span>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem asChild>
+              <a href={exportUrl(ws, note.id)} download>
+                <Download />
+                Export Markdown
+              </a>
+            </DropdownMenuItem>
+          )}
+          {canEdit && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                <Trash2 />
+                Delete
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -174,10 +610,10 @@ export function NoteEditor({
         description={`"${title || "Untitled"}" will be deleted. This can't be undone.`}
         confirmLabel="Delete note"
         onConfirm={() => {
-          pending.current = {};
+          onBeforeDelete?.();
           del.mutate(note.id, { onSuccess: () => router.push("/notes") });
         }}
       />
-    </div>
+    </>
   );
 }
