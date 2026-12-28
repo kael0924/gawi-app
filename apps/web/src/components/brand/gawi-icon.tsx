@@ -5,7 +5,7 @@
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
-const ICONS = {
+export const ICONS = {
   today: ["...X...", "..XXX..", ".XXXXX.", "XXXXXXX", ".X...X.", ".X.X.X.", ".XXXXX."],
   tasks: ["XX.XXXX", "XX.....", ".......", "XX.XXXX", "XX.....", ".......", "XX.XXXX"],
   trackers: [".XXXXX.", "X.....X", "X.XXX.X", "X.X.X.X", "X.XXX.X", "X.....X", ".XXXXX."],

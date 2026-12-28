@@ -20,5 +20,17 @@
       "recommended": true,
       "style": { "noNonNullAssertion": "off" }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/web/src/features/landing/landing.css"],
+      "linter": {
+        "rules": {
+          "style": { "noDescendingSpecificity": "off" },
+          "complexity": { "noImportantStyles": "off" },
+          "suspicious": { "noDuplicateProperties": "off" }
+        }
+      }
+    }
+  ]
 }

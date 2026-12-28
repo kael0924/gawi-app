@@ -12,6 +12,8 @@ export function proxy(request: NextRequest) {
   if (OPEN_PAGES.includes(pathname)) return NextResponse.next();
   const signedIn = Boolean(getSessionCookie(request));
   const onAuthPage = AUTH_PAGES.includes(pathname);
+  // The landing page is for signed-out visitors; signed-in users skip it for /today below.
+  if (!signedIn && pathname === "/") return NextResponse.next();
   if (!signedIn && !onAuthPage) {
     const url = new URL("/sign-in", request.url);
     if (pathname !== "/") url.searchParams.set("next", pathname);
