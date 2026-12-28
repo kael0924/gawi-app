@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, noVaultYet, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("settings", async () => {
   const B = BASE;
@@ -23,10 +23,18 @@ test("settings", async () => {
       (m) =>
         m.type() === "error" &&
         !m.location().url.includes("favicon") &&
+        !noVaultYet(m) &&
         errs.push(m.text().split("\n")[0].slice(0, 200)),
     );
     p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
-    p.on("response", (r) => r.status() >= 400 && !r.url().includes("favicon") && errs.push(`${r.status()} ${r.url()}`));
+    p.on(
+      "response",
+      (r) =>
+        r.status() >= 400 &&
+        !r.url().includes("favicon") &&
+        !noVaultYet(r.url(), r.status()) &&
+        errs.push(`${r.status()} ${r.url()}`),
+    );
   };
   const vis = (l) => l.filter({ visible: true });
   const ctx = await b.newContext({ viewport: { width: 1384, height: 900 }, colorScheme: "light" });

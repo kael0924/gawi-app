@@ -68,6 +68,15 @@ export async function signUp(p, { name, email, password }) {
   await p.waitForURL("**/today", { timeout: 180_000 });
 }
 
+/**
+ * GET /api/me/note-vault answers 404 until locked notes are set up; pages that show locked notes ask for it. That is
+ * the API saying "not set up", not an error. Pass a response's URL and status, or a console message.
+ */
+export function noVaultYet(urlOrMsg, status) {
+  if (typeof urlOrMsg === "string") return status === 404 && urlOrMsg.includes("/api/me/note-vault");
+  return /status of 404/.test(urlOrMsg.text()) && (urlOrMsg.location().url ?? "").includes("/api/me/note-vault");
+}
+
 /** Fails the test on any FAIL line or console error, after printing them all. */
 export function verdict(results, errs) {
   console.log(results.join("\n"));

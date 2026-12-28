@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/common/password-input";
 import { ResponsiveDialog } from "@/components/common/responsive-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { PixelLock } from "@/features/notes/locked/pixel-lock";
 import { api, useMe } from "@/lib/api";
 import { signOutAndLeave } from "@/lib/sign-out";
 import { Row, Section, SettingsHeader } from "./parts";
@@ -127,6 +128,10 @@ export function DataSettingsView() {
             </Button>
           }
         />
+        <div className="flex items-start gap-2.5 px-5 py-3.5 text-muted-foreground text-sm">
+          <PixelLock className="mt-1.5" />
+          <p>Locked notes stay encrypted in the download. You need your passphrase or recovery phrase to read them.</p>
+        </div>
       </Section>
       <p className="text-muted-foreground text-sm">
         How Gawi handles your data:{" "}

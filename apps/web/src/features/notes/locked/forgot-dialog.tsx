@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ApiError } from "@/lib/api";
 import { useNoteLock } from "./lock-store";
+import { useNewPhraseForm } from "./new-phrase";
 import { btn, Warn } from "./parts";
 import { FieldMessage, PassphraseInput } from "./passphrase-input";
 import { PassphraseMeter } from "./passphrase-meter";
@@ -29,7 +30,9 @@ type Tab = "phrase" | "reset";
 /**
  * Forgot passphrase: the recovery phrase first (then a new passphrase, which also opens the notes), and Reset as the
  * last resort on the second tab. The phrase is checked here in the browser against the vault; nothing about it is
- * sent to Gawi. Only the new passphrase wrap is saved.
+ * sent to Gawi. Only the new passphrase wrap is saved. Afterwards one line offers a new recovery phrase (the old one
+ * was just used, maybe somewhere it could be seen); the notes open when the dialog closes, because opening them
+ * replaces the unlock card this dialog lives in.
  */
 export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const qc = useQueryClient();
@@ -38,7 +41,7 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
   const { unlock } = useNoteLock();
 
   const [tab, setTab] = useState<Tab>("phrase");
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [phrase, setPhrase] = useState("");
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
@@ -46,6 +49,12 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
   const [error, setError] = useState("");
 
   const reset = useResetForm({ active: open && tab === "reset", onDone: () => onOpenChange(false) });
+  const fresh = useNewPhraseForm({
+    active: open && step === 4,
+    hadRecovery: true,
+    passphrase: p1,
+    onDone: () => void openNotes(false),
+  });
 
   useEffect(() => {
     if (open) return;
@@ -115,10 +124,8 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
           throw e;
         }
       }
-      await unlock(p1); // also proves the new wrap opens the notes
       clearWrongTries();
-      toast("New passphrase saved. Your locked notes are open.");
-      onOpenChange(false);
+      setStep(3);
     } catch (e) {
       setError(
         e instanceof WrongRecoveryPhraseError
@@ -131,6 +138,22 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Last step: open the notes with the new passphrase (also proves the new wrap works), then close. */
+  async function openNotes(say = true) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await unlock(p1);
+      if (say) toast("New passphrase saved. Your locked notes are open.");
+      setBusy(false);
+      onOpenChange(false);
+    } catch (e) {
+      setBusy(false);
+      setError(e instanceof Error ? e.message : "Couldn't open your notes. Try again.");
     }
   }
 
@@ -234,6 +257,40 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
         </Button>
       </>
     );
+  } else if (step === 3) {
+    title = "New passphrase saved";
+    body = (
+      <div className="grid gap-2">
+        <p className="text-muted-foreground text-sm">
+          Your old recovery phrase still works. If someone could have seen it, make a new one now.
+        </p>
+        <FieldMessage>{error}</FieldMessage>
+      </div>
+    );
+    footer = (
+      <>
+        <Button variant="outline" className={btn} onClick={() => setStep(4)} disabled={busy}>
+          Make a new recovery phrase
+        </Button>
+        <Button className={btn} onClick={() => void openNotes()} disabled={busy}>
+          {busy ? "Opening…" : "Open my notes"}
+        </Button>
+      </>
+    );
+  } else if (step === 4) {
+    title = fresh.title;
+    description = fresh.description;
+    body = (
+      <>
+        {fresh.body}
+        <FieldMessage>{error}</FieldMessage>
+      </>
+    );
+    footer = fresh.footer(
+      <Button variant="outline" className={btn} onClick={() => void openNotes()} disabled={busy || fresh.busy}>
+        Skip
+      </Button>,
+    );
   } else {
     title = "Choose a new passphrase";
     description = "Your recovery phrase worked. Choose a new passphrase for your locked notes.";
@@ -287,13 +344,15 @@ export function ForgotPassphrase({ open, onOpenChange }: { open: boolean; onOpen
     <ResponsiveDialog
       open={open}
       onOpenChange={(o) => {
-        if (!o && busy) return;
+        if (!o && (busy || fresh.busy)) return;
+        // The new passphrase is saved by now: closing opens the notes rather than dropping them.
+        if (!o && step >= 3) return void openNotes();
         onOpenChange(o);
       }}
       title={title}
       description={description}
       footer={footer}
-      dirty={tab === "phrase" && (phrase !== "" || p1 !== "")}
+      dirty={step === 4 ? fresh.dirty : step < 3 && tab === "phrase" && (phrase !== "" || p1 !== "")}
       discardLabel="Stop recovering?"
     >
       {body}

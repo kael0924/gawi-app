@@ -6,7 +6,9 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 import { openQuickLog } from "@/components/shell/quick-log";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { moodName } from "@/features/diary/display";
-import { useCreateNote } from "@/features/notes/api";
+import { useCreateNote, useLockedDocs, useNotes } from "@/features/notes/api";
+import { UnlockSheet } from "@/features/notes/locked/lock-sheet";
+import { type TiptapDoc, useNoteLock } from "@/features/notes/locked/lock-store";
 import { useCreateTask } from "@/features/tasks/api";
 import { dueLabel, time12 } from "@/features/tasks/dates";
 import { call, client, type InferResponseType } from "@/lib/client";
@@ -14,7 +16,7 @@ import { longDate, num, shortDate } from "@/lib/format";
 import { useQuery } from "@/lib/query";
 import { RECENT_SEARCH_PREFIX } from "@/lib/sign-out";
 import { useToday } from "@/lib/use-today";
-import { type PaletteState, type SearchGroup, type SearchHit, SearchPalette } from "./search-palette";
+import { type LockedHint, type PaletteState, type SearchGroup, type SearchHit, SearchPalette } from "./search-palette";
 
 // Global search: ⌘K (Ctrl K) or the header button opens it anywhere in the app. One request searches tasks,
 // calendar, goals, notes, diary, trackers and money in the current workspace; nothing is fetched until the box is open and something is typed.
@@ -49,7 +51,32 @@ function useDebounced(value: string, ms: number) {
   return v;
 }
 
-function toGroups(found: Found, today: string, q: string): SearchGroup[] {
+/** A Tiptap doc's words, one space between blocks. Runs only in the browser, on notes decrypted here. */
+function docText(node: TiptapDoc | undefined): string {
+  if (!node) return "";
+  if (typeof node.text === "string") return node.text;
+  return (node.content ?? []).map(docText).join(" ").replace(/\s+/g, " ").trim();
+}
+
+/** Every typed word appears in the text (in any order), like the server's search. */
+function matchesAll(text: string, q: string): number {
+  const hay = text.toLowerCase();
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length || !words.every((w) => hay.includes(w))) return -1;
+  return hay.indexOf(words[0]!);
+}
+
+/** About 80 characters of text around the first match. */
+function snippetAt(text: string, at: number): string {
+  const from = Math.max(0, at - 30);
+  const cut = text.slice(from, from + 80).trim();
+  return `${from > 0 ? "…" : ""}${cut}${from + 80 < text.length ? "…" : ""}`;
+}
+
+/** Kinds in the order the groups are shown. */
+const ORDER: SearchGroup["kind"][] = ["task", "event", "goal", "note", "diary", "tracker", "money"];
+
+function toGroups(found: Found, today: string, q: string, unlocked: boolean): SearchGroup[] {
   const groups: SearchGroup[] = [];
   const task = found.tasks.items.map<SearchHit>((t) => {
     const due = dueLabel(t.dueDate, today)?.text;
@@ -87,9 +114,11 @@ function toGroups(found: Found, today: string, q: string): SearchGroup[] {
     id: n.id,
     kind: "note",
     title: n.title || "Untitled",
-    snippet: n.snippet || undefined,
+    // A locked note has no text on the server, so it can only have matched by title.
+    snippet: n.locked ? undefined : n.snippet || undefined,
     meta: shortDate(new Date(n.updatedAt).toLocaleDateString("en-CA")),
     href: `/notes/${n.id}`,
+    lock: n.locked ? (unlocked ? "open" : "locked") : undefined,
   }));
   if (note.length) groups.push({ kind: "note", hits: note, total: found.notes.total });
   const diary = (found.diary?.items ?? []).map<SearchHit>((d) => ({
@@ -161,6 +190,33 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
   useEffect(() => setRecent(ws ? readRecent(ws) : []), [ws]);
   const createTask = useCreateTask(ws);
   const createNote = useCreateNote(ws);
+  const lock = useNoteLock();
+  const [unlockOpen, setUnlockOpen] = useState(false);
+
+  // Locked notes (Personal only): their words never reach the server, so they're matched here, and only while open.
+  const personalNotes = useNotes(personal && q ? ws : undefined, { sort: "updated" });
+  const lockedNotes = useMemo(() => (personalNotes.data ?? []).filter((n) => n.locked), [personalNotes.data]);
+  const lockedDocs = useLockedDocs(personal ? ws : undefined, lockedNotes);
+  const onDevice = useMemo<SearchHit[]>(() => {
+    if (!q || !lock.unlocked) return [];
+    return lockedDocs.flatMap(({ note, doc }) => {
+      const text = docText(doc);
+      const at = text ? matchesAll(text, q) : -1;
+      if (at < 0) return [];
+      return [
+        {
+          id: note.id,
+          kind: "note" as const,
+          title: note.title || "Untitled",
+          snippet: snippetAt(text, at),
+          meta: shortDate(new Date(note.updatedAt).toLocaleDateString("en-CA")),
+          href: `/notes/${note.id}`,
+          lock: "open" as const,
+          onDevice: true,
+        },
+      ];
+    });
+  }, [q, lock.unlocked, lockedDocs]);
 
   const found = useQuery({
     queryKey: ["search", ws, q],
@@ -170,7 +226,23 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
     // Show what was found last time at once, but always check again: something may have been added since.
     staleTime: 0,
   });
-  const groups = useMemo(() => (found.data && q ? toGroups(found.data, today, q) : []), [found.data, today, q]);
+  const groups = useMemo(() => {
+    const base = found.data && q ? toGroups(found.data, today, q, lock.unlocked) : [];
+    if (!found.data || !onDevice.length) return base;
+    // Matches found on this device join the Notes group; a title match on the server becomes the richer row.
+    const notes = base.find((g) => g.kind === "note") ?? { kind: "note" as const, hits: [], total: 0 };
+    const byId = new Map(onDevice.map((h) => [h.id, h]));
+    const merged = notes.hits.map((h) => byId.get(h.id) ?? h);
+    const added = onDevice.filter((h) => !notes.hits.some((n) => n.id === h.id));
+    const next = { ...notes, hits: [...merged, ...added], total: notes.total + added.length };
+    return [...base.filter((g) => g.kind !== "note"), next].sort(
+      (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
+    );
+  }, [found.data, today, q, lock.unlocked, onDevice]);
+  const lockedHint: LockedHint | undefined =
+    personal && lockedNotes.length > 0
+      ? { count: lockedNotes.length, open: lock.unlocked, onUnlock: () => setUnlockOpen(true) }
+      : undefined;
   const state: PaletteState = !query.trim()
     ? "idle"
     : !found.data || found.isError
@@ -193,7 +265,11 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
     if (hit && ws) {
       const next = [hit, ...recent.filter((r) => !(r.kind === hit.kind && r.id === hit.id))].slice(0, RECENT_MAX);
       try {
-        localStorage.setItem(recentKey(ws), JSON.stringify(next.map(({ snippet: _s, ...r }) => r)));
+        // Never the snippet (a locked note's may be decrypted text) or the lock state, which changes.
+        localStorage.setItem(
+          recentKey(ws),
+          JSON.stringify(next.map(({ snippet: _s, lock: _l, onDevice: _d, ...r }) => r)),
+        );
       } catch {}
     }
     go(href);
@@ -215,19 +291,28 @@ function OpenSearch({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <SearchPalette
-      open
-      onOpenChange={(o) => !o && onClose()}
-      query={query}
-      onQueryChange={setQuery}
-      state={state}
-      groups={groups}
-      recent={recent}
-      scope={workspace?.name ?? "Gawi"}
-      personal={personal}
-      canCreate={canEdit}
-      onOpen={openHit}
-      onCreate={create}
-    />
+    <>
+      <SearchPalette
+        open
+        onOpenChange={(o) => !o && onClose()}
+        query={query}
+        onQueryChange={setQuery}
+        state={state}
+        groups={groups}
+        recent={recent}
+        scope={workspace?.name ?? "Gawi"}
+        personal={personal}
+        canCreate={canEdit}
+        lockedHint={lockedHint}
+        onOpen={openHit}
+        onCreate={create}
+      />
+      <UnlockSheet
+        open={unlockOpen}
+        onOpenChange={setUnlockOpen}
+        description="Enter your passphrase to search the words inside your locked notes, here on this device."
+        onUnlocked={() => setUnlockOpen(false)}
+      />
+    </>
   );
 }

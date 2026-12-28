@@ -12,6 +12,7 @@ import { authClient } from "@/lib/auth-client";
 import { resyncPush } from "@/lib/push";
 import { useQuery } from "@/lib/query";
 import { signOutAndLeave } from "@/lib/sign-out";
+import { LockedNotesCard } from "./locked-notes";
 import { Section, SettingsHeader } from "./parts";
 import { TwoFactorSection } from "./two-factor";
 
@@ -224,11 +225,14 @@ export function SecurityView() {
     <div className="grid gap-5">
       <SettingsHeader
         title="Security"
-        description="Your password, two-step sign-in and the devices signed in to your account."
+        description="Your password, two-step sign-in, locked notes and the devices signed in to your account."
       />
       <PasswordForm />
       <div id="two-factor" className="scroll-mt-20">
         <TwoFactorSection />
+      </div>
+      <div id="locked-notes" className="scroll-mt-20">
+        <LockedNotesCard />
       </div>
       <Sessions />
     </div>

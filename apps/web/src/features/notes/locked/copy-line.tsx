@@ -56,7 +56,8 @@ export function useClipboardLeft(): number {
     () => clearAt,
     () => 0,
   );
-  const [now, setNow] = useState(() => Date.now());
+  // 0 until the effect below reads the clock: Next refuses Date.now() while rendering on the server.
+  const [now, setNow] = useState(0);
   useEffect(() => {
     if (!at) return;
     setNow(Date.now());

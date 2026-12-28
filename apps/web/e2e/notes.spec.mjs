@@ -1,5 +1,5 @@
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, noVaultYet, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("notes", async () => {
   const B = BASE;
@@ -15,7 +15,7 @@ test("notes", async () => {
     }
   };
   const watch = (p) => {
-    p.on("console", (m) => m.type() === "error" && errs.push(m.text().split("\n")[0].slice(0, 200)));
+    p.on("console", (m) => m.type() === "error" && !noVaultYet(m) && errs.push(m.text().split("\n")[0].slice(0, 200)));
     p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("dialog", (d) => {
       errs.push(`native dialog: ${d.message()}`);

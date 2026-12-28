@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, noVaultYet, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("security", async () => {
   const B = BASE;
@@ -32,6 +32,7 @@ test("security", async () => {
         r.status() >= 400 &&
         !expected.has(r.status() + new URL(r.url()).pathname) &&
         !r.url().includes("favicon") &&
+        !noVaultYet(r.url(), r.status()) &&
         errs.push(`${r.status()} ${r.url()}`),
     );
   };

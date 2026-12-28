@@ -38,11 +38,20 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
   const [error, setError] = useState("");
   const [unsupported, setUnsupported] = useState(false);
   const [card, animate] = useAnimate<HTMLDivElement>();
-  const [until, setUntil] = useState(() => waitEndsAt());
-  const [now, setNow] = useState(() => Date.now());
+  // Both start at 0 and are read from the clock after mount: Next refuses Date.now() during render.
+  const [until, setUntil] = useState(0);
+  const [now, setNow] = useState(0);
   const [forgot, setForgot] = useState(false);
   // Mirrors the module-level count so the "one more try" hint re-renders (the React Compiler caches pure reads).
   const [tries, setTries] = useState(() => wrongTries());
+
+  // A wait from an earlier unlock card (another locked note) still applies here.
+  useEffect(() => {
+    const ends = waitEndsAt();
+    if (!ends) return;
+    setNow(Date.now());
+    setUntil(ends);
+  }, []);
 
   // Count down the wait once a second, then let the person try again.
   useEffect(() => {

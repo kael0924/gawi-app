@@ -35,10 +35,11 @@ type NoteLock = {
   /** Throws WrongRecoveryPhraseError, or UnsupportedKdfError. */
   unlockWithRecovery(phrase: string): Promise<void>;
   /**
-   * Runs flush hooks first, then clears the key and decrypted cache, and tells other tabs. Resolves true when every
-   * flush hook finished without throwing in time (a hook throws when it couldn't save what was pending).
+   * Runs flush hooks first, then clears the key and decrypted cache, and tells other tabs. Resolves "saved" when every
+   * flush hook finished without throwing in time (a hook throws when it couldn't save what was pending), "kept-copy"
+   * when the only misses were edits kept as a new note (KeptAsCopyError), otherwise "unsaved".
    */
-  lockAll(reason: LockReason): Promise<boolean>;
+  lockAll(reason: LockReason): Promise<LockOutcome>;
   /** The editor registers its pending-save flush (reject when something pending wasn't saved); returns unregister. */
   registerFlush(fn: () => Promise<void>): () => void;
   /** Resets the idle timer (Keep open button). */
@@ -56,6 +57,19 @@ const IDLE_MS: Record<Exclude<Preferences["notesAutoLock"], "blur">, number> = {
 };
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll"] as const;
 const ACTIVITY_THROTTLE_MS = 1000;
+
+export type LockOutcome = "saved" | "kept-copy" | "unsaved";
+
+/**
+ * A flush hook throws this when its edits couldn't go onto the note (it changed somewhere else) and were kept as a
+ * new note instead. The lock then doesn't claim the changes were "saved first".
+ */
+export class KeptAsCopyError extends Error {
+  constructor() {
+    super("Changes were kept as a new note");
+    this.name = "KeptAsCopyError";
+  }
+}
 
 /** Thrown by seal/open when there is no key in memory (told apart from a failed decrypt). */
 export class LockedError extends Error {
@@ -97,7 +111,8 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
   }, []);
   /** True once a timed auto-lock is due, even if the tick that would lock hasn't run (throttled tab, sleep). */
   const expired = useCallback(() => deadlineRef.current !== null && Date.now() >= deadlineRef.current, []);
-  const [now, setNow] = useState(() => Date.now());
+  // Read from the clock only once unlocked (finishUnlock and the tick); Next refuses Date.now() during render.
+  const [now, setNow] = useState(0);
 
   // The account (for the auto-lock mode) is read only while unlocked, so public pages never ask for it.
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/me"), enabled: unlocked });
@@ -110,10 +125,16 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       // Clear the deadline first so the flushes below may still seal (an expired deadline refuses seal).
       setDeadline(null);
       // Save what's pending while the key is still here; a failing or hung flush never stops the lock.
-      let saved = false;
+      let outcome: LockOutcome = "unsaved";
       await settleWithin(
         Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn))).then((results) => {
-          saved = results.every((r) => r.status === "fulfilled");
+          const missed = results.filter((r) => r.status === "rejected");
+          outcome =
+            missed.length === 0
+              ? "saved"
+              : missed.every((r) => r.reason instanceof KeptAsCopyError)
+                ? "kept-copy"
+                : "unsaved";
         }),
         FLUSH_CAP_MS,
       );
@@ -128,12 +149,12 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
           channel.current?.postMessage({ type: "lock" } satisfies LockMessage);
         } catch {}
       }
-      return saved;
+      return outcome;
     },
     [qc, setDeadline],
   );
 
-  const locking = useRef<Promise<boolean> | null>(null);
+  const locking = useRef<Promise<LockOutcome> | null>(null);
   const lockAll = useCallback(
     (reason: LockReason) => {
       // One lock at a time: the idle tick and a click can both ask while flushes are still saving.

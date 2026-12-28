@@ -57,6 +57,11 @@ const sections: LegalSection[] = [
           workspace with, and only with your consent, which you give when you create your account and can take back by
           deleting the records or your account.
         </p>
+        <h3>Locked notes</h3>
+        <p>
+          Locked notes are encrypted on your device before they are saved. Gawi can't read them and can't recover them
+          if you lose both your passphrase and your recovery phrase.
+        </p>
         <p>We don't use advertising or analytics trackers, and we don't buy data about you from anyone.</p>
       </>
     ),

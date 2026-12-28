@@ -41,7 +41,7 @@ import { CopyLineButton, FloatingCopy, useClipboardLeft, useCopyLine } from "./l
 import { ExportSheet, UnlockToExport } from "./locked/export-sheet";
 import { LockBar } from "./locked/lock-bar";
 import { LockFlow, RemoveLockSheet, UnlockFirst } from "./locked/lock-sheet";
-import { LockedError, type TiptapDoc, useNoteLock } from "./locked/lock-store";
+import { KeptAsCopyError, LockedError, type TiptapDoc, useNoteLock } from "./locked/lock-store";
 import { Warn } from "./locked/parts";
 import { PixelLock } from "./locked/pixel-lock";
 import { UnlockCard } from "./locked/unlock-card";
@@ -163,6 +163,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   // Pending changes are flushed after a pause, when the note changes, when locking and when leaving the page.
   // For a locked note `content` is only a flag: the doc is read from the editor and sealed at flush time.
   const pending = useRef<Pending>({});
+  /** Set when the edits were kept as a new note during the current lock flush. */
+  const keptCopy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearTimer = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -218,6 +220,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     const name = `${(titleRef.current || "Untitled").slice(0, 170)} (copy from this device)`;
     try {
       await createLockedRef.current({ doc, title: name });
+      keptCopy.current = true;
       if (pending.current === snap) pending.current = {};
       toast(`Your changes were kept as a new note, "${name}".`);
       return true;
@@ -342,7 +345,9 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   useEffect(
     () =>
       registerFlush(async () => {
+        keptCopy.current = false;
         if (!(await flushRef.current(false, true))) throw new Error("Some changes weren't saved");
+        if (keptCopy.current) throw new KeptAsCopyError();
       }),
     [registerFlush],
   );

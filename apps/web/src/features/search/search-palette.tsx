@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PixelLock } from "@/features/notes/locked/pixel-lock";
 import { cn } from "@/lib/utils";
 
 export type SearchKind = "task" | "note" | "diary" | "money" | "event" | "goal" | "tracker";
@@ -26,7 +27,14 @@ export type SearchHit = {
   /** Money in (green) or out. */
   tone?: "in" | "out";
   href: string;
+  /** A locked note: shown with the pixel lock, closed or open. */
+  lock?: "locked" | "open";
+  /** A locked note whose words matched here in the browser (the snippet never came from the server). */
+  onDevice?: boolean;
 };
+
+/** Locked notes in the space being searched: why words inside them may be missing, and the way to search them. */
+export type LockedHint = { count: number; open: boolean; onUnlock: () => void };
 
 export type SearchGroup = { kind: SearchKind; hits: SearchHit[]; total: number };
 
@@ -75,22 +83,41 @@ const ROW = "h-11 gap-3 rounded-lg! px-3 max-sm:h-14 [&>svg:last-child]:hidden";
 
 function HitRow({ hit, query, onOpen }: { hit: SearchHit; query: string; onOpen: (href: string) => void }) {
   // On phones a long date would squeeze the title, so it moves under it (amounts stay on the right).
-  const metaBelow = !hit.snippet && !hit.tone && !!hit.meta;
+  const metaBelow = !hit.snippet && !hit.tone && !!hit.meta && !hit.lock;
+  const second = !!hit.snippet || !!hit.lock;
   return (
     <CommandItem
       value={`${hit.kind}-${hit.id}`}
       onSelect={() => onOpen(hit.href)}
-      className={cn(ROW, (hit.snippet || metaBelow) && "max-sm:h-16", hit.snippet && "h-14")}
+      className={cn(ROW, (second || metaBelow) && "max-sm:h-16", second && "h-14")}
     >
-      <GawiIcon name={KIND[hit.kind].icon} className="text-muted-foreground" />
+      {hit.lock ? (
+        <span className="grid size-4 shrink-0 place-items-center text-muted-foreground">
+          <PixelLock open={hit.lock === "open"} />
+        </span>
+      ) : (
+        <GawiIcon name={KIND[hit.kind].icon} className="text-muted-foreground" />
+      )}
       <span className="grid min-w-0 flex-1">
         <span className="truncate">
           <Marked text={hit.title} query={query} />
         </span>
-        {hit.snippet && (
+        {hit.lock && hit.onDevice ? (
           <span className="truncate text-muted-foreground text-xs">
-            <Marked text={hit.snippet} query={query} />
+            {hit.snippet && <Marked text={hit.snippet} query={query} />}
+            {hit.snippet && " · "}
+            <span className="text-ok">Searched on this device</span>
           </span>
+        ) : hit.lock ? (
+          <span className="truncate text-muted-foreground text-xs">
+            {hit.lock === "open" ? "Locked note, open" : "Locked note · title match"}
+          </span>
+        ) : (
+          hit.snippet && (
+            <span className="truncate text-muted-foreground text-xs">
+              <Marked text={hit.snippet} query={query} />
+            </span>
+          )
         )}
         {metaBelow && <span className="truncate text-muted-foreground text-xs sm:hidden">{hit.meta}</span>}
       </span>
@@ -109,6 +136,43 @@ function HitRow({ hit, query, onOpen }: { hit: SearchHit; query: string; onOpen:
   );
 }
 
+/** Under the results: why a locked note's words may not be found, or that they are searched on this device. */
+function LockedNotesHint({ hint }: { hint: LockedHint }) {
+  const one = hint.count === 1;
+  return (
+    <div
+      className="mx-1 mt-2 mb-1 flex items-start gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-[13px] text-muted-foreground"
+      data-testid="search-locked-hint"
+    >
+      <span className="mt-1 shrink-0">
+        <PixelLock open={hint.open} />
+      </span>
+      <p>
+        {hint.open ? (
+          one ? (
+            "Your locked note is open, so its words are searched too, on this device only."
+          ) : (
+            `Your ${hint.count} locked notes are open, so their words are searched too, on this device only.`
+          )
+        ) : (
+          <>
+            {one
+              ? "Words inside your 1 locked note aren't searched, only its title. "
+              : `Words inside your ${hint.count} locked notes aren't searched, only their titles. `}
+            <button
+              type="button"
+              onClick={hint.onUnlock}
+              className="-my-2 min-h-11 font-medium text-foreground underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-0 sm:py-0"
+            >
+              Unlock to search inside them
+            </button>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 export type PaletteState = "idle" | "loading" | "results" | "none";
 
 export function SearchPalette({
@@ -122,6 +186,7 @@ export function SearchPalette({
   scope,
   personal,
   canCreate = true,
+  lockedHint,
   onOpen,
   onCreate,
 }: {
@@ -138,6 +203,8 @@ export function SearchPalette({
   personal: boolean;
   /** Viewers can look but not add, so the create shortcuts are left out for them. */
   canCreate?: boolean;
+  /** Personal space with locked notes: the line under the results. */
+  lockedHint?: LockedHint;
   onOpen: (href: string) => void;
   onCreate: (what: "log" | "task" | "note" | "diary", title?: string) => void;
 }) {
@@ -255,6 +322,7 @@ export function SearchPalette({
                   )}
                 </CommandGroup>
               ))}
+            {state === "results" && lockedHint && <LockedNotesHint hint={lockedHint} />}
 
             {state === "none" && (
               <>
@@ -265,6 +333,7 @@ export function SearchPalette({
                     {canCreate ? "Check the spelling, or create it now." : "Check the spelling, or try fewer words."}
                   </p>
                 </div>
+                {lockedHint && <LockedNotesHint hint={lockedHint} />}
                 {canCreate && (
                   <CommandGroup heading="Create">
                     <CommandItem className={ROW} onSelect={() => onCreate("task", q)}>

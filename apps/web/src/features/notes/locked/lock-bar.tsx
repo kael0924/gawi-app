@@ -27,10 +27,10 @@ export function useLockNow() {
     if (busy) return;
     setBusy(true);
     try {
-      const saved = await lockAll("manual");
-      // Only promise "saved first" when every pending save really landed.
-      if (saved) toast("Locked. Your changes were saved first.");
-      else toast.error("Locked. Some changes couldn't be saved first.");
+      const outcome = await lockAll("manual");
+      // Only promise "saved first" when every pending save really landed. Edits kept as a new note already said so.
+      if (outcome === "saved") toast("Locked. Your changes were saved first.");
+      else if (outcome === "unsaved") toast.error("Locked. Some changes couldn't be saved first.");
     } finally {
       setBusy(false);
     }

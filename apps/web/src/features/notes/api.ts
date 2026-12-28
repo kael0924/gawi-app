@@ -1,6 +1,6 @@
 "use client";
 import type { NoteInput, NoteUpdate } from "@gawi/validation";
-import { keepPreviousData, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { call, client, type InferResponseType } from "@/lib/client";
 import { useQuery } from "@/lib/query";
@@ -142,6 +142,34 @@ export function usePlainNote(_ws: string | undefined, note: Note) {
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
+  });
+}
+
+/** At most this many locked notes are opened for a search on this device. */
+const SEARCH_LOCKED_MAX = 100;
+
+/**
+ * While locked notes are open: the text of each locked note in `notes`, fetched and decrypted in this browser, for
+ * search on this device. Same cache entries as usePlainNote, so a lock clears them and nothing refills them until the
+ * next unlock. `doc` is undefined while locked or still decrypting.
+ */
+export function useLockedDocs(ws: string | undefined, notes: NoteSummary[]) {
+  const { unlocked, open } = useNoteLock();
+  const list = notes.filter((n) => n.locked).slice(0, SEARCH_LOCKED_MAX);
+  return useQueries({
+    queries: list.map((n) => ({
+      queryKey: [...NOTE_PLAIN_KEY, n.id, n.updatedAt],
+      queryFn: async (): Promise<TiptapDoc> => {
+        const full = await call(w.notes[":id"].$get({ param: { workspaceId: ws!, id: n.id } }));
+        if (!full.locked || !full.cipher || !full.iv) throw new Error("This note isn't locked any more");
+        return open({ cipher: full.cipher, iv: full.iv }, full.id, full.keyVersion ?? 1);
+      },
+      enabled: unlocked && !!ws,
+      retry: false,
+      staleTime: Number.POSITIVE_INFINITY,
+      refetchOnWindowFocus: false,
+    })),
+    combine: (results) => results.map((r, i) => ({ note: list[i]!, doc: unlocked ? r.data : undefined })),
   });
 }
 
