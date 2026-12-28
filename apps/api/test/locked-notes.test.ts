@@ -509,3 +509,19 @@ describe("locked notes in the notes API", () => {
     expect(out.noteVault).not.toHaveProperty("userId");
   });
 });
+
+describe("auto-lock preference", () => {
+  const { app } = setupApp();
+
+  it("notesAutoLock defaults to 5m and saves 15m", async () => {
+    const u = await signUp(app, `autolock-${crypto.randomUUID()}@example.com`);
+    const get = async () =>
+      ((await (await req(app, "GET", "/api/me", u.headers)).json()) as { preferences: { notesAutoLock: string } })
+        .preferences.notesAutoLock;
+    expect(await get()).toBe("5m");
+    const r = await req(app, "PATCH", "/api/me/preferences", u.headers, { notesAutoLock: "15m" });
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { notesAutoLock: string }).notesAutoLock).toBe("15m");
+    expect(await get()).toBe("15m");
+  });
+});

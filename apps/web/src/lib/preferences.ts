@@ -11,6 +11,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: "system",
   showXp: true,
   celebrations: true,
+  notesAutoLock: "5m",
   aiAssist: false,
   hiddenModules: [],
   onboarded: true,
@@ -30,7 +31,7 @@ export const useShowXp = () => useMe().data?.preferences.showXp ?? false;
 export function useSavePreferences() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations">>) =>
+    mutationFn: (json: Partial<Pick<Preferences, "theme" | "showXp" | "celebrations" | "notesAutoLock">>) =>
       call(client.api.me.preferences.$patch({ json })),
     onMutate: async (patch: Partial<Preferences>) => {
       await qc.cancelQueries({ queryKey: ["me"] });

@@ -14,7 +14,12 @@ import { deleteAccount, exportData } from "../modules/account/service.ts";
 import type { AppEnv } from "../types.ts";
 
 const P = schema.userPreferences;
-const DEFAULTS = { theme: "system" as "light" | "dark" | "system", showXp: true, celebrations: true };
+const DEFAULTS = {
+  theme: "system" as "light" | "dark" | "system",
+  showXp: true,
+  celebrations: true,
+  notesAutoLock: "5m" as "1m" | "5m" | "15m" | "blur",
+};
 
 async function preferences(db: Db, userId: string) {
   const [p] = await db.select().from(P).where(eq(P.userId, userId));
@@ -22,6 +27,8 @@ async function preferences(db: Db, userId: string) {
     theme: (p?.theme ?? DEFAULTS.theme) as typeof DEFAULTS.theme,
     showXp: p?.showXp ?? DEFAULTS.showXp,
     celebrations: p?.celebrations ?? DEFAULTS.celebrations,
+    /** When locked notes close themselves again. */
+    notesAutoLock: (p?.notesAutoLock ?? DEFAULTS.notesAutoLock) as typeof DEFAULTS.notesAutoLock,
     hiddenModules: (p?.hiddenModules ?? []) as HideableModule[],
     /** True while this person has their own Gemini key connected (they accepted Google's terms to do so). */
     aiAssist: p?.aiAssist ?? false,

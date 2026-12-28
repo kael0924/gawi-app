@@ -31,6 +31,8 @@ export type Preferences = {
   theme: "light" | "dark" | "system";
   showXp: boolean;
   celebrations: boolean;
+  /** When locked notes lock themselves again. */
+  notesAutoLock: "1m" | "5m" | "15m" | "blur";
   /** True while this person has their own Gemini key connected for the Quick log helper. */
   aiAssist: boolean;
   /** Modules left out of the sidebar. */
