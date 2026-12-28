@@ -2,10 +2,12 @@
 import {
   decryptDoc,
   encryptDoc,
+  PasskeyFailedError,
   type Sealed,
   UnsupportedKdfError,
   unlockWithPassphrase,
   unlockWithRecovery,
+  unwrapWithPrf,
   type VaultBlob,
   wasmAvailable,
 } from "@gawi/notes-core";
@@ -16,7 +18,8 @@ import { toast } from "sonner";
 import { api, type Me, type Preferences } from "@/lib/api";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
 import { FLUSH_CAP_MS, LOCK_CHANNEL, type LockMessage, setSignOutLock, settleWithin } from "./lock-channel";
-import { fetchVault, toVaultBlob, VAULT_KEY } from "./vault-api";
+import { getPrfOutput, PasskeyCancelledError, rememberCredentialId } from "./passkey";
+import { fetchVault, markPasskeyUsed, toVaultBlob, usablePasskeys, VAULT_KEY, type Vault } from "./vault-api";
 
 export { LOCK_CHANNEL, type LockMessage } from "./lock-channel";
 
@@ -38,6 +41,12 @@ type NoteLock = {
   unlock(passphrase: string): Promise<void>;
   /** Throws WrongRecoveryPhraseError, or UnsupportedKdfError. */
   unlockWithRecovery(phrase: string): Promise<void>;
+  /**
+   * Asks for a fingerprint on one of this person's devices. Throws PasskeyCancelledError when the prompt was closed,
+   * otherwise PasskeyFailedError for anything that went wrong with the device (one "didn't work" state). Never
+   * counts as a wrong try.
+   */
+  unlockWithPasskey(): Promise<void>;
   /**
    * Runs flush hooks first, then clears the key and decrypted cache, and tells other tabs. Resolves "saved" when every
    * flush hook finished without throwing in time (a hook throws when it couldn't save what was pending), "kept-copy"
@@ -185,7 +194,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
   );
 
   const finishUnlock = useCallback(
-    async (unwrap: (vault: VaultBlob) => Promise<CryptoKey>) => {
+    async (unwrap: (vault: VaultBlob, ctx: { vault: Vault; userId: string }) => Promise<CryptoKey>) => {
       const started = epoch.current;
       const [vault, account] = await Promise.all([
         qc.fetchQuery({ queryKey: VAULT_KEY, queryFn: fetchVault, staleTime: 0 }),
@@ -196,7 +205,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       // hash-wasm throws its own error without WebAssembly; callers get one typed error instead.
       if (blob.kdf === "argon2id" && !wasmAvailable())
         throw new UnsupportedKdfError("This browser can't open these notes (WebAssembly is off)");
-      const notesKey = await unwrap(blob);
+      const notesKey = await unwrap(blob, { vault, userId: account.user.id });
       if (epoch.current !== started) throw new LockedError(); // locked (here or in another tab) while unlocking
       key.current = { key: notesKey, userId: account.user.id, keyVersion: blob.keyVersion };
       setLastOutcome(null);
@@ -215,6 +224,31 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
     (phrase: string) => finishUnlock((v) => unlockWithRecovery(v, phrase)),
     [finishUnlock],
   );
+
+  const unlockPasskey = useCallback(async () => {
+    // Filled in by the unwrap below; read only once finishUnlock has really unlocked (not after a lock raced it).
+    const used: { id?: string; credentialId?: string } = {};
+    await finishUnlock(async (_blob, { vault, userId }) => {
+      try {
+        const rows = usablePasskeys(vault);
+        const { credentialId, prf } = await getPrfOutput(rows);
+        const row = rows.find((r) => r.credentialId === credentialId);
+        if (!row) throw new PasskeyFailedError();
+        const notesKey = await unwrapWithPrf(row.wrappedByPasskey, prf, userId);
+        used.id = row.id;
+        used.credentialId = credentialId;
+        return notesKey;
+      } catch (e) {
+        if (e instanceof PasskeyCancelledError || e instanceof PasskeyFailedError) throw e;
+        // Unsupported device, a malformed stored row, a browser error: all the same "didn't work" to the person.
+        throw new PasskeyFailedError();
+      }
+    });
+    if (used.id && used.credentialId) {
+      rememberCredentialId(used.credentialId);
+      markPasskeyUsed(used.id, qc);
+    }
+  }, [finishUnlock, qc]);
 
   const registerFlush = useCallback((fn: () => Promise<void>) => {
     flushes.current.add(fn);
@@ -369,13 +403,26 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       lastOutcome,
       unlock,
       unlockWithRecovery: unlockRecovery,
+      unlockWithPasskey: unlockPasskey,
       lockAll,
       registerFlush,
       keepOpen,
       seal,
       open,
     }),
-    [unlocked, lastReason, lastOutcome, unlock, unlockRecovery, lockAll, registerFlush, keepOpen, seal, open],
+    [
+      unlocked,
+      lastReason,
+      lastOutcome,
+      unlock,
+      unlockRecovery,
+      unlockPasskey,
+      lockAll,
+      registerFlush,
+      keepOpen,
+      seal,
+      open,
+    ],
   );
 
   return (

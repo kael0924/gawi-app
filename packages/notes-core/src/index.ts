@@ -25,5 +25,6 @@ export {
   wasmAvailable,
   wrapWithPrf,
 } from "./crypto.ts";
+export { base64ToBytes, base64urlToBytes, bytesToBase64, bytesToBase64url, utf8 } from "./encoding.ts";
 export { type FoundLink, findLinks, isSafeHref } from "./links.ts";
 export { docMarkdown } from "./markdown.ts";
