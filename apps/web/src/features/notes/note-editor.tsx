@@ -301,17 +301,37 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     [enqueue, seal, took, ws, note.id, clearTimer, rescueAsCopy],
   );
 
-  /** One plain PATCH (text, title, pin, tags). Its answer moves the base, and Lock waits for it. */
+  /**
+   * One plain PATCH (text, title, pin, tags), one at a time; Lock waits for all of them. Only a save that put this
+   * screen's text on the server may move the base: one carrying the text, or a title/pin/tags change checked against
+   * the base. If that check fails (the text changed somewhere else), the change is sent again unchecked, as plain
+   * notes always were, and the base stays put, so a later Lock is still refused instead of sealing the old text.
+   */
   const savePlain = useCallback(
     (json: NoteUpdate) => {
-      const p = update.mutateAsync({ id: note.id, ...json }).then((saved) => {
-        bump(saved.updatedAt);
-        return saved;
-      });
-      plainInFlight.current = Promise.allSettled([plainInFlight.current, p]);
+      const run = async (): Promise<Note> => {
+        if (json.content !== undefined) {
+          const saved = await update.mutateAsync({ id: note.id, ...json });
+          bump(saved.updatedAt);
+          return saved;
+        }
+        try {
+          const saved = await patchNote(ws, note.id, { ...json, expectedUpdatedAt: base.current });
+          took(saved);
+          return saved;
+        } catch (e) {
+          if (!conflictAt(e)) {
+            toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+            throw e;
+          }
+          return update.mutateAsync({ id: note.id, ...json });
+        }
+      };
+      const p = plainInFlight.current.then(run);
+      plainInFlight.current = p.catch(() => {});
       return p;
     },
-    [note.id, update, bump],
+    [ws, note.id, update, bump, took],
   );
 
   /**
@@ -392,8 +412,11 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   useEffect(
     () =>
       registerFlush(async () => {
-        // Locking doesn't touch a plain note, so its edits keep their ordinary autosave.
-        if (!lockedRef.current) return;
+        // Locking doesn't touch a plain note: just start its pending save (sign-out waits for this hook).
+        if (!lockedRef.current) {
+          flushRef.current().catch(() => {});
+          return;
+        }
         keptCopy.current = false;
         if (!(await flushRef.current(false, true))) throw new Error("Some changes weren't saved");
         if (keptCopy.current) throw new KeptAsCopyError();
@@ -492,8 +515,16 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
       }
       const doc = editorRef.current?.getJSON();
       if (!doc || !seededRef.current) throw new Error("The note isn't open yet. Try again.");
-      const saved = await unlockNote.mutateAsync({ id: note.id, content: doc, expectedUpdatedAt: base.current });
-      base.current = saved.updatedAt;
+      try {
+        const saved = await unlockNote.mutateAsync({ id: note.id, content: doc, expectedUpdatedAt: base.current });
+        base.current = saved.updatedAt;
+      } catch (e) {
+        const at = conflictAt(e);
+        if (!at) throw e;
+        setConflict(at);
+        conflictRef.current = at;
+        throw new Error(stale);
+      }
     });
   };
 

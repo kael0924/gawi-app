@@ -431,6 +431,14 @@ test("locking an old copy shows the conflict bar instead of overwriting", async 
     await body(p).getByText("old text").waitFor({ timeout: 15_000 });
     const edit = await api(`/${id}`, { method: "PATCH", body: JSON.stringify({ content: doc("newer from phone") }) });
     ok(`outside save (${edit.status})`, edit.status === 200);
+    // A rename here must not count as "this device saw the newer text".
+    const renamed = p.waitForResponse(
+      (r) => r.request().method() === "PATCH" && (r.request().postData() ?? "").includes("Shopping list"),
+      { timeout: 15_000 },
+    );
+    await p.getByLabel("Title").filter({ visible: true }).fill("Shopping list");
+    await renamed;
+    await p.waitForTimeout(500);
   });
   await step("Lock this note: refused, conflict bar, newer text kept", async () => {
     await p.getByRole("button", { name: "Note actions" }).filter({ visible: true }).click();
@@ -441,11 +449,15 @@ test("locking an old copy shows the conflict bar instead of overwriting", async 
     await p.getByTestId("lock-note-confirm").click();
     await p.getByTestId("note-conflict").filter({ visible: true }).waitFor({ timeout: 15_000 });
     ok("conflict bar shown", true);
-    // Long enough for an autosave to have run if one were queued.
+    // Typing while the bar shows must not save the old text over the newer one.
+    await body(p).click();
+    await p.keyboard.press("End");
+    await p.keyboard.type(" typed here");
     await p.waitForTimeout(1500);
     const now = (await api(`/${id}`)).json;
     ok("still a plain note", now.locked === false);
     ok("newer text kept", JSON.stringify(now.content).includes("newer from phone"));
+    ok("old text not saved over it", !JSON.stringify(now.content).includes("typed here"));
   });
   await step("load the newer version, then the lock goes through", async () => {
     await p.getByRole("button", { name: "Load the newer version" }).filter({ visible: true }).click();
@@ -454,7 +466,7 @@ test("locking an old copy shows the conflict bar instead of overwriting", async 
     await p.getByRole("menuitem", { name: "Lock this note" }).click();
     await p.getByTestId("lock-note-confirm").click();
     await p
-      .getByText(/"Shopping" is locked/)
+      .getByText(/"Shopping list" is locked/)
       .first()
       .waitFor({ timeout: 15_000 });
     const now = (await api(`/${id}`)).json;

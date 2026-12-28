@@ -118,7 +118,6 @@ export function LockedNotesSetup({
           : { ...made.vault, recoverySalt: null, wrappedByRecovery: null };
         await save.mutateAsync(vault);
         posted.current = true;
-        setSaved(true);
       }
       await unlock(made.pass);
       setMade((m) => (m ? { ...m, phrase: "" } : m)); // the phrase isn't needed any more
@@ -128,6 +127,8 @@ export function LockedNotesSetup({
         onDone?.();
       }
     } catch (e) {
+      // Saved but not opened: from now on only "Try again" (open the notes) is offered.
+      if (posted.current) setSaved(true);
       setError(
         posted.current
           ? "Locked notes are set up, but they didn't open. Try again."
