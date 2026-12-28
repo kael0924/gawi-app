@@ -1,5 +1,5 @@
 "use client";
-import { UnsupportedKdfError, WrongPassphraseError, wasmAvailable } from "@gawi/notes-core";
+import { PasskeyFailedError, UnsupportedKdfError, WrongPassphraseError, wasmAvailable } from "@gawi/notes-core";
 import { CircleAlert, Clock } from "lucide-react";
 import { useAnimate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -9,9 +9,11 @@ import { usePreferences } from "@/lib/preferences";
 import { autoLockedMessage, lockOutcomeLine, relockPhrase } from "./copy";
 import { ForgotPassphrase } from "./forgot-dialog";
 import { LockedError, useNoteLock } from "./lock-store";
+import { PasskeyCancelledError, prfSupported, rememberedCredentialId } from "./passkey";
 import { PassphraseInput } from "./passphrase-input";
+import { PixelFinger } from "./pixel-finger";
 import { PixelLock } from "./pixel-lock";
-import { useVault } from "./vault-api";
+import { usablePasskeys, useVault } from "./vault-api";
 import { clearWrongTries, recordWrongTry, waitEndsAt, wrongTries } from "./wrong-tries";
 
 const waitText = (ms: number) => {
@@ -19,11 +21,19 @@ const waitText = (ms: number) => {
   return s < 60 ? `${s} second${s === 1 ? "" : "s"}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+type View = "ready" | "waiting" | "failed" | "passphrase";
+
+const linkClass =
+  "min-h-11 rounded-md px-2 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50";
+
 /**
  * Shown in place of a locked note's text while locked notes are locked (design: locked-notes.html, unlockCard()).
  * One passphrase opens every locked note. A wrong passphrase keeps what was typed so a typo can be fixed; every
  * third wrong try adds a wait (30 s, 1 min, then 5 min), kept in memory only. After an automatic lock it says why
  * and whether the last changes were saved first (or kept as a new note, or not saved).
+ *
+ * With a fingerprint added on this device it leads with "Unlock with fingerprint" and keeps the passphrase one tap
+ * away. A cancelled or failed fingerprint never counts as a wrong try. Without one, the card is the passphrase card.
  */
 export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: string[] }) {
   const lock = useNoteLock();
@@ -42,8 +52,37 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
   const [until, setUntil] = useState(0);
   const [now, setNow] = useState(0);
   const [forgot, setForgot] = useState(false);
+  // Fingerprint: undefined until prfSupported() answers, so the button never flashes in and out.
+  const [prf, setPrf] = useState<boolean>();
+  const [view, setView] = useState<View>("passphrase");
+  const backTo = useRef<View>("passphrase");
+  // Bumped by Cancel and by each new try; an answer from an older try is ignored.
+  const run = useRef(0);
+  const decided = useRef(false);
   // Mirrors the module-level count so the "one more try" hint re-renders (the React Compiler caches pure reads).
   const [tries, setTries] = useState(() => wrongTries());
+
+  // Vault answers from create/patch carry no passkey list; treat that as none until the next fetch.
+  const passkeys = vault.data?.passkeys ? usablePasskeys(vault.data) : [];
+  const fingerprint = prf === true && passkeys.length > 0;
+
+  useEffect(() => {
+    let alive = true;
+    void prfSupported().then((ok) => alive && setPrf(ok));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Start on the big button when this device's remembered fingerprint is still on the account; otherwise the passphrase.
+  useEffect(() => {
+    if (decided.current || prf !== true || !vault.data?.passkeys) return;
+    const rows = usablePasskeys(vault.data);
+    if (rows.length === 0) return;
+    decided.current = true;
+    const remembered = rememberedCredentialId();
+    if (remembered && rows.some((r) => r.credentialId === remembered)) setView("ready");
+  }, [prf, vault.data]);
 
   // A wait from an earlier unlock card (another locked note) still applies here.
   useEffect(() => {
@@ -104,6 +143,34 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
     }
   }
 
+  async function touch() {
+    if (busy) return;
+    const id = ++run.current;
+    backTo.current = view === "waiting" ? backTo.current : view;
+    setError("");
+    setView("waiting");
+    try {
+      await lock.unlockWithPasskey();
+    } catch (e) {
+      if (run.current !== id) return;
+      if (e instanceof PasskeyFailedError) setView("failed");
+      else {
+        setView(backTo.current);
+        if (!(e instanceof PasskeyCancelledError || e instanceof LockedError))
+          setError(e instanceof Error ? e.message : "Couldn't open your notes. Try again.");
+      }
+    }
+  }
+
+  // The browser's prompt can't be aborted from here, so Cancel puts the card back and ignores what the prompt says.
+  function cancelTouch() {
+    run.current++;
+    setView(backTo.current);
+  }
+
+  const shown: View = fingerprint ? view : "passphrase";
+  const touching = shown === "waiting";
+  const device = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches ? "phone" : "Mac";
   const autoLocked = !lock.unlocked && (lock.lastReason === "idle" || lock.lastReason === "blur");
   // Locked from another tab or by signing out: only worth a line when something wasn't saved onto the note.
   const missed =
@@ -140,7 +207,49 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
           </div>
         )}
 
-        {cantOpen ? (
+        {shown === "waiting" ? (
+          <>
+            <div role="status" className="flex items-center gap-2.5 py-2 text-[13.5px] text-muted-foreground">
+              <PixelFinger size="md" pulse className="text-ok" />
+              <span>Touch the sensor on your {device}…</span>
+            </div>
+            <button type="button" onClick={cancelTouch} className={linkClass}>
+              Cancel
+            </button>
+          </>
+        ) : shown === "ready" || shown === "failed" ? (
+          <>
+            <p className="text-[13.5px] text-muted-foreground">
+              This note is locked. Use your fingerprint or passphrase to open it and your other locked notes.
+            </p>
+            {shown === "failed" && (
+              <p role="alert" className="flex items-start gap-1.5 text-[13px] text-destructive-text">
+                <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
+                <span>Fingerprint didn't work. Try again, or use your passphrase.</span>
+              </p>
+            )}
+            {error && shown === "ready" && (
+              <p role="alert" className="flex items-start gap-1.5 text-[13px] text-destructive-text">
+                <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
+                <span>{error}</span>
+              </p>
+            )}
+            <Button type="button" className="h-11 w-full gap-2.5" onClick={() => void touch()}>
+              <PixelFinger size="md" />
+              {shown === "failed" ? "Try fingerprint again" : "Unlock with fingerprint"}
+            </Button>
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setView("passphrase");
+              }}
+              className={linkClass}
+            >
+              Use passphrase instead
+            </button>
+          </>
+        ) : cantOpen ? (
           <div className="grid gap-1.5" role="status">
             <p className="font-medium text-sm">This browser can't open locked notes</p>
             <p className="text-[13.5px] text-muted-foreground">
@@ -208,11 +317,17 @@ export function UnlockCard({ noteTitle, tags }: { noteTitle: string; tags?: stri
           </>
         )}
 
-        <button
-          type="button"
-          onClick={() => setForgot(true)}
-          className="min-h-11 rounded-md px-2 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        >
+        {fingerprint && shown === "passphrase" && (
+          <button
+            type="button"
+            onClick={() => void touch()}
+            className={`${linkClass} inline-flex items-center gap-1.5`}
+          >
+            <PixelFinger />
+            Use fingerprint instead
+          </button>
+        )}
+        <button type="button" onClick={() => setForgot(true)} disabled={touching} className={linkClass}>
           Forgot passphrase?
         </button>
         <span className="text-muted-foreground/80 text-xs">Locks again {relockPhrase(mode)}.</span>
