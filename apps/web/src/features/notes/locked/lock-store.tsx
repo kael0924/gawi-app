@@ -14,11 +14,10 @@ import type { JSONContent } from "@tiptap/react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Me, type Preferences } from "@/lib/api";
 import { DEFAULT_PREFERENCES } from "@/lib/preferences";
+import { FLUSH_CAP_MS, LOCK_CHANNEL, type LockMessage, setSignOutLock, settleWithin } from "./lock-channel";
 import { fetchVault, toVaultBlob, VAULT_KEY } from "./vault-api";
 
-/** Tabs tell each other to lock on this channel (sign-out posts here too). */
-export const LOCK_CHANNEL = "gawi-lock";
-export type LockMessage = { type: "lock" };
+export { LOCK_CHANNEL, type LockMessage } from "./lock-channel";
 
 export type LockReason = "manual" | "idle" | "blur" | "signout" | "other-tab";
 export type TiptapDoc = JSONContent;
@@ -54,8 +53,6 @@ const IDLE_MS: Record<Exclude<Preferences["notesAutoLock"], "blur">, number> = {
 };
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "scroll"] as const;
 const ACTIVITY_THROTTLE_MS = 1000;
-/** A save that never settles must not keep the key in memory: lock anyway after this long. */
-const FLUSH_CAP_MS = 5000;
 
 /** Thrown by seal/open when there is no key in memory (told apart from a failed decrypt). */
 export class LockedError extends Error {
@@ -88,7 +85,15 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
 
   const [unlocked, setUnlocked] = useState(false);
   const [lastReason, setLastReason] = useState<LockReason | null>(null);
-  const [deadline, setDeadline] = useState<number | null>(null);
+  const [deadline, setDeadlineState] = useState<number | null>(null);
+  // Mirrors `deadline` so event handlers and seal/open can check expiry without waiting for a render or a tick.
+  const deadlineRef = useRef<number | null>(null);
+  const setDeadline = useCallback((d: number | null) => {
+    deadlineRef.current = d;
+    setDeadlineState(d);
+  }, []);
+  /** True once a timed auto-lock is due, even if the tick that would lock hasn't run (throttled tab, sleep). */
+  const expired = useCallback(() => deadlineRef.current !== null && Date.now() >= deadlineRef.current, []);
   const [now, setNow] = useState(() => Date.now());
 
   // The account (for the auto-lock mode) is read only while unlocked, so public pages never ask for it.
@@ -99,15 +104,13 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
   const runLock = useCallback(
     async (reason: LockReason) => {
       epoch.current++;
-      // Save what's pending while the key is still here; a failing flush never stops the lock.
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
+      // Clear the deadline first so the flushes below may still seal (an expired deadline refuses seal).
+      setDeadline(null);
+      // Save what's pending while the key is still here; a failing or hung flush never stops the lock.
+      await settleWithin(
         Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn))),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, FLUSH_CAP_MS);
-        }),
-      ]);
-      clearTimeout(timer);
+        FLUSH_CAP_MS,
+      );
       const wasUnlocked = key.current !== null;
       key.current = null;
       setUnlocked(false);
@@ -120,7 +123,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
         } catch {}
       }
     },
-    [qc],
+    [qc, setDeadline],
   );
 
   const locking = useRef<Promise<void> | null>(null);
@@ -175,23 +178,48 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
 
   const keepOpen = useCallback(() => {
     if (!key.current || idleMs === null) return;
+    if (expired()) {
+      void lockAll("idle");
+      return;
+    }
     const t = Date.now();
     lastActivity.current = t;
     setNow(t);
     setDeadline(t + idleMs);
-  }, [idleMs]);
+  }, [idleMs, expired, lockAll, setDeadline]);
 
-  const seal = useCallback(async (doc: unknown, noteId: string) => {
+  /** The key, unless there is none or its auto-lock is already due (then the lock starts and this throws). */
+  const liveKey = useCallback(() => {
     const k = key.current;
     if (!k) throw new LockedError();
-    return encryptDoc(k.key, doc, { userId: k.userId, noteId, keyVersion: k.keyVersion });
-  }, []);
+    if (expired()) {
+      void lockAll("idle");
+      throw new LockedError();
+    }
+    return k;
+  }, [expired, lockAll]);
 
-  const open = useCallback(async (sealed: Sealed, noteId: string, keyVersion: number) => {
-    const k = key.current;
-    if (!k) throw new LockedError();
-    return (await decryptDoc(k.key, sealed, { userId: k.userId, noteId, keyVersion })) as TiptapDoc;
-  }, []);
+  const seal = useCallback(
+    async (doc: unknown, noteId: string) => {
+      const k = liveKey();
+      return encryptDoc(k.key, doc, { userId: k.userId, noteId, keyVersion: k.keyVersion });
+    },
+    [liveKey],
+  );
+
+  const open = useCallback(
+    async (sealed: Sealed, noteId: string, keyVersion: number) => {
+      const k = liveKey();
+      return (await decryptDoc(k.key, sealed, { userId: k.userId, noteId, keyVersion })) as TiptapDoc;
+    },
+    [liveKey],
+  );
+
+  // Sign-out (outside React) awaits this: flush pending saves, then lock, before the session ends.
+  useEffect(() => {
+    setSignOutLock(() => lockAll("signout"));
+    return () => setSignOutLock(null);
+  }, [lockAll]);
 
   // Other tabs: a lock there locks here.
   useEffect(() => {
@@ -227,23 +255,38 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
     const t = Date.now();
     lastActivity.current = t;
     setDeadline(t + idleMs);
-  }, [unlocked, idleMs]);
+  }, [unlocked, idleMs, setDeadline]);
 
   // Activity inside the app pushes the deadline back, at most once a second.
   useEffect(() => {
     if (!unlocked || idleMs === null) return;
     const onActivity = () => {
+      // Coming back after the deadline (throttled timers, sleep): lock, never extend.
+      if (expired()) {
+        void lockAll("idle");
+        return;
+      }
       const t = Date.now();
       if (t - lastActivity.current < ACTIVITY_THROTTLE_MS) return;
       lastActivity.current = t;
       setDeadline(t + idleMs);
     };
+    // Returning to the tab or window checks the deadline straight away, before any activity or tick.
+    const onReturn = () => {
+      if (document.visibilityState === "visible" && expired()) void lockAll("idle");
+    };
     const opts = { capture: true, passive: true } as const;
     for (const ev of ACTIVITY_EVENTS) window.addEventListener(ev, onActivity, opts);
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("pageshow", onReturn);
     return () => {
       for (const ev of ACTIVITY_EVENTS) window.removeEventListener(ev, onActivity, opts);
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("pageshow", onReturn);
     };
-  }, [unlocked, idleMs]);
+  }, [unlocked, idleMs, expired, lockAll, setDeadline]);
 
   // The countdown ticks once a second and locks when it runs out (also catches up after the tab sleeps).
   useEffect(() => {

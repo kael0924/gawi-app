@@ -1,5 +1,5 @@
 "use client";
-import { LOCK_CHANNEL, type LockMessage } from "@/features/notes/locked/lock-store";
+import { LOCK_CHANNEL, type LockMessage, lockBeforeSignOut } from "@/features/notes/locked/lock-channel";
 import { authClient } from "./auth-client";
 import { forgetPushOnSignOut } from "./push";
 
@@ -18,7 +18,7 @@ function forgetRecentSearches() {
 }
 
 /**
- * This tab's notes key goes with the full page load below; other open tabs are told to lock their locked notes.
+ * Other open tabs are told to lock their locked notes (this tab locks itself in lockBeforeSignOut).
  */
 function lockOtherTabs() {
   try {
@@ -30,6 +30,8 @@ function lockOtherTabs() {
 }
 
 export async function signOutAndLeave() {
+  // Pending locked-note saves land while the session is still valid, then this tab locks (capped at 5 s).
+  await lockBeforeSignOut();
   lockOtherTabs();
   forgetRecentSearches();
   await forgetPushOnSignOut().catch(() => undefined);
