@@ -27,8 +27,10 @@ export function useLockNow() {
     if (busy) return;
     setBusy(true);
     try {
-      await lockAll("manual");
-      toast("Locked. Your changes were saved first.");
+      const saved = await lockAll("manual");
+      // Only promise "saved first" when every pending save really landed.
+      if (saved) toast("Locked. Your changes were saved first.");
+      else toast.error("Locked. Some changes couldn't be saved first.");
     } finally {
       setBusy(false);
     }
@@ -37,7 +39,7 @@ export function useLockNow() {
 }
 
 const barBtn =
-  "h-9 bg-background px-2.5 text-[12.5px] text-foreground transition-transform active:scale-95 motion-reduce:transition-none sm:h-7";
+  "h-11 bg-background px-2.5 text-[12.5px] text-foreground transition-transform active:scale-95 motion-reduce:transition-none sm:h-7";
 
 /** Top of the notes list while locked notes are open (Personal only). */
 export function OpenBar({ count }: { count: number }) {
@@ -129,7 +131,7 @@ function LockWarning() {
       <Button
         size="sm"
         variant="outline"
-        className="h-9 border-background bg-background text-foreground hover:bg-background/90 sm:h-7"
+        className="h-11 border-background bg-background text-foreground hover:bg-background/90 sm:h-7"
         onClick={() => {
           keepOpen();
           toast("Kept open");
@@ -140,7 +142,7 @@ function LockWarning() {
       <Button
         size="sm"
         variant="outline"
-        className="h-9 border-background bg-background text-foreground hover:bg-background/90 sm:h-7"
+        className="h-11 border-background bg-background text-foreground hover:bg-background/90 sm:h-7"
         onClick={() => void lockNow()}
         disabled={busy}
       >

@@ -25,7 +25,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Attachments } from "@/features/files/attachments";
 import { ApiError } from "@/lib/api";
-import { exportUrl, type Note, patchNote, useDeleteNote, usePlainNote, useUnlockNote, useUpdateNote } from "./api";
+import {
+  exportUrl,
+  type Note,
+  patchNote,
+  useCreateLockedNote,
+  useDeleteNote,
+  usePlainNote,
+  useUnlockNote,
+  useUpdateNote,
+} from "./api";
 import { editedText } from "./display";
 import { ConflictBar } from "./locked/conflict-bar";
 import { CopyLineButton, FloatingCopy, useClipboardLeft, useCopyLine } from "./locked/copy-line";
@@ -43,6 +52,10 @@ const LONG_CIPHER = 400_000;
 /** Browsers cap keepalive request bodies at 64 KB; bigger page-hide saves go without it. */
 const KEEPALIVE_MAX = 60_000;
 const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
+
+/** The server's updatedAt from a 409, or undefined for any other error. */
+const conflictAt = (e: unknown) =>
+  e instanceof ApiError && e.status === 409 && e.body.updatedAt ? String(e.body.updatedAt) : undefined;
 
 const countWords = (text: string) => (text.match(/\S+/g) ?? []).length;
 
@@ -105,12 +118,17 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const { seal, open, registerFlush } = useNoteLock();
   const update = useUpdateNote(ws);
   const unlockNote = useUnlockNote(ws);
+  const createLocked = useCreateLockedNote(ws);
+  const createLockedRef = useRef(createLocked.mutateAsync);
+  createLockedRef.current = createLocked.mutateAsync;
+  const titleRef = useRef(note.title);
   const plain = usePlainNote(ws, note);
   const locked = note.locked;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
 
   const [title, setTitle] = useState(note.title);
+  titleRef.current = title;
   const [dirty, setDirty] = useState(false);
   const [sealing, setSealing] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -131,11 +149,16 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Editor | null>(null);
 
-  // The updatedAt this device last saw; sent with every encrypted save so a stale one is refused, not merged.
+  // The updatedAt this device last saw; sent with every locked-note PATCH so a stale one is refused, not merged.
+  // Moved only by this device's own saves (took), Load the newer version, and the note becoming locked; never by
+  // a refetch, which would hide a change made somewhere else.
   const base = useRef(note.updatedAt);
+  const lockedNow = note.locked;
+  const latestUpdatedAt = useRef(note.updatedAt);
+  latestUpdatedAt.current = note.updatedAt;
   useEffect(() => {
-    base.current = note.updatedAt;
-  }, [note.updatedAt]);
+    if (lockedNow) base.current = latestUpdatedAt.current;
+  }, [lockedNow]);
 
   // Pending changes are flushed after a pause, when the note changes, when locking and when leaving the page.
   // For a locked note `content` is only a flag: the doc is read from the editor and sealed at flush time.
@@ -147,8 +170,8 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   }, []);
   const plainInFlight = useRef<Promise<unknown>>(Promise.resolve());
   // Locked saves run one at a time, so each one carries the updatedAt the previous one returned.
-  const chain = useRef<Promise<void>>(Promise.resolve());
-  const enqueue = useCallback((job: () => Promise<void>) => {
+  const chain = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
     const next = chain.current.then(job, job);
     chain.current = next.catch(() => {});
     return next;
@@ -165,37 +188,67 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     [qc, ws],
   );
 
-  /** One PATCH for a locked note, in the queue: title, pin and tags change updatedAt too. */
+  /**
+   * One PATCH for a locked note (pin, tags), in the queue. Title, pin and tags change updatedAt too, so each one
+   * carries the last updatedAt seen: a change made somewhere else is noticed (409) instead of being skipped over.
+   */
   const sendLocked = useCallback(
     (json: NoteUpdate) =>
       enqueue(async () => {
         try {
-          took(await patchNote(ws, note.id, json));
+          took(await patchNote(ws, note.id, { ...json, expectedUpdatedAt: base.current }));
         } catch (e) {
-          toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+          const at = conflictAt(e);
+          if (at) setConflict(at);
+          else toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
         }
       }),
     [enqueue, took, ws, note.id],
   );
 
+  /**
+   * While the conflict bar shows, edits can't be saved over the note. When the note is about to go away (a lock,
+   * leaving it), they are kept as a new locked note instead, so nothing typed here is lost. True when kept.
+   */
+  const rescueAsCopy = useCallback(async (): Promise<boolean> => {
+    const snap = pending.current;
+    if (!snap.content && snap.title === undefined) return true;
+    const doc = editorRef.current?.getJSON();
+    if (!doc || !seededRef.current) return false;
+    const name = `${(titleRef.current || "Untitled").slice(0, 170)} (copy from this device)`;
+    try {
+      await createLockedRef.current({ doc, title: name });
+      if (pending.current === snap) pending.current = {};
+      toast(`Your changes were kept as a new note, "${name}".`);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  /**
+   * Saves what's pending, encrypted. True when nothing is left unsaved. `leaving` (a lock or unmount): during a
+   * conflict, keep the edits as a copy rather than skipping them.
+   */
   const flushLocked = useCallback(
-    (keepalive = false) =>
-      enqueue(async () => {
-        if (conflictRef.current) return;
+    (keepalive = false, leaving = false) =>
+      enqueue(async (): Promise<boolean> => {
+        if (conflictRef.current) return leaving ? rescueAsCopy() : false;
         const snap = pending.current;
-        if (snap.title === undefined && !snap.content) return;
+        if (snap.title === undefined && !snap.content) return true;
         clearTimer();
-        const json: NoteUpdate = {};
+        // Every locked-note PATCH carries the last updatedAt seen, title-only ones too.
+        const json: NoteUpdate = { expectedUpdatedAt: base.current };
         if (snap.title !== undefined) json.title = snap.title;
         setSealing(true);
         try {
           if (snap.content) {
             const doc = editorRef.current?.getJSON();
-            if (!doc || !seededRef.current) return;
+            if (!doc || !seededRef.current) return false;
             // Sealing can throw LockedError (the auto-lock is due): pending stays, and the lock's flush saves it.
             const sealed = await seal(doc, note.id);
             setTooLong(sealed.cipher.length > LONG_CIPHER);
-            Object.assign(json, sealed, { expectedUpdatedAt: base.current });
+            Object.assign(json, sealed);
           }
           // Cleared only once sealed; edits typed meanwhile made a new pending object and stay queued.
           if (pending.current === snap) pending.current = {};
@@ -203,27 +256,32 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
             const size = (json.cipher?.length ?? 0) + (json.title?.length ?? 0);
             took(await patchNote(ws, note.id, json, keepalive && size < KEEPALIVE_MAX));
             setSaveFailed(false);
+            return true;
           } catch (e) {
             pending.current = { ...snap, ...pending.current };
-            const at = e instanceof ApiError && e.status === 409 ? e.body.updatedAt : undefined;
-            if (at) setConflict(String(at));
-            else {
-              setSaveFailed(true);
-              toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+            const at = conflictAt(e);
+            if (at) {
+              setConflict(at);
+              conflictRef.current = at;
+              return leaving ? rescueAsCopy() : false;
             }
+            setSaveFailed(true);
+            toast.error(`Couldn't save: ${e instanceof Error ? e.message : "try again"}`);
+            return false;
           }
         } catch (e) {
           if (!(e instanceof LockedError)) {
             setSaveFailed(true);
             toast.error("Couldn't encrypt your changes. They are still on this screen.");
           }
+          return false;
         } finally {
           setSealing(false);
           const p = pending.current;
           setDirty(p.title !== undefined || !!p.content);
         }
       }),
-    [enqueue, seal, took, ws, note.id, clearTimer],
+    [enqueue, seal, took, ws, note.id, clearTimer, rescueAsCopy],
   );
 
   const flushPlain = useCallback(() => {
@@ -242,7 +300,13 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   }, [note.id, update, clearTimer]);
 
   const flush = useCallback(
-    (keepalive = false) => (lockedRef.current ? flushLocked(keepalive) : Promise.resolve(flushPlain())),
+    (keepalive = false, leaving = false): Promise<boolean> =>
+      lockedRef.current
+        ? flushLocked(keepalive, leaving)
+        : Promise.resolve().then(() => {
+            flushPlain();
+            return true;
+          }),
     [flushLocked, flushPlain],
   );
   const flushRef = useRef(flush);
@@ -262,7 +326,7 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
   // lock store, so a LockedError here just means there's nothing left that may be saved.
   useEffect(
     () => () => {
-      flushRef.current().catch(() => {});
+      flushRef.current(false, true).catch(() => {});
     },
     [],
   );
@@ -274,7 +338,14 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
     return () => window.removeEventListener("pagehide", onHide);
   }, []);
   // The lock store runs this before it drops the key: whatever is pending is sealed and saved first.
-  useEffect(() => registerFlush(() => flushRef.current()), [registerFlush]);
+  // It throws when something pending couldn't be saved, so the lock doesn't claim "saved first".
+  useEffect(
+    () =>
+      registerFlush(async () => {
+        if (!(await flushRef.current(false, true))) throw new Error("Some changes weren't saved");
+      }),
+    [registerFlush],
+  );
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -326,11 +397,20 @@ function EditorView({ ws, note, canEdit, shared, personal }: Props) {
 
   /** Remove lock: save what's pending (encrypted), then send the current text back as a plain note. */
   const removeLock = async () => {
+    const stale = "This note changed somewhere else. Choose a version first.";
     await flushLocked();
-    if (conflictRef.current) throw new Error("This note changed somewhere else. Choose a version first.");
-    const doc = editorRef.current?.getJSON();
-    if (!doc || !seededRef.current) throw new Error("The note isn't open yet. Try again.");
+    if (conflictRef.current) throw new Error(stale);
     await enqueue(async () => {
+      // Never unlock an old copy: if the note was saved somewhere else since, show the conflict bar instead.
+      await qc.refetchQueries({ queryKey: ["note", ws, note.id], exact: true });
+      const fresh = qc.getQueryData<Note>(["note", ws, note.id]);
+      if (fresh && fresh.updatedAt !== base.current) {
+        setConflict(fresh.updatedAt);
+        conflictRef.current = fresh.updatedAt;
+        throw new Error(stale);
+      }
+      const doc = editorRef.current?.getJSON();
+      if (!doc || !seededRef.current) throw new Error("The note isn't open yet. Try again.");
       await unlockNote.mutateAsync({ id: note.id, content: doc });
     });
   };

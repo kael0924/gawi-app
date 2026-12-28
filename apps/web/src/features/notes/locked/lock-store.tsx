@@ -34,9 +34,12 @@ type NoteLock = {
   unlock(passphrase: string): Promise<void>;
   /** Throws WrongRecoveryPhraseError, or UnsupportedKdfError. */
   unlockWithRecovery(phrase: string): Promise<void>;
-  /** Runs flush hooks first, then clears the key and decrypted cache, and tells other tabs. */
-  lockAll(reason: LockReason): Promise<void>;
-  /** The editor registers its pending-save flush; returns the unregister function. */
+  /**
+   * Runs flush hooks first, then clears the key and decrypted cache, and tells other tabs. Resolves true when every
+   * flush hook finished without throwing in time (a hook throws when it couldn't save what was pending).
+   */
+  lockAll(reason: LockReason): Promise<boolean>;
+  /** The editor registers its pending-save flush (reject when something pending wasn't saved); returns unregister. */
   registerFlush(fn: () => Promise<void>): () => void;
   /** Resets the idle timer (Keep open button). */
   keepOpen(): void;
@@ -107,8 +110,11 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       // Clear the deadline first so the flushes below may still seal (an expired deadline refuses seal).
       setDeadline(null);
       // Save what's pending while the key is still here; a failing or hung flush never stops the lock.
+      let saved = false;
       await settleWithin(
-        Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn))),
+        Promise.allSettled([...flushes.current].map((fn) => Promise.resolve().then(fn))).then((results) => {
+          saved = results.every((r) => r.status === "fulfilled");
+        }),
         FLUSH_CAP_MS,
       );
       const wasUnlocked = key.current !== null;
@@ -122,11 +128,12 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
           channel.current?.postMessage({ type: "lock" } satisfies LockMessage);
         } catch {}
       }
+      return saved;
     },
     [qc, setDeadline],
   );
 
-  const locking = useRef<Promise<void> | null>(null);
+  const locking = useRef<Promise<boolean> | null>(null);
   const lockAll = useCallback(
     (reason: LockReason) => {
       // One lock at a time: the idle tick and a click can both ask while flushes are still saving.
@@ -217,7 +224,9 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
 
   // Sign-out (outside React) awaits this: flush pending saves, then lock, before the session ends.
   useEffect(() => {
-    setSignOutLock(() => lockAll("signout"));
+    setSignOutLock(async () => {
+      await lockAll("signout");
+    });
     return () => setSignOutLock(null);
   }, [lockAll]);
 

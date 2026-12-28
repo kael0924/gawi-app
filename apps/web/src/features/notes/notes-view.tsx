@@ -379,7 +379,7 @@ function Chip({
       onClick={onClick}
       data-testid={testId}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 font-medium text-[12.5px] transition-[background-color,transform] active:scale-95 motion-reduce:transition-none sm:h-7",
+        "inline-flex h-11 items-center gap-1.5 rounded-full border px-3 font-medium text-[12.5px] transition-[background-color,transform] active:scale-95 motion-reduce:transition-none sm:h-7",
         "focus-visible:outline-2 focus-visible:outline-ring",
         pressed
           ? "border-primary bg-primary text-primary-foreground"

@@ -171,12 +171,14 @@ export function useCreateLockedNote(ws: string) {
   const qc = useQueryClient();
   const refresh = useRefresh(ws);
   return useMutation({
-    mutationFn: async () => {
+    /** Empty by default; the editor passes a doc and title to keep local edits as a copy (see conflict + lock). */
+    mutationFn: async (from: { doc?: unknown; title?: string } | undefined) => {
       const id = crypto.randomUUID();
-      const sealed = await seal(EMPTY_DOC, id);
+      const sealed = await seal(from?.doc ?? EMPTY_DOC, id);
       const keyVersion = keyVersionOf(qc);
+      const title = (from?.title ?? "").slice(0, 200);
       return call(
-        w.notes.$post({ param: { workspaceId: ws }, json: { id, title: "", locked: true, keyVersion, ...sealed } }),
+        w.notes.$post({ param: { workspaceId: ws }, json: { id, title, locked: true, keyVersion, ...sealed } }),
       );
     },
     onSuccess: refresh,
