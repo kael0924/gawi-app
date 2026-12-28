@@ -75,6 +75,15 @@ export function wasmAvailable(): boolean {
   return typeof wasm === "object" && typeof wasm.instantiate === "function";
 }
 
+/**
+ * A passphrase made of random words from the BIP39 English list (2048 words, 11 bits each; five words is 55 bits).
+ * Uses the platform CSPRNG; 2048 is a power of two, so masking 11 bits picks every word equally often.
+ */
+export function suggestPassphrase(words = 5): string {
+  const picks = globalThis.crypto.getRandomValues(new Uint16Array(words));
+  return Array.from(picks, (n) => wordlist[n & 0x7ff]).join(" ");
+}
+
 // ---- key-encryption keys -------------------------------------------------
 
 async function passphraseKek(kdfParams: KdfParams, salt: Uint8Array<ArrayBuffer>, passphrase: string) {

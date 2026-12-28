@@ -11,6 +11,7 @@ export {
   normalizeRecoveryPhrase,
   passphraseLongEnough,
   type Sealed,
+  suggestPassphrase,
   UnsupportedKdfError,
   unlockWithPassphrase,
   unlockWithRecovery,
