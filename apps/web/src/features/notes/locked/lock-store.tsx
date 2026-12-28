@@ -194,7 +194,11 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
   );
 
   const finishUnlock = useCallback(
-    async (unwrap: (vault: VaultBlob, ctx: { vault: Vault; userId: string }) => Promise<CryptoKey>) => {
+    async (
+      unwrap: (vault: VaultBlob, ctx: { vault: Vault; userId: string }) => Promise<CryptoKey>,
+      // Passphrase and recovery run the vault's KDF; fingerprint unlock doesn't, so it works without WebAssembly.
+      { runsKdf = true }: { runsKdf?: boolean } = {},
+    ) => {
       const started = epoch.current;
       const [vault, account] = await Promise.all([
         qc.fetchQuery({ queryKey: VAULT_KEY, queryFn: fetchVault, staleTime: 0 }),
@@ -203,7 +207,7 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       if (!vault) throw new Error("Set up locked notes first.");
       const blob = toVaultBlob(vault);
       // hash-wasm throws its own error without WebAssembly; callers get one typed error instead.
-      if (blob.kdf === "argon2id" && !wasmAvailable())
+      if (runsKdf && blob.kdf === "argon2id" && !wasmAvailable())
         throw new UnsupportedKdfError("This browser can't open these notes (WebAssembly is off)");
       const notesKey = await unwrap(blob, { vault, userId: account.user.id });
       if (epoch.current !== started) throw new LockedError(); // locked (here or in another tab) while unlocking
@@ -228,22 +232,25 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
   const unlockPasskey = useCallback(async () => {
     // Filled in by the unwrap below; read only once finishUnlock has really unlocked (not after a lock raced it).
     const used: { id?: string; credentialId?: string } = {};
-    await finishUnlock(async (_blob, { vault, userId }) => {
-      try {
-        const rows = usablePasskeys(vault);
-        const { credentialId, prf } = await getPrfOutput(rows);
-        const row = rows.find((r) => r.credentialId === credentialId);
-        if (!row) throw new PasskeyFailedError();
-        const notesKey = await unwrapWithPrf(row.wrappedByPasskey, prf, userId);
-        used.id = row.id;
-        used.credentialId = credentialId;
-        return notesKey;
-      } catch (e) {
-        if (e instanceof PasskeyCancelledError || e instanceof PasskeyFailedError) throw e;
-        // Unsupported device, a malformed stored row, a browser error: all the same "didn't work" to the person.
-        throw new PasskeyFailedError();
-      }
-    });
+    await finishUnlock(
+      async (_blob, { vault, userId }) => {
+        try {
+          const rows = usablePasskeys(vault);
+          const { credentialId, prf } = await getPrfOutput(rows);
+          const row = rows.find((r) => r.credentialId === credentialId);
+          if (!row) throw new PasskeyFailedError();
+          const notesKey = await unwrapWithPrf(row.wrappedByPasskey, prf, userId);
+          used.id = row.id;
+          used.credentialId = credentialId;
+          return notesKey;
+        } catch (e) {
+          if (e instanceof PasskeyCancelledError || e instanceof PasskeyFailedError) throw e;
+          // Unsupported device, a malformed stored row, a browser error: all the same "didn't work" to the person.
+          throw new PasskeyFailedError();
+        }
+      },
+      { runsKdf: false },
+    );
     if (used.id && used.credentialId) {
       rememberCredentialId(used.credentialId);
       markPasskeyUsed(used.id, qc);

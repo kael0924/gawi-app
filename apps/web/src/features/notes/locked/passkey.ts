@@ -65,13 +65,26 @@ export async function prfSupported(): Promise<boolean> {
   }
 }
 
-/** Cancels become PasskeyCancelledError; every other error is passed on as is. */
-async function ask<T>(run: () => Promise<T>): Promise<T> {
+/** Adding a device that is already added (the browser matched it against excludeCredentials). */
+export class PasskeyAlreadyAddedError extends Error {
+  constructor(message = "This device is already added.") {
+    super(message);
+    this.name = "PasskeyAlreadyAddedError";
+  }
+}
+
+/**
+ * Cancels become PasskeyCancelledError; on create, InvalidStateError (already registered) becomes
+ * PasskeyAlreadyAddedError. Every other error is passed on as is.
+ */
+async function ask<T>(run: () => Promise<T>, op: "get" | "create" = "get"): Promise<T> {
   try {
     return await run();
   } catch (e) {
     if (e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "AbortError"))
       throw new PasskeyCancelledError();
+    if (op === "create" && e instanceof DOMException && e.name === "InvalidStateError")
+      throw new PasskeyAlreadyAddedError();
     throw e;
   }
 }
@@ -146,22 +159,24 @@ export async function enrolPasskey(args: {
   const notesKey = await extractableKeyFromPassphrase(args.vault, args.passphrase);
   const saltBytes = crypto.getRandomValues(new Uint8Array(32));
 
-  const cred = await ask(() =>
-    navigator.credentials.create({
-      publicKey: {
-        rp: { name: "Gawi" },
-        user: { id: utf8(args.userId), name: args.userName, displayName: args.userName },
-        challenge: challenge(),
-        pubKeyCredParams: [
-          { type: "public-key", alg: -7 },
-          { type: "public-key", alg: -257 },
-        ],
-        authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
-        excludeCredentials: (args.existing ?? []).map((p) => descriptor(p.credentialId, p.transports)),
-        timeout: TIMEOUT_MS,
-        extensions: { prf: { eval: { first: saltBytes } } },
-      },
-    }),
+  const cred = await ask(
+    () =>
+      navigator.credentials.create({
+        publicKey: {
+          rp: { name: "Gawi" },
+          user: { id: utf8(args.userId), name: args.userName, displayName: args.userName },
+          challenge: challenge(),
+          pubKeyCredParams: [
+            { type: "public-key", alg: -7 },
+            { type: "public-key", alg: -257 },
+          ],
+          authenticatorSelection: { userVerification: "required", residentKey: "preferred" },
+          excludeCredentials: (args.existing ?? []).map((p) => descriptor(p.credentialId, p.transports)),
+          timeout: TIMEOUT_MS,
+          extensions: { prf: { eval: { first: saltBytes } } },
+        },
+      }),
+    "create",
   );
   if (!(cred instanceof PublicKeyCredential)) throw new PasskeyUnsupportedError();
   const prfResult = cred.getClientExtensionResults().prf;
