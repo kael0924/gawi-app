@@ -6,15 +6,19 @@ import {
   createVault,
   decryptDoc,
   encryptDoc,
+  extractableKeyFromPassphrase,
   MIN_PASSPHRASE,
   makeNewRecoveryPhrase,
+  PasskeyFailedError,
   passphraseLongEnough,
   UnsupportedKdfError,
   unlockWithPassphrase,
   unlockWithRecovery,
+  unwrapWithPrf,
   type VaultBlob,
   WrongPassphraseError,
   WrongRecoveryPhraseError,
+  wrapWithPrf,
 } from "../src/index.ts";
 
 const PASS = "mango bridge quiet lantern";
@@ -210,5 +214,39 @@ describe("notes-core crypto", () => {
     expect(changed.kdf).toBe("argon2id");
     expect(changed.kdfParams).toEqual({ kdf: "argon2id", m: 19456, t: 2, p: 1 });
     await expectSameKey(key, await unlockWithPassphrase(changed, next));
+  });
+
+  describe("passkey PRF wrap", () => {
+    const prfBytes = () => globalThis.crypto.getRandomValues(new Uint8Array(32)).buffer as ArrayBuffer;
+
+    it("prf wrap then unwrap opens the same notes", async () => {
+      const { vault } = await createVault(PASS, pbkdf2);
+      const k = await extractableKeyFromPassphrase(vault, PASS);
+      const prf = prfBytes();
+      const w = await wrapWithPrf(k, prf, "u1");
+      const k2 = await unwrapWithPrf(w, prf, "u1");
+      expect(k2.extractable).toBe(false);
+      await expectSameKey(k, k2);
+    });
+
+    it("prf unwrap with other output fails", async () => {
+      const { vault } = await createVault(PASS, pbkdf2);
+      const w = await wrapWithPrf(await extractableKeyFromPassphrase(vault, PASS), prfBytes(), "u1");
+      await expect(unwrapWithPrf(w, prfBytes(), "u1")).rejects.toBeInstanceOf(PasskeyFailedError);
+    });
+
+    it("prf unwrap for another user fails", async () => {
+      const { vault } = await createVault(PASS, pbkdf2);
+      const prf = prfBytes();
+      const w = await wrapWithPrf(await extractableKeyFromPassphrase(vault, PASS), prf, "u1");
+      await expect(unwrapWithPrf(w, prf, "u2")).rejects.toBeInstanceOf(PasskeyFailedError);
+    });
+
+    it("extractable key needs the right passphrase", async () => {
+      const { vault } = await createVault(PASS, pbkdf2);
+      await expect(extractableKeyFromPassphrase(vault, "not the right passphrase")).rejects.toBeInstanceOf(
+        WrongPassphraseError,
+      );
+    });
   });
 });

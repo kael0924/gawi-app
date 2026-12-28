@@ -16,6 +16,8 @@ export type VaultBlob = {
   keyVersion: number;
 };
 
+export type PasskeyBlob = { credentialId: string; prfSalt: string; wrappedByPasskey: string; keyVersion: number };
+
 export type NoteAad = { userId: string; noteId: string; keyVersion: number };
 
 export type Sealed = { cipher: string; iv: string };
@@ -34,6 +36,13 @@ export class WrongRecoveryPhraseError extends Error {
   }
 }
 
+export class PasskeyFailedError extends Error {
+  constructor(message = "Fingerprint didn't work.") {
+    super(message);
+    this.name = "PasskeyFailedError";
+  }
+}
+
 export class UnsupportedKdfError extends Error {
   constructor(message = "Unsupported key derivation function") {
     super(message);
@@ -49,6 +58,7 @@ const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const KEY_VERSION = 1;
 const RECOVERY_INFO = "gawi-note-recovery-v1";
+const PASSKEY_INFO = "gawi notes passkey v1";
 // Local usage unions so consumers need no DOM lib.
 type KekUsage = "wrapKey" | "unwrapKey";
 type NotesKeyUsage = "encrypt" | "decrypt";
@@ -138,6 +148,17 @@ async function recoveryKek(phrase: string, salt: Uint8Array<ArrayBuffer>) {
   } finally {
     entropy.fill(0);
   }
+}
+
+async function passkeyKek(prfOutput: ArrayBuffer, userId: string) {
+  const base = await subtle().importKey("raw", prfOutput, "HKDF", false, ["deriveKey"]);
+  return subtle().deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: utf8(userId), info: utf8(PASSKEY_INFO) },
+    base,
+    { name: "AES-KW", length: 256 },
+    false,
+    KEK_USAGES,
+  );
 }
 
 /** Default KDF params for new wraps; never derived from server-supplied vault data. */
@@ -244,6 +265,19 @@ export async function createVault(
 
 export function unlockWithPassphrase(vault: VaultBlob, passphrase: string): Promise<CryptoKey> {
   return unwrapWithPassphrase(vault, passphrase, false);
+}
+
+/** The notes key as an extractable key, only so it can be wrapped for another unlock method; never keep it. */
+export function extractableKeyFromPassphrase(vault: VaultBlob, passphrase: string): Promise<CryptoKey> {
+  return unwrapWithPassphrase(vault, passphrase, true);
+}
+
+export async function wrapWithPrf(notesKey: CryptoKey, prfOutput: ArrayBuffer, userId: string): Promise<string> {
+  return wrap(notesKey, await passkeyKek(prfOutput, userId));
+}
+
+export async function unwrapWithPrf(wrapped: string, prfOutput: ArrayBuffer, userId: string): Promise<CryptoKey> {
+  return unwrap(wrapped, await passkeyKek(prfOutput, userId), false, () => new PasskeyFailedError());
 }
 
 export function unlockWithRecovery(vault: VaultBlob, phrase: string): Promise<CryptoKey> {
