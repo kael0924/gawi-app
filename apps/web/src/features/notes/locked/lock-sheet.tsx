@@ -207,6 +207,12 @@ export function LockFlow({
       return true;
     } catch (e) {
       onFailed(e);
+      if (e instanceof ApiError && e.status === 409 && e.body.updatedAt) {
+        // Changed somewhere else: close so the conflict bar in the note can be used to pick a version.
+        close();
+        toast.error("This note changed somewhere else. Choose a version, then lock it.");
+        return false;
+      }
       if (e instanceof ApiError && e.status === 409) qc.invalidateQueries({ queryKey: ["files", ws, "note", note.id] });
       toast.error(errorText(e, "Couldn't lock this note. Try again."));
       return false;

@@ -401,3 +401,64 @@ test("conflict while locking keeps a copy", async () => {
   });
   await finish(s);
 });
+
+test("locking an old copy shows the conflict bar instead of overwriting", async () => {
+  const s = await start("Locked Ten");
+  const { p, ok, step } = s;
+  const api = (path, init) =>
+    p.evaluate(
+      async ([path, init]) => {
+        const me = await (await fetch("/api/me")).json();
+        const ws = me.workspaces.find((w) => w.kind === "personal").id;
+        const r = await fetch(`/api/w/${ws}/notes${path}`, {
+          ...init,
+          headers: { "content-type": "application/json" },
+        });
+        return { status: r.status, json: await r.json().catch(() => null) };
+      },
+      [path, init],
+    );
+  const doc = (text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  let id = "";
+  await step("open a plain note, then it changes on another device", async () => {
+    await setUpWithNote(p, "Set-up note");
+    const made = await api("", {
+      method: "POST",
+      body: JSON.stringify({ title: "Shopping", content: doc("old text") }),
+    });
+    id = made.json.id;
+    await p.goto(`${BASE}/notes/${id}`);
+    await body(p).getByText("old text").waitFor({ timeout: 15_000 });
+    const edit = await api(`/${id}`, { method: "PATCH", body: JSON.stringify({ content: doc("newer from phone") }) });
+    ok(`outside save (${edit.status})`, edit.status === 200);
+  });
+  await step("Lock this note: refused, conflict bar, newer text kept", async () => {
+    await p.getByRole("button", { name: "Note actions" }).filter({ visible: true }).click();
+    await p.getByRole("menuitem", { name: "Lock this note" }).click();
+    // The page was loaded fresh, so locked notes are locked: the flow asks for the passphrase first.
+    await p.fill("#ln-unlock-sheet-pass", PASS);
+    await p.locator("#ln-unlock-sheet-pass").press("Enter");
+    await p.getByTestId("lock-note-confirm").click();
+    await p.getByTestId("note-conflict").filter({ visible: true }).waitFor({ timeout: 15_000 });
+    ok("conflict bar shown", true);
+    // Long enough for an autosave to have run if one were queued.
+    await p.waitForTimeout(1500);
+    const now = (await api(`/${id}`)).json;
+    ok("still a plain note", now.locked === false);
+    ok("newer text kept", JSON.stringify(now.content).includes("newer from phone"));
+  });
+  await step("load the newer version, then the lock goes through", async () => {
+    await p.getByRole("button", { name: "Load the newer version" }).filter({ visible: true }).click();
+    await body(p).getByText("newer from phone").waitFor({ timeout: 15_000 });
+    await p.getByRole("button", { name: "Note actions" }).filter({ visible: true }).click();
+    await p.getByRole("menuitem", { name: "Lock this note" }).click();
+    await p.getByTestId("lock-note-confirm").click();
+    await p
+      .getByText(/"Shopping" is locked/)
+      .first()
+      .waitFor({ timeout: 15_000 });
+    const now = (await api(`/${id}`)).json;
+    ok("locked on the server", now.locked === true && now.preview === "");
+  });
+  await finish(s);
+});
