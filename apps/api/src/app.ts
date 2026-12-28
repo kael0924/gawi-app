@@ -29,6 +29,7 @@ import { avatarRoutes, fileRoutes, serveRoutes } from "./modules/files/routes.ts
 import { foodRoutes } from "./modules/food/routes.ts";
 import { goalRoutes } from "./modules/goals/routes.ts";
 import { moneyRoutes } from "./modules/money/routes.ts";
+import { noteVaultRoutes } from "./modules/note-vault/routes.ts";
 import { noteRoutes, noteTagRoutes } from "./modules/notes/routes.ts";
 import { type Sender, webPushSender } from "./modules/reminders/push.ts";
 import { notificationRoutes, reminderRoutes } from "./modules/reminders/routes.ts";
@@ -93,6 +94,7 @@ export function createApp(deps: { db: Db; auth: Auth; push?: Sender | null }) {
     .use("/api/*", writeLimit)
     .route("/api/admin", adminRoutes)
     .route("/api/me/avatar", avatarRoutes)
+    .route("/api/me/note-vault", noteVaultRoutes)
     .route("/api/me", meRoutes)
     .route("/api/ai", aiRoutes)
     .route("/api/files", serveRoutes)
