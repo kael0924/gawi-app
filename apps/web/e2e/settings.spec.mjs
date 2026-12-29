@@ -45,7 +45,21 @@ test("settings", async () => {
   await step("menu + profile on /settings", async () => {
     await p.goto(`${B}/settings`);
     await vis(p.getByRole("heading", { name: "Profile" })).waitFor({ timeout: 30000 });
-    ok("desktop menu", (await vis(p.getByRole("navigation", { name: "Settings" }).getByRole("link")).count()) === 7);
+    const menu = await vis(p.getByRole("navigation", { name: "Settings" }).getByRole("link")).allInnerTexts();
+    const pages = [
+      "Profile",
+      "Appearance",
+      "Game & celebrations",
+      "Notifications",
+      "Quick log",
+      "Workspaces",
+      "Security",
+      "Data & account",
+    ];
+    ok(
+      `desktop menu (${menu.length})`,
+      menu.length === pages.length && pages.every((n) => menu.some((m) => m.includes(n))),
+    );
     await p
       .locator("nav[aria-label=Settings] a[aria-current=page]", { hasText: "Profile" })
       .waitFor({ timeout: 10000 });

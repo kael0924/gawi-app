@@ -66,7 +66,7 @@ test("diary", async () => {
     await vis(p.getByLabel("Add tag")).fill("Family");
     await vis(p.getByLabel("Add tag")).press("Enter");
     await p.waitForTimeout(1800);
-    ok("saved", await vis(p.getByText("Saved", { exact: true })).isVisible());
+    ok("saved", await vis(p.getByText(/^Saved \d/)).isVisible());
   });
   await step("shuffle and hide prompt", async () => {
     const before = await vis(p.getByText("Prompt, optional")).locator("xpath=..").innerText();
