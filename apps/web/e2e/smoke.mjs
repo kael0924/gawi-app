@@ -69,6 +69,10 @@ try {
   const ws = meBody?.workspaces?.[0]?.id;
   ok("API answers for the signed-in user", me.ok() && !!ws, String(me.status()));
 
+  // New accounts start on the welcome steps; "Skip for now" saves only this, so the app pages open.
+  const skip = await api.patch("/api/me/preferences", { data: { onboarded: true } });
+  ok("skip the welcome steps", skip.ok(), String(skip.status()));
+
   // Writes through the API reach the database
   const title = `Smoke task ${Date.now()}`;
   const t = await api.post(`/api/w/${ws}/tasks`, { data: { title } });
