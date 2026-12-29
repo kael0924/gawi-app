@@ -393,7 +393,9 @@ function SortableStep({
   const { ref, handleRef, isDragSource } = useSortable({ id, index, disabled: !canDrag });
   return (
     <li
-      ref={ref}
+      // Without a handle dnd-kit makes the row itself the drag activator (role=button, aria-disabled, a tab stop),
+      // which marks the checkbox inside it as disabled; a row that can't be dragged doesn't register at all.
+      ref={canDrag ? ref : undefined}
       className={cn(
         "flex min-w-0 items-start gap-3 border-t bg-card py-3 pr-5",
         canDrag ? "pl-2" : "pl-5",
