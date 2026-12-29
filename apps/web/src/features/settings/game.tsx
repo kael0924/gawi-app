@@ -2,11 +2,14 @@
 import { Lock } from "lucide-react";
 import { useId } from "react";
 import { Switch } from "@/components/ui/switch";
+import { useMe } from "@/lib/api";
 import { usePreferences, useSavePreferences } from "@/lib/preferences";
 import { Row, Section, SettingsHeader } from "./parts";
 
 export function GameView() {
   const p = usePreferences();
+  // Until the account loads, p holds the defaults, not this person's choices: a tap then would save the opposite.
+  const loading = !useMe().data;
   const save = useSavePreferences();
   const ids = { xp: useId(), confetti: useId(), motion: useId() };
   return (
@@ -20,7 +23,14 @@ export function GameView() {
           label="Show XP and levels"
           htmlFor={ids.xp}
           hint="XP notes, your level, the streak chip in the top bar, and the Progress page."
-          control={<Switch id={ids.xp} checked={p.showXp} onCheckedChange={(v) => save.mutate({ showXp: v })} />}
+          control={
+            <Switch
+              id={ids.xp}
+              checked={p.showXp}
+              disabled={loading}
+              onCheckedChange={(v) => save.mutate({ showXp: v })}
+            />
+          }
         />
         {!p.showXp && (
           <p className="bg-muted/50 px-5 py-3 text-muted-foreground text-sm">
@@ -37,7 +47,7 @@ export function GameView() {
             <Switch
               id={ids.confetti}
               checked={p.celebrations && p.showXp}
-              disabled={!p.showXp}
+              disabled={loading || !p.showXp}
               onCheckedChange={(v) => save.mutate({ celebrations: v })}
             />
           }
