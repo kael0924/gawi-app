@@ -34,11 +34,14 @@ export function CalendarView() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const rawView = params.get("view");
   // A phone opens on Agenda, a wider screen on Month, unless the link says otherwise.
-  const view: CalView =
-    rawView === "month" || rawView === "week" || rawView === "agenda" ? rawView : mobile ? "agenda" : "month";
-  const date = isDate(params.get("date")) ? params.get("date")! : (today ?? "");
+  const viewOf = (p: URLSearchParams): CalView => {
+    const raw = p.get("view");
+    return raw === "month" || raw === "week" || raw === "agenda" ? raw : mobile ? "agenda" : "month";
+  };
+  const dateOf = (p: URLSearchParams) => (isDate(p.get("date")) ? p.get("date")! : (today ?? ""));
+  const view = viewOf(params);
+  const date = dateOf(params);
   const [selected, setSelected] = useState<string | null>(null);
   const [dayOpen, setDayOpen] = useState<string | null>(null);
   const [eventTarget, setEventTarget] = useState<EventTarget>(null);
@@ -46,11 +49,25 @@ export function CalendarView() {
   const qc = useQueryClient();
   const updateTask = useUpdateTask(ws ?? "");
 
+  // The address updates a moment after router.replace, so a quick second tap (Month, then Next) would build on the
+  // old address and undo the first. Each tap builds on the last one asked for until the address catches up.
+  // Kept for a second at most, so Back or a link that changes the address later is never overridden.
+  const pending = useRef<{ p: URLSearchParams; at: number } | null>(null);
+  const current = () =>
+    new URLSearchParams(pending.current && Date.now() - pending.current.at < 1000 ? pending.current.p : params);
+  useEffect(() => {
+    if (pending.current?.p.toString() === params.toString()) pending.current = null;
+  }, [params]);
   const go = (patch: { view?: CalView; date?: string }) => {
-    const next = new URLSearchParams(params);
+    const next = current();
     if (patch.view) next.set("view", patch.view);
     if (patch.date) next.set("date", patch.date);
+    pending.current = { p: next, at: Date.now() };
     router.replace(`${pathname}?${next}`, { scroll: false });
+  };
+  const stepBy = (by: 1 | -1) => {
+    const c = current();
+    go({ date: step(viewOf(c), dateOf(c), by) });
   };
 
   const range = date ? rangeOf(view, date) : { from: "", to: "" };
@@ -129,22 +146,10 @@ export function CalendarView() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1 gap-y-2">
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-8"
-          aria-label="Previous"
-          onClick={() => go({ date: step(view, date, -1) })}
-        >
+        <Button variant="outline" size="icon" className="size-8" aria-label="Previous" onClick={() => stepBy(-1)}>
           <ChevronLeft />
         </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="size-8"
-          aria-label="Next"
-          onClick={() => go({ date: step(view, date, 1) })}
-        >
+        <Button variant="outline" size="icon" className="size-8" aria-label="Next" onClick={() => stepBy(1)}>
           <ChevronRight />
         </Button>
         <Button

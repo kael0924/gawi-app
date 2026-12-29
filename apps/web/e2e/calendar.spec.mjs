@@ -231,9 +231,17 @@ test("calendar", async () => {
     );
     ok("phone no overflow", (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
     await p.screenshot({ path: `${SS}/cal-phone-agenda.png` });
+    // Quick taps right after switching views must not undo the switch: Month, then Next and Previous at once.
     await vis(p.getByRole("radio", { name: "Month" })).click();
-    // Next builds on the current URL, so let the view switch land first.
+    await vis(p.getByRole("button", { name: "Next", exact: true })).click();
+    await vis(p.getByRole("button", { name: "Previous", exact: true })).click();
     await p.waitForURL(/view=month/);
+    await p.waitForFunction((m) => new URL(location.href).searchParams.get("date")?.startsWith(m), today.slice(0, 7));
+    ok(
+      "quick taps keep Month",
+      (await vis(p.getByRole("radio", { name: "Month" })).getAttribute("data-state")) === "on" &&
+        new URL(p.url()).searchParams.get("view") === "month",
+    );
     const trip = add(today, 3);
     const label = new Date(`${trip}T00:00:00Z`).toLocaleDateString("en-US", {
       weekday: "short",
