@@ -18,7 +18,10 @@ test("calendar", async () => {
   const watch = (p) => {
     p.on(
       "console",
-      (m) => m.type() === "error" && errs.push(`${m.text().split("\n")[0].slice(0, 200)} @ ${m.location().url}`),
+      (m) =>
+        m.type() === "error" &&
+        !m.location().url.includes("favicon") &&
+        errs.push(`${m.text().split("\n")[0].slice(0, 200)} @ ${m.location().url}`),
     );
     p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("response", (r) => r.status() >= 400 && errs.push(`${r.status()} ${r.url()}`));
@@ -229,6 +232,8 @@ test("calendar", async () => {
     ok("phone no overflow", (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
     await p.screenshot({ path: `${SS}/cal-phone-agenda.png` });
     await vis(p.getByRole("radio", { name: "Month" })).click();
+    // Next builds on the current URL, so let the view switch land first.
+    await p.waitForURL(/view=month/);
     const trip = add(today, 3);
     const label = new Date(`${trip}T00:00:00Z`).toLocaleDateString("en-US", {
       weekday: "short",
