@@ -70,7 +70,10 @@ test("money", async () => {
     await p.waitForTimeout(600);
     // Your money and what you owe are shown apart, never netted into one number.
     const card = await vis(p.getByText("Your money")).locator("xpath=../..").innerText();
-    ok(`money 5,000, owe 1,000 (${card.replace(/\n/g, " ")})`, card.includes("₱5,000.00") && card.includes("₱1,000.00"));
+    ok(
+      `money 5,000, owe 1,000 (${card.replace(/\n/g, " ")})`,
+      card.includes("₱5,000.00") && card.includes("₱1,000.00"),
+    );
   });
   await step("add expense", async () => {
     await vis(p.getByRole("button", { name: "Add transaction" }))
@@ -78,7 +81,7 @@ test("money", async () => {
       .click();
     await vis(p.locator("#tx-amount")).fill("1,250.50");
     await pick("#tx-cat", "Groceries");
-    await vis(p.locator("#tx-payee")).fill("SM Supermarket");
+    await pick("#tx-payee", "SM Supermarket");
     await dialog().getByRole("button", { name: "Add", exact: true }).click();
     await p.getByText("+5 XP").first().waitFor({ timeout: 6000 });
     ok("+5 XP", true);
@@ -96,7 +99,7 @@ test("money", async () => {
     await vis(p.getByRole("radio", { name: "Transfer" })).click();
     ok("transfer note", await vis(p.getByText("never counted as spending")).isVisible());
     await vis(p.locator("#tx-amount")).fill("500");
-    await pick("#tx-to", "BPI card (you owe)");
+    await pick("#tx-to", /^BPI card.*you owe$/);
     await dialog().getByRole("button", { name: "Add", exact: true }).click();
     await vis(p.getByText("Payment to BPI card")).first().waitFor({ timeout: 6000 });
     await p.waitForTimeout(500);

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { test } from "@playwright/test";
-import { BASE, launch, SHOTS, signUp, verdict } from "./support.mjs";
+import { BASE, launch, noVaultYet, SHOTS, signUp, verdict } from "./support.mjs";
 
 test("twofactor", async () => {
   const B = BASE;
@@ -39,7 +39,7 @@ test("twofactor", async () => {
     p.on("pageerror", (e) => errs.push(`pageerror ${e.message.slice(0, 200)} @ ${p.url()}`));
     p.on("response", (r) => {
       const t = `${r.status()} ${r.url()}`;
-      r.status() >= 400 && !allowed.some((a) => a.test(t)) && errs.push(t);
+      r.status() >= 400 && !allowed.some((a) => a.test(t)) && !noVaultYet(r.url(), r.status()) && errs.push(t);
     });
   };
   const vis = (l) => l.filter({ visible: true });

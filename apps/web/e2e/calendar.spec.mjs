@@ -237,7 +237,7 @@ test("calendar", async () => {
       year: "numeric",
       timeZone: "UTC",
     });
-    if (trip.slice(0, 7) !== today.slice(0, 7)) await vis(p.getByRole("button", { name: "Next" })).click();
+    if (trip.slice(0, 7) !== today.slice(0, 7)) await vis(p.getByRole("button", { name: "Next", exact: true })).click();
     await vis(p.getByRole("button", { name: new RegExp(`^${label}`) })).click();
     await vis(p.getByRole("button", { name: /Beach trip/ })).waitFor({ timeout: 10000 });
     ok("phone month tap shows day list", true);

@@ -114,6 +114,8 @@ test("settings", async () => {
     await p.waitForTimeout(800);
     ok("no XP copy on tasks", (await vis(p.getByText(/XP/)).count()) === 0);
     await p.goto(`${B}/settings/game`);
+    // The switch is only meaningful once the account has loaded and shows XP as off.
+    await vis(p.getByText("XP is off. Gawi hides XP")).waitFor({ timeout: 10000 });
     await vis(p.getByRole("switch", { name: "Show XP and levels" })).click();
     await vis(p.getByRole("link", { name: /Lv 1/ })).waitFor({ timeout: 10000 });
     ok("XP back on", true);
