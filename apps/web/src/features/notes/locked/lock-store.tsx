@@ -11,7 +11,7 @@ import {
   type VaultBlob,
   wasmAvailable,
 } from "@gawi/notes-core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { JSONContent } from "@tiptap/react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -31,9 +31,18 @@ export const NOTE_PLAIN_KEY = ["note-plain"] as const;
 
 /**
  * Diary's page caches ("Lock Diary too"), dropped with the note text on every lock. Prefixes: the full keys add the
- * workspace and the day, month or search. Today's "On this day" (diary-otd) isn't locked, so it stays.
+ * workspace and the day, month, search or date (diary-otd: the "On this day" panel beside Diary's editor).
  */
-const DIARY_KEYS = [["diary-day"], ["diary-month"], ["diary-search"]] as const;
+const DIARY_KEYS = [["diary-day"], ["diary-month"], ["diary-search"], ["diary-otd"]] as const;
+
+/**
+ * Drops every cached Diary entry: Diary's page caches and global search results (they hold diary snippets too).
+ * Run on every lock, and when "Lock Diary too" goes on while notes are locked, so a hidden page keeps no entry text.
+ */
+export function dropDiaryCaches(qc: QueryClient) {
+  for (const queryKey of DIARY_KEYS) qc.removeQueries({ queryKey });
+  qc.removeQueries({ queryKey: ["search"] });
+}
 
 type NoteLock = {
   unlocked: boolean;
@@ -168,9 +177,8 @@ export function NoteLockProvider({ children }: { children: ReactNode }) {
       setUnlocked(false);
       setDeadline(null);
       qc.removeQueries({ queryKey: NOTE_PLAIN_KEY });
-      for (const queryKey of DIARY_KEYS) qc.removeQueries({ queryKey });
-      // Global search results hold diary snippets too; they are fetched again when searched.
-      qc.removeQueries({ queryKey: ["search"] });
+      // Global search results go too; they are fetched again when searched.
+      dropDiaryCaches(qc);
       if (wasUnlocked || reason !== "other-tab") setLastReason(reason);
       // Nobody pressed Lock, so nothing else would say a save was missed: tell them here and on the unlock card.
       // Edits kept as a new note were already announced by the editor, so that one only gets the card line.

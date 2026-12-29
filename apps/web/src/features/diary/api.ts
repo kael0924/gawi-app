@@ -33,7 +33,7 @@ export function useDiaryLocked(): { locked: boolean; ready: boolean; on: boolean
   return { locked: on && !unlocked, ready: true, on };
 }
 
-/** Day, month and search: only once Diary is known to be open. */
+/** Day, month, search and On this day: only once Diary is known to be open. */
 const useDiaryOpen = () => {
   const { locked, ready } = useDiaryLocked();
   return ready && !locked;
@@ -64,12 +64,12 @@ export const useDiarySearch = (ws: string | undefined, q: string) =>
     placeholderData: keepPreviousData,
   });
 
-/** Not gated by the Diary lock: Today's "On this day" card stays as it is. */
+/** Diary's "On this day" side panel: past entries' text, so it follows the Diary lock like the rest of Diary. */
 export const useOnThisDay = (ws: string | undefined, date: string) =>
   useQuery({
     queryKey: ["diary-otd", ws, date],
     queryFn: () => call(d["on-this-day"].$get({ param: { workspaceId: ws! }, query: { date } })),
-    enabled: !!ws && !!date,
+    enabled: useDiaryOpen() && !!ws && !!date,
     staleTime: 5 * 60_000,
   });
 

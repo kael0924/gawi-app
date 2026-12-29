@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useNotes } from "@/features/notes/api";
 import { mmss, useLockNow } from "@/features/notes/locked/lock-bar";
-import { useLockCountdown, useNoteLock } from "@/features/notes/locked/lock-store";
+import { dropDiaryCaches, useLockCountdown, useNoteLock } from "@/features/notes/locked/lock-store";
 import { NewRecoveryPhrase } from "@/features/notes/locked/new-phrase";
 import { btn } from "@/features/notes/locked/parts";
 import {
@@ -482,6 +482,7 @@ function DiaryLockRow({ hasVault, onSetUp }: { hasVault: boolean; onSetUp?: () =
   const prefs = usePreferences();
   const save = useSavePreferences();
   const { unlocked } = useNoteLock();
+  const qc = useQueryClient();
   const id = useId();
   const [asking, setAsking] = useState(false);
   const on = hasVault && prefs.diaryLock;
@@ -496,7 +497,15 @@ function DiaryLockRow({ hasVault, onSetUp }: { hasVault: boolean; onSetUp?: () =
     if (!hasVault) return next && onSetUp?.();
     if (!next && !unlocked) return setAsking(true);
     // Failures are toasted by useSavePreferences, which also puts the old value back.
-    save.mutate({ diaryLock: next });
+    save.mutate(
+      { diaryLock: next },
+      {
+        // Going on while notes are locked: Diary is locked from now on, so a hidden Diary page drops what it holds.
+        onSuccess: () => {
+          if (next && !unlocked) dropDiaryCaches(qc);
+        },
+      },
+    );
   }
 
   return (

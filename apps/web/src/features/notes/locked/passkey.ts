@@ -51,9 +51,12 @@ export class PasskeyUnsupportedError extends Error {
 /**
  * Whether to offer fingerprint unlock here. True when the browser has WebAuthn and doesn't say PRF is missing;
  * most browsers can't tell ahead of time, so unknown counts as yes (enrolling finds out for sure).
+ * Never inside the Gawi Mac app (its preload sets window.gawiDesktop): it shows the passphrase only until Touch ID
+ * has been tested in Electron.
  */
 export async function prfSupported(): Promise<boolean> {
   if (typeof window === "undefined" || typeof window.PublicKeyCredential === "undefined") return false;
+  if ((window as { gawiDesktop?: unknown }).gawiDesktop) return false;
   const pkc = window.PublicKeyCredential as typeof PublicKeyCredential & {
     getClientCapabilities?: () => Promise<Record<string, boolean | undefined>>;
   };

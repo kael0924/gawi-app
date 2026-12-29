@@ -517,6 +517,13 @@ test("recent diary row shows no mood while locked", async () => {
   await step("lock, then Recent reads as locked with no mood", async () => {
     await pill(p).getByRole("button", { name: "Lock now" }).click();
     await diaryLocked(p).waitFor({ timeout: 15_000 });
+    // /diary stays mounted (hidden) behind the day's page: its tree must drop the entry text too.
+    let gone = false;
+    for (const end = Date.now() + 10_000; !gone && Date.now() < end; ) {
+      gone = !(await p.content()).includes("stir the adobo");
+      if (!gone) await p.waitForTimeout(250);
+    }
+    ok("entry text gone from hidden and visible pages", gone);
     await p.keyboard.press("ControlOrMeta+k");
     await recent().waitFor({ timeout: 15_000 });
     const text = await recent().innerText();

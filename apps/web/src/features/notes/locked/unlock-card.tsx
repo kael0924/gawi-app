@@ -121,6 +121,13 @@ export function UnlockCard({
 
   async function submit() {
     if (busy || waiting || !value) return;
+    // A wait started elsewhere (lock sheet, Settings, another card) since this card mounted applies here too.
+    const ends = waitEndsAt();
+    if (ends) {
+      setNow(Date.now());
+      setUntil(ends);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -161,6 +168,9 @@ export function UnlockCard({
     setView("waiting");
     try {
       await lock.unlockWithPasskey();
+      // Opened by fingerprint: earlier wrong passphrase tries no longer count toward a wait.
+      clearWrongTries();
+      setTries(0);
     } catch (e) {
       if (run.current !== id) return;
       if (e instanceof PasskeyFailedError) setView("failed");

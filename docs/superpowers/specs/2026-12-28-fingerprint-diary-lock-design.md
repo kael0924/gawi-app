@@ -99,7 +99,7 @@ Neon gets the migration only after the owner approves it.
   keyVersion, transports, createdAt, lastUsedAt }]`.
 - `POST /api/me/note-vault/passkeys` adds one row (validated with zod in packages/validation; keyVersion must
   match the vault; max 10 per person).
-- `PATCH /api/me/note-vault/passkeys/:id/used` sets lastUsedAt (fire and forget).
+- `POST /api/me/note-vault/passkeys/:id/used` sets lastUsedAt (fire and forget).
 - `DELETE /api/me/note-vault/passkeys/:id` removes one row. Owner-only by userId.
 - Changing the passphrase keeps the rows (the notes key is unchanged). Anything that bumps keyVersion (reset,
   rekey) makes old rows unusable; reset deletes them via cascade.
@@ -125,8 +125,8 @@ Neon gets the migration only after the owner approves it.
   set-up finishes. Turning it off needs the notes unlocked (the switch shows the unlock card first). When no vault
   exists (for example after Reset) the flag is ignored and Reset also sets it back to off.
 - Scope of the Diary lock, as the owner decided (screen lock): the Diary pages (`/diary`, `/diary/[date]`, including
-  their calendar and search side panel) and the Cmd-K search rows. Review moods, On this day on Today, Today's mood
-  buttons and exports keep working. The search API still returns snippets; the client hides them while locked.
+  their calendar, search and On this day side panel) and the Cmd-K search rows. Review moods, Today's mood buttons
+  and exports keep working. The search API still returns snippets; the client hides them while locked.
 - `features/diary/diary-view.tsx` and the `/diary/[date]` route: when `diaryLock` is on and notes are locked,
   render the unlock card ("Diary is locked") and do not run the diary queries (`enabled: false`). On lock, remove
   `["diary-day"]`, `["diary-month"]`, `["diary-search"]`, `["diary-otd"]` from the query cache, at the same moment
